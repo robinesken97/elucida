@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import platform
 import re
+import ssl
 import sys
 import urllib.request
 
@@ -49,8 +50,20 @@ def parse_release(data):
     return {"version": tag.lstrip("v"), "url": data.get("html_url") or RELEASES_URL, "asset": asset}
 
 
+def ssl_context():
+    """Standard-Zertifikate plus die von certifi (in der App gebündelt). Die gebaute macOS-App sucht sonst nur im
+    OpenSSL-Ordner des CI-Pythons, den es auf fremden Macs nicht gibt (CERTIFICATE_VERIFY_FAILED)."""
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+        ctx.load_verify_locations(certifi.where())
+    except Exception:   # ohne certifi bleibt der Standard
+        pass
+    return ctx
+
+
 def fetch_latest(current, timeout=8.0):
     req = urllib.request.Request(API_URL, headers={"Accept": "application/vnd.github+json",
                                                    "User-Agent": f"Elucida/{current}"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with urllib.request.urlopen(req, timeout=timeout, context=ssl_context()) as r:
         return parse_release(json.loads(r.read().decode("utf-8")))

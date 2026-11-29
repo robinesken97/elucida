@@ -10905,7 +10905,17 @@ def _g_project_si(ctx):
             assert "99.0.0" in w.update_text(info, manual=False)
             assert w.update_text(dict(info, version=APP_VERSION), manual=False) is None
             assert APP_VERSION in w.update_text(dict(info, version=APP_VERSION), manual=True)
-            report.append("update check: OK")
+            # HTTPS ohne System-Zertifikate (gebaute macOS-App auf fremdem Mac): certifi muss reichen
+            import certifi as _cf_u
+            assert Path(_cf_u.where()).is_file()
+            old_env_u = {k: os.environ.get(k) for k in ("SSL_CERT_FILE", "SSL_CERT_DIR")}
+            os.environ["SSL_CERT_FILE"] = os.environ["SSL_CERT_DIR"] = str(Path(out) / "no-certs-here")
+            try:
+                assert UPD.ssl_context().cert_store_stats()["x509_ca"] > 50, UPD.ssl_context().cert_store_stats()
+            finally:
+                for k_u, v_u in old_env_u.items():
+                    os.environ.pop(k_u, None) if v_u is None else os.environ.__setitem__(k_u, v_u)
+            report.append("update check (incl. certificates without system store): OK")
 
         with section:
             # Projekt automatisch gespeichert -> in neuem Fenster öffnen (Dateien als Kopie, Pfade relativ)

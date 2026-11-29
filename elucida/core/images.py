@@ -148,7 +148,8 @@ def download_model(progress=None):
         return dst
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_suffix(".part")
-    with urllib.request.urlopen(MODEL_URL, timeout=60) as r, open(tmp, "wb") as f:
+    from elucida.app.update import ssl_context
+    with urllib.request.urlopen(MODEL_URL, timeout=60, context=ssl_context()) as r, open(tmp, "wb") as f:
         total = int(r.headers.get("Content-Length") or MODEL_SIZE_MB * 2 ** 20)
         done = 0
         while True:
