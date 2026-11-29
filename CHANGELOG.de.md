@@ -2,6 +2,12 @@
 
 # Änderungen
 
+## 1.5.1 – 2026-11-29
+
+### Behoben
+- **Update-Prüfung und Modell-Download unter macOS:** scheiterten auf manchen Macs mit „CERTIFICATE_VERIFY_FAILED“
+  (die App fand keine Zertifikate); sie nutzen jetzt die mit der App gelieferten Zertifikate.
+
 ## 1.5.0 – 2026-11-28
 
 ### Neu

@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 1.5.1 – 2026-11-29
+
+### Fixed
+- **Update check and model download on macOS:** failed on some Macs with “CERTIFICATE_VERIFY_FAILED”
+  (the app found no certificates); it now uses the certificates shipped with the app.
+
 ## 1.5.0 – 2026-11-28
 
 ### New
