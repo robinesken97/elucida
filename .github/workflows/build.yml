@@ -145,11 +145,13 @@ jobs:
           name: Elucida-${{ matrix.label }}
           path: Elucida-${{ matrix.label }}.*
           if-no-files-found: error
+          retention-days: 3   # only the release job of the same run needs them
 
       - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: selftest-${{ matrix.label }}
+          retention-days: 7
           # nur Bericht, Abschnittszeiten und Bilder fehlgeschlagener Abschnitte (der ganze Ordner hat ~6 GB)
           path: |
             selftest_*/selftest_report.txt
