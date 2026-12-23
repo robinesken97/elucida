@@ -341,7 +341,8 @@ def breaks(bench, report):
         assert len(runs) == 2 and runs[1][:, 0].min() - runs[0][:, 0].max() > 2.0, [r[[0, -1]] for r in runs]     # Lücke in pt
     cp.item["si"] = {"on": True}
     cp.save()
-    assert "broken between" in CMP.si_blocks(bench.win, bench.pub, bench.pub / "si_test", {"nmr"})[0][1][-1][1]
+    blocks = CMP.si_blocks(bench.win, bench.pub, bench.pub / "si_test", {"nmr"})      # samt den Vergleichen davor
+    assert any(q[0] == "figcap" and "broken between" in q[1] for _k, bl in blocks for q in bl), blocks
     # überlappende Bereiche: zusammengefasst und gesagt; ein einzelner ist wieder der gewöhnliche Bereich
     told, keep = [], t.tell
     t.tell = lambda text, *a, **k: told.append(text)
