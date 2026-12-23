@@ -322,6 +322,7 @@ def apply_text_format(cfg, tf):
 
 
 _GREEK = re.compile("[Α-Ωα-ωϑϕϵ]")
+_GREEK_SET = re.compile(r"\\mathcal\{[^{}]*\}|" + _GREEK.pattern)      # ausdrücklich steil gesetzt (δ im NMR) bleibt so
 _TEX_GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "Delta": "Δ", "epsilon": "ϵ",
               "varepsilon": "ε", "eta": "η", "theta": "θ", "lambda": "λ", "mu": "μ", "nu": "ν", "pi": "π",
               "sigma": "σ", "tau": "τ", "phi": "φ", "chi": "χ", "omega": "ω", "Omega": "Ω"}
@@ -469,7 +470,7 @@ def fmt_text(s, cfg, label=False):
             out.append(_GREEK.sub(lambda m: "$" + sym(m.group()) + "$", p) if greek else p)
         else:
             if greek:
-                p = _GREEK.sub(lambda m: sym(m.group()), p)      # zuerst Unicode, sonst doppelt
+                p = _GREEK_SET.sub(lambda m: m.group() if m.group()[0] == "\\" else sym(m.group()), p)   # zuerst Unicode, sonst doppelt
                 p = _TEX_GREEK_RE.sub(lambda m: sym(_TEX_GREEK[m.group(1)]), p)
             out.append("$" + (_wrap_math(p, wrap) if wrap else p) + "$")
     return _DOLLARS.sub("", "".join(out))      # λ$_{em}$ -> ein Mathe-Block: Index sitzt richtig

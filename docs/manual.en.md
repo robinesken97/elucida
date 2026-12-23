@@ -318,7 +318,7 @@ choose methods text, energy table of the levels, conformers and coordinates in a
 
 The **Comparison** tab of the project page puts compounds of the project side by side, with any number of named
 comparisons. The tab shows them as cards like the reaction paths (preview, name, last change); the card **New
-comparison …** creates a CV stack, a spectra comparison, an H-Cell or UV-Vis kinetics comparison, a table or a composite figure, a right-click on a card removes the entry (exported
+comparison …** creates a CV stack, a spectra comparison, stacked NMR spectra, an H-Cell or UV-Vis kinetics comparison, a table or a composite figure, a right-click on a card removes the entry (exported
 files stay). Clicking a card opens the comparison at full window size; the breadcrumb at the top (project name) leads
 back, and its last entry also switches between comparisons. It is laid out like a tab: figure or table, the settings in topics, **Export** at the top right. Everything
 is saved in `publication.elucida`. **Undo/Redo** (Edit menu, Ctrl+Z) apply to the changes of the open comparison
@@ -376,6 +376,18 @@ quick evaluation.
   frequency in the file) is named in a note below the figure and not shown. **SEC: end spectrum (normalized)** and
   **TD-DFT: calculated spectrum (ε)** take the end spectrum of the SEC tab and the calculation of the TD-DFT tab; SEC only
   as absorbance (a raw signal is named in a note and not shown).
+- **NMR stack:** 1D spectra of one nucleus on a common ppm axis, from several compounds or from one compound at different
+  temperatures or in different solvents (**Another Measurement**).
+  - **Which spectra:** data points are required, i.e. an own spectrum from a Bruker FID or a .mnova document with confirmed phase
+    and reference in the NMR tab. An MNova image contains no data points and is refused; the reason is given below the figure until you
+    choose "Stop listing …" in the menu **+ Compound**.
+    The spectra are computed as in the NMR tab from the stored settings, so there is no "Refresh" here.
+  - **Figure:** **Nucleus**, **Gap** between the baselines (0 overlays the spectra), the name next to each curve, optionally with
+    solvent, frequency and temperature. The ppm range is kept per nucleus (topic **Axes**).
+  - **Scaling:** **Scale to highest signal** gives all spectra the same height, based on the range shown or a range of your own
+    (**Signal from [ppm]**). **Ignore solvent signal** excludes the solvent lines; if they are higher, they run out of the figure at
+    the top. A spectrum without a signal in this range is not shown. **Factor** additionally stretches a single spectrum. Caption and
+    methods text give range and factors; the CSV contains all points unscaled and the factor in the column header.
 - **H-Cell:** capacity against cycle of several charge/discharge measurements in one figure, Coulombic efficiency on the
   right axis.
 - **UV-Vis kinetics:** absorbance against time of several kinetics series in one figure (**Series** per compound, **Time unit**;
@@ -410,7 +422,7 @@ quick evaluation.
 Figures go to `comparisons/figures/` as PDF/SVG/PNG, tables to `comparisons/tables/` as Excel/CSV and to
 `comparisons/SI/` as Word in the project folder, file name = name of the comparison. **Combined SI → Include** (off by
 default) puts the comparison into the project's combined SI: figures with "Figure Sn", tables with "Table Sn", numbered
-on, in the chosen **Chapter** after the compounds (default: CV stack → Cyclic Voltammetry, spectra by content UV-Vis, IR
+on, in the chosen **Chapter** after the compounds (default: CV stack → Cyclic Voltammetry, NMR → NMR Spectra, spectra by content UV-Vis, IR
 or EPR, table → own heading at the end as in the tab "Other"; empty = name of the comparison). It draws exactly what the
 page shows.
 

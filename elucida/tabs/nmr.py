@@ -895,6 +895,60 @@ def phased(spec, phc0, phc1):
     return spec * np.exp(-1j * np.deg2rad(phc0 + phc1 * np.arange(n) / n))
 
 
+def raw_cached(s, cache):
+    """Gelesene Rohdaten eines Spektrums aus `cache` oder von der Platte (FID-Verarbeitung ohne Phase); ohne Tab nutzbar
+    (Vergleich im Projekt)."""
+    from elucida.tabs import nmr_defaults as DEF
+    d = Path(s.get("bruker") or "")
+    procno = int(s.get("procno") or 1)
+    try:
+        stamp = (d / "acqus").stat().st_mtime
+    except OSError:
+        raise ValueError(T("nmr_raw_missing", name=raw_name(d)))
+    own = DEF.wanted(s)
+    return DEF.cached(cache, ("nmrrawds", str(d), procno, stamp), own, lambda: raw_dataset(d, procno, own))
+
+
+def real_spectrum(ds, pr):
+    """Reelles Spektrum mit Phase und Basislinie des Zustands `pr` -> dict(y, z, base, notes, sigma, broad, deg)."""
+    from elucida.core import nmr_analysis as NA
+    z = phased(ds["spec"], pr["phc0"], pr["phc1"])
+    y, notes, broad = z.real.copy(), [], 0         # broad: Zahl der mitangepassten breiten Linien (Methodentext)
+    deg = None                                     # Grad der Basislinie von `baseline_wide` (Methodentext)
+    if pr.get("baseline", True) and pr.get("bl_model") in ("wide", "background"):
+        y, sig, _m, notes, deg = NA.baseline_wide(z.real, ds["hzpt"], pr["bl_model"] == "background")
+    elif pr.get("baseline", True):
+        y, sig, _m, notes = NA.baseline(z.real, ds["hzpt"], model=pr.get("bl_model", "poly5"))
+        broad = next((n for n in range(1, NA.BROAD_NMAX + 1) if T("b2nmr_bl_broad", n=n) in notes), 0)
+    else:
+        sig = NA.noise(y)
+    return dict(y=y, z=z, base=z.real - y, notes=list(notes), sigma=float(sig), broad=broad, deg=deg)
+
+
+def solvent_ranges(s, ds):
+    """Bereiche um die Linien des Restsignals (unkalibrierte Achse): gefundene Lage, bei gesetzter Referenz ohne Fund
+    der Tabellenwert; [] ohne beides oder ohne geprüftes Muster."""
+    from elucida.core import nmr_analysis as NA
+    pr, solv = s["proc"], s.get("solvent") or ds["solvent"]
+    f = pr.get("ref_found")
+    if f is None and pr.get("ref") is not None and pr.get("ref_status") == "confirmed":
+        r = NA.residual(ds["nucleus"], solv)
+        f = None if r is None else r - pr["ref"]
+    return NA.solvent_windows(ds["nucleus"], solv, ds["sf"], f)
+
+
+def proc_item(s, ds, c):
+    """Verarbeitung und Referenz eines eigenen Spektrums für `nmr_methods.processing`/`referencing`; c: `real_spectrum`."""
+    pr = s["proc"]
+    src = pr.get("ref_src") or ""
+    return dict(nucleus=ds["nucleus"], own=ds["own"], points=ds["points"], si=int(ds["ax"].size), lb=ds["lb"],
+                phase=pr.get("phase") if ds["own"] or pr["phc0"] or pr["phc1"] else "", phc0=pr["phc0"], phc1=pr["phc1"],
+                baseline=baseline_key(pr), applied=bool(np.any(c["base"])), broad=c["broad"], deg=c["deg"],
+                dec=ds["dec"], noe=ds["noe"], scale=NN.scale_text(ds["nucleus"], pr.get("ref_scale"))
+                if src == "unified" or own_scale(s) else "",
+                ref_src=src, ref_target=pr.get("ref_target"), ref_xi=pr.get("ref_xi") if src == "unified" else None)
+
+
 def raw_proc_defaults(ds):
     """Anfangszustand der Verarbeitung: Phase aus procs (nicht bestätigt), ohne procs-Phase 0/0 bis zum Vorschlag;
     Basislinie automatisch (breite Signale ausgespart; Zustände ohne `bl_model` behalten Polynom 5; andere Kerne als ¹H/¹³C
@@ -3638,15 +3692,7 @@ class NMRTab(QWidget):
 
     def raw_ds(self, s):
         """Gelesene Rohdaten eines Spektrums (zwischengespeichert; FID-Verarbeitung ohne Phase)."""
-        d = Path(s.get("bruker") or "")
-        procno = int(s.get("procno") or 1)
-        try:
-            stamp = (d / "acqus").stat().st_mtime
-        except OSError:
-            raise ValueError(T("nmr_raw_missing", name=raw_name(d)))
-        from elucida.tabs import nmr_defaults as DEF
-        own = DEF.wanted(s)
-        return DEF.cached(self.main.extra_cache, ("nmrrawds", str(d), procno, stamp), own, lambda: raw_dataset(d, procno, own))
+        return raw_cached(s, self.main.extra_cache)
 
     def init_raw(self, s):
         """Verarbeitung anlegen (Phase aus procs, Basislinie) und den Referenzvorschlag suchen; Kern, Lösungsmittel aus
@@ -3675,19 +3721,7 @@ class NMRTab(QWidget):
                pr.get("bl_model", "poly5"), str(pr.get("own")))      # id(ds) kann nach geändertem LB wieder vorkommen
         c = self._ycache.get(s["uid"])
         if c is None or c["key"] != key:
-            from elucida.core import nmr_analysis as NA
-            z = phased(ds["spec"], pr["phc0"], pr["phc1"])
-            y, notes, broad = z.real.copy(), [], 0         # broad: Zahl der mitangepassten breiten Linien (Methodentext)
-            deg = None                                     # Grad der Basislinie von `baseline_wide` (Methodentext)
-            if pr.get("baseline", True) and pr.get("bl_model") in ("wide", "background"):
-                y, sig, _m, notes, deg = NA.baseline_wide(z.real, ds["hzpt"], pr["bl_model"] == "background")
-            elif pr.get("baseline", True):
-                y, sig, _m, notes = NA.baseline(z.real, ds["hzpt"], model=pr.get("bl_model", "poly5"))
-                broad = next((n for n in range(1, NA.BROAD_NMAX + 1) if T("b2nmr_bl_broad", n=n) in notes), 0)
-            else:
-                sig = NA.noise(y)
-            c = self._ycache[s["uid"]] = dict(key=key, y=y, z=z, base=z.real - y, notes=list(notes), sigma=float(sig),
-                                                broad=broad, deg=deg)
+            c = self._ycache[s["uid"]] = dict(real_spectrum(ds, pr), key=key)
         return c
 
     def x_lines(self, s, ds=None):
@@ -4470,15 +4504,7 @@ class NMRTab(QWidget):
         return g
 
     def solvent_ranges(self, s, ds):
-        """Bereiche um die Linien des Restsignals (unkalibrierte Achse): gefundene Lage, bei gesetzter Referenz ohne Fund
-        der Tabellenwert; [] ohne beides oder ohne geprüftes Muster."""
-        from elucida.core import nmr_analysis as NA
-        pr, solv = s["proc"], s.get("solvent") or ds["solvent"]
-        f = pr.get("ref_found")
-        if f is None and pr.get("ref") is not None and pr.get("ref_status") == "confirmed":
-            r = NA.residual(ds["nucleus"], solv)
-            f = None if r is None else r - pr["ref"]
-        return NA.solvent_windows(ds["nucleus"], solv, ds["sf"], f)
+        return solvent_ranges(s, ds)
 
     def area_min(self, s):
         """Kleinste Fläche eines vorgeschlagenen Signals als Anteil der größten (nur gespeichert, wenn geändert)."""
@@ -5899,19 +5925,12 @@ class NMRTab(QWidget):
             c, pr, a, b = self.raw_y(s, ds), s["proc"], s.get("ana") or {}, own_block(s, lambda g, s=s: self._nh(s, g))
             printed = {r["uid"] for r in b["signals"] if r.get("uid")}
             ref, nm = pr.get("ref") or 0.0, a.get("norm")
-            src = pr.get("ref_src") or ""
             if nm:                                         # δ des Signals, dessen Integral der Maßstab ist
                 near = next((g for g in a.get("signals") or () if np.allclose(self.int_range(g), (nm["lo"], nm["hi"]))), None)
                 nm = dict(nm, at=self.sig_pos(near) if near else (nm["lo"] + nm["hi"]) / 2)
             out.append(dict(
-                nucleus=ds["nucleus"], freq=b["freq"], solvent=b["solvent"], own=ds["own"], points=ds["points"],
-                si=int(ds["ax"].size), lb=ds["lb"],
-                phase=pr.get("phase") if ds["own"] or pr["phc0"] or pr["phc1"] else "", phc0=pr["phc0"], phc1=pr["phc1"],
-                baseline=baseline_key(pr), applied=bool(np.any(c["base"])), broad=c["broad"], deg=c["deg"],
-                dec=ds["dec"], noe=ds["noe"], scale=NN.scale_text(ds["nucleus"], pr.get("ref_scale"))
-                if src == "unified" or own_scale(s) else "",
+                proc_item(s, ds, c), freq=b["freq"], solvent=b["solvent"],
                 peak_floor=NN.RANGE_MIN if (a.get("peaks_note") or {}).get("lines") else None,
-                ref_src=src, ref_target=pr.get("ref_target"), ref_xi=pr.get("ref_xi") if src == "unified" else None,
                 sigs=[dict(mult=g.get("mult") or "m", J=g.get("J") or [], src=g.get("src"), int=g.get("int"), wide=bool(g.get("wide")),
                            nH=g.get("nH"), unmeasured=g.get("unmeasured") or [], by_int=g.get("nH") is None and bool(nm))
                       for g in a.get("signals") or () if g["uid"] in printed],

@@ -17,7 +17,7 @@ SPACES = {"\u00a0": " ", "\u2009": " ", "\u202f": " ", "\u200b": "", "\u2212": "
 
 def _mathtext(m):
     s = m.group(1)
-    s = re.sub(r"\\(?:mathrm|mathit|mathbf|mathsf|text|it|rm|bf)\b", "", s)
+    s = re.sub(r"\\(?:mathrm|mathit|mathbf|mathsf|mathcal|text|it|rm|bf)\b", "", s)
     s = re.sub(r"\\tilde\{?\\nu\}?", "ṽ", s)
     s = re.sub(r"\\([A-Za-z]+)", lambda g: GREEK.get(g.group(1), g.group(1)), s)
     s = re.sub(r"\^\{([^}]*)\}", r"^\1", s)
