@@ -2,7 +2,6 @@
 für `FluoPanel`; Dateien, Rechnung und Seite in `tabs/fluo_phi.py`."""
 from __future__ import annotations
 
-import html
 from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog
@@ -92,8 +91,7 @@ class PhiTopics(StateFields):
             em, ab = P.TextButton(T("fl_em"), "add", tip=T("uvq_add_em_tip")), P.TextButton(T("fl_abs"), "add", tip=T("uvq_add_abs_tip"))
             em.clicked.connect(lambda _=False, w=w: self.pick_emission(w))
             ab.clicked.connect(lambda _=False, w=w: self.pick_absorption(w))
-            self._rows_when(lambda w=w: bool(self.qy.rows(w)), a.add(P.row(P.label(T("ov_name"), "text2"), None, self._head_a(), self._gap_w(30), self._gap_w(P.SWITCH_W), head=True)))
-            self.qy_lists[w] = a.add(P.RowList(lambda i, w=w: self._qy_row(w, i)))
+            self.qy_lists[w] = a.add(P.RowList(lambda i, w=w: self._qy_row(w, i), heads=[("name", T("ov_name"), True), ("A", "<i>A</i>(λ<sub>ex</sub>)")]))
             a.line(em, ab)
             self._range_row(a, w)
         m = parts[2]
@@ -108,23 +106,9 @@ class PhiTopics(StateFields):
         t.add(P.Note(lambda: up("\n".join(self.qy.notes())), css=STYLE.NOTE_CSS))
         self._add_dock("qy", "chart", T("uvq_page"))
 
-    def _head_a(self):
-        lb = P.label("<i>A</i>(λ<sub>ex</sub>)", "text2")
-        lb.setFixedWidth(78)
-        lb.setAlignment(P.Qt.AlignCenter)
-        return lb
-
-    @staticmethod
-    def _gap_w(n):
-        x = P.QWidget()
-        x.setFixedWidth(n)
-        return x
-
     def _qy_row(self, which, i):
-        on, name = P.Toggle(), P.label("", "text")
+        on, name = P.Toggle(), P.NameLabel()
         on.setToolTip(T("pan_in_fit"))
-        name.setTextFormat(P.Qt.RichText)
-        name.setMinimumWidth(10)
         A = P.Number(4, NO_A, 10, 0.01, 78, T("uvq_A_tip"), trim=True)
         A.setSpecialValueText("–")
         off = P.IconButton("trash", T("uvq_drop"), danger=True)
@@ -233,7 +217,7 @@ class PhiTopics(StateFields):
             for r, p in zip(lst.set_count(len(ps), [p["row"]["uid"] for p in ps]), ps):
                 r.entry = p["row"]
                 r.on.setChecked(p["row"].get("use", True))
-                r.name.setText(html.escape(P.elided(p["row"]["label"], 20)))
+                r.name.setText(p["row"]["label"])
                 files = [Path(p["row"][k]).name for k in ("em_file", "abs_file") if p["row"].get(k)]
                 r.name.setToolTip("\n".join([p["row"]["label"]] + files))
                 if not r.A.hasFocus():

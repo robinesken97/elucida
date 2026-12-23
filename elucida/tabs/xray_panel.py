@@ -227,7 +227,7 @@ class XrayPanel(MolPanel, XRAY.XrayTab):
         t = self.topic("pxrd", T("pan_pxrd"))
         self._add_dock("pxrd", "chart", T("pan_pxrd"))
         a, b = self.parts(t, [T("pan_px_data"), T("tab_figure")], "pxrd_part")
-        self.lb_px = P.label("", "text")
+        self.lb_px = P.NameLabel()
         pick, self.b_px_off = P.TextButton(T("pan_px_pick"), "add", soft=True), P.IconButton("trash", T("pan_remove"), danger=True)
         pick.clicked.connect(self.choose_pxrd)
         self.b_px_off.clicked.connect(lambda: self.set_pxrd_file(None))
@@ -237,6 +237,7 @@ class XrayPanel(MolPanel, XRAY.XrayTab):
         a.field(T("pxrd_anode"), *self.at(P.Select(self.cmb_pxrd_anode, texts={k: f"{k} Kα" for k in PX.ANODES})), tip=T("pxrd_anode_tip"))
         self.add_switch(a, "Kα2", self.cb_pxrd_ka2)
         a.field(T("pxrd_zero"), *self.at(P.Stepper(self.sp_pxrd_zero)), tip=T("pxrd_zero_tip"))
+        a.group(T("grp_profile"))
         a.field(T("pxrd_fwhm"), *self.at(P.Stepper(self.sp_pxrd_fwhm)), tip=T("pxrd_fwhm_tip"))
         a.field(T("pxrd_eta"), *self.at(P.Stepper(self.sp_pxrd_eta)), tip=T("pxrd_eta_tip"))
         a.add(P.Note(self.lbl_pxrd_note))
@@ -360,7 +361,7 @@ class XrayPanel(MolPanel, XRAY.XrayTab):
             w.b.setText(f"{no} · {el}")
 
         px = (e or {}).get("pxrd") or {}
-        self.lb_px.setText(P.elided(self.lbl_pxrd.text(), 34))
+        self.lb_px.setText(self.lbl_pxrd.text())
         self.lb_px.setToolTip(self.lbl_pxrd.text())
         self.row_px.setVisible(bool(px.get("file")))
         self.row_px_pick.setVisible(not px.get("file"))

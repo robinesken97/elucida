@@ -261,9 +261,8 @@ class DftPanel(MolPanel, DFT.DFTTab):
         self.tell(T("pan_removed", name=T("orp_page")), links=[(T("act_undo"), self.main.undo)])
 
     def _orp_row(self, i):
-        on, name, val, flip = P.QCheckBox(), P.label("", "text"), P.label("", "text2"), P.IconButton("cycle", T("orp_flip"))
-        w = P.row(on, name, None, val, flip)
-        on.setAccessibleName(T("pan_visible"))
+        on, name, val, flip = P.Toggle(None, T("pan_visible")), P.label("", "text"), P.label("", "text2"), P.IconButton("cycle", T("orp_flip"))
+        w = P.row(name, None, val, flip, on)
         on.clicked.connect(lambda *_: self.orbpanel.toggle("off", w.rid))
         flip.clicked.connect(lambda *_: self.orbpanel.toggle("flip", w.rid))
         w.on, w.name, w.val, w.flip, w.rid = on, name, val, flip, ""
@@ -370,6 +369,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
         self._add_dock("labels", "tag", T("xr_labels"))
         self.add_switch(t, T("pan_labels_show"), self.cb_lab)
         self.add_switch(t, T("dft_export_labels"), self.cb_explab)
+        t.group(T("grp_content"))
         t.field(T("pan_label_text"), *self.at(P.Select(self.cmb_lstyle, texts={"el_num": T("pan_lab_short_el"), "num": T("pan_lab_short_num"),
                                                                               "ref": T("pan_lab_short_ref")})), tip=T("dft_lab_ref_tip"))
         self.add_switch(t, T("xr_h_labels"), self.cb_hlab)

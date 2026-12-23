@@ -38,10 +38,10 @@ class TitleEdit(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(P.ROW_GAP)
-        v.addWidget(P.label(T("pan_title"), "text"))
+        v.addWidget(P.Head(T("pan_title"), 11, 2))
         self.ed = TABS._label_edit(self.commit)
         self.ed.setAccessibleName(T("pan_title"))
-        self.ed.setFixedHeight(self.ed.fontMetrics().lineSpacing() + 20)
+        STYLE.grow(self.ed, self.ed.fontMetrics().lineSpacing() + 20)
         self.ed.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         v.addWidget(self.ed)
         h = QHBoxLayout()
@@ -543,6 +543,19 @@ class PanelTab:
         card.compact, card.hint = True, T("pan_pick_row")
         f = card.body.layout()
         f.setRowWrapPolicy(f.RowWrapPolicy.WrapAllRows)
+        STYLE.switch_table(card.table, mirror=True)
+        card.table.setProperty("maxrows", 8)
+        STYLE.fit_check_table(card.table)
+        wrap = QTimer(card.table, singleShot=True, interval=0)
+        wrap.timeout.connect(lambda t=card.table: t.isVisible() and STYLE.wrap_rows(t, 1, 8) and P.refit(t))
+        card.table.horizontalHeader().sectionResized.connect(lambda *_: wrap.start())
+        card.table.model().rowsInserted.connect(lambda *_: wrap.start())
+        r = f.getWidgetPosition(card.ed.parentWidget())[0]   # „Eigener Text“ als Überschrift wie „Alle Texte“
+        lb, field = STYLE.take_row(f, r)
+        lb.hide()
+        lb.deleteLater()
+        f.insertRow(r, field)
+        f.insertRow(r, P.Head(T("lab_text"), 11, 2))
         STYLE.field_heights(card.body)
         card._show_row()                                      # auch ohne Texte im Bild nur die Knöpfe der schmalen Karte
         return card
@@ -697,6 +710,7 @@ class PanelTab:
             lo, hi = (P.Number(step=0.05, width=82, tip=T("pan_range_tip")) for _ in "ab")
             lo.edited.connect(lambda v, k=k, hi=hi: self._range_in(k, (v, hi.value())))
             hi.edited.connect(lambda v, k=k, lo=lo: self._range_in(k, (lo.value(), v)))
+            a.group(T("grp_scale"))
             a.range = a.field(T("pan_range"), lo, "–", hi)
             step = P.Number(lo=0.0, step=0.1, width=82, tip=T("pan_ticks_tip"), trim=True)
             step.setSpecialValueText(T("auto"))
@@ -704,6 +718,10 @@ class PanelTab:
             step.edited.connect(lambda v, k=k: self._step_in(k, v))
             a.ticks = a.field(T("pan_ticks"), step)
             a.add(P.Note(lambda k=k: self._step_note(k), css=STYLE.NOTE_CSS))
+            back = P.TextButton(T("pan_auto_again"), "reset")
+            back.clicked.connect(lambda _=False, k=k: self._range_in(k, None))
+            row_back = a.line(back)
+            a.group(T("grp_show"))
             nums, whole = P.Toggle(None, T("pan_numbers_show")), P.Toggle(None, T("pan_axis_show"))
             nums.toggled.connect(lambda on, k=k: self._numbers_in(k, "numbers" if on else "no_numbers"))
             whole.toggled.connect(lambda on, k=k: self._numbers_in(k, "numbers" if on else "off"))
@@ -712,9 +730,7 @@ class PanelTab:
             n = a.form.count()
             self.look_axis(k, a)
             a.tab_rows = [STYLE.item_at(a.form, i).widget() for i in range(n, a.form.count())]   # gelten nur für die Abbildung des Tabs
-            back = P.TextButton(T("pan_auto_again"), "reset")
-            back.clicked.connect(lambda _=False, k=k: self._range_in(k, None))
-            a.axis = {"lo": lo, "hi": hi, "step": step, "title": title, "back": a.line(back), "nums": nums, "whole": whole}
+            a.axis = {"lo": lo, "hi": hi, "step": step, "title": title, "back": row_back, "nums": nums, "whole": whole}
             a.setVisible("xy".index(k) == self.pview["axis"])
             self.axis_topics.append(a)
         self.seg_axis.set_current(self.pview["axis"], tell=False)
@@ -798,23 +814,29 @@ class PanelTab:
             return
         self.add_switch(t, T("tf_own"), c.cb_own)
         t.add(P.Note(lambda: T("pan_font_all") if not c.cb_own.isChecked() else ""))
+        t.group(T("grp_font"))
         if c.cmb_font is not None:
             t.field(T("tf_font"), *self.at(P.Select(c.cmb_font, P.WIDE_W)))
         if c.cmb_sym is not None:
             t.field(T("tf_symbol_font"), *self.at(P.Select(c.cmb_sym, P.WIDE_W)))
             self.add_switch(t, T("tf_greek_c"), c.cb_greek)
+        t.group(T("grp_fsize"))
         for k, sp in c.sp_sizes.items():
             t.field(T(f"tf_{k}"), *self.at(P.Stepper(sp, start=lambda: 10.0)), tip=sp.toolTip())
         if c.sp_size is not None:
             t.field(T("tf_label_size_row"), *self.at(P.Stepper(c.sp_size, start=lambda: 10.0)))
-        for cb, key in ((c.cb_bold, "pan_bold"), (c.cb_italic, "pan_italic"), (c.cb_axes, "tf_axes_frame_c"),
-                        (c.cb_struct, "pan_struct_frame")):
+        t.group(T("grp_style"))
+        for cb, key in ((c.cb_bold, "pan_bold"), (c.cb_italic, "pan_italic")):
             if cb is not None:
                 self.add_switch(t, T(key), cb)
         if c.btn_color is not None:
             self.sw_text = P.Swatch(T("tf_label_color"))
             self.sw_text.clicked.connect(c.btn_color.click)
             t.field(T("tf_label_color"), self.sw_text)
+        t.group(T("grp_lines"))
+        for cb, key in ((c.cb_axes, "tf_axes_frame_c"), (c.cb_struct, "pan_struct_frame")):
+            if cb is not None:
+                self.add_switch(t, T(key), cb)
         if c.sp_axis is not None:
             t.field(T("tf_axis_w"), *self.at(P.Stepper(c.sp_axis, start=lambda: 1.0)), tip=c.sp_axis.toolTip())
         b = P.TextButton(T("tf_defaults"), "reset")
@@ -1117,6 +1139,8 @@ class PanelTab:
         self.sync_topics()
         for x in self.card.findChildren(PP.Extra):
             x.fit_rows()
+        for x in self.card.findChildren(P.Topic):
+            x.fit_groups()
         P.name_rows(self.card)
         self._sync_dock()
         more, miss = self.dock.buttons["more"], [f"{self.topics[k].title}: {self.topics[k].info}" for k in self._more_topics()

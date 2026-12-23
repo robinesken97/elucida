@@ -212,15 +212,18 @@ class CVPanelTab(PanelTab, CVTab):
                                  *self.at(P.Stepper(self.sp_ref_hi, 72, ends=False)), unit="V", tip=T("cv_ref_window_long"))]
         self._ref_man = [t.field(T("cv_offset"), *self.at(P.Stepper(self.sp_offset)), tip=T("cv_offset_tip"))]
         self._ref_none = [t.field(T("pan_electrode"), *self.at(P.Line.of(self.ed_electrode)))]
+        t.add(P.Note(self.ref_state))
+        t.group(T("grp_in_fig"))
         self._mk = self.add_switch(t, T("cv_ref_marker"), self.cb_ref_marker)
         self._std = self.add_switch(t, T("cv_ref_color"), self.cb_ref_color)
-        t.add(P.Note(self.ref_state))
         self._add_dock("ref", "target", T("pan_ref"), T("cv_ref_col_tip"))
 
         t, todo = self.topic("diffusion", T("grp_diffusion")), T("pan_enter")
         t.field(T("cv_rs_n"), *self.at(P.Stepper(self.sp_rs_n)), tip=self.sp_rs_n.toolTip())
         for key, sp, miss in (("cv_rs_area", self.sp_rs_area, todo), ("cv_rs_conc", self.sp_rs_conc, todo),
                               ("cv_rs_temp", self.sp_rs_temp, None), ("cv_k0_D", self.sp_k0_D, None), ("cv_k0_alpha", self.sp_k0_alpha, todo)):
+            if key == "cv_k0_D":
+                t.group(T("grp_k0"))
             t.field(T(key), *self.at(P.Entry(sp, miss)), tip=sp.toolTip())
         t.add(P.Note(self.lbl_rs_hint))
         t = self.topic("electrons", T("grp_electrons"))
@@ -240,7 +243,8 @@ class CVPanelTab(PanelTab, CVTab):
                 lk = ("fixt_cv_" if key == "acs_ref" else "cv_") + key
                 t.field(T(lk), *self.at(P.Line.of(ed)))
         t.add(P.Note(self.lbl_acs_pub))
-        t.add(P.Note(self.lbl_acs_text, css="color: palette(text);"))
+        t.group(T("grp_in_si"))
+        t.add(P.Note(self.lbl_acs_text, css="color: palette(text);", boxed=True))
         t.add(P.Note(self.lbl_acs_file))
         t.add(P.Note(self.lbl_acs_missing, css=P.STYLE.NOTE_CSS))
 
@@ -428,7 +432,7 @@ class CVPanelTab(PanelTab, CVTab):
         self._show(self._own_man, fmode == "manual")
         self._quiet(self.sw_std, e is not None and e["uid"] in self.ref_uids())
         has = bool(e and e.get("structure"))
-        self.b_struct.setText(P.elided(self.lbl_fstruct.text(), 24) if has else T("choose"))
+        self.b_struct.setText(self.lbl_fstruct.text() if has else T("choose"))
         self.b_struct.updateGeometry()
         self.b_struct_off.setVisible(has)
         self._show(self._struct, has)

@@ -102,7 +102,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
                      a.field(T("epr_params"), self.b_params, self.b_params_off)]
         # eigene S = ½-Simulation: Kerne wählen und fitten, darunter g und Linienbreite (Startwert und Ergebnis)
         self._iso = [a.head(T("pan_epr_couplings"))]
-        self.list_nuc = a.add(P.RowList(self._nuc_row, heads=[("n", T("col_n")), ("kind", T("col_nuc")), ("a", "<i>a</i>")]))
+        self.list_nuc = a.add(P.RowList(self._nuc_row, heads=[("n", T("col_number")), ("kind", T("col_nuc")), ("a", "<i>a</i>")]))
         self.stands_for(self.list_nuc, self.ed_nuclei)
         self._iso.append(a.line(self.push(T("pan_epr_nucleus"), "add", self.add_nucleus, T("epr_nuclei_tip"))))
         self.b_fit = self.push(T("pan_epr_fit"), "wand", self.fit_current, soft=True)
@@ -306,6 +306,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
         dot, name, res = P.Swatch(T("pan_color_tip")), P.TextButton(""), P.label("", "text2")
         dot.clicked.connect(lambda: self.ask_color(next(i for i, e in enumerate(self.st["entries"]) if e["uid"] == w.key)))
         name.clicked.connect(lambda: self.show_entry(w.key))
+        name.most = 190
         w = P.row(dot, name, None, res)
         w.dot, w.name, w.res = dot, name, res
         return w
@@ -314,7 +315,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
         for w, e in zip(self.list_sim.set_count(len(self.sims()), [e["uid"] for e in self.sims()]), self.sims()):
             w.dot.color, w.dot.pale = e["color"], not e["visible"]
             w.dot.update()
-            w.name.setText(P.elided(core.si_units(e["label"]), 26))
+            w.name.setText(core.si_units(e["label"]))
             w.name.updateGeometry()
             r = e.get("fit") if e["kind"] == "iso" else None
             w.res.setText(f"<i>R</i>² = {core.r2_text(r['r2'])}" if r and self.fit_ok(e) else T("pan_epr_unfitted") if e["kind"] == "iso" else "")
@@ -350,7 +351,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
         c.setSpecialValueText(T("pan_epr_sample"))
         P.name_fields(T("epr_conc"), [c])
         c.edited.connect(lambda v: self.set_conc(w.key, v))
-        unit = P.label("", "text2")
+        unit, name.most = P.label("", "text2"), 130
         w = P.row(name, None, res, c, unit)
         w.name, w.c, w.res, w.unit = name, c, res, unit
         return w
@@ -370,7 +371,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
         r = getattr(self, "spin_result", None) if on else None
         found = {lab: c for lab, _v, c in r["samples"]} if r else {}
         for w, e in zip(self.list_conc.set_count(len(es), [e["uid"] for e in es]), es):
-            w.name.setText(P.elided(core.si_units(e["label"]), 18))
+            w.name.setText(core.si_units(e["label"]))
             w.name.updateGeometry()
             put_number(w.c, e.get("conc") or 0.0, bool(e.get("conc")))
             w.unit.setText(self.st.get("spin_unit", "mM"))
@@ -473,7 +474,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
         tb = cp.tbl_groups
         tb.setFixedHeight(tb.horizontalHeader().height() + sum(tb.rowHeight(i) for i in range(min(6, tb.rowCount()))) + 4)
         for b, ed in ((self.b_calc, cp.ed_file), (self.b_orb, cp.ed_orb)):
-            b.setText(P.elided(ed.text(), 24) or T("choose"))
+            b.setText(ed.text() or T("choose"))
             b.setToolTip(ed.text() or ed.toolTip())
             b.updateGeometry()
         self._orb.setVisible(on)
@@ -579,7 +580,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
         self.show_rows(self._sim, kind == "sim")
         self._look.setVisible(kind in ("sim", "iso"))
         has = kind == "sim" and bool(e.get("params"))
-        self.b_params.setText(P.elided(Path(e["params"]).name, 20) if has else T("choose"))
+        self.b_params.setText(Path(e["params"]).name if has else T("choose"))
         self.b_params.updateGeometry()
         self.b_params_off.setVisible(has)
         self.show_rows(self._iso, kind == "iso")

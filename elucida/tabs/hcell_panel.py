@@ -218,7 +218,7 @@ class HCellPanel(EntryPanelTab, HCellTab):
         self.el_color.update()
         self._quiet(self.el_vis, d["visible"])
         self._quiet(self.el_flip, bool(e.get("flip")))
-        self.b_blank.setText(P.elided(Path(e["blank"]).name, 20) if e.get("blank") else T("choose"))
+        self.b_blank.setText(Path(e["blank"]).name if e.get("blank") else T("choose"))
         self.b_blank.setToolTip(Path(e["blank"]).name if e.get("blank") else T("el_blank_tip"))
         self.b_blank.updateGeometry()
         self.b_blank_off.setVisible(bool(e.get("blank")))
@@ -400,8 +400,7 @@ class HCellPanel(EntryPanelTab, HCellTab):
         self.timer.start()
 
     def _q_row(self, i):
-        name, q = P.label("", "text"), P.Number(3, 0, 1e5, 0.01, P.WIDE_W, T("hcell_qtheo_tip"), trim=True)
-        name.setTextFormat(P.Qt.RichText)
+        name, q = P.NameLabel(), P.Number(3, 0, 1e5, 0.01, P.WIDE_W, T("hcell_qtheo_tip"), trim=True)
         q.setSpecialValueText("–")
         q.set_unit("mAh")
         w = P.row(name, None, q)
@@ -429,7 +428,7 @@ class HCellPanel(EntryPanelTab, HCellTab):
             side.setVisible(on)
         for w, e in zip(self.q_rows.set_count(len(es), [e["uid"] for e in es]), es):
             w.uid = e["uid"]
-            w.name.setText(core.unit_html(P.elided(e["label"], 24)))
+            w.name.setText(core.si_units(e["label"]))
             w.name.setToolTip(e["label"])
             own = (e.get("q_theo") or 0) > 0
             try:
@@ -440,7 +439,7 @@ class HCellPanel(EntryPanelTab, HCellTab):
                 w.q.set_value(v, own)
         for w, e in zip(self.v_rows.set_count(len(es), [e["uid"] for e in es]), es):
             w.uid = e["uid"]
-            w.name.setText(core.unit_html(P.elided(e["label"], 18)))
+            w.name.setText(core.si_units(e["label"]))
             w.name.setToolTip(e["label"])
             w.sel.setAccessibleName(f"{T('hcell_volt')}: {e['label']}")
             w.sel.show_data(e.get("volt"))

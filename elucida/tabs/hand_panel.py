@@ -20,18 +20,18 @@ _FIELDS = (QAbstractSpinBox, QCheckBox, QComboBox, QLineEdit, QTableWidget)
 
 
 class FileField(P.TextButton):
-    """Datei: gekürzter Name (Klick wählt eine andere) oder „Wählen …“. src: Knopf des Tabs, lb: sein Text mit dem Namen."""
+    """Datei: Name (Klick wählt eine andere) oder „Wählen …“. src: Knopf des Tabs, lb: sein Text mit dem Namen."""
 
-    def __init__(self, src, lb, n=24):
+    def __init__(self, src, lb):
         super().__init__(T("choose"), "open")
-        self.src, self.lb, self.n = src, lb, n
+        self.src, self.lb = src, lb
         self.clicked.connect(src.click)
 
     def name(self):
         return self.lb.text() if self.lb.text() != "–" else ""
 
     def pull(self, *_):
-        t = P.elided(self.name(), self.n) or T("choose")
+        t = self.name() or T("choose")
         self.setToolTip(self.name())
         if t != self.text():
             self.setText(t)

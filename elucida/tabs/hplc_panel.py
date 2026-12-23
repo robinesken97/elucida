@@ -96,7 +96,7 @@ class Spans(P.RowList):
         rows = self.set_count(len(its) + bool(self.blank), [x["id"] for x in its] + ["new"] * bool(self.blank))
         for k, w in enumerate(rows):
             x = its[k] if k < len(its) else None
-            if isinstance(w.first, P.QLineEdit):
+            if hasattr(w.first, "setPlaceholderText"):
                 w.first.setPlaceholderText(self.hint or T("lab_peak_no", n=k + 1))
                 w.first.setEnabled(x is not None)             # erst die Grenzen, dann Name oder Solvat
                 w.first.pull()
@@ -365,7 +365,7 @@ class HplcPanel(SpanPanelTab, HplcTab):
 
         def named(w):
             w.ed = P.Line.on(lambda: next((x.get("name") or "" for x in self.list_peaks.items() if x["id"] == w.key), ""),
-                             lambda s: self.change_span("peaks", w.key, name=s.strip()), NAME_W)
+                             lambda s: self.change_span("peaks", w.key, name=s.strip()), NAME_W, grow=True)
             P.name_fields(T("lab_peak_name"), [w.ed])
             return w.ed
         self.h_peaks = t.head(T("lab_heat"))

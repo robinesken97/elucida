@@ -259,6 +259,7 @@ class IRMSPanel(EaReport, SlotPanelTab, IRMSTab):
         for tb, kind in ((self.tbl_ir, "ir"), (self.tbl_ram, "raman")):
             tb.setSelectionBehavior(QAbstractItemView.SelectRows)
             tb.setSelectionMode(QAbstractItemView.SingleSelection)
+            STYLE.switch_table(tb)
             tb.itemSelectionChanged.connect(lambda tb=tb, kind=kind: self._band_picked(tb, kind))
         self._build_ea()
         t = self.topic("assign", T("pan_irc_assign"))

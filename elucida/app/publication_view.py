@@ -830,7 +830,7 @@ class PublicationInfoPage(QWidget):
         for key, multi in PUB.FIELDS:
             ed = QPlainTextEdit() if multi else QLineEdit()
             if multi:                                       # Höhen wie im früheren Dialog
-                ed.setFixedHeight(90 if key in ("project_description", "dataset_description") else 56)
+                STYLE.grow(ed, 90 if key in ("project_description", "dataset_description") else 56, 320)
                 ed.installEventFilter(self)
             else:
                 ed.editingFinished.connect(self.apply)
@@ -950,7 +950,7 @@ class PublicationInfoPage(QWidget):
         row.addStretch(1)
         f.addRow(T("das_auto"), row)
         ed = QPlainTextEdit()
-        ed.setFixedHeight(56)
+        STYLE.grow(ed, 56, 320)
         ed.setPlaceholderText(T("das_ph_extra"))
         ed.installEventFilter(self)
         self.das_eds["extra"] = ed

@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, Qt, QTimer
-from PySide6.QtWidgets import QCheckBox, QFileDialog, QGroupBox, QLabel, QLineEdit, QMenu, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QFileDialog, QGroupBox, QLabel, QLineEdit, QMenu, QPushButton, QVBoxLayout
 from matplotlib.transforms import Bbox
 
 from elucida.app import panel as P
@@ -473,8 +473,8 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
         t.line(ok, no)
 
     def _import_row(self, _i):
-        on, name, src = QCheckBox(), P.label("", "text"), P.label("", "text2")
-        w = P.row(on, name, None, src)
+        on, name, src = P.Toggle(None, T("rp_import_calculations")), P.NameLabel(), P.NameLabel(role="text2", right=True)
+        w = P.row(name, None, src, on)
         w.on, w.name, w.src = on, name, src
         return w
 
@@ -561,7 +561,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
         return [dict(uid=m["uid"], name=m["name"], g=m["g"], share=float(w[k]) if w else None) for k, m in enumerate(ms)]
 
     def _conf_row(self, _i):
-        name, share = P.label("", "text"), P.label("", "text2")
+        name, share = P.NameLabel(), P.label("", "text2")
         g, off = P.Number(decimals=0, lo=1, hi=999, step=1, width=46, tip=T("pf_conf_g_tip")), P.IconButton("trash", T("pf_conf_off"), danger=True)
         w = P.row(name, None, share, g, off)
         w.name, w.share, w.g, w.off, w.uid = name, share, g, off, None
@@ -628,7 +628,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
             self.main.workspace.draw(uid, d.get("structure"), PG.label_plain(d["label"]))
 
     def _view_row(self, _i):
-        name, off = P.label("", "text"), P.IconButton("trash", T("pf_view_off"), danger=True)
+        name, off = P.NameLabel(), P.IconButton("trash", T("pf_view_off"), danger=True)
         w = P.row(name, None, off)
         w.name, w.uid = name, None
         off.clicked.connect(lambda: self.pages.remove_view(w.uid))
@@ -677,7 +677,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
 
     def _part_row(self, i):
         n = P.Number(decimals=0, lo=1, hi=99, step=1, width=46, tip=T("rp_count"))
-        name, off = P.label("", "text"), P.IconButton("trash", T("pf_part_off"), danger=True)
+        name, off = P.NameLabel(), P.IconButton("trash", T("pf_part_off"), danger=True)
         w = P.row(n, P.label("×", "text2"), name, None, off)
         w.n, w.name, w.off, w.uid = n, name, off, None
         n.edited.connect(lambda v: self.pages.set_count(self.chosen()[0], w.uid, int(v)))
@@ -804,7 +804,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
             self.pages.set_barrier(self._pick["barriers"], "color", c.name())
 
     def _sp_row(self, _i):
-        name, of, off = P.label("", "text"), P.label("", "text2"), P.IconButton("trash", T("pf_sp_off"), danger=True)
+        name, of, off = P.NameLabel(), P.label("", "text2"), P.IconButton("trash", T("pf_sp_off"), danger=True)
         w = P.row(name, None, of, off)
         w.name, w.of, w.path = name, of, None
         off.clicked.connect(lambda: self.pages.remove_sp(w.path))
@@ -1171,7 +1171,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
             parts = self._sum_parts()
             for w, (u, n) in zip(self.part_rows.set_count(len(parts), [uid + u for u, _n in parts]), parts):
                 w.uid = u
-                w.name.setText(html.escape(P.elided(pg.calc_name(u), 26)))
+                w.name.setText(pg.calc_name(u))
                 w.setToolTip(pg.calc_tip(u))
                 w.off.setVisible(u != uid)
                 if not w.n.hasFocus():
@@ -1183,7 +1183,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
             self.seg_conf.set_current(int(boltz), tell=False)
             for w, m in zip(self.conf_rows.set_count(len(ms) if more else 0, [uid + m["uid"] for m in ms]), ms):
                 w.uid = m["uid"]
-                w.name.setText(html.escape(P.elided(m["name"], 22)))
+                w.name.setText(m["name"])
                 w.setToolTip(pg.calc_tip(m["uid"]))
                 w.share.setText("" if m["share"] is None else "< 1 %" if m["share"] < .005 else f"{100 * m['share']:.0f} %")
                 w.g.setVisible(boltz)
@@ -1201,7 +1201,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
             vs = self._views()
             for w, a in zip(self.view_rows.set_count(len(vs), [a["uid"] for a in vs]), vs):
                 w.uid = a["uid"]
-                w.name.setText(html.escape(P.elided(T("pf_view") + ": " + a.get("label", ""), 34)))
+                w.name.setText(T("pf_view") + ": " + a.get("label", ""))
             mr = pg._level_mr_calc(uid) is not None
             self.row_mr.setVisible(mr)
             self.row_root.setVisible(mr)
@@ -1223,7 +1223,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
         fits = pg.sp_owners() if plain else {}
         for w, p in zip(self.sp_rows.set_count(len(self.prof["sp"]) if plain else 0, self.prof["sp"]), self.prof["sp"]):
             w.path = p
-            w.name.setText(html.escape(P.elided(Path(p).name, 24)))
+            w.name.setText(Path(p).name)
             w.of.setText(PG.label_html(fits[p]) if fits.get(p) else T("pf_sp_free"))
             w.setToolTip(Path(p).name + ("" if fits.get(p) else "\n" + T("pf_sp_free_tip")))
 
@@ -1284,6 +1284,6 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
 
         cs = self.candidates
         for w, (name, e) in zip(self.import_rows.set_count(len(cs), [c[1]["uid"] for c in cs]), [(c[0], c[1]) for c in cs]):
-            w.name.setText(html.escape(P.elided(e.get("name") or Path(e["file"]).stem, 24)))
-            w.src.setText(html.escape(P.elided(name, 14)))
+            w.name.setText(e.get("name") or Path(e["file"]).stem)
+            w.src.setText(name)
             w.setToolTip(f"{name}: {Path(e['file']).name}")

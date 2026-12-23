@@ -1,7 +1,6 @@
 """UV-Vis (ε) mit der neuen Oberfläche (Entwurf 4). Der Tab steckt im Hauptfenster: `EpsHost` reicht dessen Bedienelemente
 und Zustand so weiter, wie `PanelTab` sie von einem `FigureTab` kennt; gerechnet und gezeichnet wird weiter in
 `MainWindow.render`. Chips sind die Serien der Messdateien, die Messungen einer Serie stehen als Liste in „Messungen“."""
-import html
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -220,9 +219,7 @@ class EpsPanel(AutoPanelTab, EpsHost):
         on, c, sw = P.Toggle(), P.Number(6, 0, 1e6, 1, 76, trim=True), P.Swatch(T("conc_col_color"))
         on.setToolTip(T("pan_in_fit"))
         c.setSpecialValueText("–")
-        name = P.label("", "text2")
-        name.setTextFormat(Qt.RichText)                       # Probenname wie in der Datei, nie als Formelzeichen gesetzt
-        name.setMinimumWidth(10)
+        name = P.NameLabel()                                  # Probenname wie in der Datei, nie als Formelzeichen gesetzt
         unit = self._cell("", 42)
         w = P.row(name, c, unit, sw, on)
         w.layout().setStretch(0, 1)
@@ -233,9 +230,7 @@ class EpsPanel(AutoPanelTab, EpsHost):
         return w
 
     def _file_row(self, i):
-        name, off = P.label("", "text"), P.IconButton("trash", T("rm_file_tip"), danger=True)
-        name.setTextFormat(Qt.RichText)                       # Dateiname, nie als Formel gesetzt
-        name.setMinimumWidth(10)
+        name, off = P.NameLabel(), P.IconButton("trash", T("rm_file_tip"), danger=True)
         off.clicked.connect(lambda: self.main.remove_eps_file(self.files.rows[i].key))
         w = P.row(name, off)
         w.layout().setStretch(0, 1)
@@ -246,7 +241,7 @@ class EpsPanel(AutoPanelTab, EpsHost):
         files = self.main.eps_files()
         for w, p in zip(self.files.set_count(len(files), files), files):
             name = Path(p).name
-            w.name.setText(html.escape(P.elided(name, 38)))
+            w.name.setText(name)
             w.name.setToolTip(name)
         self.h_files.setVisible(bool(files))
 
@@ -335,7 +330,7 @@ class EpsPanel(AutoPanelTab, EpsHost):
         for w, (key, r) in zip(self.meas.set_count(len(self._here), [k for k, _r in self._here]), self._here):
             w.on.setChecked(r is not None and m.lst_conc.item(r, 0).checkState() == Qt.Checked)
             w.on.setEnabled(r is not None)
-            w.name.setText(html.escape(P.elided(key, 17)))
+            w.name.setText(key)
             w.name.setToolTip(key)
             if not w.c.hasFocus():
                 w.c.set_value(float(m.tbl_conc.item(self._table_row(key), 2).text() or 0))

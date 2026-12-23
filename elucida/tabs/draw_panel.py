@@ -81,7 +81,7 @@ class CompoundPanel(DrawPanel, CompoundTab):
         left.layout().addWidget(self.preview_stack)
         t.field(T("compound_name"), self._mirror("name"))
         t.field(T("compound_formula"), self._mirror("formula"))
-        t.field(T("molar_mass"), P.Line.on(self.ed_mw.text, self._put_mw, hint=self.ed_mw.placeholderText()))
+        t.field(T("molar_mass"), P.Line.on(self.ed_mw.text, self._put_mw, hint=self.ed_mw.placeholderText(), grow=False))
         t.add(P.Note(self.lbl_mw_check))
         t.add(P.Note(self.lbl_several))
         pick = P.TextButton(T("pan_struct_file"), "add", tip=T("dlg_structure"))
@@ -240,7 +240,7 @@ class SynthPanel(DrawPanel, SYN.SynthTab):
         self.roles.activated.connect(lambda _i: self.role_changed(self._row(), self.roles.currentData()))
         r.field(T("syn_col_role"), self.roles)
         for key, text, hint in (("M", T("syn_col_M"), "C18H18N2O"), ("rho", T("pan_density"), "0.789"), ("c_M", T("pan_conc1"), "2.5")):
-            r.field(text, P.Line.on(lambda key=key: self._cell(key), lambda v, key=key: self._put_cell(key, v), hint=hint))
+            r.field(text, P.Line.on(lambda key=key: self._cell(key), lambda v, key=key: self._put_cell(key, v), hint=hint, grow=False))
         put, off = P.TextButton(T("pan_syn_into_text"), tip=T("syn_insert_tip")), P.TextButton(T("pan_syn_drop"), "trash")
         put.clicked.connect(self._put_amounts)
         off.clicked.connect(self.remove_row)

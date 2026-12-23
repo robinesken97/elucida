@@ -192,6 +192,7 @@ class Mover(QObject):
         v.addWidget(inner)
         inner.head(T("acc_pos"))
         self.sel = P.Select(None, P.WIDE_W)
+        self.sel.setPlaceholderText(T("choose"))
         self.sel.picked.connect(self.pick)
         inner.field(T("acc_pos_el"), self.sel)
         self.nx, self.ny = (P.Number(decimals=1, lo=-100, hi=200, step=0.5, width=82, tip=T(k)) for k in self.TIPS[:2])

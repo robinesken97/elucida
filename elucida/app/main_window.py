@@ -3586,7 +3586,7 @@ class MainWindow(QMainWindow):
                 getattr(tabs[key], timer).stop()
                 getattr(tabs[key], slot)()
         w = QApplication.focusWidget()
-        if isinstance(w, QLineEdit) and w.window() is self:
+        if isinstance(w, (QLineEdit, QPlainTextEdit)) and w.window() is self:
             w.clearFocus()
             if w.isVisible():                          # Cursor bleibt im Feld (Tabelleneditor ist danach zu)
                 w.setFocus()

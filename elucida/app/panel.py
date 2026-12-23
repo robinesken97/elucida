@@ -15,9 +15,10 @@ import numpy as np
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QFontMetricsF
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPen, QPixmap, QTextDocument, QTextDocumentFragment
-from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QScrollArea, QScrollBar, QSizePolicy, QStyle, QStyleOptionComboBox, QStylePainter,
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPen, QPixmap, QTextCursor, QTextDocument, QTextDocumentFragment
+from PySide6.QtGui import QTextLayout, QTextOption
+from PySide6.QtWidgets import (QBoxLayout, QAbstractButton, QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel,
+                               QLineEdit, QPlainTextEdit, QScrollArea, QScrollBar, QSizePolicy, QStyle, QStyleOptionComboBox, QStylePainter,
                                QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
@@ -121,19 +122,52 @@ def label(text="", role="text2", strong=False):
     return lb
 
 
-class NameLabel(QLabel):
-    """Name in einer Listenzeile (reiner Text): so breit wie der Platz, zu lang -> Mitte weg."""
+def two_lines(t, fm, w):
+    """Text auf zwei Zeilen der Breite `w` verteilt, möglichst nach einem Trennzeichen; passt er in eine, ist die zweite leer."""
+    if fm.horizontalAdvance(t) <= w:
+        return t, ""
+    n = len(t)
+    while n > 1 and fm.horizontalAdvance(t[:n]) > w:
+        n -= 1
+    n = max(t.rfind(x, n // 2, n) for x in " _-./") + 1 or n
+    return t[:n].rstrip(), t[n:].lstrip()
 
-    def __init__(self, text=""):
+
+class NameLabel(QLabel):
+    """Name in einer Listenzeile (reiner Text): so breit wie der Platz, zu lang -> zweite Zeile, erst dann die Mitte weg."""
+
+    def __init__(self, text="", role="text", right=False):
         super().__init__(text)
+        self.role, self.right = role, right
         self.setTextFormat(Qt.PlainText)
         self.setMinimumWidth(40)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
 
+    def _cut(self):
+        """(erste, zweite) Zeile je Absatz, hintereinander."""
+        return [x for t in self.text().split("\n") for x in two_lines(t, self.fontMetrics(), self.width())]
+
+    def _fit(self):
+        n = sum(bool(x) for x in self._cut())
+        h = n * self.fontMetrics().lineSpacing() + 2 if n > 1 else 0
+        if h != self.minimumHeight():
+            self.setMinimumHeight(h)
+            if self.isVisible():
+                QTimer.singleShot(0, self, lambda: refit(self))
+
+    def setText(self, text):
+        super().setText(text)
+        self._fit()
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._fit()
+
     def paintEvent(self, _ev):
-        p = QPainter(self)
-        p.setPen(QColor(STYLE.colors()["text"]))
-        p.drawText(self.rect(), Qt.AlignLeft | Qt.AlignVCenter, self.fontMetrics().elidedText(self.text(), Qt.ElideMiddle, self.width()))
+        p, fm = QPainter(self), self.fontMetrics()
+        p.setPen(QColor(STYLE.colors()[self.role]))
+        t = "\n".join(fm.elidedText(x, Qt.ElideMiddle, self.width()) for x in self._cut() if x)
+        p.drawText(self.rect(), (Qt.AlignRight if self.right else Qt.AlignLeft) | Qt.AlignVCenter, t)
 
 
 def ink(lb, role):
@@ -266,9 +300,13 @@ class TextButton(QAbstractButton):
     """Symbol + Text. soft: getönte Fläche (hinzufügen), sonst nur Schrift in Akzentfarbe; mit Papierkorb (entfernen)
     grau, erst unter der Maus rot."""
 
+    most = 0                                                  # Knopf mit einem Namen (Datei, Eintrag): ab hier zweite Zeile
+
     def __init__(self, text, icon=None, soft=False, tip="", parent=None):
         super().__init__(parent)
         self.icon_name, self.soft = icon, soft
+        if icon == "open":                                    # zeigt nach der Wahl den Dateinamen
+            self.most = WIDE_W - 22
         self.setText(text)
         self.setToolTip(tip)
         self.setCursor(Qt.PointingHandCursor)
@@ -278,8 +316,15 @@ class TextButton(QAbstractButton):
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
 
     def sizeHint(self):
-        w = QFontMetrics(self.font()).horizontalAdvance(self.text()) + (22 if self.icon_name else 0)
+        fm, a, b = self._lines()
+        w = max(fm.horizontalAdvance(a), min(fm.horizontalAdvance(b), self.most)) + (22 if self.icon_name else 0)
+        if b:
+            return QSize(w + 4, 2 * fm.lineSpacing() + 6)
         return QSize(w + (22 if self.soft else 4), 30 if self.soft else 26)
+
+    def _lines(self):
+        fm, t = QFontMetrics(self.font()), self.text()
+        return (fm, *(two_lines(t, fm, self.most) if self.most else (t, "")))
 
     def paintEvent(self, _ev):
         c, p = STYLE.colors(), _painter(self)
@@ -299,7 +344,9 @@ class TextButton(QAbstractButton):
             x += 21
         p.setPen(color)
         p.setFont(self.font())
-        p.drawText(QRect(x, 0, r.width() - x, r.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+        fm, a, b = self._lines()
+        p.drawText(QRect(x, 0, r.width() - x, r.height()), Qt.AlignVCenter | Qt.AlignLeft,
+                   a + ("\n" + fm.elidedText(b, Qt.ElideMiddle, self.most) if b else ""))
         _focus_ring(p, self, 8)
 
 
@@ -614,7 +661,7 @@ class Entry(Stepper):
         QWidget.__init__(self, parent)
         self.src, self.start = src, None
         self.setFixedSize(width, FIELD_H)
-        sp = self.spin = Line.of(src)
+        sp = self.spin = Line.of(src, grow=False)
         sp.setMinimumSize(0, 0)
         sp.setMaximumSize(16777215, 16777215)
         sp.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
@@ -735,6 +782,7 @@ class Select(QComboBox):
         self.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.setFocusPolicy(Qt.StrongFocus)
         self.activated.connect(self._push)
+        self.currentTextChanged.connect(self.room)
         if src is not None:
             self.setToolTip(src.toolTip())
             src.currentIndexChanged.connect(self.pull)
@@ -757,8 +805,25 @@ class Select(QComboBox):
             self.blockSignals(False)
             self.view().setMinimumWidth(max([QFontMetrics(self.font()).horizontalAdvance(t) for t, _ in items] + [0]) + 40)
 
+            self.room()
+
     def show_data(self, data):
         self.setCurrentIndex(next((i for i in range(self.count()) if self.itemData(i) == data), -1))
+
+    def room(self, *_):
+        """Langer Eintrag: die Beschriftung rückt über das Feld, das dann die ganze Zeile nimmt (Nutzerwunsch 2026-12-24)."""
+        w = self.parentWidget()
+        if not getattr(w, "side", False):
+            return
+        opt = QStyleOptionComboBox()
+        QComboBox.initStyleOption(self, opt)
+        free = self.style().subControlRect(QStyle.CC_ComboBox, opt, QStyle.SC_ComboBoxEditField, self).width() - 4 + WIDE_W - self.width()
+        lay, long = QWidget.layout(w), QFontMetrics(self.font()).horizontalAdvance(self.currentText()) > free
+        if long != (lay.direction() == QBoxLayout.TopToBottom):
+            lay.setDirection(QBoxLayout.TopToBottom if long else QBoxLayout.LeftToRight)
+            lay.setSpacing(ROW_GAP if long else 8)
+            self.setFixedWidth(CARD_W - 2 * CARD_PAD if long else WIDE_W)
+            QTimer.singleShot(0, self, lambda: refit(self))
 
     def pull(self, *_):
         s = self.src
@@ -775,6 +840,8 @@ class Select(QComboBox):
     def initStyleOption(self, opt):
         """Zu langer Eintrag endet mit „…“ statt mitten im Buchstaben; der ganze Text steht in der Liste und im Tooltip."""
         super().initStyleOption(opt)
+        if self.currentIndex() < 0:
+            opt.currentText = self.placeholderText()
         r = self.style().subControlRect(QStyle.CC_ComboBox, opt, QStyle.SC_ComboBoxEditField, self)
         opt.currentText = QFontMetrics(self.font()).elidedText(opt.currentText, Qt.ElideRight, max(20, r.width() - 4))
 
@@ -788,17 +855,20 @@ class Select(QComboBox):
 class Line(QLineEdit):
     """Textfeld als Spiegel eines Textfelds oder über get/set; gilt beim Verlassen und mit Enter."""
 
+    GROW = 100                                                # ab dieser Breite bricht das Feld um und wächst (`LongLine`)
+
     @staticmethod
-    def of(src, width=WIDE_W):
-        w = _chem_line() if isinstance(src, STYLE.ChemEdit) else Line()
+    def of(src, width=WIDE_W, grow=None):
+        chem = isinstance(src, STYLE.ChemEdit)
+        w = LongLine(chem) if (width >= Line.GROW if grow is None else grow) else _chem_line() if chem else Line()
         w._setup(src.text, lambda t: (src.setText(t), src.editingFinished.emit()), width, src.placeholderText())
         w.src = src
         w.setToolTip(src.toolTip())
         return w
 
     @staticmethod
-    def on(get, put, width=WIDE_W, hint=""):
-        w = Line()
+    def on(get, put, width=WIDE_W, hint="", grow=None):
+        w = LongLine() if (width >= Line.GROW if grow is None else grow) else Line()
         w._setup(get, put, width, hint)
         return w
 
@@ -823,6 +893,129 @@ def _chem_line():
     class ChemLine(STYLE.ChemEdit):
         _setup, _push, pull = Line._setup, Line._push, Line.pull
     return ChemLine("")
+
+
+class LongLine(QPlainTextEdit):
+    """Textfeld wie `Line`, das bei langem Text umbricht und Zeilen dazugewinnt (Nutzerwunsch 2026-12-24). Es bleibt ein
+    einzeiliger Text: Enter übernimmt, eingefügte Umbrüche werden Leerzeichen. chem: Ziffern wie in `STYLE.ChemEdit`."""
+    editingFinished, returnPressed = Signal(), Signal()
+    PAD = 10
+
+    def __init__(self, chem=False):
+        super().__init__()
+        self.chem, self._busy = chem, False
+        c = STYLE.colors()
+        self.setStyleSheet(
+            f"QPlainTextEdit {{ background: {c['field']}; border: 1px solid {c['control']}; border-radius: {STYLE.FIELD_RADIUS}px; padding: 0; }}"
+            f" QPlainTextEdit:focus {{ border-color: {c['accent']}; }}"
+            f" QPlainTextEdit:disabled {{ color: {c['disabled']}; background: {c['alt']}; }}")
+        self.document().setDocumentMargin(0)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+        self.setTabChangesFocus(True)
+        self.textChanged.connect(self._changed)
+
+    _setup, _push, pull = Line._setup, Line._push, Line.pull
+
+    def text(self):
+        t = self.toPlainText().replace("\n", " ")
+        return t.translate(STYLE._PLAIN_DIGITS) if self.chem else t
+
+    def setText(self, text):
+        text = " ".join(str(text or "").splitlines())
+        self.setPlainText(STYLE.ChemEdit._shown(text) if self.chem else text)
+
+    def setPlaceholderText(self, text):
+        super().setPlaceholderText(re.sub(r"(?<=[A-Za-z])-1\b", "⁻¹", STYLE.ChemEdit._shown(text)) if self.chem else text)
+        self.fit()
+
+    def setCursorPosition(self, n):
+        c = self.textCursor()
+        c.setPosition(min(n, len(self.toPlainText())))
+        self.setTextCursor(c)
+
+    def cursorPosition(self):
+        return self.textCursor().position()
+
+    def setAlignment(self, a):
+        o = self.document().defaultTextOption()
+        o.setAlignment(a & Qt.AlignHorizontal_Mask)
+        self.document().setDefaultTextOption(o)
+
+    def alignment(self):
+        return self.document().defaultTextOption().alignment() | Qt.AlignVCenter
+
+    def _changed(self):
+        if self._busy:
+            return
+        if self.chem and self.hasFocus():
+            now = self.toPlainText()
+            new = STYLE.ChemEdit._shown(now)
+            if new != now and len(new) == len(now):          # nur Ziffern wechseln ihre Form, der Cursor bleibt
+                self._busy = True
+                c = QTextCursor(self.document())
+                c.joinPreviousEditBlock()
+                for i, (a, b) in enumerate(zip(now, new)):
+                    if a != b:
+                        c.setPosition(i)
+                        c.setPosition(i + 1, QTextCursor.KeepAnchor)
+                        c.insertText(b)
+                c.endEditBlock()
+                self._busy = False
+        self.fit()
+
+    def lines(self):
+        """Zeilen, die der Text (leer: das Beispiel) bei der jetzigen Breite braucht."""
+        lay = QTextLayout(self.toPlainText() or self.placeholderText(), self.font())
+        lay.setTextOption(QTextOption(self.document().defaultTextOption()))
+        lay.beginLayout()
+        n = 0
+        while True:
+            ln = lay.createLine()
+            if not ln.isValid():
+                break
+            ln.setLineWidth(max(20, self.width() - 2 * self.PAD))
+            n += 1
+        lay.endLayout()
+        return max(1, n)
+
+    def fit(self):
+        ls, n = math.ceil(QFontMetricsF(self.font()).lineSpacing()), self.lines()
+        top = max(0, (FIELD_H - 2 - ls) // 2)
+        self.setViewportMargins(self.PAD - 1, top, self.PAD - 1, max(0, FIELD_H - 3 - ls - top))    # 1 px mehr: rollt nie
+        h = FIELD_H + (n - 1) * ls
+        if h != self.height() or self.minimumHeight() != h:
+            self.setFixedHeight(h)
+            QTimer.singleShot(0, self, lambda: refit(self))   # auch verborgen: sonst behielte die Zeile ihre alte Höhe
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if ev.size().width() != ev.oldSize().width():
+            self.fit()
+
+    def changeEvent(self, ev):
+        super().changeEvent(ev)
+        if ev.type() == QEvent.FontChange:
+            self.fit()
+
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key_Return, Qt.Key_Enter):
+            self.returnPressed.emit()
+            self.editingFinished.emit()
+            return
+        super().keyPressEvent(ev)
+
+    def insertFromMimeData(self, src):
+        self.textCursor().insertText(" ".join(src.text().split("\n")).replace("\r", "").strip("\t"))
+
+    def wheelEvent(self, ev):
+        ev.ignore()                                          # das Rad rollt die Karte
+
+    def focusOutEvent(self, ev):
+        super().focusOutEvent(ev)
+        if ev.reason() != Qt.PopupFocusReason:
+            self.editingFinished.emit()
 
 
 class Number(QDoubleSpinBox):
@@ -899,12 +1092,37 @@ class Number(QDoubleSpinBox):
             super().wheelEvent(ev)
 
 
-class Note(STYLE.HintLabel):
-    """Hinweiszeile als Spiegel eines Hinweises im Tab; leer = keine Zeile."""
+_ABBR = {"vs", "ca", "bzw", "vgl", "evtl", "ggf", "inkl", "incl", "approx", "resp", "al", "Abb", "Fig", "Nr", "No", "Ref", "etc", "max", "min"}
 
-    def __init__(self, src, css=None, parent=None):
+
+def note_items(text):
+    """Aussagen eines Hinweises: je Zeile, in langen Texten je Satz. Auszeichnung (<i>, <sub> …) bleibt ganz."""
+    out = []
+    long = len(plain(text)) > Note.LONG
+    for ln in re.split(r"\n|<br\s*/?>", text or ""):
+        start = 0
+        for m in re.finditer(r"\.\s+(?=[A-ZÄÖÜ„“<]|k⁰)", ln) if long else ():
+            part = ln[start:m.start() + 1]
+            word = re.split(r"[\s(]", plain(part)[:-1])[-1]
+            if word in _ABBR or re.fullmatch(r"\w|\d+", word) or \
+                    any(part.count(f"<{t}>") != part.count(f"</{t}>") for t in ("i", "b", "sub", "sup", "span", "a")):
+                continue
+            out.append(part)
+            start = m.end()
+        out.append(ln[start:])
+    return [x.strip() for x in out if x.strip()]
+
+
+class Note(STYLE.HintLabel):
+    """Hinweis als Spiegel eines Hinweises im Tab; leer = keine Zeile. Ein kurzer steht als schlichte Zeile da; mehrere
+    Aussagen werden Absätze mit Luft und einer Linie links, „Bezeichnung: Wert“ hebt den Wert ab (Nutzerwunsch 2026-12-24).
+    boxed: Text für die SI, gerahmt wie die SI-Zeilen."""
+    LONG = 100                                                # Zeichen, etwa zwei Zeilen der Karte
+
+    def __init__(self, src, css=None, parent=None, boxed=False):
         super().__init__("", parent)
         self.src, self._css, self._live = src, None, css is None and isinstance(src, QLabel)
+        self.boxed, self._block = boxed, False
         self.setWordWrap(True)
         self._paint_css(css or STYLE.HINT_CSS)
         self.sync_align()
@@ -913,7 +1131,43 @@ class Note(STYLE.HintLabel):
     def _paint_css(self, css):
         if css != self._css:
             self._css = css
-            self.setStyleSheet(css)
+            self._dress()
+
+    def _dress(self):
+        c = STYLE.colors()
+        if self.boxed:
+            return self.setStyleSheet(f"QLabel {{ color: {c['text']}; background: {c['field']}; border: 1px solid {c['control']};"
+                                      " border-radius: 7px; padding: 8px 10px; }")
+        own = re.search(r"#[0-9a-fA-F]{6}", self._css)
+        self.setStyleSheet(self._css + (f" border: none; border-left: 2px solid {own[0] if own else c['control']}; padding-left: 10px;"
+                                        if self._block else ""))
+
+    def setText(self, text):
+        super().setText(text)
+        if self.boxed and text:
+            self._sci = True
+            self.setTextFormat(Qt.RichText)
+            h = STYLE.si_display(text)
+            QLabel.setText(self, "<p style='margin:0; line-height:130%'>" + re.sub(r"^<div align='justify'>|</div>$", "", h) + "</p>")
+        items = [] if self.boxed else note_items(text)
+        block = len(items) > 1 or len(plain(text)) > self.LONG and bool(items)
+        if block:
+            tone = STYLE.colors()["text"]
+            sci = STYLE.sci_html if re.search(r"<\w|&\w+;", text) else STYLE.sci
+            rows = []
+            for i, x in enumerate(items):
+                m = re.match(r"([^:<>]{2,26}): (?=\S)", x)
+                if m and len(m[1].split()) <= 2 and self._css == STYLE.HINT_CSS:
+                    x = f"{sci(m[1])}: <span style='color:{tone}'>{sci(x[m.end():])}</span>"
+                else:
+                    x = sci(x)
+                rows.append(f"<p style='margin:{6 if i else 0}px 0 0 0; line-height:120%'>{x}</p>")
+            self._sci = True                                  # `_set_sci` stellt die Textart beim nächsten Mal zurück
+            self.setTextFormat(Qt.RichText)
+            QLabel.setText(self, "".join(rows))
+        if block != self._block:
+            self._block = block
+            self._dress()
 
     def sync_align(self):
         """In der Karte linksbündig wie die Beschriftungen darüber."""
@@ -996,7 +1250,7 @@ def share_column(widgets, gap):
         for i, w in enumerate(widgets):                       # Rest der Teilung auf die ersten: Summe genau WIDE_W
             w.setFixedSize(room // len(widgets) + (i < room % len(widgets)), Swatch.SIDE)
         return
-    fields = [w for w in widgets if isinstance(w, (Stepper, Select, Line, Number))]
+    fields = [w for w in widgets if isinstance(w, (Stepper, Select, Line, LongLine, Number))]
     if not fields:
         return
     room = WIDE_W - gap * (len(widgets) - 1) - sum(w.sizeHint().width() for w in widgets if w not in fields)
@@ -1126,7 +1380,8 @@ def ruled(w, dense=False):
             return w
         m = w.layout().contentsMargins()
         w.layout().setContentsMargins(m.left(), m.top() + ROW_PAD[0], m.right(), m.bottom() + ROW_PAD[1])
-        w.setMinimumHeight(FIELD_H + sum(ROW_PAD))
+        if isinstance(w.layout(), QHBoxLayout):              # Strebe statt `setMinimumHeight`: das ersetzt die Höhe des Inhalts,
+            w.layout().addStrut(FIELD_H)                     # und eine Karte ohne Platz staucht Zeilen mit umbrochenem Text
     return w
 
 
@@ -1161,7 +1416,7 @@ class Heads(QWidget):
             doc.setHtml(f"<span style='color:{c['dim']}'>{text() if callable(text) else text}</span>")
             n = doc.idealWidth()
             p.save()
-            p.translate(max(0, min(a if left and not isinstance(xs[0], QLineEdit) else (a + b - n) / 2, self.width() - n)), (self.height() - doc.size().height()) / 2)
+            p.translate(max(0, min(a if left and not isinstance(xs[0], (QLineEdit, LongLine)) else (a + b - n) / 2, self.width() - n)), (self.height() - doc.size().height()) / 2)
             doc.drawContents(p)
             p.restore()
 
@@ -1197,6 +1452,9 @@ class Topic(QWidget):
         share_column(row, h.spacing())
         name_fields(text, row)
         w.low = isinstance(row[-1], Toggle)
+        w.side = len(row) == 1 and isinstance(row[0], Select) and row[0].width() == WIDE_W
+        if w.side:
+            row[0].room()
         self.form.addWidget(ruled(w))
         return w
 
@@ -1226,6 +1484,22 @@ class Topic(QWidget):
         self.form.addWidget(lb)
         return lb
 
+    def group(self, text):
+        """Überschrift einer Gruppe von Zeilen in einer langen Karte; ist keine davon zu sehen, fehlt auch sie (`fit_groups`)."""
+        lb = self.head(text)
+        lb.group = True
+        return lb
+
+    def fit_groups(self):
+        head, any_ = None, False
+        for w in [STYLE.item_at(self.form, i).widget() for i in range(self.form.count())] + [None]:
+            if w is None or isinstance(w, Head):
+                if head is not None and head.isHidden() == any_:
+                    head.setVisible(any_)
+                head, any_ = w if getattr(w, "group", False) else None, False
+            elif (isinstance(w, (FieldRow, RowList)) or getattr(w, "boxed", False)) and not w.isHidden():
+                any_ = True
+
     def add(self, w):
         if isinstance(w, Topic):
             if self._switch:
@@ -1240,8 +1514,8 @@ class Topic(QWidget):
     def line(self, *widgets):
         """Zeile ohne Beschriftung, linksbündig (Textknöpfe)."""
         w = QWidget()
-        w.setMinimumHeight(FIELD_H)
         h = QHBoxLayout(w)
+        h.addStrut(FIELD_H)                                  # mindestens so hoch; ein Name auf zwei Zeilen darf mehr nehmen
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(12)
         for x in widgets:
@@ -1300,7 +1574,7 @@ class RowList(QWidget):
             w.deleteLater()
         while len(self.rows) < n:
             w = self.make(len(self.rows))
-            for x in w.findChildren(QLineEdit):               # Tabelleninhalte stehen mittig (Nutzerwunsch)
+            for x in w.findChildren(QLineEdit) + w.findChildren(LongLine):               # Tabelleninhalte stehen mittig (Nutzerwunsch)
                 if not isinstance(x.parentWidget(), (QAbstractSpinBox, QComboBox)):
                     x.setAlignment(Qt.AlignCenter)
             if self.dense or isinstance(w, FieldRow):
@@ -1478,6 +1752,24 @@ class Card(QWidget):
                 self.title.setText(self.topic.title)
             self.info.setText(self.topic.info)
             self.scroll.updateGeometry()
+            self._settle()
+
+    def _settle(self):
+        """Höhen von innen nach außen sofort neu rechnen: sonst braucht jede Ebene einen eigenen Durchlauf, und dazwischen stehen
+        die Zeilen gestaucht in der alten Höhe."""
+        w = self.scroll.widget()
+        if w is None:
+            return
+        for x in reversed([w, *w.findChildren(QWidget)]):
+            lay = QWidget.layout(x)                           # X-Ray/DFT nennen ihre gespeicherten Lagen auch `layout`
+            if lay is not None:
+                lay.invalidate()
+                x.updateGeometry()
+        lay = QWidget.layout(w)
+        if lay is not None:
+            h = lay.totalHeightForWidth(w.width()) if lay.hasHeightForWidth() else lay.totalMinimumSize().height()
+            w.resize(w.width(), max(h, self.scroll.viewport().height()))
+            lay.activate()
 
     def show_widget(self, w):
         self.scroll.ensureWidgetVisible(w, 0, 20)

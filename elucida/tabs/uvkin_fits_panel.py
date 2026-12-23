@@ -182,28 +182,16 @@ class FitTopics(StateFields):
         on, table = lambda: self.view() == EYRING, lambda: self.view() == EYRING and f.source() == "table"   # noqa: E731
         self._rows_when(on, t.field(T("uve_T_unit"), self._pick(e, "T_unit", [("°C", "C"), ("K", "K")], "C")))
         self._rows_when(table, t.field(T("uve_unit"), self._pick(e, "unit", [(b, a) for a, b in K_UNITS]), tip=T("uve_unit_tip")))
-        self.h_T, self.h_k = P.label("", "text2"), P.label("<i>k</i>", "text2")
-        self.h_T.setFixedWidth(70)
-        self.h_k.setFixedWidth(84)
-        self._rows_when(lambda: on() and f.source() == "fits", t.add(P.row(P.label(T("uvkin_series"), "text2"), None, self.h_T, self.h_k, head=True)))
-        self.ey_fits = t.add(P.RowList(self._fit_row))
-        self.h_T2, u = P.label("", "text2"), P.label("<i>u</i>(<i>k</i>)", "text2")
-        self.h_T2.setFixedWidth(70)
-        self.h_T.setAlignment(P.Qt.AlignCenter)
-        self.h_T2.setAlignment(P.Qt.AlignCenter)
-        k2 = P.label("<i>k</i>", "text2")
-        for lb in (k2, u):
-            lb.setFixedWidth(80)
-            lb.setAlignment(P.Qt.AlignCenter)
-        u.setToolTip(T("uve_u_tip"))
-        self._rows_when(table, t.add(P.row(self.h_T2, k2, u, None, self._gap(30), self._gap(P.SWITCH_W), head=True)))
-        self.ey_table = t.add(P.RowList(self._table_row))
+        self.T_head = ""
+        self.ey_fits = t.add(P.RowList(self._fit_row, heads=[("name", T("uvkin_series"), True), ("n", lambda: self.T_head), ("k", "<i>k</i> [s⁻¹]")]))
+        self.ey_table = t.add(P.RowList(self._table_row, heads=[("n", lambda: self.T_head), ("k", "<i>k</i>"), ("u", "<i>u</i>(<i>k</i>)")]))
         add = P.TextButton(T("uve_add"), "add")
         add.clicked.connect(self.add_k_row)
         self._rows_when(table, t.line(add))
         self.n_dG = P.Number(2, -273.15, 2000, 5, 90, T("uve_dG_tip"), trim=True)
         self.n_dG.edited.connect(lambda v: self._part_set(e, "T_dG", UE.kelvin(v, f.T_unit())))
-        self.lb_dG = P.label("", "text2")
+        self.lb_dG = P.label("°C", "text2")
+        self.lb_dG.setFixedWidth(self.lb_dG.sizeHint().width())                      # „K“ ist schmaler: das Feld behält seine Kante
         self._rows_when(on, t.field(T("uve_dG_at"), self.n_dG, self.lb_dG, tip=T("uve_dG_tip")))
 
     def _fit_row(self, i):
@@ -314,14 +302,12 @@ class FitTopics(StateFields):
             auto = d.get("lam") if d.get("auto") else []
             self.ln_lams.setPlaceholderText(T("uvb_lams_auto", lams=", ".join(core.fmt_lam(x) for x in auto)) if auto else T("auto"))
         unit = "°C" if f.T_unit() == "C" else "K"
-        for lb in (self.h_T, self.h_T2):
-            lb.setText(f"<i>T</i> [{unit}]")
+        self.T_head = f"<i>T</i> [{unit}]"
         self.lb_dG.setText(unit)
         if not self.n_dG.hasFocus():
             self.n_dG.set_value(self._T_out(f.T_dG()), bool(self._part_get("eyring", "T_dG")))
         self.seg_src.set_current(int(f.source() == "table"), tell=False)
         pts = f.points if v == EYRING and f.source() == "fits" else []
-        self.h_k.setText("<i>k</i> [s⁻¹]")
         for w, (name, T_K, k, _u, why) in zip(self.ey_fits.set_count(len(pts), [p[0] for p in pts]), pts):
             w.name.setText(core.unit_html(name))
             w.k.setText(up(sig(k)) if k else "–")

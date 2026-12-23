@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPixmap
-from PySide6.QtWidgets import QCheckBox, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from elucida.app import panel as P
 from elucida.app.i18n import T
@@ -54,7 +54,7 @@ def pixmap(crop, ratio=1.0, w=CROP_W, h=CROP_H):
 
 
 class CandRow(QWidget):
-    """Kandidat: Kästchen mit der gelesenen Zahl, darunter der Bildausschnitt; `extra` nimmt weitere Felder auf (Element, Lesart).
+    """Kandidat: gelesene Zahl mit Schalter rechts, darunter der Bildausschnitt; `extra` nimmt weitere Felder auf (Element, Lesart).
     tick(Kennung, an) beim Ankreuzen."""
 
     def __init__(self, tick):
@@ -62,20 +62,17 @@ class CandRow(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 4)
         v.setSpacing(3)
-        self.box, self.pic, self.extra = QCheckBox(), QLabel(), P.Topic()
-        self.box.setCursor(Qt.PointingHandCursor)
-        self.box.setMinimumHeight(24)
-        self.pic.setContentsMargins(24, 0, 0, 0)
-        self.extra.form.setContentsMargins(24, 0, 0, 0)
-        for w in (self.box, self.pic, self.extra):
+        self.name, self.box, self.pic, self.extra = P.NameLabel(), P.Toggle(), QLabel(), P.Topic()
+        for w in (P.row(self.name, self.box), self.pic, self.extra):
             v.addWidget(w)
         self.extra.hide()
         self.shown = None
         self.box.clicked.connect(lambda on: tick(self.key, on))
 
     def show_cand(self, key, text, crop, on, tip=""):
-        if self.box.text() != text:
-            self.box.setText(text)
+        if self.name.text() != text:
+            self.name.setText(text)
+            self.box.setAccessibleName(text)
         self.box.setChecked(on)
         self.box.setToolTip(tip)
         if self.shown != key:

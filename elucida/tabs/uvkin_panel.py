@@ -158,13 +158,14 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         self.build_source(t)
         self.build_result(t)
         f = t.field
+        head = lambda key, row: (t.group(T(key)), row())[1]                              # noqa: E731
         self.fields = {
             "lam": f(T("uvkin_lam"), *self.at(P.Stepper(self.sp_lam, start=lambda: self.lam_used or 400.0)), tip=self.sp_lam.toolTip()),
             "win": f(T("uvkin_win"), *self.at(P.Stepper(self.sp_win)), tip=self.sp_win.toolTip()),
-            "y": f(T("uvkin_y"), *self.at(P.Select(self.cmb_y, texts={"abs": T("pan_as_measured"), "rel": T("pan_rel_first")}))),
-            "unit": f(T("uvkin_unit"), *self.at(P.Select(self.cmb_unit))),
             "tol": f(T("uvtit_tol"), *self.at(P.Stepper(self.sp_tol)), tip=self.sp_tol.toolTip()),
-            "fit": self.add_switch(t, T("epr_kin_fit"), self.cb_fit)}
+            "y": head("pan_axes", lambda: f(T("uvkin_y"), *self.at(P.Select(self.cmb_y, texts={"abs": T("pan_as_measured"), "rel": T("pan_rel_first")})))),
+            "unit": f(T("uvkin_unit"), *self.at(P.Select(self.cmb_unit))),
+            "fit": head("grp_fit", lambda: self.add_switch(t, T("epr_kin_fit"), self.cb_fit))}
         t.add(P.Note(self._fit_note))
         self.build_binding(t)
         self.build_eyring(t)
@@ -174,24 +175,16 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         self._places.append((self.table, "list"))
         self.ln_free = P.Line.on(lambda: "", self._fill_free, hint=T("uvkin_series_ph"))
         self.row_free = t.field("", self.ln_free, tip=T("uvkin_series_tip"))
-        self.h_time, self.h_series = P.label("", "text2"), P.label(T("uvkin_series"), "text2")
-        self.h_time.setFixedWidth(58)
-        self.h_series.setFixedWidth(72)
-        for x in (self.h_time, self.h_series):
-            x.setAlignment(P.Qt.AlignCenter)
+        self.time_head = ""
         self.build_volumes(t)
-        self.list_head = t.add(P.row(P.label(T("ov_name"), "text2"), None, self.h_time, self.h_series, self._gap(30), self._gap(P.SWITCH_W), head=True))
-        self.spectra = t.add(P.RowList(self._spec_row))
+        self.spectra = t.add(P.RowList(self._spec_row, heads=[
+            ("name", T("ov_name"), True),
+            (lambda w: next((x for x in (w.t, w.eq, w.vol) if not x.isHidden()), None), lambda: self.time_head),
+            ("ser", T("uvkin_series"))]))
         self.build_fill(t)
         super().build_eval()
 
     # -- Spektren: Häkchen, Zeit bzw. Äquivalente und Reihe in der Zeile ----------------------------------------------
-    @staticmethod
-    def _gap(w):
-        x = P.QWidget()
-        x.setFixedWidth(w)
-        return x
-
     def _spec_row(self, i):
         on, name, t = P.Toggle(), P.NameLabel(), P.label("", "text2")
         on.setToolTip(T("pan_in_fit"))
@@ -202,7 +195,7 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         vol = P.Number(2, -1, 1e6, 5, 58, T("uvb_v_tip"), trim=True)
         vol.setSpecialValueText("–")
         vol.edited.connect(lambda v: self.put_volume(i, v))
-        ser = P.Line.on(lambda: self._spec(i).get("series", ""), lambda text: self._put(i, 2, text), width=72, hint="–")
+        ser = P.Line.on(lambda: self._spec(i).get("series", ""), lambda text: self._put(i, 2, text), width=72, hint="–", grow=True)
         ser.setToolTip(T("uvkin_series_tip"))
         off = P.IconButton("trash", T("pan_remove"), danger=True)
         w = P.row(name, t, eq, vol, ser, off, on)
@@ -266,9 +259,8 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
             self.unit(max([((self.sample_of(e) or {}).get("time") - t0).total_seconds() for n, t0 in start.items() if t0
                            for e in self.rows_of(n) if (self.sample_of(e) or {}).get("time")] or [0.0]))
         bind = self.view() == BIND
-        self.h_time.setText((T("uvb_v_total_col") if self.pview.get("vol_total") else T("uvb_v_step_col")) if bind else
-                            T("uvtit_eq_col") if titr else f"<i>t</i> [{unit}]")
-        self.h_series.setVisible(not bind)
+        self.time_head = (T("uvb_v_total_col") if self.pview.get("vol_total") else T("uvb_v_step_col")) if bind else \
+            T("uvtit_eq_col") if titr else f"<i>t</i> [{unit}]"
         shown = self.part.entries() if bind else [es[k] for k in self._sorted(titr)]
         for n, (w, e) in enumerate(zip(self.spectra.set_count(len(shown), [id(e) for e in shown]), shown)):
             w.entry = e

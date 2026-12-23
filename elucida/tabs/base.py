@@ -199,6 +199,7 @@ def _label_line(s):
     """Text eines Labels in einer Tabellenzeile/Meldung: Zeilen mit „ · “, ohne Mathtext-Zeichen (nur Anzeige)."""
     plain = FT.to_plain(s) if "$" in str(s) else None       # Mathtext (Editor: hoch/tief, fett …): Klartext ohne ^ _ $
     if plain is not None:
+        plain = re.sub(r"λ(?=(?:abs|em|ex|max)\b)", "λ_", plain)   # tiefgestellt wie im Bild (`STYLE.sci`)
         return " · ".join(" ".join(x.split()) for x in plain.splitlines() if x.strip())
     prev, s = None, str(s)
     while prev != s:                                         # \\mathit{E} (Editor, Labelstil) wie E
@@ -249,7 +250,7 @@ def _label_edit(done):
                 self.done = done
                 self.setAcceptRichText(True)
                 self.setTabChangesFocus(True)
-                self.setFixedHeight(3 * self.fontMetrics().lineSpacing() + 18)
+                STYLE.grow(self, 3 * self.fontMetrics().lineSpacing() + 18)
 
             def focusOutEvent(self, ev):
                 super().focusOutEvent(ev)
@@ -488,10 +489,8 @@ class LabelCard(QObject):
                 self.table.cellWidget(i, 0).setText(("▼  " if opened else "▶  ") + T("lab_grp_" + g) + f" ({r['n']})")
             elif r.get("group") is None and self._grouped and self._group_of(r) == g:
                 self.table.setRowHidden(i, not opened)
-        vis = sum(not self.table.isRowHidden(i) for i in range(self.table.rowCount()))
         if self._grouped:                                    # Höhe nach sichtbaren Zeilen (wie fit_check_table)
-            self.table.setFixedHeight(self.table.horizontalHeader().sizeHint().height()
-                                      + min(vis, 6) * STYLE.CHECK_ROW_H + 2)
+            self.table.setFixedHeight(STYLE.rows_height(self.table, self.table.property("maxrows") or 6))
 
     def _group_clicked(self, row, col):
         if 0 <= row < len(self.rows) and self.rows[row].get("group"):
@@ -528,6 +527,7 @@ class LabelCard(QObject):
                 lab.setAttribute(Qt.WA_TransparentForMouseEvents)
                 lab.setToolTip(T("lab_grp_tip"))
                 lab.setStyleSheet("font-weight: 600; padding-left: 10px;")
+                lab.setLayoutDirection(Qt.LeftToRight)
                 self.table.setCellWidget(i, 0, lab)
                 self.table.setSpan(i, 0, 1, self.table.columnCount())   # über alle Spalten (auch die verschobene)
                 continue

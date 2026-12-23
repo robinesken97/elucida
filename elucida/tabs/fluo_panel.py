@@ -186,6 +186,7 @@ class FluoPanel(PhiTopics, SlotPanelTab, FluoTab):
         t = self.topic("images", T("fl_images"))
         self.file_row(t, T("structure"), self.lbl_struct)
         self.only(self.number(t, T("pan_struct_w"), sizes["image_struktur"], T("img_size")), lambda: st.get("structure"))
+        t.group(T("grp_photos"))
         for key, lb, cmb in (("photo_day", self.lbl_day, self.cmb_bg_day), ("photo_uv", self.lbl_uv, self.cmb_bg_uv)):
             self.file_row(t, T("fl_" + key), lb)
             self.only(self.choice(t, T("bg_method"), cmb), lambda key=key: st.get(key))

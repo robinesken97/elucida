@@ -210,7 +210,7 @@ class AutoRow:
         first = self.pairs[0][1]
         if lone and isinstance(first, P.Note):
             self.widget = topic.add(first)
-        elif lone and not isinstance(first, (P.Stepper, P.Select, P.Line, P.Toggle, Push, Icon, ColorField)):
+        elif lone and not isinstance(first, (P.Stepper, P.Select, P.Line, P.LongLine, P.Toggle, Push, Icon, ColorField)):
             self.widget = topic.add(first)                    # Tabelle oder eigenes Element in voller Breite
         elif len(self.pairs) == 1 and any(self.pairs[0][0] is getattr(tab, n) for n in tab.WIDE):
             first.setMinimumWidth(80)

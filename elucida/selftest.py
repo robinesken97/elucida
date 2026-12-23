@@ -27160,6 +27160,74 @@ def _g_panels(ctx):
             report.append("New interface, H-Cell: first cycle per measurement, former rule with hint and button, own y range per "
                           "quantity, reset: OK")
         with section:
+            # Textfelder der Karten wachsen mit langem Text, Hinweise in Absätzen, Gruppenköpfe ohne Zeilen verborgen
+            from PySide6.QtCore import QMimeData as QMd_
+            from PySide6.QtTest import QTest as QTest_l_
+            box_ = {"t": "kurz"}
+            ln_ = P_.Line.on(lambda: box_["t"], lambda v_: box_.update(t=v_))
+            assert isinstance(ln_, P_.LongLine) and ln_.height() == P_.FIELD_H and ln_.width() == P_.WIDE_W
+            ln_.setText("Messung mit einem langen Namen, der in einer Zeile keinen Platz hat")
+            assert ln_.lines() > 1 and ln_.height() > P_.FIELD_H, (ln_.lines(), ln_.height())
+            QTest_l_.keyClick(ln_, Qt.Key_Return)
+            assert box_["t"] == ln_.text() and "\n" not in ln_.toPlainText(), box_
+            md_ = QMd_()
+            md_.setText("a\nb")
+            ln_.selectAll()
+            ln_.insertFromMimeData(md_)
+            assert ln_.text() == "a b" and ln_.height() == P_.FIELD_H, (ln_.text(), ln_.height())
+            ch_ = P_.LongLine(chem=True)
+            ch_.setText("CH2Cl2")
+            assert ch_.toPlainText() == "CH₂Cl₂" and ch_.text() == "CH2Cl2"
+            long_ = "Der erste Satz erklärt etwas über die Messung und ihre Auswertung vs. Standard. Der zweite nennt z. B. Grenzen. Ende."
+            assert len(P_.note_items(long_)) == 3 and P_.note_items("Kurz. Zwei.") == ["Kurz. Zwei."], P_.note_items(long_)
+            nt_ = P_.Note(lambda: "34 Atome\nKommentar: Beispiel")
+            assert nt_.text() == "34 Atome\nKommentar: Beispiel" and QLabel.text(nt_).count("<p ") == 2, QLabel.text(nt_)
+            tp_ = P_.Topic("x")
+            hd_ = tp_.group("Gruppe")
+            row_ = tp_.field("Zeile", P_.Toggle(None, "Zeile"))
+            row_.setVisible(False)
+            tp_.fit_groups()
+            assert hd_.isHidden()
+            row_.setVisible(True)
+            tp_.fit_groups()
+            assert not hd_.isHidden()
+            sel_ = P_.Select(None, P_.WIDE_W)                                    # langer Eintrag: Beschriftung über das Feld
+            sel_.set_items([("kurz", 0), ("Ein Eintrag, der neben der Beschriftung keinen Platz hat", 1)])
+            tp_.field("Auswahl", sel_)
+            assert sel_.width() == P_.WIDE_W
+            sel_.show_data(1)
+            assert sel_.width() == P_.CARD_W - 2 * P_.CARD_PAD
+            sel_.show_data(0)
+            assert sel_.width() == P_.WIDE_W
+            lst_ = P_.RowList(lambda _i: P_.row(P_.NameLabel("a"), P_.Line.on(lambda: "", lambda _v: None, width=72, grow=True)))
+            lst_.set_count(1)
+            f_ = lst_.rows[0].findChildren(P_.LongLine)[0]
+            f_.setText("ein langer Text, der viele Zeilen braucht")
+            assert lst_.rows[0].layout().totalMinimumSize().height() > f_.height() > 2 * P_.FIELD_H          # Zeile wächst mit
+            nl_ = P_.NameLabel("Messung_mit_einem_langen_Dateinamen.csv")
+            nl_.resize(150, 20)
+            assert len([x_ for x_ in nl_._cut() if x_]) == 2 and nl_.minimumHeight() > nl_.fontMetrics().height()
+            tb_ = STYLE.check_table(["Text", "Element"])                          # Schalter rechts, lange Texte brechen um
+            tb_.setItemDelegateForColumn(1, STYLE.RichDelegate(tb_, STYLE.sci))
+            STYLE.switch_table(tb_, mirror=True)
+            for k_ in range(12):
+                STYLE.check_row(tb_, k_, ["ein sehr langer Text für eine schmale Spalte" if k_ == 0 else "kurz", "Label"])
+            tb_.resize(300, 200)
+            tb_.show()
+            app.processEvents()
+            hh_ = tb_.horizontalHeader()
+            assert hh_.sectionViewportPosition(0) > hh_.sectionViewportPosition(1) > hh_.sectionViewportPosition(2)
+            assert STYLE.wrap_rows(tb_, 1, 8) and tb_.rowHeight(0) > tb_.rowHeight(1) == STYLE.CHECK_ROW_H
+            app.processEvents()
+            bar_ = tb_.findChildren(STYLE._SideBar)[0]
+            assert bar_.isVisible() and bar_.x() > tb_.width() // 2 and tb_.height() == STYLE.rows_height(tb_, 8)
+            it_ = tb_.item(1, 0)
+            QTest_l_.mouseClick(tb_.viewport(), Qt.LeftButton, Qt.NoModifier, tb_.visualItemRect(it_).center())
+            assert it_.checkState() == Qt.Unchecked
+            tb_.deleteLater()
+            report.append("cards: text fields and rows grow, long choices, names and table texts wrap, switches in tables, notes in paragraphs, "
+                          "group titles without rows hidden: OK")
+        with section:
             # Zahlenfelder zum Eintippen: leer heißt fehlt, nie ein erfundener Wert; Texte: kein Schlüssel doppelt
             import collections
             from PySide6.QtWidgets import QDoubleSpinBox as QDbl_

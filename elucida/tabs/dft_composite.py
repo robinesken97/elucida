@@ -316,13 +316,13 @@ class CompositePage:
             s = self._edit()["species"].setdefault(self.tab.entry()["uid"], {}).setdefault("hand", {})
             s[w.tid] = v.strip()
             self.changed()
-        w.line_ = P.Line.on(get, put, 110, T("pan_enter"))
+        w.line_ = P.Line.on(get, put, 110, T("pan_enter"), grow=False)
         w.unit = P.label("", "text2")
         w.lb = w.field("", w.line_, w.unit).label
         return w
 
     def _file_row(self, i):
-        name, kind, off = P.label("", "text"), P.label("", "text2"), P.IconButton("trash", T("cmp_file_remove"), danger=True)
+        name, kind, off = P.NameLabel(), P.NameLabel(role="text2", right=True), P.IconButton("trash", T("cmp_file_remove"), danger=True)
         w = P.row(name, None, kind, off)
         w.name, w.kind = name, kind
         off.clicked.connect(lambda: self.remove_file(w.path))
@@ -519,8 +519,8 @@ class CompositePage:
         files = [p for p in self.st.get("files") or [] if self._concerns(p, e)]
         for w, p in zip(self.rows_file.set_count(len(files), files), files):
             s, w.path = self.source(p), p
-            w.name.setText(html.escape(P.elided(Path(p).name, 26)))
-            w.kind.setText(html.escape(P.elided(s["level"], 16)) if s else T("pan_unreadable"))
+            w.name.setText(Path(p).name)
+            w.kind.setText(s["level"] if s else T("pan_unreadable"))
             w.setToolTip(f"{Path(p).name}\n{s['level']}" if s else Path(p).name)
 
     def _concerns(self, p, e):

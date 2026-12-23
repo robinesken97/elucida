@@ -214,7 +214,9 @@ class HRMSPanel(FilePanelTab, MS.HRMSTab):
         on, src, dev = QRadioButton(), P.label("", "text2"), P.label("", "text")
         on.setAutoExclusive(False)
         on.setMinimumHeight(26)
-        w = P.row(on, src, None, dev)
+        src.setWordWrap(True)
+        w = P.row(on, src, dev)
+        w.layout().setStretch(1, 1)
         on.clicked.connect(lambda: self.choose_found(w.key))
         w.on, w.src, w.dev = on, src, dev
         return w
@@ -241,7 +243,7 @@ class HRMSPanel(FilePanelTab, MS.HRMSTab):
             flag = self._flags.get(float(v))
             w.on.setText(f"{v:.4f}")
             w.on.setChecked(on)
-            w.src.setText(P.elided(src, 22))
+            w.src.setText(src)
             w.dev.setText("" if dev is None else T("ms_cand_is_calc") if is_calc else f"{MS.dev_text(dev)} ppm")
             bad = flag or is_calc or dev is not None and MS.dev_ok(dev, v, self._ion[2], rules) is False
             w.dev.setStyleSheet(f"color: {colors['note' if bad else 'text']};")
@@ -257,9 +259,9 @@ class HRMSPanel(FilePanelTab, MS.HRMSTab):
 
     # -- Fremdpeaks ---------------------------------------------------------------------------------------
     def _flag_row(self, _k):
-        mz, hint, dev = P.label("", "text"), P.label("", "text2"), P.label("", "text2")
+        mz, hint, dev = P.label("", "text"), P.NameLabel(role="text2"), P.label("", "text2")
         w = P.row(mz, hint, None, dev)
-        w.setMinimumHeight(24)
+        w.layout().addStrut(24)
         w.mz, w.hint, w.dev = mz, hint, dev
         return w
 
@@ -269,7 +271,7 @@ class HRMSPanel(FilePanelTab, MS.HRMSTab):
             mz, dev, hint = (t.item(r, c).text() for c in range(3))
             w.mz.setText(mz)
             w.dev.setText(f"{dev} ppm")
-            w.hint.setText(P.elided(hint, 24))
+            w.hint.setText(hint)
             w.setToolTip(t.item(r, 0).toolTip())
 
     def _fit_line(self, size):

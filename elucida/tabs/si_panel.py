@@ -45,7 +45,7 @@ class RichField(QWidget):
         opt = self.ed.document().defaultTextOption()
         opt.setAlignment(Qt.AlignLeft)                     # schmales Feld: Blocksatz risse Lücken
         self.ed.document().setDefaultTextOption(opt)
-        self.ed.setFixedHeight(lines * self.ed.fontMetrics().lineSpacing() + 20)
+        STYLE.grow(self.ed, lines * self.ed.fontMetrics().lineSpacing() + 20)
         v.addWidget(self.ed)
         h = QHBoxLayout()
         h.setSpacing(6)

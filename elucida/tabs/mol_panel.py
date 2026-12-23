@@ -193,10 +193,10 @@ class MolPanel(AutoPanelTab):
             self.tell(T("pan_removed", name=name), links=[(T("act_undo"), self.main.undo)])
 
         def row(i):
-            on, name, kind, off = P.QCheckBox(), P.label("", "text"), P.label("", "text2"), P.IconButton("trash", T("pan_remove"), danger=True)
+            on, name, kind, off = P.Toggle(None, T("pan_visible")), P.NameLabel(), P.label("", "text2"), P.IconButton("trash", T("pan_remove"), danger=True)
             on.clicked.connect(lambda *_: (table.selectRow(i), self.sync_soon()))
             off.clicked.connect(lambda: drop(i))
-            w = P.row(on, name, None, kind, off)
+            w = P.row(name, None, kind, off, on)
             w.on, w.name, w.kind = on, name, kind
             return w
         rows = t.add(P.RowList(row, 2, [("name", T("col_file"), True), ("kind", T("col_kind"))]))
@@ -259,7 +259,7 @@ class MolPanel(AutoPanelTab):
                 full = tb.item(i, 0).text()
                 kind = tb.item(i, tb.columnCount() - 1).text()
                 w.kind.setText(kind if len(kind) < 23 else "")   # lange Aufzählung (NBO) nur im Tooltip
-                w.name.setText(P.elided(full, 34 - len(w.kind.text())))
+                w.name.setText(full)
                 w.setToolTip(f"{full}\n{kind}")
                 w.on.setVisible(rows.pick is not None and tb.rowCount() > 1)
                 w.on.setChecked(rows.pick is not None and rows.pick() == i)
@@ -270,5 +270,6 @@ class MolPanel(AutoPanelTab):
 
     def mol_label_rows(self, t):
         """Größe und Farbe der Atomlabels."""
+        t.group(T("grp_show"))
         t.field(T("xr_label_size"), *self.at(P.Stepper(self.sp_lab, start=lambda: 10.0)), tip=self.sp_lab.toolTip())
         t.field(T("xr_label_color"), *self.at(P.Select(self.cmb_lcol)))

@@ -1183,6 +1183,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self.n_x, _ = self._range_row(a, T("pan_range"), self.set_range_1d)
         self._places += [(w, "axes") for w in (self.cb_rng, *self.sp_rng)]
         self.b_x = self._back(a, lambda: self.set_range_1d(None, None))
+        a.group(T("grp_show"))
         self.add_switch(a, T("nmrv_show_y_axis"), bx["y_axis"])
         self.add_switch(a, T("nmrv_show_grid"), bx["grid"])
         self.add_switch(a, T("nmrv_show_title"), bx["title"])
@@ -1428,6 +1429,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self.list_cmp = c.add(P.RowList(self._cmp_row, heads=[("name", T("col_spec"), True), ("ed", T("col_label"))]))
         c.add(P.Note(lambda: "\n".join(self.cmp_why())))
         self.row_off, = [c.field(T("nmr_cmp_offset"), *self.at(P.Stepper(self.sp_cmp_off)), tip=T("nmr_cmp_offset_tip"))]
+        c.group(T("grp_in_si"))
         c.below(T("nmr_cmp_caption_long"), self.at(P.Line.of(self.ed_cmp_cap, P.CARD_W - 2 * P.CARD_PAD))[0])
         c.below(T("nmr_cmp_heading"), self.at(P.Line.of(self.ed_cmp_head, P.CARD_W - 2 * P.CARD_PAD))[0], tip=T("nmr_cmp_heading_tip"))
         c.add(P.Note(lambda: T("nsi_cmp_note")))
@@ -1493,7 +1495,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         t.add(P.Note(lambda: T("nsi_raw_note")))
 
     def _raw_row(self, k):
-        name, show, go, off = P.label("", "text"), P.IconButton("nmrv_peaks", T("nmr_raw_show")), \
+        name, show, go, off = P.NameLabel(), P.IconButton("nmrv_peaks", T("nmr_raw_show")), \
             P.IconButton("open", T("nsi_raw_open")), P.IconButton("trash", T("nsi_raw_off"), danger=True)
         show.clicked.connect(lambda: self.raw_do(k, self.show_raw_row))
         go.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.raw_rows()[k][4])))
@@ -1727,7 +1729,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self.sw_pred.setEnabled(self.cb_pred.isEnabled())
         raws = self.raw_rows()
         for w, r in zip(self.list_raw.set_count(len(raws), [r[4] for r in raws]), raws):
-            w.name.setText(P.elided(f"{NMR.sup_nuclei(r[0])} · {r[1]}", 34))
+            w.name.setText(f"{NMR.sup_nuclei(r[0])} · {r[1]}")
             w.name.setToolTip("\n".join(x for x in (r[1], r[2], r[3]) if x))
             w.show_it.setVisible(r[0] != "MNova")
         if self._page == "si":

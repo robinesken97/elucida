@@ -232,7 +232,7 @@ class OverlayPanel(HandPanelTab, EntryPanelTab, OverlayTab):
         for b, src in zip(self.b_nto + [off], (n.btn_molden, n.btn_cubes, n.btn_remove)):
             b.clicked.connect(src.click)
             b.clicked.connect(self.sync_soon)
-        self.lb_nto = P.label("", "text")
+        self.lb_nto = P.NameLabel()
         self.only(t.field(T("nto_file"), self.lb_nto, off), lambda: n.item() is not None)
         self.only(t.field(T("nto_file"), *self.b_nto), lambda: n.item() is None and n.current() is not None)
         t.add(P.Note(n.lbl_file))
@@ -397,7 +397,7 @@ class OverlayPanel(HandPanelTab, EntryPanelTab, OverlayTab):
             self.topics["item"].title = core.unit_html(self.chosen()["label"])   # ohne den Punkt des Chips
         self.seg_stack.set_current(int(self.cb_stack.isChecked()), tell=False)
         names = self.nto.lbl_names.text()
-        self.lb_nto.setText("\n".join(P.elided(x.strip(), 26) for x in names.replace("\n", ",").split(",")))
+        self.lb_nto.setText("\n".join(x.strip() for x in names.replace("\n", ",").split(",")))
         self.lb_nto.setToolTip(names)
         if self.sw_solution.styleSheet() != self.sw_ccol.styleSheet():
             self.sw_solution.setAttribute(Qt.WA_StyledBackground)

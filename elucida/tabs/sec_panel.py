@@ -115,12 +115,14 @@ class SECPanel(FilePanelTab, SECTab):
         self.row_first = self._species("start", self.sp_first, "col_start")
         self.list_mid = P.RowList(self._mid_row)
         self.row_last = self._species("end", self.sp_last, "col_end")
+        t.add(P.Heads(lambda: [self.row_first, *self.list_mid.rows, self.row_last], [("ed", T("ov_name")), ("value", T("col_spec"))]))
         for w in (self.row_first, self.list_mid, self.row_last):
             t.add(w)
         self.stands_for(self.list_mid, self.ed_mid)
         self.b_mid = self.push(T("pan_sec_mid_add"), "add", self.add_mid, T("pan_sec_mid_add_tip"))
         self._mid_add = t.line(self.b_mid)
         self.note_mid = t.add(P.Note(self.mid_note))
+        t.group(T("grp_show"))
         self._mark = self.add_switch(t, T("pan_sec_mark_on"), self.cb_highlight, T("sec_highlight_long"))
         self._grad = self.add_switch(t, T("sec_gradient"), self.cb_gradient)
         c = self.tf_card

@@ -22,6 +22,9 @@
 - **Pages with a single topic** (NBO, NICS, ACID, HOMA …) no longer have a bar: the commands of “⋯” are at the bottom of the card, and a button next to the page switch opens a closed card again. The drawing area of the result pages fills its frame.
 - **Axis titles and axis numbers** are smaller in the automatic size (16 and 14 pt instead of 21 and 16 pt at the standard size), also in existing projects. Sizes you set yourself stay; the old values can be entered under “Font”.
 - **Cards with settings:** all rows follow one grid with equal spacing. A line runs below the title, groups have a title between two lines, and fine lines separate their rows. Switches at the right edge replace the ticks that turn measurements, bands, orbitals and fragments on and off. Lists have column headers, fields start at a common edge, and the finished IR, Raman, EA and HRMS lines look the same everywhere.
+- **Long cards** (font, axes, labels, pictures and more) are divided into groups with a title each. Notes with several statements are set as separate paragraphs.
+- **Long texts:** name and text fields wrap and gain lines while you type, as do axis titles, captions and the project details. Long file names, list entries and choices are no longer cut off.
+- **Lists in the cards** show switches at the right edge instead of check boxes.
 - **HPLC + TGA, integration:** peaks, steps and DSC peaks are a table with one row each: name or solvate, limits and result.
 
 ### Fixed

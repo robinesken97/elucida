@@ -8,6 +8,7 @@ import elucida
 
 from pathlib import Path
 import functools
+import math
 import os
 import re
 
@@ -16,7 +17,7 @@ from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QRectF, Q
 from PySide6.QtGui import (QAccessible, QAccessibleAnnouncementEvent, QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplication,
                            QIcon, QImage, QPainter, QPalette, QPen, QPixmap)
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame,
+from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QScrollBar, QFileDialog, QFormLayout, QFrame,
                                QGroupBox, QHeaderView,
                                QHBoxLayout, QLabel, QLineEdit, QMessageBox, QRadioButton, QScrollArea, QSizePolicy, QPushButton, QStyle,
                                QStyledItemDelegate, QStyleFactory, QStyleOptionViewItem, QPlainTextEdit, QTableWidget, QTextEdit, QVBoxLayout, QWidget, QTabWidget)
@@ -349,6 +350,100 @@ class _OnShow(QObject):
         return False
 
 
+def draw_switch(p, r, on, enabled=True):
+    """Schalter an/aus wie `panel.Toggle`, 34 x 20."""
+    c = colors()
+    p.save()
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setOpacity(1.0 if enabled else 0.45)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(c["accent" if on else "control"]))
+    p.drawRoundedRect(r, 10, 10)
+    p.setBrush(QColor(c["on_accent"]))
+    p.drawEllipse(QRectF(r.right() - 18 if on else r.x() + 2, r.y() + 2, 16, 16))
+    p.restore()
+
+
+SWITCH_COL_W = 56                      # Schalter 34 und ringsum 11: Platz für die schmale Bildlaufleiste
+
+
+class _SideBar(QScrollBar):
+    """Schmale Bildlaufleiste über dem rechten Rand einer Tabelle: die Spalten bleiben gleich breit, und in einer gespiegelten
+    Tabelle (`switch_table`) steht sie trotzdem rechts."""
+
+    def __init__(self, t):
+        super().__init__(Qt.Vertical, t)
+        self.t, bar = t, t.verticalScrollBar()
+        t.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.valueChanged.connect(bar.setValue)
+        bar.valueChanged.connect(self.setValue)
+        bar.rangeChanged.connect(self.follow)
+        t.installEventFilter(self)
+        self.follow()
+
+    def follow(self, *_):
+        bar, top = self.t.verticalScrollBar(), self.t.horizontalHeader().height()
+        self.setRange(bar.minimum(), bar.maximum())
+        self.setPageStep(bar.pageStep())
+        self.setSingleStep(bar.singleStep())
+        self.setValue(bar.value())
+        self.setGeometry(self.t.width() - 10, top, 10, max(0, self.t.height() - top))
+        self.setVisible(bar.maximum() > bar.minimum())
+        self.raise_()
+
+    def eventFilter(self, _obj, ev):
+        if ev.type() in (QEvent.Resize, QEvent.Show):
+            self.follow()
+        return False
+
+
+def rows_height(t, most):
+    """Höhe einer Tabelle für Kopf und die ersten `most` sichtbaren Zeilen (eine Zeile kann höher sein, `wrap_rows`)."""
+    hs = [t.rowHeight(i) for i in range(t.rowCount()) if not t.isRowHidden(i)][:most]
+    return t.horizontalHeader().sizeHint().height() + sum(hs) + 2
+
+
+def wrap_rows(t, col, most, lines=3):
+    """Zeilen mit langem Text in Spalte `col` (`RichDelegate`) werden höher, der Text bricht um. -> etwas geändert?"""
+    d, room, new = t.itemDelegateForColumn(col), t.columnWidth(col) - _CellDelegate.PAD, False
+    for i in range(t.rowCount()):
+        it = t.item(i, col)
+        if it is None:
+            continue
+        o = QStyleOptionViewItem()
+        o.font = t.font()
+        doc = d.wrapped(o, t.model().index(i, col), room)
+        one = QFontMetrics(t.font()).lineSpacing()
+        h = CHECK_ROW_H if doc.size().height() < 1.6 * one else min(math.ceil(doc.size().height()), lines * one + 2) + 10
+        if t.rowHeight(i) != h:
+            t.setRowHeight(i, h)
+            new = True
+    h = rows_height(t, most)
+    if t.rowCount() and t.height() != h:
+        t.setFixedHeight(h)
+        new = True
+    return new
+
+
+def switch_table(t, mirror=False):
+    """Tabelle einer Karte: statt der Kästchen vorn Schalter am rechten Rand wie in den übrigen Zeilen (Nutzerwunsch 2026-12-24).
+    mirror: Tabelle mit Zeilen über alle Spalten (Gruppenköpfe); Qt legt sie nur gespiegelt richtig, wenn Spalte 0 rechts steht."""
+    from PySide6.QtWidgets import QHeaderView
+    if t.property("switches"):
+        return
+    hh = t.horizontalHeader()
+    t.setProperty("switches", True)
+    _SideBar(t)
+    hh.setSectionResizeMode(0, QHeaderView.Fixed)
+    t.setColumnWidth(0, SWITCH_COL_W)
+    if mirror:
+        for i in range(hh.count()):
+            hh.moveSection(hh.visualIndex(i), i)
+        t.setLayoutDirection(Qt.RightToLeft)
+    else:
+        hh.moveSection(hh.visualIndex(0), hh.count() - 1)
+
+
 class _CellDelegate(QStyledItemDelegate):
     """Tabellenzellen mittig wie die Spaltenüberschriften (Nutzerwunsch); Kästchen ohne Text mittig in der Zelle (Qt
     setzt es sonst an den linken Rand) – Zeichnen und Klicken über dasselbe Rechteck."""
@@ -361,6 +456,7 @@ class _CellDelegate(QStyledItemDelegate):
         # Listen mit Abschnitten (Tab „Export“): Namensspalte linksbündig, sonst mittig wie die Köpfe
         option.displayAlignment = (Qt.AlignLeft | Qt.AlignVCenter) if left is not None and index.column() == left \
             else Qt.AlignCenter
+        option.direction = Qt.LeftToRight                    # Tabelle mit Schaltern rechts: Text bleibt links nach rechts
 
     def sizeHint(self, option, index):
         s = super().sizeHint(option, index)
@@ -369,6 +465,10 @@ class _CellDelegate(QStyledItemDelegate):
     def _box(self, option, index):
         if index.data(Qt.DisplayRole) or index.data(Qt.CheckStateRole) is None:
             return None
+        if option.widget is not None and option.widget.property("switches"):
+            r = QRect(0, 0, 34, 20)
+            r.moveCenter(option.rect.center())
+            return r
         o = QStyleOptionViewItem(option)
         o.features |= QStyleOptionViewItem.HasCheckIndicator
         st = option.widget.style() if option.widget is not None else QApplication.style()
@@ -380,6 +480,7 @@ class _CellDelegate(QStyledItemDelegate):
     SEL_GAP = 4     # gewählte Zeile einer Häkchen-Tabelle: Lücke zwischen den Zellen als Spaltentrenner (Nutzerwunsch)
 
     def paint(self, painter, option, index):
+        painter.setLayoutDirection(Qt.LeftToRight)
         if option.state & QStyle.State_Selected:             # Auswahl selbst zeichnen: gleich auf allen Systemen
             painter.fillRect(option.rect, QColor(colors()["sel"]))   # (Windows: blaue Kästchen-Spalte, gerastertes
             o = QStyleOptionViewItem(option)                 # Blau unter Rich-Text, Bericht pre-1.5.0)
@@ -390,6 +491,7 @@ class _CellDelegate(QStyledItemDelegate):
         w = option.widget
         if option.state & QStyle.State_Selected and w is not None and w.property("selgap"):
             v, r, half = w.horizontalHeader().visualIndex(index.column()), option.rect, self.SEL_GAP // 2
+            v = w.horizontalHeader().count() - 1 - v if w.isRightToLeft() else v
             col = QColor(colors()["field"])                  # Grund der Tabelle (Stylesheet)
             if v > 0:
                 painter.fillRect(r.x(), r.y(), half, r.height(), col)
@@ -414,6 +516,9 @@ class _CellDelegate(QStyledItemDelegate):
         self.initStyleOption(o, index)
         o.features &= ~QStyleOptionViewItem.HasCheckIndicator      # nur Hintergrund/Auswahl der Zelle
         st.drawControl(QStyle.CE_ItemViewItem, o, painter, option.widget)
+        if option.widget is not None and option.widget.property("switches"):
+            return draw_switch(painter, QRectF(r), Qt.CheckState(index.data(Qt.CheckStateRole)) == Qt.Checked,
+                               bool(index.flags() & Qt.ItemIsUserCheckable))
         c = QStyleOptionViewItem(option)
         c.rect = r
         cs = Qt.CheckState(index.data(Qt.CheckStateRole))
@@ -523,7 +628,7 @@ def check_columns(table):
         it = table.horizontalHeaderItem(i)
         if it is not None and not it.text():
             hh.setSectionResizeMode(i, QHeaderView.Fixed)
-            hh.resizeSection(i, CHECK_COL_W)
+            hh.resizeSection(i, SWITCH_COL_W if table.property("switches") else CHECK_COL_W)
 
 
 def fit_columns(table):
@@ -539,7 +644,7 @@ def fit_columns(table):
         if table.isColumnHidden(c):
             continue
         if head is None or not head.text():                   # Kästchenspalten: check_columns
-            fixed += CHECK_COL_W
+            fixed += SWITCH_COL_W if table.property("switches") else CHECK_COL_W
             continue
         w = hh.fontMetrics().horizontalAdvance(head.text())
         for r in range(table.rowCount()):
@@ -953,6 +1058,21 @@ class RichDelegate(_CellDelegate):
         doc.setHtml(f"<span style='color:{color}'>{h}</span>" if color else h)
         return doc
 
+    def wrapped(self, option, index, room, color=None):
+        """Text auf `room` umbrochen (Namen ohne Leerzeichen an beliebiger Stelle), mittig."""
+        from PySide6.QtGui import QTextCursor, QTextOption
+        doc, how = self._doc(option, index, color), QTextOption(Qt.AlignHCenter)
+        text = doc.toPlainText()                             # Zahl und Einheit bleiben zusammen, auch „[arb. u.]“ und „= 372“
+        c = QTextCursor(doc)
+        for m in re.finditer(r"(?<=[\d=⁻¹.]) (?=[^·\s])|(?<=\S) (?==)", text):
+            c.setPosition(m.start())
+            c.setPosition(m.end(), QTextCursor.KeepAnchor)
+            c.insertText("\u00a0")
+        how.setWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+        doc.setDefaultTextOption(how)
+        doc.setTextWidth(max(20, room))
+        return doc
+
     def sizeHint(self, option, index):
         o = QStyleOptionViewItem(option)
         self.initStyleOption(o, index)
@@ -971,6 +1091,13 @@ class RichDelegate(_CellDelegate):
         doc = self._doc(o, index, col.name())
         w, h = doc.idealWidth(), doc.size().height()
         r = option.rect
+        if w > r.width() - self.PAD and r.height() > CHECK_ROW_H:                # höhere Zeile (`wrap_rows`): umbrochen
+            doc = self.wrapped(o, index, r.width() - self.PAD, col.name())
+            painter.save()
+            painter.setClipRect(r)
+            painter.translate(r.x() + self.PAD / 2, r.y() + max(2, (r.height() - doc.size().height()) / 2))
+            doc.drawContents(painter)
+            return painter.restore()
         if w > r.width() - self.PAD:          # gekürzte Spalte (`elide_col`): Text mit „…“ statt hart abgeschnitten
             painter.save()
             painter.setPen(col)
@@ -1032,7 +1159,7 @@ def check_row(table, data, texts, checked=True):
 def fit_check_table(table, rows=6):
     """Höhe passend zum Inhalt, ab `rows` Zeilen scrollen; leer mit Platzhalter (`empty_note`) eine Zeile hoch, sonst
     stünde nur der Kopf da (Sichtung 2026-11-21)."""
-    n = min(table.rowCount(), rows) or (1 if table.__dict__.get("_empty_note") is not None else 0)
+    n = min(table.rowCount(), table.property("maxrows") or rows) or (1 if table.__dict__.get("_empty_note") is not None else 0)
     table.setFixedHeight(table.horizontalHeader().sizeHint().height() + n * CHECK_ROW_H + 2)
 
 
@@ -2738,6 +2865,28 @@ def keyboard(root):
     for e in root.findChildren(QTextEdit) + root.findChildren(QPlainTextEdit):
         e.setTabChangesFocus(True)
         e.setAccessibleName(e.accessibleName() or _near_title(e) or T("acc_text"))
+
+
+def grow(ed, lo, hi=None):
+    """Mehrzeiliges Feld wächst mit seinem Text: mindestens lo, höchstens hi Pixel hoch (None: beliebig), danach rollt es."""
+    from PySide6.QtCore import QTimer
+
+    def fit(*_):
+        doc, plain = ed.document(), isinstance(ed, QPlainTextEdit)
+        n = doc.size().height() * (ed.fontMetrics().lineSpacing() if plain else 1) + (2 * doc.documentMargin() if plain else 0)
+        h = max(ed.grow_lo, int(n) + 13)
+        h = h if hi is None else min(h, hi)
+        if h != ed.height() or ed.minimumHeight() != h:
+            ed.setFixedHeight(h)
+            if ed.isVisible():
+                from elucida.app import panel as P
+                QTimer.singleShot(0, ed, lambda: P.refit(ed))
+    first = not hasattr(ed, "grow_lo")
+    ed.grow_lo = lo
+    ed.setFixedHeight(lo)
+    if first:
+        ed.document().documentLayout().documentSizeChanged.connect(fit)
+    fit()
 
 
 def _in_rows(ws, at):
