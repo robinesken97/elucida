@@ -41,7 +41,8 @@ paths:
   fehlende Tabellen, unbekannte Type-Werte und doppelte Halbzyklen werden abgelehnt. Kapazität = Spalte Charge
   (C/3,6 → mAh), % nur mit Q_theo **je Messung** (Kopf CAPACITY oder eingegebener Wert `entries[].q_theo`, gilt nur für
   die gewählte Messung). CE = Q_dis/Q_ch desselben Zyklus; Zyklen mit nur einer Hälfte zählen nicht. Keine Glättung,
-  keine Fits, keine Unsicherheiten. Kapazität gegen Zyklus: alle sichtbaren Messungen in einem Bild (Nutzerwunsch
+  keine Fits, keine Unsicherheiten. Ausnahme (seit 2.0.1, Nutzerwunsch): Kapazitätsverlust aus einem Fit, nur auf
+  Wunsch, mit Standardfehler (`core/fade.py`, Bezug: Fitwert am ersten gefitteten Zyklus). Kapazität gegen Zyklus: alle sichtbaren Messungen in einem Bild (Nutzerwunsch
   „Overlay wie Panel B“); eine Messung ohne eigene Farbe im Stil der SI (Quadrat schwarz, Kreis rot, Dreieck blau),
   sonst Farbe je Messung (Laden gefüllter Kreis, Entladen offener Kreis, CE Dreieck), Legende als Block je Messung, nie
   auf den Punkten. Potential gegen Zeit: nur die gewählte Messung, echte Zeit = `STARTTIMEOFFSET` + T, Achse zwischen
