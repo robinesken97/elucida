@@ -357,6 +357,7 @@ def updater_swap(report, out):
     import json
     import shutil
     import subprocess
+    import tempfile
     import time
 
     from elucida.app import updater as U
@@ -420,6 +421,17 @@ def updater_swap(report, out):
     assert now == "alt" and not started and not pend.exists() and stage.exists(), (now, started, log)
     U.pending_file(d).write_text(json.dumps({"version": "9.0.0", "backup": "x"}), encoding="utf-8")
     assert U.confirm_started(d, "9.0.0") == {"ok": True, "version": "9.0.0", "backup": "x"}
+    for name, inner, gone in (("Elucida-backup-2.0.0", ("_internal", "Elucida"), True), ("Elucida-backup-2.0.0-2", ("Elucida",), True),
+                              ("Elucida-backup-2.0.0", ("Elucida", "messung.csv"), False), ("Anderes", ("Elucida",), False)):
+        place = Path(tempfile.mkdtemp(dir=d))                    # alte Version entfernen: nur die eigene, nie mit fremden Dateien darin
+        for q in (place / "Elucida", place / name):
+            q.mkdir()
+        for q in inner:
+            (place / name / q).write_text("x")
+        U.note_backup(place, place / name)
+        assert U.drop_backup({"kind": "folder", "path": place / "Elucida"}, place) == gone, (name, inner)
+        assert (place / name).exists() != gone and (place / "Elucida").exists() and not list(place.glob(U.STAGE_PREFIX + "*")), (name, inner)
+        assert not (place / "update_backup.json").exists() and not U.drop_backup({"kind": "folder", "path": place / "Elucida"}, place)
     report.append(f"Updater: real helper ({'PowerShell' if win else 'sh'}) swaps dummies, keeps a backup, swaps back, waits and cancels: OK")
 
 

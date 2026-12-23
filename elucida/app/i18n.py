@@ -3066,9 +3066,9 @@ TEXTS = {
                       "Version {new} is available (installed: {cur}).\n\nDownload from the release page: {file}\nCompounds, "
                       "projects and settings are kept."),
     "upd_available_here": ("Version {new} ist verfügbar (installiert: {cur}).\n\nElucida kann sie laden und sich selbst ersetzen; die "
-                           "bisherige Version bleibt als Sicherung daneben liegen. Verbindungen, Projekte und Einstellungen bleiben erhalten.",
+                           "bisherige Version wird entfernt, sobald die neue läuft. Verbindungen, Projekte und Einstellungen bleiben erhalten.",
                            "Version {new} is available (installed: {cur}).\n\nElucida can download it and replace itself; the previous "
-                           "version stays next to it as a backup. Compounds, projects and settings are kept."),
+                           "version is removed once the new one is running. Compounds, projects and settings are kept."),
     "upd_now": ("Aktualisieren", "Update"),
     "upd_loading": ("Version {v} wird geladen …", "Downloading version {v} …"),
     "upd_unpacking": ("Wird geprüft und entpackt …", "Checking and unpacking …"),
@@ -3081,8 +3081,7 @@ TEXTS = {
                       "Not restarted: the compound is not saved yet. Nothing was changed."),
     "upd_install_failed": ("Das Update wurde nicht installiert, die bisherige Version ist unverändert.\n\n{why}",
                            "The update was not installed, the previous version is unchanged.\n\n{why}"),
-    "upd_done": ("Elucida ist jetzt Version {v}. Die bisherige Version liegt als „{b}“ daneben und kann gelöscht werden.",
-                 "Elucida is now version {v}. The previous version is next to it as “{b}” and can be deleted."),
+    "upd_done": ("Elucida ist jetzt Version {v}.", "Elucida is now version {v}."),
     "upd_rolled_back": ("Version {v} ließ sich nicht starten, Version {cur} wurde wiederhergestellt.",
                         "Version {v} could not be started, version {cur} was restored."),
     "updr_source": ("Elucida läuft aus dem Quelltext und ersetzt sich dort nicht selbst.", "Elucida runs from source and does not replace itself there."),

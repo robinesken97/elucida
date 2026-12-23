@@ -25,8 +25,8 @@ Die App ist nicht signiert, deshalb warnt das Betriebssystem beim ersten Start:
 
 **Updates:** Beim Start prüft das Programm einmal am Tag, ob es auf GitHub eine neuere Version gibt,
 und bietet an, die Release-Seite zu öffnen (Hilfe → „Nach Updates suchen…“; im Hilfe-Menü abschaltbar).
-**Aktualisieren** lädt die neue Version, prüft sie und ersetzt nach **Neu starten** die App; die bisherige bleibt als
-`Elucida-backup-…` daneben und kann später gelöscht werden. Geht das nicht (z. B. keine Schreibrechte), nennt die Meldung den Grund: dann die
+**Aktualisieren** lädt die neue Version, prüft sie und ersetzt nach **Neu starten** die App; die bisherige wird
+nach einer Minute entfernt. Startet die neue nicht, kommt die bisherige zurück. Geht das Aktualisieren nicht (z. B. keine Schreibrechte), nennt die Meldung den Grund: dann die
 neue Datei herunterladen und die alte App ersetzen. Verbindungen, Projekte und Einstellungen bleiben erhalten.
 
 **Linux-AppImage:** `chmod +x Elucida-linux-x64.AppImage` (oder Dateieigenschaften → „Als Programm

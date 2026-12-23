@@ -3,7 +3,7 @@
     python tools/check_update.py Elucida-windows-x64.zip
 
 Legt die App aus dem Paket in einen Ordner mit Leerzeichen und Umlaut und lässt sie sich zweimal selbst aktualisieren:
-1. mit demselben Paket: neue App an der alten Stelle und gestartet, alte als Sicherung daneben, keine Reste;
+1. mit demselben Paket: neue App an der alten Stelle und gestartet, alte nach einer Minute entfernt, keine Reste;
 2. mit einem Paket, dessen App sich sofort beendet: die alte ist wieder da und läuft.
 Startet und beendet Elucida und schreibt in dessen Datenordner: nur auf Build-Rechnern (Umgebungsvariable CI)."""
 import os
@@ -127,8 +127,11 @@ def main():
         until("app has reported back", lambda: not pending.exists(), 120)
         until("app is running", running, 30)
         until("no leftovers", lambda: not list(PLACE.glob("Elucida-update-*")), 60)
+        if version != BAD:                                    # neue App eine Minute gelaufen: alte Version entfernt
+            until("old version removed", lambda: not list(PLACE.glob("*-backup-*")) and not list(PLACE.glob("Elucida-update-*")), 240)
+            until("app is still running", running, 5)
         backups = sorted(x.name for x in PLACE.glob("*-backup-*"))
-        ok = app.exists() and len(backups) == 1 and is_old(app) == (version == BAD) and is_old(PLACE / backups[0])
+        ok = app.exists() and not backups and is_old(app) == (version == BAD)
         print("  ", backups, LOG.read_text(encoding="utf-8", errors="replace").strip().replace("\n", " | "), flush=True)
         kill()
         if not ok:

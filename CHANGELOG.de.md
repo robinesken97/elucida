@@ -6,7 +6,7 @@
 
 ### Neu
 - **NMR, Nachkommastellen in der SI:** Verschiebungen aller Kerne außer ¹H stehen in der SI mit einer Stelle, auch wenn die Zeile aus dem MNova-Text oder der Peakliste kommt. „Wie in der Quelle“ (Seite SI-Text) behält die Stellen; der eingefügte Text ändert sich nie, und Signale, die gerundet gleich wären, behalten eine Stelle mehr.
-- **Update in der App:** „Aktualisieren“ in der Update-Meldung lädt die neue Version, prüft ihre Prüfsumme, und nach „Neu starten“ ersetzt Elucida sich selbst. Die bisherige Version bleibt als Sicherung daneben liegen; startet die neue nicht, kommt sie zurück. Ohne Schreibrechte bleibt es beim Link zur Release-Seite.
+- **Update in der App:** „Aktualisieren“ in der Update-Meldung lädt die neue Version, prüft ihre Prüfsumme, und nach „Neu starten“ ersetzt Elucida sich selbst. Startet die neue Version nicht, kommt die bisherige zurück; sonst wird sie nach einer Minute entfernt. Ohne Schreibrechte bleibt es beim Link zur Release-Seite.
 - **H-Zelle, Kapazitätsverlust:** Auf Wunsch gibt ein linearer oder exponentieller Fit der Entladekapazität (letzte N oder alle ausgewerteten Zyklen) den Verlust in % pro Zyklus und pro Tag mit Standardfehler und R². Der Fit lässt sich im Bild zeigen, Tabelle, CSV, Bildunterschrift und Methodentext nennen Modell, Zyklen und Bezug.
 
 ### Geändert

@@ -5,7 +5,6 @@ die Meldung nennt den Grund. Nie während eines Exports oder laufender Hintergru
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
@@ -18,6 +17,7 @@ from elucida.app.i18n import T
 
 class UpdateFlow(QObject):
     """Ein Update je Fenster: `offer` (geht es?), `start` (laden), `restart` (speichern, Helfer, beenden)."""
+    KEEP_MS = 60_000                                             # so lange läuft die neue Version, bevor die alte entfernt wird
 
     def __init__(self, main, data_dir):
         super().__init__(main)
@@ -159,14 +159,24 @@ class UpdateFlow(QObject):
     def report_started(self):
         """Erster Durchlauf der Ereignisschleife: Dem Helfer melden, dass die App läuft, und sagen, was geschehen ist."""
         got = U.confirm_started(self.data_dir, APP_VERSION)
+        if got is not None and got["ok"]:
+            U.note_backup(self.data_dir, got["backup"])
+        if got is None or got["ok"]:                            # erst löschen, wenn die neue Version eine Minute lang läuft
+            QTimer.singleShot(self.KEEP_MS, self, self.drop_backup)
         if got is None:
             return
-        folder = str(Path(got["backup"]).parent)
         if got["ok"]:
-            self.main.notify(T("upd_done", v=got["version"], b=Path(got["backup"]).name),
-                             [(T("recent_reveal"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(folder)))], ms=0)
+            self.main.notify(T("upd_done", v=got["version"]), ms=0)
         else:
             self.main.notify(T("upd_rolled_back", v=got["version"], cur=APP_VERSION), ms=0)
+
+    def drop_backup(self):
+        """Alte Version entfernen (Nutzerwunsch: ersetzen), im Hintergrund: viele Dateien."""
+        try:
+            target = self.find_target()
+        except U.Refused:
+            return
+        threading.Thread(target=U.drop_backup, args=(target, self.data_dir), daemon=True).start()
 
 
 def reason(err):

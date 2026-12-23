@@ -264,6 +264,39 @@ def backup_path(target, version):
     raise Refused("place")
 
 
+def note_backup(data_dir, backup):
+    """Die neue Version läuft: alte Version zum Entfernen vormerken (übersteht ein frühes Beenden)."""
+    (Path(data_dir) / "update_backup.json").write_text(json.dumps({"backup": str(backup)}), encoding="utf-8")
+
+
+def drop_backup(target, data_dir):
+    """Vorgemerkte alte Version löschen -> gelöscht? Nur die eigene Sicherung direkt neben der App und nur, wenn sie nichts Fremdes
+    enthält; sonst bleibt sie liegen. Erst umbenannt, dann gelöscht: bricht es ab, räumt `clean_stages` den Rest weg."""
+    note = Path(data_dir) / "update_backup.json"
+    try:
+        b = Path(json.loads(note.read_text(encoding="utf-8"))["backup"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    app, kind = target["path"], target["kind"]
+    if b.parent != app.parent or b == app or b.is_symlink() or not b.exists() \
+            or not re.fullmatch(re.escape(app.stem) + r"-backup-[0-9A-Za-z.]*(-\d+)?" + re.escape(app.suffix), b.name):
+        note.unlink(missing_ok=True)
+        return False
+    own = {"windows": {"_internal", exe_inside(kind)}, "folder": {"_internal", exe_inside(kind)}, "macos": {"Contents"}}.get(kind)
+    if (b.is_file() if own is None else b.is_dir() and {p.name for p in b.iterdir()} <= own):
+        d = new_stage(target)
+        try:
+            b.rename(d / b.name)
+        except OSError:                                          # noch gesperrt: beim nächsten Start wieder
+            drop_stage(d)
+            return False
+        drop_stage(d)
+        note.unlink(missing_ok=True)
+        return True
+    note.unlink(missing_ok=True)
+    return False
+
+
 # ---------------------------------------------------------------------------- Merkdatei: hat sich die neue Version gemeldet?
 def pending_file(data_dir):
     return Path(data_dir) / "update_pending.json"

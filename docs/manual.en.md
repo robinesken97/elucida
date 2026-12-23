@@ -25,8 +25,8 @@ The app is not code-signed, so the operating system will warn you on first launc
 
 **Updates:** on startup the app checks once a day whether a newer version is on GitHub and offers to
 open the release page (Help → "Check for updates…"; can be switched off in the Help menu). **Update** downloads the new
-version, verifies it and replaces the app after **Restart**; the previous one stays next to it as `Elucida-backup-…` and can be deleted
-later. If this is not possible (e.g. no write permission), the message gives the reason: then download the new file and replace the old
+version, verifies it and replaces the app after **Restart**; the previous one is removed after a minute.
+If the new one does not start, the previous one is restored. If updating is not possible (e.g. no write permission), the message gives the reason: then download the new file and replace the old
 app. Compounds, projects and settings are kept.
 
 **Linux AppImage:** `chmod +x Elucida-linux-x64.AppImage` (or file properties → "Allow executing"),
