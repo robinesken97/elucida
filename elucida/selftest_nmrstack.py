@@ -79,6 +79,8 @@ def stack(bench, report):
     built = [k for k in ("nmr",) if bench.win._built(k)] if bench.win.project_dir is None else []
     assert not built, "NMR-Tab für den Vergleich gebaut"
     assert t.nuclei() == ["1H", "13C"] and t.st["nucleus"] == "1H" and CMP.default_chapter(cp.item) == "nmr"
+    t.cb["scale"].setChecked(False)
+    pump(0.5)
     rows, out, errors = t.rows()
     assert [r[1]["name"] for r in rows] == ["S3", "S4"] and out == {"cmp_nmr_image": ["S2"]} and not errors
     assert any("S2" in n and "MNova" in n for n in t._notes), t._notes
@@ -134,6 +136,64 @@ def stack(bench, report):
     report.append("NMR stack: nucleus, choice, order, offset, falling axis with its own range per nucleus, labels, refusals with reason: OK")
 
 
+def scaling(bench, report):
+    """Faktor je Spektrum: gezeigter oder eigener Bereich, ohne Lösungsmittel, eigener Faktor, aus; steht überall gleich."""
+    cp, t = fresh(bench)
+    assert t.st["scale"] and t.st["scale_skip"]
+    lim, window, data, out = t.scaled(t.rows()[0])
+    assert window == lim and len(data) == 2 and not out
+    for d, c in zip(data, t.F.curves):
+        x, y = d["c"]["x"], d["c"]["y"]
+        at = (x >= lim[1]) & (x <= lim[0])
+        for a, b in d["skip"]:
+            at &= (x < a) | (x > b)
+        assert d["skip"] and any(a < 7.26 < b for a, b in d["skip"])
+        assert abs(d["f"] * np.abs(y[at]).max() - 1) < 1e-12
+        off = np.median(c["y"] - c["val"] * d["f"])
+        assert np.allclose(c["y"], c["val"] * d["f"] + off, atol=1e-9) and np.isin(c["val"], y).all()   # Messwerte unverändert
+    # nur das Lösungsmittel im Bereich: ohne es bleibt Rauschen, daraus entsteht kein Faktor
+    t.cb_sauto.setChecked(False)
+    pump(0.3)
+    assert (t.sp_sfrom.value(), t.sp_sto.value()) == tuple(round(v, 2) for v in lim)
+    t.sp_sfrom.setValue(8.0)
+    t.sp_sto.setValue(6.0)
+    pump(0.8)
+    own = t.scaled(t.rows()[0])
+    assert own[1] == [8.0, 6.0] and own[2][0]["f"] > 1.5 * data[0]["f"], (own[1], own[2][0]["f"], data[0]["f"])
+    assert "between 8.00 and 6.00 ppm, excluding the solvent signal (" in t.si_caption(""), t.si_caption("")
+    assert t.F.ax.get_ylim()[1] >= own[2][0]["hi"]
+    t.sp_sfrom.setValue(5.9)
+    t.sp_sto.setValue(5.2)
+    pump(0.8)
+    assert t.F is None and any(T("cmp_nmr_empty", names="S3, S4") == n for n in t._notes), t._notes
+    # eigener Faktor zusätzlich
+    t.cb_sauto.setChecked(True)
+    pump(0.8)
+    t._select(next(m for m in t.members() if m["dir"] == "S4"))
+    t.sp_factor.setValue(2.5)
+    pump(0.8)
+    more = t.scaled(t.rows()[0])[2]
+    assert abs(more[1]["f"] - 2.5 * data[1]["f"]) < 1e-12 * more[1]["f"] and more[0]["f"] == data[0]["f"]
+    cap, meth = t.si_caption(""), t.methods_text()
+    assert "has the same height in each; in addition" in cap and "multiplied by 2.5 (<b>S4</b>)" in cap, cap
+    assert "and multiplied by 2.5 (S4)" in meth and "Fourier transformed" in meth and "referenced to" in meth and "Elucida" not in meth, meth
+    assert meth.split("\n\n")[0].startswith("\u00b9H NMR spectra of S3 and S4 (500 MHz, CDCl\u2083"), meth
+    t.right_tabs.setCurrentWidget(t.si_page)
+    pump(0.4)
+    assert t.lbl_methods.text() and "multiplied by 2.5" in t.lbl_methods.text() and t._methods_actions[1].isHidden()
+    t.right_tabs.setCurrentIndex(0)
+    from elucida.app.nmr_stack import power
+    assert all(power(d["f"]) in meth for d in more) and power(3.142e-9) == "3.142 × 10\u207b\u2079" and power(2.5) == "2.5"
+    # aus: Intensität wie verarbeitet
+    t.sp_factor.setValue(1.0)
+    t.cb["scale"].setChecked(False)
+    pump(0.8)
+    assert all(d["f"] == 1.0 for d in t.scaled(t.rows()[0])[2]) and "not scaled" in t.si_caption("") and "not scaled" in t.methods_text()
+    assert "factor" not in next(m for m in t.members() if m["dir"] == "S4")
+    cp.save()
+    report.append("NMR stack: scaling to the highest signal of the shown or an own range without the solvent, own factor, noise refused, text: OK")
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -148,6 +208,9 @@ def run(section, report, out, pub=None):
         with section:
             # nmrstack: Vergleichsart gestapelt
             stack(bench(), report)
+        with section:
+            # nmrstack: Skalierung
+            scaling(bench(), report)
     finally:
         if b is not None:
             b.close()

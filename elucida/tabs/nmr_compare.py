@@ -215,6 +215,17 @@ def stack_xlim(nuc, curves):
     return max(a for a, _ in got), min(b for _, b in got)
 
 
+def height(c, lim, skip=()):
+    """Höchster Betrag der Kurve `c` (`spectrum_curve`) im Bereich `lim` ohne die Bereiche `skip`; None, wenn dort nichts über
+    dem Rauschen liegt (`nmr_analysis.LINE_NSIG` · σ)."""
+    from elucida.core import nmr_analysis as NA
+    at = (c["x"] >= min(lim)) & (c["x"] <= max(lim))
+    for a, b in skip:
+        at &= (c["x"] < a) | (c["x"] > b)
+    h = float(np.abs(c["y"][at]).max()) if at.any() else 0.0
+    return h if h > NA.LINE_NSIG * c["sigma"] else None
+
+
 def thin(x, y, lim, n=3000):
     """Anzeige großer Spektren: Punkte im Bereich `lim`, je Abschnitt der tiefste und der höchste (kein Signal geht verloren).
     Nur für den Bildschirm; Export und SI zeichnen alle Punkte."""

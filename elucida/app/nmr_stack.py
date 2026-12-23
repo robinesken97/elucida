@@ -3,7 +3,8 @@ Verbindung unter mehreren Bedingungen) übereinander auf gemeinsamer ppm-Achse.
 
 Gelesen wird nur aus der Projektdatei und den Rohdaten der Verbindung (`nmr_compare.entries`/`spectrum_curve`): dieselbe
 Rechnung wie im NMR-Tab, ohne ihn zu bauen, daher nie ein veralteter Stand. Gezeigt werden nur Spektren mit Messpunkten und
-bestätigter Phase und Referenz; alles andere nennt ein Hinweis mit Grund. Verschoben oder geglättet wird nichts.
+bestätigter Phase und Referenz; alles andere nennt ein Hinweis mit Grund. Verschoben oder geglättet wird nichts; die
+einzige Umrechnung ist ein Faktor je Spektrum (Skalierung, eigener Faktor), er steht in Unterschrift, Methodentext und CSV.
 """
 from __future__ import annotations
 
@@ -11,15 +12,16 @@ import re
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QGroupBox, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QGroupBox, QHBoxLayout, QLabel, QWidget
 
 from elucida.app import comparison as CMP
 from elucida.app.i18n import T
 from elucida.app.style import make_form
+from elucida.core import tables as TBL
 from elucida.tabs import base as TABS
 from elucida.tabs import nmr_compare as NC
 
-WHY = {"open": "cmp_nmr_open", "raw": "cmp_nmr_raw", "image": "cmp_nmr_image", "scale": "cmp_nmr_scale"}
+WHY = {"open": "cmp_nmr_open", "raw": "cmp_nmr_raw", "image": "cmp_nmr_image", "scale": "cmp_nmr_skala"}
 LINE_W = 0.8
 
 
@@ -28,6 +30,16 @@ def solvent_math(name):
     from elucida.tabs import nmr as NMR
     s = re.sub(r"\*(\w+)\*", r"$\\mathit{\1}$", NMR.solvent_markup(name))
     return re.sub(r"_\{(\w+)\}", r"$_{\1}$", s)
+
+
+def power(v):
+    """„3.142e-09“ -> „3.142 × 10⁻⁹“."""
+    a, _, b = f"{v:.4g}".partition("e")
+    return a + (" × 10" + str(int(b)).translate(str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")) if b else "")
+
+
+def ppm(v, d=2):
+    return f"{v + 0.0:.{d}f}".replace("-", "−")
 
 
 def conditions(s):
@@ -43,7 +55,7 @@ class NMRStackTab(CMP.CompareTab):
     X_RANGE = (-1000.0, 1000.0, 2, 0.5)
     XRANGE_TEXT = "nmr_range"
     DEFAULT_STATE = dict(TABS.COMMON_DEFAULTS, x_min=0.0, x_max=9.0, ymax=0.0, members=[], nucleus="", stack_gap=1.1,
-                         solvent=False, freq=False, temp=False, structures=False, struct_color=True, struct_w=0.0)
+                         scale=True, scale_skip=True, solvent=False, freq=False, temp=False, structures=False, struct_color=True, struct_w=0.0)
     CHECKS = ("solvent", "freq", "temp", "structures", "struct_color")
     _screen = False                      # zeichnet gerade die Vorschau (ausgedünnt); Export und SI: alle Punkte
 
@@ -68,6 +80,10 @@ class NMRStackTab(CMP.CompareTab):
         self.cmb_spec.setToolTip(T("cmp_nmr_spec_tip"))
         self.cmb_spec.currentIndexChanged.connect(self.detail_changed)
         f.addRow(T("cmp_measurement"), self.cmb_spec)
+        self.sp_factor = QDoubleSpinBox(decimals=3, minimum=0.001, maximum=1e6, singleStep=0.1, value=1.0)
+        self.sp_factor.setToolTip(T("cmp_nmr_factor_tip"))
+        self.sp_factor.valueChanged.connect(self.detail_changed)
+        f.addRow(T("cmp_factor"), self.sp_factor)
         self.lv.addWidget(self.det)
         g = QGroupBox(T("cv_display"))
         f = make_form(g)
@@ -82,26 +98,81 @@ class NMRStackTab(CMP.CompareTab):
         self.sp_gap.setToolTip(T("cmp_nmr_gap_tip"))
         self.sp_gap.valueChanged.connect(self.changed)
         f.addRow(T("cmp_gap"), self.sp_gap)
-        self.sp_struct_w = self.struct_size_spin()
         self.cb = {}
+        self._check(f, "scale")
+        self.cb["scale"].setToolTip(T("cmp_nmr_scale_tip"))
+        self.row_scale = QHBoxLayout()                       # Bereich, dessen höchstes Signal zählt: auto = gezeigter Bereich
+        self.cb_sauto = QCheckBox(T("auto"))
+        lo, hi, dec, step = self.X_RANGE
+        self.sp_sfrom, self.sp_sto = (QDoubleSpinBox(decimals=dec, minimum=lo, maximum=hi, singleStep=step) for _ in "ab")
+        for w in (self.cb_sauto, self.sp_sfrom, QLabel("–"), self.sp_sto):
+            self.row_scale.addWidget(w)
+            w.setToolTip(T("cmp_nmr_scale_range_tip"))
+        self.scale_fields()
+        self.cb_sauto.toggled.connect(self.scale_own)
+        self.sp_sfrom.valueChanged.connect(self.changed)
+        self.sp_sto.valueChanged.connect(self.changed)
+        f.addRow(T("cmp_nmr_scale_range"), self.row_scale)
+        self._check(f, "scale_skip")
+        self.cb["scale_skip"].setToolTip(T("cmp_nmr_scale_skip_tip"))
+        self.form = f
+        self.cb["scale"].toggled.connect(self.sync_scale)
+        self.sync_scale()
+        self.sp_struct_w = self.struct_size_spin()
         for key in self.CHECKS:
-            cb = QCheckBox(T(("cmp_" if key.startswith("struct") else "cmp_nmr_") + key))
-            cb.setChecked(bool(st[key]))
-            cb.toggled.connect(self.changed)
-            f.addRow(cb)
-            self.cb[key] = cb
+            self._check(f, key)
         f.addRow(T("cmp_struct_size"), self.sp_struct_w)
         self.sp_struct_w.valueChanged.connect(self.changed)
         self.lv.addWidget(g)
 
+    def _check(self, f, key):
+        cb = self.cb[key] = QCheckBox(T(("cmp_" if key.startswith("struct") else "cmp_nmr_") + key))
+        cb.setChecked(bool(self.st[key]))
+        cb.toggled.connect(self.changed)
+        f.addRow(cb)
+
+    def scale_fields(self):
+        """Felder des Skalierungsbereichs auf den Kern stellen; ohne eigenen Bereich zeigt das Bild, was gilt."""
+        own = (self.st.get("scale_range") or {}).get(self.st["nucleus"])
+        ax = getattr(self.F, "ax", None)
+        shown = own or (ax.get_xlim() if ax is not None else (9.0, 0.0))
+        for w, v in ((self.cb_sauto, not own), (self.sp_sfrom, float(shown[0])), (self.sp_sto, float(shown[1]))):
+            w.blockSignals(True)
+            (w.setChecked if w is self.cb_sauto else w.setValue)(v)
+            w.blockSignals(False)
+
+    def scale_own(self, auto):
+        if not auto:                                         # Anfang: was gerade gilt
+            ax = getattr(self.F, "ax", None)
+            for w, v in zip((self.sp_sfrom, self.sp_sto), ax.get_xlim() if ax is not None else ()):
+                w.blockSignals(True)
+                w.setValue(float(v))
+                w.blockSignals(False)
+        self.changed()
+
+    def sync_scale(self, *_):
+        on = self.cb["scale"].isChecked()
+        for row in (self.row_scale, self.cb["scale_skip"]):
+            self.form.setRowVisible(row, on)
+
     def collect(self):
         self.st.update(stack_gap=self.sp_gap.value(), struct_w=self.sp_struct_w.value(),
                        **{k: cb.isChecked() for k, cb in self.cb.items()})
+        own, nuc = dict(self.st.get("scale_range") or {}), self.st["nucleus"]
+        own.pop(nuc, None)
+        if not self.cb_sauto.isChecked():
+            own[nuc] = sorted((self.sp_sfrom.value(), self.sp_sto.value()), reverse=True)
+        if own:
+            self.st["scale_range"] = own
+        else:
+            self.st.pop("scale_range", None)                 # nur mit eigenem Bereich gespeichert
 
     def nucleus_changed(self, *_):
         if self._loading or not self.cmb_nuc.currentData():
             return
+        self.collect()                                       # der eigene Bereich gehört noch dem bisherigen Kern
         self.st["nucleus"] = self.cmb_nuc.currentData()
+        self.scale_fields()
         self.pin()
         self.fill_members()                                  # Stand und Auswahl gelten je Kern
         self.changed()
@@ -141,6 +212,7 @@ class NMRStackTab(CMP.CompareTab):
         if s is not None:
             m["nmr"] = dict(m.get("nmr") or {}, **{self.st["nucleus"]: s["uid"]})
         super().add_measurement()
+        self.current_member().pop("factor", None)
         self.current_member().pop("nmr", None)               # die neue Zeile: das nächste noch nicht gezeigte Spektrum
         self.pin()
         self.fill_members()
@@ -175,6 +247,7 @@ class NMRStackTab(CMP.CompareTab):
         s = self.spectrum(rec, m) if rec else None
         if s is not None:
             self.cmb_spec.setCurrentIndex(max(0, self.cmb_spec.findData(s["uid"])))
+        self.sp_factor.setValue(float((m or {}).get("factor") or 1.0))
         self.det.setEnabled(s is not None)
         self._loading = False
 
@@ -184,6 +257,10 @@ class NMRStackTab(CMP.CompareTab):
             return
         if self.cmb_spec.currentData() is not None:
             m["nmr"] = dict(m.get("nmr") or {}, **{self.st["nucleus"]: self.cmb_spec.currentData()})
+            if self.sp_factor.value() != 1.0:                # nur mit eigenem Wert gespeichert
+                m["factor"] = self.sp_factor.value()
+            else:
+                m.pop("factor", None)
             self.fill_members()
         self.timer.start()
 
@@ -234,6 +311,10 @@ class NMRStackTab(CMP.CompareTab):
             return max(self.st["x_min"], self.st["x_max"]), min(self.st["x_min"], self.st["x_max"])
         return NC.stack_xlim(self.st["nucleus"], curves)
 
+    def _build_si_page(self):
+        super()._build_si_page()
+        self._methods_actions[1].hide()                      # „Aufbau-Text“ gehört dem Tab einer Methode, nicht einem Vergleich
+
     def _build(self, fig):
         self._screen = fig is not None and isinstance(fig.canvas, QWidget)
         try:
@@ -248,42 +329,68 @@ class NMRStackTab(CMP.CompareTab):
             if not self._screen:
                 self.main.skip_part(text, part=T("cmp_kind_nmr"), withheld=True)
 
+    def scaled(self, rows):
+        """Umrechnung der gezeigten Spektren -> (gezeigter Bereich, Skalierungsbereich oder None, [dict(m, rec, s, c, skip,
+        f = Faktor, lo, hi = Höhen im Bild)], {Hinweis-Schlüssel: [Namen]}). Bild, Unterschrift und Methodentext lesen nur dies."""
+        st, out, data = self.st, {}, []
+        if not rows:
+            return None, None, data, out
+        lim = self.shown_xlim([r[3] for r in rows])
+        window = ((st.get("scale_range") or {}).get(st["nucleus"]) or lim) if st["scale"] else None
+        for m, rec, s, c in rows:
+            at = (c["x"] >= lim[1]) & (c["x"] <= lim[0])
+            if not at.any():
+                out.setdefault("cmp_nmr_outside", []).append(rec["name"])
+                continue
+            skip = [w for w in c["solvent"] if window and st["scale_skip"] and w[1] >= min(window) and w[0] <= max(window)]
+            f = 1.0
+            if window:
+                h = NC.height(c, window, skip)
+                if h is None:                                # nur Rauschen: ein Faktor daraus wäre erfunden
+                    out.setdefault("cmp_nmr_empty", []).append(rec["name"])
+                    continue
+                f = 1.0 / h
+            f *= float(m.get("factor") or 1.0)
+            for a, b in c["solvent"] if window and st["scale_skip"] else ():
+                at &= (c["x"] < a) | (c["x"] > b)             # ein höheres Lösungsmittelsignal darf oben aus dem Bild laufen
+            y = c["y"][at] if at.any() else np.zeros(1)
+            data.append(dict(m=m, rec=rec, s=s, c=c, skip=skip, f=f, lo=f * float(y.min()), hi=f * float(y.max())))
+        return lim, window, data, out
+
     def figure_spec(self):
         from elucida.tabs.nmr_view import nucleus_axis_label
         st = self.st
         cfg = self.base_cfg()
         rows, out, errors = self.rows()
+        lim, window, data, empty = self.scaled(rows)
         self.told(out, errors)
-        if not rows:
-            return None
-        lim = self.shown_xlim([r[3] for r in rows])
-        data = []
-        for m, rec, s, c in rows:
-            at = (c["x"] >= lim[1]) & (c["x"] <= lim[0])
-            if at.any():
-                data.append((m, rec, s, c, float(c["y"][at].max()), float(c["y"][at].min())))
-            else:
-                self.add_note(T("cmp_nmr_outside", name=rec["name"]))
+        self.told(empty, [])
         if not data:
             return None
-        step = st["stack_gap"] * (max(d[4] for d in data) or 1.0)
-        n, curves, ticks, traces = len(data), [], [], []
-        lo, hi = [], []
-        for k, (m, rec, s, c, top, low) in enumerate(data):
-            off = (n - 1 - k) * step
+        if window and st["scale_skip"] and st["nucleus"] in NC.AUTO:
+            unknown = [d["rec"]["name"] for d in data if not d["c"]["solvent"]]
+            if unknown:
+                self.add_note(T("cmp_nmr_skip_unknown", names=", ".join(dict.fromkeys(unknown))))
+        step = st["stack_gap"] * (max(d["hi"] for d in data) or 1.0)
+        n, curves, ticks, traces, lo, hi = len(data), [], [], [], [], []
+        for k, d in enumerate(data):
+            m, rec, c, off = d["m"], d["rec"], d["c"], (n - 1 - k) * step
             x, y = NC.thin(c["x"], c["y"], lim) if self._screen else (c["x"], c["y"])
-            tag = self.tag(rec, s)
-            curves.append({"member": m["key"], "x": x, "y": y + off, "val": y, "color": m["color"], "ls": self.dash(m), "lw": LINE_W,
-                           "label": tag.replace("\n", ", ")})
+            tag = self.tag(rec, d["s"])
+            curves.append({"member": m["key"], "x": x, "y": y * d["f"] + off, "val": y, "color": m["color"], "ls": self.dash(m), "lw": LINE_W,
+                           "label": tag.replace("\n", ", "),
+                           "ylabel": "intensity (unscaled" + (f", factor in the figure {d['f']:.6g})" if d["f"] != 1.0 else ")")})
             ticks.append((off, tag, m["color"]))
-            traces.append((m, rec, x, y + off))
-            lo.append(off + low)
-            hi.append(off + top)
+            traces.append((m, rec, x, y * d["f"] + off))
+            lo.append(off + d["lo"])
+            hi.append(off + d["hi"])
         span = (max(hi) - min(lo)) or 1.0
         cfg["xlim"] = [lim[0], lim[1]]
         cfg["ylim"] = [min(lo) - 0.03 * span, max(hi) + 0.05 * span]
         if st["ymax"] > 0:
             cfg["ylim"][1] = st["ymax"]
+        if self.cut(data, lim, step, cfg["ylim"][1]):
+            self.add_note(T("cmp_nmr_cut"))
         cfg["xlabel"] = nucleus_axis_label(st["nucleus"]).replace("δ", "$\\mathcal{δ}$")   # steil wie im NMR-Tab
         cfg["y_axis"], cfg["ylabel"] = "no_numbers" if cfg["frame"] else "off", "intensity [arb. u.]"
         if step > 0 or n == 1:                               # Namen neben den Grundlinien, übereinandergelegt als Legende
@@ -293,35 +400,109 @@ class NMRStackTab(CMP.CompareTab):
         cfg["images"] = self.struct_images(cfg, traces)
         return cfg, curves, [], []
 
+    @staticmethod
+    def cut(data, lim, step, top):
+        """Läuft ein Signal oben aus dem Bild (höheres Lösungsmittelsignal, eigener Achsenbereich)?"""
+        for k, d in enumerate(data):
+            y = d["c"]["y"][(d["c"]["x"] >= lim[1]) & (d["c"]["x"] <= lim[0])]
+            if float(y.max()) * d["f"] + (len(data) - 1 - k) * step > top * (1 + 1e-9):
+                return True
+        return False
+
     def hover_text(self, x, val, name):
         return f"δ {x:.3f} ppm" + (f"  ·  {name}" if name else "")
 
     # -- Texte ----------------------------------------------------------------------------------------------------------------
-    def si_caption(self, name):
-        """„Stacked ¹H NMR spectra of A and B (from top to bottom; 500 MHz, CDCl₃, 298 K).“ nur aus den Angaben der Spektren:
-        gleiche einmal, verschiedene je Verbindung."""
+    def head(self, rows):
+        """(Kern und Zahl der Spektren, Namen, Bedingungen) der Zeilen als HTML; gleiche Angaben einmal, sonst je Verbindung."""
         from elucida.tabs import nmr as NMR
         from elucida.tabs import xray as XRAY
-        rows = CMP._quiet(self.rows)[0]
-        if not rows:
-            return ""
         names = [rec["name"] for _m, rec, _s, _c in rows]
-        cond = [conditions(s) for *_x, s, _c in rows]
+        cond = [conditions(s) for _m, _rec, s, _c in rows]
         temps = [c[2] for c in cond]
         one = len(rows) > 1 and len({m["dir"] for m, *_r in rows}) == 1 and not any(m.get("title") for m, *_r in rows) \
             and all(temps) and len(set(temps)) == len(temps)  # eine Verbindung bei mehreren Temperaturen
-        parts = [CMP._per_compound(list(zip(names, (c[1] for c in cond))), lambda v: v + " MHz"),
-                 CMP._per_compound(list(zip(names, (c[0] for c in cond))), lambda v: XRAY.to_html(NMR.solvent_markup(v))),
-                 "" if one else CMP._per_compound(list(zip(names, temps)), lambda v: v + " K")]
-        head = "Stacked " if self.st["stack_gap"] > 0 and len(rows) > 1 else ""
+
+        def told(i, unit, fmt):                              # verschiedene Werte: nicht noch einmal, was der Name schon nennt
+            vals = [c[i] for c in cond]
+            same = len(set(vals)) == 1
+            return CMP._per_compound([(n, v if same or v + unit not in n else "") for n, v in zip(names, vals)], fmt)
+        parts = [told(1, " MHz", lambda v: v + " MHz"), told(0, "", lambda v: XRAY.to_html(NMR.solvent_markup(v))),
+                 "" if one else told(2, " K", lambda v: v + " K")]
         nuc = XRAY.to_html(NMR.nuc_markup(self.st["nucleus"]))
-        h = f"{head}{nuc} NMR spectr{'a' if len(rows) > 1 else 'um'} of "
-        h += f"{CMP._join_names([self.page.records[rows[0][0]['dir']]['name']])} at {', '.join(temps[:-1])} and {temps[-1]} K" if one \
+        who = f"{CMP._join_names([self.page.records[rows[0][0]['dir']]['name']])} at {', '.join(temps[:-1])} and {temps[-1]} K" if one \
             else CMP._join_names(names)
-        inside = "; ".join(x for x in ("from top to bottom" if head else "", ", ".join(p for p in parts if p)) if x)
-        h += f" ({inside})" if inside else ""
+        return f"{nuc} NMR spectr{'a' if len(rows) > 1 else 'um'} of {who}", ", ".join(p for p in parts if p)
+
+    def shown_rows(self):
+        lim, window, data, _out = self.scaled(CMP._quiet(self.rows)[0])
+        return lim, window, data, [(d["m"], d["rec"], d["s"], d["c"]) for d in data]
+
+    def scale_rule(self, window, data):
+        """Worauf skaliert wurde: „the highest signal between 9.00 and 0.00 ppm, excluding the solvent signals (7.25–7.27 ppm)“."""
+        skip = list(dict.fromkeys(f"{ppm(a, 3)}–{ppm(b, 3)}" for d in data for a, b in d["skip"]))
+        return f"the highest signal between {ppm(max(window))} and {ppm(min(window))} ppm" \
+            + (f", excluding the solvent signal{'s' if len(skip) > 1 else ''} ({', '.join(skip)} ppm)," if skip else "")
+
+    def si_caption(self, name):
+        """„Stacked ¹H NMR spectra of A and B (from top to bottom; 500 MHz, CDCl₃, 298 K).“ nur aus den Angaben der Spektren,
+        dazu jede Umrechnung der Intensität."""
+        lim, window, data, rows = self.shown_rows()
+        if not rows:
+            return ""
+        many, stacked = len(rows) > 1, self.st["stack_gap"] > 0 and len(rows) > 1
+        what, cond = self.head(rows)
+        inside = "; ".join(x for x in ("from top to bottom" if stacked else "", cond) if x)
+        h = ("Stacked " if stacked else "") + what + (f" ({inside})" if inside else "")
+        names = [r[1]["name"] for r in rows]
         nominal = [n for n, r in zip(names, rows) if r[2]["proc"].get("ref_src") == "nominal"]
         if nominal:
             h += "; the chemical shift axis " + ("" if len(nominal) == len(names) else f"of {CMP._join_names(nominal)} ") \
                 + "is not referenced (nominal axis of the spectrometer)"
+        if many and window:
+            h += f". The spectra were scaled so that {self.scale_rule(window, data)} has the same height in each"
+        elif many:
+            h += ". The intensities were not scaled"
+        own = [(n, float(m.get("factor") or 1.0)) for n, (m, *_r) in zip(names, rows)]
+        if any(v != 1.0 for _n, v in own):                   # eigene Faktoren ändern die gezeigten Höhen
+            h += ("; in addition, intensities were" if many else ". Intensities were") + " multiplied by " \
+                + CMP._per_compound([(n, "" if v == 1.0 else f"{v:g}") for n, v in own], str)
         return h + "."
+
+    @TBL.marks
+    def methods_text(self):
+        """Verarbeitung und Referenz je Spektrum (dieselben Sätze wie im NMR-Tab), danach die Faktoren der Darstellung."""
+        from elucida.core import nmr_methods as NMM
+        from PySide6.QtGui import QTextDocumentFragment
+        lim, window, data, rows = self.shown_rows()
+        groups = {}
+        for r in rows:
+            d = dict(r[3]["item"], solvent=conditions(r[2])[0])
+            text = " ".join(NMM.processing(d) + NMM.referencing(d))
+            groups.setdefault(text + (" " + NMM.NOISE if "times the noise" in text else ""), []).append(r)
+        out = []
+        for text, rs in groups.items():
+            what, cond = self.head(rs)
+            out.append(QTextDocumentFragment.fromHtml(self.flat(what + (f" ({cond})" if cond else ""))).toPlainText() + ": " + text)
+        if not rows:
+            return ""
+        facs = ", ".join(f"{power(d['f'])} ({d['rec']['name']})" for d in data)
+        if window:
+            t = f"For the figure, each spectrum was divided by the height of {self.scale_rule(window, data)}" \
+                + (" " if self.scale_rule(window, data)[-1] == "," else ", ") + "taken as the largest absolute intensity"
+            own = [f"{d['m']['factor']:g} ({d['rec']['name']})" for d in data if float(d["m"].get("factor") or 1.0) != 1.0]
+            t += (" and multiplied by " + ", ".join(own) if own else "") + f"; the resulting factors are {facs}."
+        elif any(d["f"] != 1.0 for d in data):
+            t = f"For the figure, the intensities were multiplied by {facs}."
+        else:
+            t = "The intensities were not scaled for the figure."
+        if self.st["stack_gap"] > 0 and len(rows) > 1:
+            t += " The spectra are offset vertically."
+        return "\n\n".join(out + [t])
+
+    @staticmethod
+    def flat(text):
+        """Hoch- und tiefgestellte Ziffern als Zeichen: der Methodentext ist reiner Text („¹H“, „CDCl₃“)."""
+        from elucida.core import nmr_methods as NMM
+        text = re.sub(r"<sup>(\d+)</sup>", lambda m: m.group(1).translate(NMM.SUP), text)
+        return re.sub(r"<sub>(\d+)</sub>", lambda m: m.group(1).translate(NMM.SUB), text)
