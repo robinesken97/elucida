@@ -66,6 +66,7 @@ from elucida.app import project as PRJ  # noqa: E402
 from elucida.app import removal as RM  # noqa: E402
 from elucida.si import excel as REPORT  # noqa: E402
 from elucida.app import update as UPD  # noqa: E402
+from elucida.app import update_ui as UPDUI  # noqa: E402
 from elucida.core import color as COLOR  # noqa: E402
 from elucida.tabs import compound as COMP  # noqa: E402
 from elucida.tabs import export as EXPORTTAB  # noqa: E402
@@ -480,6 +481,7 @@ class MainWindow(QMainWindow):
         self.build_ui()
         self.setAcceptDrops(True)
         QTimer.singleShot(0, self._init_undo)
+        self.updates = UPDUI.UpdateFlow(self, IMG.app_data_dir())
         if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
             QTimer.singleShot(3000, lambda: self.check_updates(manual=False))
         geo = self.settings.value("geometry")
@@ -6637,7 +6639,7 @@ class MainWindow(QMainWindow):
                 box["err"] = f"{type(e).__name__}: {e}"
 
         def poll():
-            if not box:
+            if not box or self.updates.busy():                 # nie mitten in einen Export fragen
                 return
             timer.stop()
             timer.deleteLater()
@@ -6668,12 +6670,24 @@ class MainWindow(QMainWindow):
         if not UPD.is_newer(info["version"], APP_VERSION):
             QMessageBox.information(self, T("upd_title"), txt)
             return
-        box = QMessageBox(QMessageBox.Information, T("upd_title"), txt, parent=self)
-        b_open = box.addButton(T("upd_open"), QMessageBox.AcceptRole)
+        b_now, why = None, ""
+        try:
+            self.updates.offer(info)
+            txt = T("upd_available_here", new=info["version"], cur=APP_VERSION)
+        except (UPDUI.U.Refused, OSError) as e:                # bleibt beim Link; der Grund steht dabei
+            why = UPDUI.reason(e)
+        box = QMessageBox(QMessageBox.Information, T("upd_title"), txt + (f"\n\n{why}" if why else ""), parent=self)
+        if info.get("notes"):
+            box.setDetailedText(info["notes"])
+        if not why:
+            b_now = box.addButton(T("upd_now"), QMessageBox.AcceptRole)
+        b_open = box.addButton(T("upd_open"), QMessageBox.ActionRole if b_now else QMessageBox.AcceptRole)
         b_skip = box.addButton(T("upd_skip"), QMessageBox.DestructiveRole)
         box.addButton(T("upd_later"), QMessageBox.RejectRole)
         box.exec()
-        if box.clickedButton() is b_open:
+        if b_now is not None and box.clickedButton() is b_now:
+            self.updates.start(info)
+        elif box.clickedButton() is b_open:
             QDesktopServices.openUrl(QUrl(info["url"]))
         elif box.clickedButton() is b_skip:
             self.settings.setValue("update_skip", info["version"])
@@ -6923,6 +6937,7 @@ class MainWindow(QMainWindow):
             ev.ignore()
             return
         self.settings.setValue("geometry", self.saveGeometry())
+        self.updates.drop()
         self.job_bar.drop(list(self.job_bar.jobs), quiet=True)
         for t in list(self._tasks):                      # laufende Hintergrundarbeit (Freistellung, CDXML) abwarten:
             t.wait()                                     # zerstörter laufender QThread = abort beim Beenden
@@ -6989,6 +7004,8 @@ def main():
     app = QApplication(sys.argv)
     w = MainWindow()
     w.show()
+    if getattr(sys, "frozen", False):                    # nach einem Update: dem Helfer melden, dass diese Version läuft
+        QTimer.singleShot(0, w.updates.report_started)
     w.open_start_args(sys.argv[1:])
     rc = app.exec()
     release_widgets(app)

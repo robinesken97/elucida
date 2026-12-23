@@ -6,6 +6,7 @@
 
 ### Added
 - **NMR, decimals in the SI:** shifts of all nuclei except ¹H are given with one decimal in the SI, also when the line comes from the MNova text or the peak list. “As in the source” (SI Text page) keeps the decimals; the pasted text never changes, and signals that would become equal after rounding keep one more decimal.
+- **Update inside the app:** “Update” in the update message downloads the new version, verifies its checksum, and after “Restart” Elucida replaces itself. The previous version stays next to it as a backup and is restored if the new one does not start. Without write permission the link to the release page remains.
 - **H-cell, capacity loss:** on request a linear or exponential fit of the discharge capacity (last N or all evaluated cycles) gives the loss in % per cycle and per day with standard error and R². The fit can be shown in the figure; table, CSV, caption and methods text state model, cycles and reference.
 
 ### Changed

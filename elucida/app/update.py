@@ -1,8 +1,8 @@
 """elucida/app/update.py - Prüfen, ob auf GitHub eine neuere Version veröffentlicht ist.
 
 Fragt nur die öffentliche GitHub-API ab (neuestes Release, ohne Entwürfe/Vorabversionen) und
-sendet dabei nichts außer der Programmversion im User-Agent. Herunterladen/Installieren macht
-der Nutzer selbst über die Release-Seite.
+sendet dabei nichts außer der Programmversion im User-Agent. Laden und Austauschen auf Wunsch des
+Nutzers: `updater.py` (Logik), `update_ui.py` (Oberfläche); sonst über die Release-Seite.
 """
 from __future__ import annotations
 
@@ -47,7 +47,8 @@ def parse_release(data):
     label = platform_label()
     names = [a.get("name") or "" for a in data.get("assets") or [] if label in (a.get("name") or "")]
     asset = next((n for n in names if n.endswith(".AppImage")), None) or next(iter(names), None)  # Linux: AppImage
-    return {"version": tag.lstrip("v"), "url": data.get("html_url") or RELEASES_URL, "asset": asset}
+    return {"version": tag.lstrip("v"), "url": data.get("html_url") or RELEASES_URL, "asset": asset,
+            "assets": data.get("assets") or [], "notes": str(data.get("body") or "")}
 
 
 def ssl_context():

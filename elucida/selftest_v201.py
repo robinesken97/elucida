@@ -423,6 +423,96 @@ def updater_swap(report, out):
     report.append(f"Updater: real helper ({'PowerShell' if win else 'sh'}) swaps dummies, keeps a backup, swaps back, waits and cancels: OK")
 
 
+def updater_ui(bench, report):
+    """Ablauf im Fenster mit Attrappen: Laden, Abbrechen, Fehler, Neustart nur gespeichert und nie bei laufendem Export."""
+    import time
+
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication, QPushButton
+
+    from elucida.app import update_ui as UI
+    from elucida.app import updater as U
+    from elucida.app.i18n import TEXTS
+    w, f = bench.win, bench.win.updates
+    for key in ("source", "place", "translocated", "foreign", "rights", "space", "no_asset", "no_digest", "size", "url", "checksum", "archive", "helper"):
+        assert UI.reason(U.Refused(key, path="p")) and all(TEXTS["updr_" + key]), key
+    assert _refused(f.offer, {"assets": []}) == "source"           # aus dem Quelltext bleibt es beim Link
+    app = bench.out / "app" / "Elucida"
+    (app / "_internal").mkdir(parents=True)
+    (app / "Elucida.exe").write_text("x")
+    info = {"version": "9.0.0", "url": "https://example.invalid", "assets": []}
+    asked, helped, closed = [], [], []
+    keep = {k: getattr(f, k) for k in ("find_target", "offer", "ask", "warn", "fetch")}, U.unpack, U.start_helper
+    t = {"kind": "windows", "path": app}
+
+    def fetch(asset, stage, job):
+        while job.get("wait") or f.hold:
+            if job["cancel"]:
+                raise U.Cancelled
+            time.sleep(0.01)
+        if f.bad:
+            raise U.Refused("checksum")
+        p = stage / "p.zip"
+        p.write_text("x")
+        return p
+
+    def unpack(p, stage, _kind):
+        (stage / "Elucida").mkdir()
+        return stage / "Elucida"
+
+    class Fake:
+        def cancel(self):
+            helped.append("abgebrochen")
+    stages = lambda: list(app.parent.glob(U.STAGE_PREFIX + "*"))     # noqa: E731
+
+    def wait():
+        t0 = time.monotonic()
+        while f.job is not None and time.monotonic() - t0 < 10:
+            pump(0.05)
+        assert f.job is None and f.dlg is None
+    try:
+        f.offer, f.ask, f.warn = lambda _i: (t, {"size": 10}), lambda text, yes, *_a: asked.append(yes) or f.answer, lambda text: asked.append(text)
+        f.fetch, f.hold, f.bad, f.answer = fetch, True, False, False
+        U.unpack, U.start_helper = unpack, lambda *a, **k: helped.append(a) or Fake()
+        f.start(info)
+        pump(0.3)
+        assert f.dlg.isVisible() and f.dlg.windowModality() == Qt.WindowModal and f.busy() and len(stages()) == 1
+        f.dlg.findChild(QPushButton).click()
+        wait()
+        assert not asked and not stages() and f.ready is None        # abgebrochen: keine Meldung, nichts übrig
+        f.hold, f.bad = False, True
+        f.start(info)
+        wait()
+        assert asked == [T("upd_open")] and not stages() and f.ready is None
+        f.bad = False
+        asked.clear()
+        f.start(info)
+        wait()
+        assert asked == [T("upd_restart")] and f.ready["new"].is_dir() and not helped       # „Später“: bereit, nichts geändert
+        asked.clear()
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        f.restart()
+        QApplication.restoreOverrideCursor()
+        assert asked == [T("upd_busy")] and not helped and f.ready
+        asked.clear()
+        order = []
+        w.save_project, w.close = lambda: order.append("speichern") or False, lambda: order.append("zu") or closed.append(1) or False
+        f.restart()
+        assert order == ["speichern"] and asked == [T("upd_not_saved")] and not helped
+        w.save_project = lambda: order.append("speichern") or True
+        f.restart()                                                  # Fenster bleibt offen: Helfer abbrechen
+        assert order[1:] == ["speichern", "zu"] and helped[0][3] == "9.0.0" and helped[1] == "abgebrochen" and f.ready
+        f.drop()
+        assert not stages() and f.ready is None
+    finally:
+        for k in ("save_project", "close"):
+            w.__dict__.pop(k, None)
+        for k in keep[0]:
+            f.__dict__.pop(k, None)
+        U.unpack, U.start_helper = keep[1:]
+    report.append("Updater: window with progress, cancel, checksum error, later, restart only when saved and nothing is running: OK")
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -452,6 +542,9 @@ def run(section, report, out, pub=None):
         with section:
             # v201: Updater, Austausch
             updater_swap(report, out)
+        with section:
+            # v201: Updater, Ablauf im Fenster
+            updater_ui(bench(), report)
     finally:
         if b is not None:
             b.close()
