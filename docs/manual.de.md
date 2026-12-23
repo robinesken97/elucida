@@ -1330,7 +1330,10 @@ Absorption und Emission in einer Abbildung, wie in Publikationen üblich:
   Optional die Referenz der Achse, z. B. `Ag0/+`.
 - **Ergebnisse:** Tabelle je Zyklus der gewählten Messung (Q_charge, Q_discharge, Kapazität in %, Effizienz) und für
   jede sichtbare Messung erste/letzte Entladekapazität, Erhalt (letzte/erste), mittlere Effizienz und Dauer; Erhalt und
-  mittlere Effizienz als Kacheln. Keine Glättung, keine Fits, keine Unsicherheiten.
+  mittlere Effizienz als Kacheln. Keine Glättung.
+- **Kapazitätsverlust (Fit)** (Karte „Zyklen“, Vorgabe aus): linearer oder exponentieller Fit der Entladekapazität über die letzten N oder
+  alle ausgewerteten Zyklen, mit Verlust in % pro Zyklus und pro Tag (Zeit = Ende der Entladung), Standardfehler und R². Linear bezieht sich
+  auf den Fitwert am ersten gefitteten Zyklus, exponentiell (1 − e^Steigung) auf die jeweilige Kapazität; Rohwerte in `…_fade.csv`.
 - **Export:** Abbildung, die Zyklustabelle (`…_cycles.csv`) und die Zusammenfassung (`…_summary.csv`); Bildunterschrift (Konzentration, Elektrolyt) und
   Methodentext im Reiter SI-Text.
 

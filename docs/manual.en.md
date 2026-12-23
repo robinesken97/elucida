@@ -1289,7 +1289,10 @@ Absorption and emission in one figure, as commonly shown in papers:
   e.g. `Ag0/+`.
 - **Results:** table per cycle of the selected measurement (Q_charge, Q_discharge, capacity in %, efficiency) and, for
   every visible measurement, first/last discharge capacity, retention (last/first), mean efficiency and duration;
-  retention and mean efficiency as tiles. No smoothing, no fits, no uncertainties.
+  retention and mean efficiency as tiles. No smoothing.
+- **Capacity loss (fit)** ("Cycles" card, off by default): linear or exponential fit of the discharge capacity over the last N or all
+  evaluated cycles, giving the loss in % per cycle and per day (time = end of the discharge), standard error and R². The linear loss refers to
+  the fitted value at the first fitted cycle, the exponential one (1 − e^slope) to the respective capacity; raw values in `…_fade.csv`.
 - **Export:** figure, the cycle table (`…_cycles.csv`) and the summary (`…_summary.csv`); caption (concentration, electrolyte) and methods text
   in the SI Text tab.
 

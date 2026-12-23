@@ -12,6 +12,7 @@ from elucida.core import uvvis as core
 from elucida.core.calc_common import sig
 from elucida.formats import echem_any as ANY
 from elucida.tabs.entry_panel import EntryPanelTab
+from elucida.tabs import hcell as HC
 from elucida.tabs.hcell import HCellTab
 from elucida.tabs.panel_tab import PageFigure
 
@@ -19,7 +20,7 @@ from elucida.tabs.panel_tab import PageFigure
 class HCellPanel(EntryPanelTab, HCellTab):
     OPEN = "cycles"
     CARDS = ((("hcell_data", "hcell_eval"), "hand", "", None, "hand"),)
-    DISPLAY_EXTRA = {**HCellTab.DISPLAY_EXTRA, "axes": {}, "show_ve": False, "show_ee": False}
+    DISPLAY_EXTRA = {**HCellTab.DISPLAY_EXTRA, "axes": {}, "show_ve": False, "show_ee": False, "show_fade": False}
     TOPIC_PAGES = {"elys": ("el",), "texts_el": ("el",), "axes": ("", "el"), "font": ("", "el"), "size": ("", "el")}
 
     def __init__(self, main, state):
@@ -303,6 +304,22 @@ class HCellPanel(EntryPanelTab, HCellTab):
         t.head(T("hcell_volt")).setToolTip(T("hcell_volt_tip"))
         self.v_rows = t.add(P.RowList(self._v_row))
         t.add(P.Note(self._volt_note))
+        t.head(T("hcell_fade")).setToolTip(T("hcell_fade_tip"))
+        self.seg_fade = t.add(P.Segment([T("off"), T("hcell_fade_lin"), T("hcell_fade_exp")]))
+        self.seg_fade.changed.connect(lambda i: self._set_fade("fade", ("", "lin", "exp")[i]))
+        P.name_fields(T("hcell_fade"), [self.seg_fade])
+        self.fade_rows = t.add(P.Topic())
+        self.sel_fade = P.Select(None, P.WIDE_W)
+        self.sel_fade.set_items([(T("hcell_fade_last"), "last"), (T("hcell_fade_all"), "all")])
+        self.sel_fade.picked.connect(lambda v: self._set_fade("fade_last", 0 if v == "all" else 5))
+        self.fade_rows.field(T("hcell_cycles"), self.sel_fade)
+        self.num_fade = P.Number(0, 3, 9999, 1, 92, T("hcell_fade_n_tip"))
+        self.num_fade.edited.connect(lambda v: self._set_fade("fade_last", int(v)))
+        self.row_fade_n = self.fade_rows.field(T("hcell_fade_n"), self.num_fade, tip=T("hcell_fade_n_tip"))
+        self.sw_fade = P.Toggle(None, T("hcell_fade_show"))
+        self.sw_fade.toggled.connect(lambda on: self._set_fade("show_fade", bool(on)))
+        self.row_fade_show = self.fade_rows.field(T("hcell_fade_show"), self.sw_fade)
+        self.fade_rows.add(P.Note(self._fade_note, css="color: palette(text);"))
         super().build_eval()
 
     def _v_row(self, i):
@@ -327,6 +344,28 @@ class HCellPanel(EntryPanelTab, HCellTab):
     def _set_show(self, key, on):
         self.st["show_" + key] = bool(on)
         self.timer.start()
+
+    def _set_fade(self, key, v):
+        if self.st.get(key) != v:
+            self.st[key] = v
+            self.timer.start()
+            self.sync_soon()
+
+    def _fade_note(self):
+        """Ergebnis je Messung oder der Grund, warum es keins gibt."""
+        out, es = [], [r[0] for r in self._results]
+        for e in es:
+            f = self._fade.get(e["uid"])
+            if f is None:
+                continue
+            name = QTextDocumentFragment.fromHtml(core.unit_html(e["label"])).toPlainText()
+            if f["why"]:
+                out.append(T("hcell_fade_" + f["why"], name=name, n=len(f["cycles"])))
+                continue
+            r2 = lambda x: f" (R² {core.r2_text(x['r2'])})" if x["r2"] is not None else ""       # noqa: E731
+            vals = [T("hcell_fade_per_" + k, v=HC.loss_text(f[k])) + r2(f[k]) for k in ("cycle", "day") if f[k]]
+            out.append("\n".join(([name] if len(es) > 1 else []) + vals + [f"{T('hcell_cycles')} {HC.span_text(f['cycles'])}"]))
+        return "\n".join(out)
 
     def _volt_note(self):
         es = [e for e in self.st["entries"] if e.get("visible", True)]
@@ -408,6 +447,15 @@ class HCellPanel(EntryPanelTab, HCellTab):
         for key, sw, row in self.row_eff:
             row.setVisible(cap and cell)
             self._quiet(sw, bool(self.st.get("show_" + key)))
+        fade, last = self.st.get("fade") or "", self.st.get("fade_last", 5)
+        self.seg_fade.set_current(("", "lin", "exp").index(fade) if fade in ("lin", "exp") else 0, tell=False)
+        self.fade_rows.setVisible(bool(fade))
+        self.sel_fade.show_data("last" if last else "all")
+        self.row_fade_n.setVisible(bool(last))
+        if last and not self.num_fade.hasFocus():
+            self.num_fade.set_value(last)
+        self.row_fade_show.setVisible(cap)
+        self._quiet(self.sw_fade, bool(self.st.get("show_fade")))
         self._sync_el()
         self.row_ce.setVisible(cap and self._page != "el" and (self.st["show_ce"] or cell and any(self.st.get("show_" + k) for k in ("ve", "ee"))))
         if not self.sp_ce.hasFocus():

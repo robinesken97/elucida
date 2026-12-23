@@ -6,6 +6,7 @@
 
 ### Neu
 - **NMR, Nachkommastellen in der SI:** Verschiebungen aller Kerne außer ¹H stehen in der SI mit einer Stelle, auch wenn die Zeile aus dem MNova-Text oder der Peakliste kommt. „Wie in der Quelle“ (Seite SI-Text) behält die Stellen; der eingefügte Text ändert sich nie, und Signale, die gerundet gleich wären, behalten eine Stelle mehr.
+- **H-Zelle, Kapazitätsverlust:** Auf Wunsch gibt ein linearer oder exponentieller Fit der Entladekapazität (letzte N oder alle ausgewerteten Zyklen) den Verlust in % pro Zyklus und pro Tag mit Standardfehler und R². Der Fit lässt sich im Bild zeigen, Tabelle, CSV, Bildunterschrift und Methodentext nennen Modell, Zyklen und Bezug.
 
 ### Geändert
 - **Seiten mit nur einem Thema** (NBO, NICS, ACID, HOMA …) haben keine Leiste mehr: Die Befehle von „⋯“ stehen unten in der Karte, und ein Knopf neben dem Seitenumschalter öffnet eine geschlossene Karte wieder. Die Zeichenfläche der Ergebnisseiten füllt ihren Rahmen.

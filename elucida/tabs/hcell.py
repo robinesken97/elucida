@@ -3,8 +3,8 @@
 Kapazität je Halbzyklus = Spalte Charge der Kapazitätstabelle (C -> mAh: /3.6); Anteil an der theoretischen Kapazität
 (Kopf CAPACITY oder eingegeben); Coulomb-Effizienz = Q_Entladen / Q_Laden desselben Zyklus. Der erste Zyklus zählt bei
 neuen Messungen nicht für Erhalt und Effizienz (`skip_first` je Messung; er stellt erst den Zustand ein), ebenso der letzte
-einer vorzeitig beendeten Messung (`skip_last`; er ist vielleicht unvollständig). Keine Glättung,
-keine Fits, keine Unsicherheiten. Zweite Ansicht: Potential gegen die echte Zeit aus den Schrittdateien, Zeitachse zwischen
+einer vorzeitig beendeten Messung (`skip_last`; er ist vielleicht unvollständig). Keine Glättung.
+Kapazitätsverlust je Zyklus und Tag nur auf Wunsch aus einem Fit (`core/fade.py`, `st["fade"]`), mit Standardfehler. Zweite Ansicht: Potential gegen die echte Zeit aus den Schrittdateien, Zeitachse zwischen
 nicht benachbarten Zyklen unterbrochen.
 
 Spannungs- und Energieeffizienz (`core/cell_efficiency.py`) für dieselben Zyklen wie die Coulomb-Effizienz, nur wenn der Nutzer je
@@ -35,10 +35,11 @@ from elucida.app import style as STYLE
 from elucida.app.i18n import T
 from elucida.app.style import HINT_CSS, make_form
 from elucida.core import cell_efficiency as CELL
+from elucida.core import fade as FADE
 from elucida.core import tables as TBL
 from elucida.core import tddft as X
 from elucida.core import uvvis as core
-from elucida.core.calc_common import listed, note_text
+from elucida.core.calc_common import listed, note_text, pm
 from elucida.formats import echem_any as ANY
 from elucida.formats.gamry_cycling import STEP_DIR, read_cycling, read_step, step_files, step_key
 from elucida.tabs import base as TABS
@@ -52,6 +53,7 @@ SI_LOOK = {"charge": ("#000000", "s", None), "discharge": ("#e8231b", "o", None)
 # mehrere Messungen (oder eigene Farbe): Farbe je Messung, Größe über das Zeichen (voll, offen, Dreieck)
 OWN_LOOK = {"charge": ("o", None), "discharge": ("o", "none"), "ce": ("^", None), "ve": ("D", None), "ee": ("v", None)}
 LEGEND = {"charge": "charge", "discharge": "discharge", "ce": "Coulombic efficiency", "ve": "voltage efficiency", "ee": "energy efficiency"}
+T_FADE = {"lin": "linear", "exp": "exponential"}
 EFF = ("ce", "ve", "ee")                                    # rechte Achse
 
 
@@ -100,6 +102,22 @@ def summary(rows, halves, skip_first=False, skip_last=False):
             "retention": 100.0 * last["q_dis"] / first["q_dis"] if len(dis) > 1 and first["q_dis"] else None,
             "ce_mean": float(np.mean(ces)) if ces else None,
             "hours": max(h["end_s"] for h in halves) / 3600.0 if halves else None}
+
+
+def fade_points(rows, halves, s):
+    """Ausgewertete Zyklen mit Entladung -> [(Zyklus, Q [mAh], Ende der Entladung [s] oder None)] für `FADE.fit`."""
+    end = {h["cycle"]: h.get("end_s") for h in halves if h["kind"] == "discharge"}
+    return [(r["cycle"], r["q_dis"], end.get(r["cycle"])) for r in rows if r["q_dis"] is not None and r["cycle"] not in left_out(s)]
+
+
+def span_text(cs) -> str:
+    """[6, 7, 8] -> „6–8“, sonst die Liste."""
+    return f"{cs[0]}–{cs[-1]}" if len(cs) > 2 and list(cs) == list(range(cs[0], cs[-1] + 1)) else listed(map(str, cs))
+
+
+def loss_text(f) -> str:
+    """Verlust mit Standardfehler ohne Einheit, überall dieselbe Zahl: „0.42 ± 0.03“ (Punkte genau auf der Geraden: ohne Fehler)."""
+    return pm(f["loss"], f["se"] if f["se"] > 1e-9 * max(abs(f["loss"]), 1e-6) else None)
 
 
 def auto_cycles(n_max):
@@ -264,7 +282,7 @@ class HCellTab(TABS.FigureTab):
 
     def build_controls(self):
         st = self.st
-        self._results, self._segs, self._eff = [], [], {}
+        self._results, self._segs, self._eff, self._fade = [], [], {}, {}
         self.el = ElysPart(self)
         self._cyc_x, self._cyc_last = {}, None           # Mitte der gezeigten Zyklen (jetzt, letztes Zeichnen)
         self._y_of = None                                # Größe, zu der st["ymax"] gehört (None: noch nicht gezeichnet)
@@ -352,7 +370,8 @@ class HCellTab(TABS.FigureTab):
         v.addWidget(self.tbl_res)
         self.tbl_sum = STYLE.summary_grid([T("hcell_meas"), "Q_theo [mAh]", T("hcell_col_first"), T("hcell_col_last"),
                                            T("hcell_col_ret"), T("hcell_col_ce"), T("hcell_col_n"), T("hcell_col_h"),
-                                           T("hcell_col_ve"), T("hcell_col_ee"), T("hcell_col_gap")])
+                                           T("hcell_col_ve"), T("hcell_col_ee"), T("hcell_col_gap"),
+                                           T("hcell_col_fade_cycle"), T("hcell_col_fade_day"), T("hcell_col_fade_r2")])
         STYLE.name_table(self.tbl_sum, "summary", "Summary per measurement", csv=True)
         v.addWidget(self.tbl_sum)                        # Zusammenfassung je sichtbarer Messung
         self.lv.addWidget(g)
@@ -683,6 +702,13 @@ class HCellTab(TABS.FigureTab):
         there = sum(Path(p).exists() for p in steps.values())
         return self.cache(("hcell_eff", e["file"], volt, out, there), calc)
 
+    def fade_of(self, r):
+        """Fit der Entladekapazität einer ausgewerteten Messung (`FADE.fit`) oder None, wenn keiner gewählt ist."""
+        model = self.st.get("fade")
+        if model not in FADE.MODELS:
+            return None
+        return FADE.fit(fade_points(r[2], r[1]["halves"], r[3]), model, self.st.get("fade_last", 5) or None)
+
     def eff_notes(self, r):
         """Gezählte Zyklen ohne Spannungseffizienz, nach Grund zusammengefasst."""
         eff, by = self._eff.get(r[0]["uid"]), {}
@@ -742,6 +768,7 @@ class HCellTab(TABS.FigureTab):
         self.roles_idle = {}
         res = self._results = self.evaluate()
         self._eff = {r[0]["uid"]: eff for r in res for eff in [self.efficiency(r)] if eff is not None}
+        self._fade = {r[0]["uid"]: f for r in res for f in [self.fade_of(r)] if f is not None}
         self.el.update()                                    # Elektrolysen: eigene Seite
         self.show_results()
         if not res:
@@ -764,6 +791,9 @@ class HCellTab(TABS.FigureTab):
         for r in res:
             for n_ in self.eff_notes(r):
                 self.add_note(n_)
+            f = self._fade.get(r[0]["uid"])
+            if f is not None and (f["why"] or f["no_time"]):
+                self.add_note(T("hcell_fade_" + (f["why"] or "no_time"), name=r[0]["label"], n=len(f["cycles"])))
         cfg = self.base_cfg()
         if self.st["view"] == "potential":
             return self.potential_spec(cfg, res)
@@ -819,6 +849,16 @@ class HCellTab(TABS.FigureTab):
             curves.append(c)
             pale += [faint] if faint else []                # hinter den anderen
         curves += pale
+        for e, _d, _rows, _s, q, _src in res if st.get("show_fade") else ():
+            f = self._fade.get(e["uid"])
+            if f is None or f["cycle"] is None:
+                continue
+            x = np.linspace(f["cycles"][0], f["cycles"][-1], 60)
+            y = FADE.value(f["cycle"], x, f["model"])
+            own_c = many or e.get("color")
+            curves.append({"x": x, "y": 100.0 * y / q if pct else y, "ls": "--", "marker": None, "aux": True, "uid": e["uid"],
+                           "color": self.color_of(e) if own_c else TABS.role_color(st, "col_discharge", SI_LOOK["discharge"][0]),
+                           "label": None if many else T_FADE[f["model"]] + " fit"})
         if r1:
             cfg["right_axis"] = (r1, "efficiency [%]")
         nmax = max((float(x.max()) for _, _, x, _ in series), default=1.0)
@@ -1000,16 +1040,21 @@ class HCellTab(TABS.FigureTab):
             mean = lambda k: (es.get(k) or {}).get("mean")                                                    # noqa: E731
             srows[-1] += [num(mean("ve"), ".1f"), num(mean("ee"), ".1f"),
                           num(mean("gap") if es.get("voltage") == "reference" else None, ".3f")]
+            fd = self._fade.get(e["uid"]) or {}
+            fits = [fd.get(k) for k in ("cycle", "day")]
+            srows[-1] += [N(loss_text(x), x["loss"]) if x else "–" for x in fits]
+            srows[-1].append(N(core.r2_text(fits[0]["r2"]), fits[0]["r2"]) if fits[0] and fits[0]["r2"] is not None else "–")
         STYLE.fill_summary(self.tbl_sum, srows, hidden=(() if many else (0,)) + tuple(
-            c_ for c_ in (8, 9, 10) if all(r[c_] == "–" for r in srows)))
+            c_ for c_ in range(8, 14) if all(r[c_] == "–" for r in srows)))
 
     def kpis(self):
         foc = self.focus()
         if foc is None or getattr(self, "_page", "") == "el":
             return self.el.kpis()
-        s = foc[3]
+        s, f = foc[3], (self._fade.get(foc[0]["uid"]) or {}).get("cycle")
         return [(T("hcell_kpi_ret"), f"{s['retention']:.1f} %" if s["retention"] is not None else "–"),
-                (T("hcell_kpi_ce"), f"{s['ce_mean']:.1f} %" if s["ce_mean"] is not None else "–")]
+                (T("hcell_kpi_ce"), f"{s['ce_mean']:.1f} %" if s["ce_mean"] is not None else "–")] + (
+                    [(T("hcell_kpi_fade"), loss_text(f) + " %")] if f else [])
 
     def export_to(self, base: Path):
         """Abbildung wie die anderen Tabs, dazu die Tabelle je Zyklus als CSV (die Kurven-CSV entfällt: Effizienz auf
@@ -1037,7 +1082,23 @@ class HCellTab(TABS.FigureTab):
                           [[e["label"], r["cycle"]] + [r[k] for k in ("q_ch", "q_dis", "pct_ch", "pct_dis", "ce")]
                            + [q or None, src or "", int(r["cycle"] not in left_out(s))] + more(e, r["cycle"])
                            for e, _d, rows, s, q, src in self._results for r in rows])
-        return files + [p] + el
+        return files + [p] + self._fade_file(base) + el
+
+    def _fade_file(self, base):
+        """Fit der Entladekapazität mit Rohwerten: je Messung eine Zeile gegen den Zyklus und eine gegen die Zeit."""
+        rows = []
+        for e, *_ in self._results:
+            f = self._fade.get(e["uid"]) or {}
+            for key in ("cycle", "day"):
+                x = f.get(key)
+                if x:
+                    rows.append([e["label"], T_FADE[f["model"]], key, span_text(f["cycles"]), len(f["cycles"]), x["loss"], x["se"],
+                                 x["r2"], x["a"], x["b"], "Q [mAh]" if f["model"] == "lin" else "ln(Q/mAh)"])
+        if not rows:
+            return []
+        return [TBL.write_csv(Path(base).resolve().with_name(Path(base).name + "_fade.csv"),
+                              ["measurement", "model", "per", "cycles", "n", "capacity loss [%]", "standard error [%]", "R2", "intercept",
+                               "slope", "fitted quantity"], rows)]
 
     def _methods_file(self, base):
         txt, p = self.methods_text(), base.with_name(base.name + "_methods.txt")
@@ -1100,7 +1161,13 @@ class HCellTab(TABS.FigureTab):
                                      ("in " + chem_html(solv)) if solv else "") if x)
         out = f"Symmetric charge–discharge H-cell cycling of {b}" + (f" ({inner})" if inner else "") + "."
         skip = [(html.escape(r[0]["label"]), left_out(r[3])) for r in res if left_out(r[3])]
-        return out + skipped_text(skip, len(res))
+        out += skipped_text(skip, len(res))
+        fits = [f for r in res for f in [self._fade.get(r[0]["uid"])] if f and f["cycle"]] if st.get("show_fade") else []
+        if fits:
+            cyc, s_ = {tuple(f["cycles"]) for f in fits}, "s" if len(fits) > 1 else ""
+            out += (f" Dashed line{s_}: {T_FADE[fits[0]['model']]} fit{s_} of the discharge capacity"
+                    + (f" (cycles {span_text(fits[0]['cycles'])})" if len(cyc) == 1 else "") + ".")
+        return out
 
     @TBL.marks                                       # gleiche Signatur wie die anderen Tabs (marked=True)
     def methods_text(self):
@@ -1119,7 +1186,8 @@ class HCellTab(TABS.FigureTab):
             m.append("Capacities in percent refer to the theoretical capacity Q_theo of each measurement ("
                      + "; ".join(f"{n}: {t}" for n, t in qs) + ").")
         m.append("The Coulombic efficiency of each cycle was calculated as Q_discharge/Q_charge of the same cycle; "
-                 "cycles with only one half cycle were excluded. No smoothing or fitting was applied.")
+                 "cycles with only one half cycle were excluded. No smoothing "
+                 + ("was applied." if any(f["cycle"] for f in self._fade.values()) else "or fitting was applied."))
         skip = [(r[0]["label"], left_out(r[3]), r[3]["first"]["cycle"] if r[3]["retention"] is not None else None)
                 for r in res if left_out(r[3])]
         if skip and len(skip) == len(res) and len({s[1:] for s in skip}) == 1:
@@ -1135,7 +1203,7 @@ class HCellTab(TABS.FigureTab):
         if cut:                                              # Grund: sonst liest sich der fehlende letzte Zyklus wie Auswahl
             m.append("The measurement" + ("" if len(res) == 1 else " of " + " and ".join(lab for lab, _ in cut)) + " ended before the set number "
                      f"of cycles; the last recorded cycle{' of each' if len(cut) > 1 else ''} was therefore not counted.")
-        m += self.eff_sentences(res)
+        m += self.fade_sentences(res) + self.eff_sentences(res)
         if self.st["view"] == "potential":
             m.append("Potential–time curves are shown as recorded; the time axis is interrupted between "
                      "non-consecutive cycles.")
@@ -1156,9 +1224,37 @@ class HCellTab(TABS.FigureTab):
                 if left_out(s):                              # welche Zyklen gemittelt sind
                     ns = [r["cycle"] for r in rows if r["ce"] is not None and r["cycle"] not in left_out(s)]
                     t += f" (cycles {ns[0]}–{ns[-1]})" if len(ns) > 1 else f" (cycle {ns[0]})"
-            t += self.eff_result(e)
+            t += self.fade_result(e) + self.eff_result(e)
             out.append((f"{e['label']}: " if len(res) > 1 else "") + t)
         return " ".join(m) + ("\n\n" + "; ".join(out) + "." if out else "") + ("\n\n" + el if el else "")
+
+    def fade_sentences(self, res):
+        """Rechenweg des Kapazitätsverlusts: Modell, Zyklen, Bezug, Fehler."""
+        fits = [f for r in res for f in [self._fade.get(r[0]["uid"])] if f and f["cycle"]]
+        if not fits:
+            return []
+        lin, last, day = fits[0]["model"] == "lin", fits[0]["last"], any(f["day"] for f in fits)
+        which = f"the last {last} evaluated cycles" if last and all(len(f["cycles"]) == last for f in fits) else "the evaluated cycles given below"
+        both = " and per day" if day else ""
+        t = [f"The capacity loss was determined from an unweighted linear least-squares fit of {'' if lin else 'the natural logarithm of '}"
+             f"the discharge capacity against the cycle number for {which}"
+             + (" and from a separate fit of the same points against the time at the end of the discharge." if day else ".")]
+        if lin:
+            t.append(f"The loss per cycle{both} is the negative slope divided by the fitted capacity at the first fitted cycle"
+                     + (" of the respective fit" if day else "") + "; the errors are the standard errors of the slope, with this reference taken as exact.")
+        else:
+            t.append(f"The loss per cycle{both} is 1 − exp(slope) and refers to the fitted capacity at the start of the respective cycle"
+                     + (" or day" if day else "") + "; the errors were propagated from the standard errors of the slope.")
+        return t
+
+    def fade_result(self, e):
+        f = self._fade.get(e["uid"])
+        if f is None or not f["cycle"]:
+            return ""
+        val = lambda x: f"({loss_text(x)})%" if "±" in loss_text(x) else f"{loss_text(x)}%"       # noqa: E731
+        r2 = lambda x: f" (R² = {core.r2_text(x['r2'])})" if x["r2"] is not None else ""          # noqa: E731
+        return (f", capacity loss from the {T_FADE[f['model']]} fit of cycles {span_text(f['cycles'])}: {val(f['cycle'])} per cycle{r2(f['cycle'])}"
+                + (f" and {val(f['day'])} per day{r2(f['day'])}" if f["day"] else ""))
 
     def eff_sentences(self, res):
         """Rechenweg der Spannungs- und Energieeffizienz bzw. des Potentialabstands, je Art der Messung einmal."""

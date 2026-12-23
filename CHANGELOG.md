@@ -6,6 +6,7 @@
 
 ### Added
 - **NMR, decimals in the SI:** shifts of all nuclei except ¹H are given with one decimal in the SI, also when the line comes from the MNova text or the peak list. “As in the source” (SI Text page) keeps the decimals; the pasted text never changes, and signals that would become equal after rounding keep one more decimal.
+- **H-cell, capacity loss:** on request a linear or exponential fit of the discharge capacity (last N or all evaluated cycles) gives the loss in % per cycle and per day with standard error and R². The fit can be shown in the figure; table, CSV, caption and methods text state model, cycles and reference.
 
 ### Changed
 - **Pages with a single topic** (NBO, NICS, ACID, HOMA …) no longer have a bar: the commands of “⋯” are at the bottom of the card, and a button next to the page switch opens a closed card again. The drawing area of the result pages fills its frame.

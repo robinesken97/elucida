@@ -118,6 +118,85 @@ def lone_topic(bench, report):
                   f"{', '.join(found)}): OK")
 
 
+def fade_rate(report):
+    """Bekannte Raten zurück, Standardfehler gegen numpy.polyfit (Kovarianz) und die numerische Ableitung."""
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from elucida.core import fade as FADE
+
+    def linregress(x, y):
+        (b, a), cov = np.polyfit(x, y, 1, cov=True)
+        return SimpleNamespace(slope=b, intercept=a, stderr=cov[0, 0] ** 0.5, rvalue=np.corrcoef(x, y)[0, 1])
+    n = np.arange(1, 13)
+    end = 7200.0 * n + 300.0                                    # 12 Zyklen je Tag
+    q = 2.0 * (1 - 0.004 * (n - 1))
+    pts = [(int(a), float(b), float(c)) for a, b, c in zip(n, q, end)]
+    f = FADE.fit(pts, "lin")
+    assert abs(f["cycle"]["loss"] - 0.4) < 1e-9 and abs(f["day"]["loss"] - 4.8) < 1e-8 and f["cycle"]["r2"] > 1 - 1e-9, f
+    f = FADE.fit(pts, "lin", 5)                                  # Bezug: Fitwert am ersten gefitteten Zyklus (8)
+    assert f["cycles"] == [8, 9, 10, 11, 12] and abs(f["cycle"]["loss"] - 100 * 0.008 / (2.0 * (1 - 0.028))) < 1e-9, f
+    e = FADE.fit([(int(a), 2.0 * 0.995 ** a, float(t)) for a, t in zip(n, end)], "exp")
+    assert abs(e["cycle"]["loss"] - 0.5) < 1e-9 and abs(e["day"]["loss"] - 100 * (1 - 0.995 ** 12)) < 1e-8, e
+    noisy = q + 0.004 * np.array([1, -1, 0.5, 2, -1.5, 0, 1, -2, 0.7, -0.3, 1.1, -0.9])
+    got = FADE.fit([(int(a), float(b), float(c)) for a, b, c in zip(n, noisy, end)], "lin")
+    for key, x in (("cycle", n), ("day", end / 86400)):
+        ref = linregress(x, noisy)
+        q0 = ref.intercept + ref.slope * x[0]
+        assert np.allclose([got[key]["loss"], got[key]["se"], got[key]["r2"]],
+                           [-100 * ref.slope / q0, 100 * ref.stderr / q0, ref.rvalue ** 2], rtol=1e-7), key
+    ex, ref = FADE.fit([(int(a), float(b), None) for a, b in zip(n, noisy)], "exp"), linregress(n, np.log(noisy))
+    h = 1e-6
+    d = (100 * (1 - np.exp(ref.slope + h)) - 100 * (1 - np.exp(ref.slope - h))) / (2 * h)
+    assert ex["no_time"] and ex["day"] is None and abs(ex["cycle"]["se"] - abs(d) * ref.stderr) < 1e-7, ex
+    assert FADE.fit(pts[:2], "lin")["why"] == "few" and FADE.fit(pts[:3] + [(4, 0.0, 9e9)], "exp")["why"] == "zero"
+    assert FADE.fit([(a, 1.0, None) for a in (1, 2, 3)], "lin")["cycle"]["r2"] is None
+    report.append("Fade rate: linear and exponential fit return the known loss per cycle and day, errors as numpy.polyfit: OK")
+
+
+def fade_tab(bench, report):
+    import csv
+
+    from elucida.core import fade as FADE
+    from elucida.tabs import hcell as HC
+    t, w = shown(bench, "hcell", "S3"), bench.win
+    e = t._results[0]
+    pts = HC.fade_points(e[2], e[1]["halves"], e[3])
+    assert t.st.get("fade") in (None, "") and "or fitting was applied" in t.methods_text() and t.tbl_sum.isColumnHidden(11)
+    assert len(pts) > 3 and not {*HC.left_out(e[3])} & {p[0] for p in pts} and all(p[2] for p in pts), pts
+    t.show_topic("cycles")
+    t.seg_fade.set_current(1)
+    t.sel_fade.picked.emit("all")
+    t.sw_fade.setChecked(True)
+    pump(0.6)
+    f, want = t._fade[e[0]["uid"]], FADE.fit(pts, "lin")
+    assert f["cycles"] == [p[0] for p in pts] and f["cycle"] == want["cycle"] and f["day"] == want["day"]
+    text, loss = t.methods_text(), HC.loss_text(f["cycle"])
+    assert f"{loss})% per cycle" in text and "first fitted cycle" in text and "No smoothing was applied" in text and "Elucida" not in text, text
+    assert t.tbl_sum.item(0, 11).text() == loss and not t.tbl_sum.isColumnHidden(11) and loss in t._fade_note(), loss
+    assert "Dashed line" in t.si_caption("X") and any(c.get("ls") == "--" for c in t.F.curves)
+    assert any(v.startswith(loss) for _k, v, *_ in t.kpis())
+    w.grab().save(str(bench.out / "fade.png"))
+    base = bench.out / "fade"
+    base.mkdir()
+    t.export_to(base / "X")
+    with open(base / "X_fade.csv", encoding="utf-8-sig", newline="") as fh:
+        row = next(csv.DictReader(fh))
+    assert abs(float(row["capacity loss [%]"]) - f["cycle"]["loss"]) < 1e-6, row
+    t.seg_fade.set_current(2)
+    pump(0.5)
+    assert t._fade[e[0]["uid"]]["model"] == "exp" and "1 − exp(slope)" in t.methods_text()
+    t.sel_fade.picked.emit("last")
+    t.num_fade.edited.emit(3.0)
+    pump(0.5)
+    assert len(t._fade[e[0]["uid"]]["cycles"]) == 3 and "the last 3 evaluated cycles" in t.methods_text(), t.methods_text()
+    t.seg_fade.set_current(0)
+    pump(0.5)
+    assert not t._fade and "or fitting was applied" in t.methods_text()
+    report.append("H-Cell tab: capacity loss the same in card, table, tile, CSV and methods text, line and caption on request: OK")
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -135,6 +214,12 @@ def run(section, report, out, pub=None):
         with section:
             # v201: Leiste mit nur einem Thema
             lone_topic(bench(), report)
+        with section:
+            # v201: Fade-Rate, Rechnung
+            fade_rate(report)
+        with section:
+            # v201: Fade-Rate im Tab
+            fade_tab(bench(), report)
     finally:
         if b is not None:
             b.close()
