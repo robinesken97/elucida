@@ -216,6 +216,7 @@ class TauPart:
         self.canvas = register_canvas(FigureCanvasQTAgg(self.fig))
         self.host = TABS.CanvasHost(self.canvas, self.fig, margin=0)
         self.host.setMinimumHeight(260)
+        self.host.fill_card()
         cv.addWidget(self.host, 4)                         # das Bild hat Vorrang
         self.tbl_fit = STYLE.name_table(STYLE.summary_grid(self._fit_heads("ns")), "lifetime_fit", "Lifetime fit", csv=True)
         cv.addWidget(self.tbl_fit)

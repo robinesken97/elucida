@@ -2074,16 +2074,17 @@ class CanvasHost(QWidget):
         l_, t_, r_, b_ = self.card
         p.drawRoundedRect(self.rect().adjusted(l_, t_, -r_, -b_), 12, 12)
 
-    def fill_card(self, group):
-        """Die Fläche reicht bis an den Rahmen der Ergebniskarte `group`; Texte darunter behalten ihren Rand."""
-        self.fills = group
+    def fill_card(self, group=None):
+        """Die Fläche reicht bis an den Rahmen der Ergebniskarte `group`; Texte darunter behalten ihren Rand. Ohne group (Tabellen in
+        derselben Karte) bleibt der Rand, die Abbildung wird nur mit dem Fenster wieder kleiner (`sizeHint`)."""
+        self.fills, self.shrinks = group, True
 
     def sizeHint(self):
         """In der Karte nur das Mindestmaß: sonst hielte die Abbildung nach dem Verkleinern des Fensters die alte Höhe fest."""
-        return self.minimumSize() if self.__dict__.get("fills") else super().sizeHint()
+        return self.minimumSize() if self.__dict__.get("shrinks") else super().sizeHint()
 
     def minimumSizeHint(self):
-        return self.minimumSize() if self.__dict__.get("fills") else super().minimumSizeHint()
+        return self.minimumSize() if self.__dict__.get("shrinks") else super().minimumSizeHint()
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
@@ -2096,6 +2097,11 @@ class CanvasHost(QWidget):
             v = self.fills.layout()
             v.setContentsMargins(0, 0, 0, 8 if v.count() > 1 else 0)
         self.fit_timer.start()
+
+    def hideEvent(self, ev):
+        super().hideEvent(ev)
+        if self.__dict__.get("fills"):                       # der Platzhaltertext derselben Karte hat wieder seinen Rand
+            self.fills.layout().setContentsMargins(12, 12, 12, 12)
 
 
 class TabDragger(core.Dragger):

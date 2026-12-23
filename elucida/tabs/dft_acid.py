@@ -432,10 +432,13 @@ class AcidPage:
         self.canvas = register_canvas(FigureCanvasQTAgg(self.fig))
         self.host = TABS.CanvasHost(self.canvas, self.fig, margin=0)
         self.host.setMinimumHeight(280)
+        self.host.fill_card(g)
         cv.addWidget(self.host, 1)
         self.lbl_notes = QLabel("")
         self.lbl_notes.setWordWrap(True)
         self.lbl_notes.setStyleSheet(HINT_CSS)
+        self.lbl_notes.setContentsMargins(17, 0, 17, 8)
+        self.lbl_notes.hide()                                 # leer kein Streifen unter dem Bild
         cv.addWidget(self.lbl_notes)
         self.stack = QStackedWidget()
         self.stack.addWidget(self.lbl_none)
@@ -716,6 +719,7 @@ class AcidPage:
             self.fig.clear()
             self.fig.text(0.5, 0.5, T("acid_empty"), ha="center", va="center", color="gray")
         self.lbl_notes.setText("\n".join("⚠ " + n for n in notes))
+        self.lbl_notes.setVisible(bool(notes))
         self.host.set_figure_size(*self.fig.get_size_inches())
 
     # -- Export / SI ---------------------------------------------------------------------------------------
