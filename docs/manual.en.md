@@ -590,6 +590,8 @@ to Word or as part of the SI section.
   table (*italic*, _{sub}, ^{sup}). Below it, a small table compares the lines with the molecular formula of the compound:
   for ¹H the sum of the H counts, for other nuclei the number of signals against the atoms of the element (✓ matches
   or is possible, ⚠ more than the formula allows or nucleus not in the formula). A note only.
+- **Decimals in the SI** (SI Text page): shifts of all nuclei except ¹H are given with one decimal or "As in the source". Only the
+  output is rounded; signals that would become equal keep one more decimal.
 - **Impurities** (chip, on by default): a second table lists ¹³C signals within 0.02 ppm (plus half the last given
   digit) of a residual solvent signal or a common impurity in the solvent of the line (Fulmer et al., Organometallics
   2010, 29, 2176), with the table value and the substance. A substance with several carbons counts only when all its
@@ -1748,7 +1750,7 @@ figures per page like all others; not in the data package.
 The program follows the system's light or dark mode; **Format → Appearance** switches to light or dark permanently, as
 does the moon/sun button in the toolbar (the icon shows the current state). The switch recolours the open window
 in place instead of rebuilding it.
-**Layout of a tab:** at the top are the measurements as chips and **+ Files**, to the right the most important results and the switch **Figure · Results · SI Text**. The figure is in the middle, below it a bar with topics; the chosen topic opens as a card on the right. A click on an element in the figure leads to its setting, rarely used things are under **⋯**, including **Presets** and **Reset**. **Export** is at the top right. Where this manual names a card, it means the matching topic or card. Lists can be reordered by dragging a row. **SI Text** holds the caption and the methods text, ready to copy. Quantities are typeset properly: symbols in italics, indices as subscripts, units upright with negative exponents (mg mL⁻¹, mV s⁻¹). Ranges that show **“Auto”** cover all data; an entry sets your own limits, a cleared field switches back to automatic.
+**Layout of a tab:** at the top are the measurements as chips and **+ Files**, to the right the most important results and the switch **Figure · Results · SI Text**. The figure is in the middle, below it a bar with topics; the chosen topic opens as a card on the right. Pages with a single topic have no bar: the commands of **⋯** are at the bottom of the card, and the button next to the switch opens a closed card again. A click on an element in the figure leads to its setting, rarely used things are under **⋯**, including **Presets** and **Reset**. **Export** is at the top right. Where this manual names a card, it means the matching topic or card. Lists can be reordered by dragging a row. **SI Text** holds the caption and the methods text, ready to copy. Quantities are typeset properly: symbols in italics, indices as subscripts, units upright with negative exponents (mg mL⁻¹, mV s⁻¹). Ranges that show **“Auto”** cover all data; an entry sets your own limits, a cleared field switches back to automatic.
 **Help → Log…** shows all messages. The caption is under **SI Text**; export is at the top right or with **Ctrl+E**. **Presets** (under **⋯**) saves a tab's display for
 other compounds (without files, analysis and caption; older presets, too, change only the display when loaded). The figures are not affected by the theme.
 

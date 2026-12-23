@@ -7546,6 +7546,7 @@ TEXTS.update({
     "pan_size_note": ("16 × 11 cm, passend für zwei Abbildungen je Word-Seite",
                       "16 × 11 cm, fits two figures per Word page"),
     "pan_width": ("Breite", "Width"),
+    "pan_card_open": ("Einstellungen zeigen: {t}", "Show settings: {t}"),
     "pan_close": ("Schließen", "Close"),
     "pan_axes": ("Achsen", "Axes"),
     "pan_texts_short": ("Texte", "Text"),
@@ -9284,6 +9285,12 @@ TEXTS.update({
     "nsi_lines": ("NMR-Zeilen", "NMR Lines"),
     "nsi_lines_none": ("Noch keine Zeile. Sie entsteht aus bestätigten Signalen der Auswertung oder aus dem MNova-Text.",
         "No line yet. It is made from confirmed signals of the evaluation or from the MNova text."),
+    "nsi_digits": ("Nachkommastellen in der SI", "Decimals in the SI"),
+    "nsi_digits_source": ("Wie in der Quelle", "As in the source"),
+    "nsi_digits_tip": ("Verschiebungen aller Kerne außer ¹H aus MNova-Text oder Peakliste. Der eingefügte Text bleibt, wie er ist; "
+                       "Signale, die gerundet gleich wären, behalten eine Stelle mehr.",
+                       "Shifts of all nuclei except ¹H from the MNova text or peak list. The pasted text stays as it is; signals "
+                       "that would become equal after rounding keep one more decimal."),
     "nsi_captions": ("Bildunterschriften", "Captions"),
     "nsi_methods_none": ("Der Methodentext entsteht mit dem ersten eigenen Spektrum in der SI.",
         "The methods text appears with the first spectrum of your own in the SI."),

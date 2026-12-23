@@ -1,7 +1,7 @@
 """Ergänzungen zu `app/panel.py` für Tabs mit mehreren Seiten und Dateiplätzen: Leiste und Fläche, die nur zeigen, was zur
 gezeigten Seite gehört, seltene Zeilen hinter „Mehr“."""
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from elucida.app import panel as P
 from elucida.app import style as STYLE
@@ -35,14 +35,52 @@ class PageDock(P.Dock):
 
 
 class PageStage(P.Stage):
-    """Fläche, deren Leiste nur erscheint, wo es etwas einzustellen gibt („⋯“ allein genügt nicht)."""
+    """Fläche, deren Leiste nur erscheint, wo es etwas zu wählen gibt: „⋯“ allein genügt nicht, ein einziges Thema steht schon
+    in der Karte (`PanelTab.lone`)."""
 
     def fit_foot(self):
-        self.foot.setVisible(not self.empty and self.bar and any(not b.isHidden() and not b.icon_only for b in self.dock.buttons.values()))
+        n = sum(not b.isHidden() and not b.icon_only for b in self.dock.buttons.values())
+        self.foot.setVisible(not self.empty and self.bar and n > 1)
 
     def set_mode(self, figure, empty):
         super().set_mode(figure, empty)
         self.fit_foot()
+
+
+class Tail(QWidget):
+    """Befehle von „⋯“ am Ende der Karte, wenn die Leiste fehlt: Untermenüs nebeneinander, einzelne Befehle je in einer Zeile.
+    picked(Text, Knopf); die Befehle selbst baut der Tab beim Klick neu (`PanelTab._more_menu`)."""
+    picked = Signal(str, QWidget)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.shown, self.buttons, self.box = None, [], None
+        self.v = QVBoxLayout(self)
+        self.v.setContentsMargins(P.BLEED, 2, P.CARD_PAD - 6, 0)
+        self.hide()
+
+    def set_items(self, items):
+        """items = [(Text, Untermenü?)]"""
+        if items != self.shown:
+            self.shown, self.buttons, old = items, [], self.box
+            if old is not None:
+                self.v.removeWidget(old)
+                old.hide()
+                old.deleteLater()
+            self.box = QWidget()
+            v, row = QVBoxLayout(self.box), QHBoxLayout()
+            v.setContentsMargins(0, 0, 0, 0)
+            v.setSpacing(2)
+            row.setSpacing(16)
+            for text, sub in items:
+                b = P.TextButton(text, "chevron" if sub else None)
+                b.clicked.connect(lambda _=False, text=text, b=b: self.picked.emit(text, b))
+                self.buttons.append(b)
+                (row if sub else v).addWidget(b)
+            row.addStretch(1)
+            v.addLayout(row)
+            self.v.addWidget(self.box)
+        self.setVisible(bool(items))
 
 
 class Extra(QWidget):

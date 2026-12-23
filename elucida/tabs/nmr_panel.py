@@ -391,6 +391,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self._cards.redraw = lambda: None
         self.card = P.Card(T("pan_close"))
         self.card.closed.connect(lambda: self.show_topic(None))
+        self._add_tail()
         self.dock = PP.PageDock()
         self.dock.picked.connect(self._dock_picked)
         self._item_topic()
@@ -468,6 +469,14 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
             rows = P.RowList(lambda i, key=key: TextBlock(lambda: self.copy_text(key, i)), 10)
             none = P.label("", "text2")
             none.setWordWrap(True)
+            if key == "lines":                                # nur Ausgabe: Text und Peakliste bleiben, wie sie sind
+                self.seg_digits = P.Segment(["1", T("nsi_digits_source")])
+                self.seg_digits.setFixedWidth(240)
+                self.seg_digits.changed.connect(lambda i: self.set_si_digits(i == 1))
+                P.name_fields(T("nsi_digits"), [self.seg_digits])
+                self.row_digits = P.row(P.label(T("nsi_digits"), "text2"), self.seg_digits)
+                self.row_digits.setToolTip(T("nsi_digits_tip"))
+                gv.addWidget(self.row_digits, 0, Qt.AlignLeft)
             gv.addWidget(rows)
             gv.addWidget(none)
             if key == "lines":
@@ -1587,8 +1596,10 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
 
     def _sync_si(self):
         """Texte der Seite „SI-Text“."""
-        counts = {}
-        for ok, row in NMR.count_check(self.blocks(), (getattr(self.main, "compound", None) or {}).get("formula")):
+        counts, bl = {}, self.blocks()
+        self.seg_digits.set_current(int(self.si_digits() is None), tell=False)
+        self.row_digits.setVisible(any(b["nucleus"] != "1H" and b["signals"] and b.get("source") != "own" for b in bl))
+        for ok, row in NMR.count_check(bl, (getattr(self.main, "compound", None) or {}).get("formula")):
             counts[row[0]] = (ok, f"{row[1]} / {row[2]} · {row[3].lstrip('✓⚠ ')}")
         c, lines = STYLE.colors(), []
         for nuc, (text, html) in self.nmr_lines_by_nucleus():

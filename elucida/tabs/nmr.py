@@ -354,15 +354,56 @@ def signal_markup(sig, assign=None):
     return sh + (f" ({', '.join(parts)})" if parts else "")
 
 
-def nmr_line(block, assigns=None):
-    """-> (Klartext, HTML) im SI-Stil: „¹H NMR (500 MHz, CDCl₃): δ [ppm] = 7.39 – 7.36 (m, 2H, ImPy-H), …“."""
+_SHIFT_NUM = re.compile(r"([−-]?)(\d+\.\d+)")
+
+
+def _round_shift(text, n):
+    """Jede Dezimalzahl einer Verschiebung (auch beide Grenzen eines Bereichs) auf n Stellen, kaufmännisch aus der Dezimalzahl
+    des Textes, nie über float; Zahlen mit höchstens n Stellen bleiben, wie sie sind."""
+    from decimal import ROUND_HALF_UP, Decimal
+
+    def one(m):
+        if len(m.group(2).split(".")[1]) <= n:
+            return m.group()
+        v = Decimal(m.group(2)).quantize(Decimal(1).scaleb(-n), rounding=ROUND_HALF_UP)
+        return (m.group(1) if v else "") + str(v)
+    return _SHIFT_NUM.sub(one, text) if re.fullmatch(r"[−-]?\d+(\.\d+)?( – [−-]?\d+(\.\d+)?|-\d+(\.\d+)?)?", text) else text
+
+
+def printed_shifts(shifts, n=1):
+    """Verschiebungen (Texte) für die SI mit n Nachkommastellen. Was danach nicht mehr zu unterscheiden wäre, behält eine Stelle
+    mehr (höchstens die der Quelle): verschiedene Signale mit gleichem Wert, Bereiche mit gleichen Grenzen."""
+    from decimal import Decimal
+
+    def value(t):
+        return tuple(Decimal(a.replace("−", "-") + b) for a, b in _SHIFT_NUM.findall(t)) or t
+    most = max([len(b.split(".")[1]) for t in shifts for _, b in _SHIFT_NUM.findall(t)] or [0])
+    out, open_ = list(shifts), range(len(shifts))
+    for k in range(n, most):
+        new = {i: _round_shift(shifts[i], k) for i in open_}
+        src = {}
+        for i, t in new.items():
+            src.setdefault(value(t), set()).add(value(shifts[i]))
+        bad = [i for i, t in new.items() if len(src[value(t)]) > 1 or (
+            " – " in t and len(set(t.split(" – "))) < len(set(shifts[i].split(" – "))))]
+        out = [new.get(i, t) if i not in bad else t for i, t in enumerate(out)]
+        open_ = bad
+    return out
+
+
+def nmr_line(block, assigns=None, digits=None):
+    """-> (Klartext, HTML) im SI-Stil: „¹H NMR (500 MHz, CDCl₃): δ [ppm] = 7.39 – 7.36 (m, 2H, ImPy-H), …“. digits:
+    Nachkommastellen der Verschiebungen außer bei ¹H (`printed_shifts`), None = wie in der Quelle."""
     assigns = assigns or {}
     nuc = block["nucleus"]
     dec = block.get("dec") or ""
     dec_m = re.sub(r"\{(\d+)([A-Z][a-z]?)\}", r"{^{\1}\2}", dec)
     head = nuc_markup(nuc) + dec_m + " NMR"
     cond = f"{nominal_freq(nuc, block['freq'])} MHz, {solvent_markup(block['solvent'])}"
-    sigs = [signal_markup(s, assigns.get(sig_key(nuc, s))) for s in block["signals"]]
+    shifts = [s["shift"] for s in block["signals"]]
+    if digits is not None and nuc != "1H":
+        shifts = printed_shifts(shifts, digits)
+    sigs = [signal_markup(dict(s, shift=sh), assigns.get(sig_key(nuc, s))) for s, sh in zip(block["signals"], shifts)]
     body = "δ [ppm] = " + ", ".join(sigs)
     markup_plain = f"{head} ({cond}): {body}"
     html = f"<b>{XRAY.to_html(head)}</b> ({XRAY.to_html(cond)}): {XRAY.to_html(body)}"
@@ -2579,6 +2620,16 @@ class NMRTab(QWidget):
         self.fill_impurities()
         self.main.push_undo()
 
+    def si_digits(self):
+        """Nachkommastellen der Zeilen aus Text oder Peakliste (alle Kerne außer ¹H) in der SI: 1, None = wie in der Quelle."""
+        return None if self.st.get("si_digits") == "source" else 1
+
+    def set_si_digits(self, source):
+        """Wahl auf der Seite „SI-Text“; nur die Ausgabe ändert sich, nie der eingefügte Text."""
+        if source != (self.si_digits() is None):
+            self.st["si_digits"] = "source" if source else "1"
+            self.changed()
+
     def nmr_lines(self):
         """[(Klartext, HTML)] je Kern, sortiert wie die Spektren (¹H, ¹³C, übrige nach Massenzahl)."""
         return [line for _, line in self.nmr_lines_by_nucleus()]
@@ -2586,8 +2637,8 @@ class NMRTab(QWidget):
     def nmr_lines_by_nucleus(self):
         """[(Kern, (Klartext, HTML))] in derselben Reihenfolge (Austauschdatei: Art der Zeile). Zeilen des Textes, die sich
         nicht lesen lassen, fehlen und stehen in der Meldung des Exports."""
-        assign = self.st.get("assign") or {}
-        out = [(b["nucleus"], b["line"] if b.get("source") == "own" else nmr_line(b, assign)) for b in self.blocks()
+        assign, dig = self.st.get("assign") or {}, self.si_digits()
+        out = [(b["nucleus"], b["line"] if b.get("source") == "own" else nmr_line(b, assign, dig)) for b in self.blocks()
                if b["signals"]]
         for nuc, key, lost in read_nmr_text(self.st.get("text"))[1]:
             if lost and nuc not in [n for n, _ in out]:

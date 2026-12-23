@@ -147,6 +147,7 @@ class PanelTab:
         left, bar, scroll, left_col = self._left_parts
         self.card = P.Card(T("pan_close"))
         self.card.closed.connect(lambda: self.show_topic(None))
+        self._add_tail()
         self.dock = PP.PageDock()
         self.dock.picked.connect(self._dock_picked)
         self.build_item(self.topic("item", ""))
@@ -222,6 +223,10 @@ class PanelTab:
         h.addStretch(1)
         self.kpi_box = P.Kpis()                              # statt der Kacheln in der (verborgenen) Reiterzeile
         h.addWidget(self.kpi_box)
+        self.btn_card = P.IconButton("dots", T("pan_card_open", t=""), role="accent")   # Karte zu und keine Leiste: der Weg zurück
+        self.btn_card.clicked.connect(lambda: self.show_topic(self.lone))
+        self.btn_card.hide()
+        h.addWidget(self.btn_card)
         self.seg_page = P.Segment([T("tab_figure")])
         self.seg_page.changed.connect(lambda i: rt.setCurrentIndex(self._pages[i]))
         h.addWidget(self.seg_page)
@@ -369,8 +374,41 @@ class PanelTab:
         self._page, v["open"] = page, self._stored(page)
 
     def _sync_dock(self):
-        self.dock.set_shown({k for k in self.dock.buttons if k == "more" or self._in_dock(k)})
+        keys = [k for k in self.dock.buttons if k != "more" and self._in_dock(k)]
+        self.lone = keys[0] if len(keys) == 1 and self.stage.bar and not self.stage.empty else None
+        self.dock.set_shown({"more", *keys})
         self.stage.fit_foot()
+        self._sync_lone()
+
+    def _add_tail(self):
+        """Seite mit nur einem Thema (`lone`): ohne Leiste, ihre Befehle stehen in der Karte."""
+        self.lone, tail = None, PP.Tail()
+        tail.picked.connect(self._tail_picked)
+        self.card.set_tail(tail)
+
+    def _sync_lone(self):
+        """Seite mit nur einem Thema: Befehle von „⋯“ unten in der Karte, Knopf am Seitenumschalter, solange das Thema zu ist."""
+        items = []
+        if self.lone is not None:
+            m = self._more_menu()
+            items = [(a.text(), a.menu() is not None) for a in m.actions() if not a.isSeparator()]
+            m.deleteLater()
+        self.card.tail.set_items(items)
+        shown = self.lone is not None and self.card.topic is not self.topics[self.lone]
+        if shown:
+            self.btn_card.set_icon(self.dock.buttons[self.lone].icon_name)
+            self.btn_card.set_tip(T("pan_card_open", t=P.plain(self.topics[self.lone].title)))
+        self.btn_card.setVisible(shown)
+
+    def _tail_picked(self, text, button):
+        m = self._more_menu()
+        a = next((a for a in m.actions() if a.text() == text), None)
+        if a is not None and a.menu() is not None:
+            a.menu().aboutToHide.connect(m.deleteLater)       # das Untermenü gehört `m`
+            return a.menu().popup(button.mapToGlobal(QPoint(0, button.height() + 4)))
+        if a is not None:
+            a.trigger()
+        m.deleteLater()
 
     def on_figure(self):
         """Abbildung vorn? Tabs ohne Abbildung (Tabelle) haben nur diese eine Ansicht."""
@@ -390,6 +428,7 @@ class PanelTab:
         elif key is not None and not self.topic_on(key):
             key = None
         self.card.show_topic(self.topics.get(key))
+        self._sync_lone()
         self.stage.fit_side()
         self._mark_dock(key)
         self.chips.set_current(self.chip_current())
@@ -594,7 +633,7 @@ class PanelTab:
         key, inside = self.pview["open"], self.card.isAncestorOf(self.focusWidget() or self)
         self.show_topic(None)
         if inside:
-            b = self.dock.buttons.get(key) if self._in_dock(key) else self.dock.buttons["more"]
+            b = self.btn_card if self.lone is not None else self.dock.buttons.get(key) if self._in_dock(key) else self.dock.buttons["more"]
             chips = self.chips.chips
             (chips[self.items_current] if key == "item" and 0 <= self.items_current < len(chips) else b).setFocus(Qt.TabFocusReason)
 

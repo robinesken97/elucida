@@ -1260,6 +1260,11 @@ class Card(QWidget):
         self.glow = Glow(self.inner)
         self.scroll = _HugScroll(self.inner)
         v.addWidget(self.scroll)
+        self.tail = None                                     # Befehle unter dem Thema, wenn die Leiste fehlt (`set_tail`)
+
+    def set_tail(self, w):
+        self.tail = w
+        self.layout().addWidget(w)
 
     def add(self, topic):
         topic.hide()

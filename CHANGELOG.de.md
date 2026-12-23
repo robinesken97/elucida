@@ -2,6 +2,14 @@
 
 # Änderungen
 
+## Noch nicht veröffentlicht
+
+### Neu
+- **NMR, Nachkommastellen in der SI:** Verschiebungen aller Kerne außer ¹H stehen in der SI mit einer Stelle, auch wenn die Zeile aus dem MNova-Text oder der Peakliste kommt. „Wie in der Quelle“ (Seite SI-Text) behält die Stellen; der eingefügte Text ändert sich nie, und Signale, die gerundet gleich wären, behalten eine Stelle mehr.
+
+### Geändert
+- **Seiten mit nur einem Thema** (NBO, NICS, ACID, HOMA …) haben keine Leiste mehr: Die Befehle von „⋯“ stehen unten in der Karte, und ein Knopf neben dem Seitenumschalter öffnet eine geschlossene Karte wieder. Die Zeichenfläche der Ergebnisseiten füllt ihren Rahmen.
+
 ## 2.0.0 – 2026-12-23
 
 Elucida hat eine neue Oberfläche: große Abbildung, die Einstellungen als Themen unter ihr und „Exportieren“ in jeder Ansicht oben rechts. Neu sind unter anderem der Tab „HPLC + TGA“, der SI-Aufbau mit Vorgaben der Verlage, ein überarbeiteter Reaktionspfad und ein neuer Zeicheneditor. Dazu kommen viele Korrekturen beim Lesen, Rechnen und Speichern; schon gespeicherte Zahlen ändern sich nur dort, wo vorher falsch gelesen wurde, sonst erst auf „Neu auswerten“.

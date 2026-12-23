@@ -2059,15 +2059,18 @@ class CanvasHost(QWidget):
                                  (math.ceil(self.canvas.height() * ratio) + 1e-7) / dpi, forward=False)
 
     def paintEvent(self, ev):
-        """Karte in Canvas-Farbe um die Vorschau: die Abbildung füllt sie optisch (nur Anzeige, nie im Export)."""
-        if not self.margin:
-            return
+        """Karte in Canvas-Farbe um die Vorschau: die Abbildung füllt sie optisch (nur Anzeige, nie im Export). Ohne eigenen
+        Rand (Ergebnisseiten) die ganze Fläche: die Abbildung behält ihr Seitenverhältnis, daneben bleibt kein grauer Streifen."""
         from PySide6.QtGui import QColor, QPainter, QPen
         from elucida.app import canvas_theme as CANVAS
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(QPen(QColor(STYLE.colors()["border"]), 1))
         p.setBrush(QColor("#000000" if CANVAS._dark else "#ffffff"))
+        if not self.margin:
+            p.setPen(Qt.NoPen)
+            p.drawRoundedRect(self.rect(), 10, 10)
+            return
+        p.setPen(QPen(QColor(STYLE.colors()["border"]), 1))
         l_, t_, r_, b_ = self.card
         p.drawRoundedRect(self.rect().adjusted(l_, t_, -r_, -b_), 12, 12)
 
