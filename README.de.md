@@ -13,6 +13,7 @@
   <a href="https://github.com/robinesken97/elucida/releases/latest"><img src="https://img.shields.io/github/v/release/robinesken97/elucida?label=aktuelle%20Version" alt="aktuelle Version"></a>
   <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-informational" alt="Windows, macOS, Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-AGPL--3.0-blue" alt="AGPL-3.0"></a>
+  <a href="https://doi.org/10.5281/zenodo.25569725"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25569725.svg" alt="DOI"></a>
 </p>
 <p align="center">
   <a href="#herunterladen">Herunterladen</a> &nbsp;·&nbsp;
@@ -121,7 +122,10 @@ Messdaten anhängen.
 
 Wer Elucida für eine Veröffentlichung nutzt, kann es so zitieren (die Version steht unter **Hilfe → Über**):
 
-> R. Esken, *Elucida*, Version x.y.z, 2026, https://github.com/robinesken97/elucida
+> R. Esken, *Elucida*, Version 2.0.0, Zenodo, 2026, https://doi.org/10.5281/zenodo.25569726
+
+Diese DOI gehört zu genau dieser Version. Jede Version hat ihre eigene; alle zusammen stehen unter
+[10.5281/zenodo.25569725](https://doi.org/10.5281/zenodo.25569725).
 
 ## Aus dem Quelltext bauen
 
