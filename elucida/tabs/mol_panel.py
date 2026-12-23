@@ -199,7 +199,7 @@ class MolPanel(AutoPanelTab):
             w = P.row(on, name, None, kind, off)
             w.on, w.name, w.kind = on, name, kind
             return w
-        rows = t.add(P.RowList(row, 2))
+        rows = t.add(P.RowList(row, 2, [("name", T("col_file"), True), ("kind", T("col_kind"))]))
         rows.table, rows.pick = table, pick
         self.file_lists.append(rows)
         return rows

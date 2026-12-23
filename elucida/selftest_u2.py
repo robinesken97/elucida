@@ -254,6 +254,15 @@ def _tab_chrom(w, d, errors):
     assert t.tbl_peaks.rowCount() == 2 and t.tbl_peaks.item(0, 7).text() == "75.0" and not t.todo_note()
     assert [a.get_text() for a in t.F.ann_items.values()] == ["4.00", "5.00"], [a.get_text() for a in t.F.ann_items.values()]
     assert len(t.F.cfg["fills"]) == 2 and t.tbl_ratio.rowCount() == 0
+    ed = t.list_peaks.rows[0].ed                            # Name eines Peaks: eintippen, bleibt, wieder leeren
+    ed.setText("Product")
+    ed._push()
+    _pump(0.5)
+    assert t.current_entry()["peaks"][0]["name"] == "Product" == t.list_peaks.rows[0].ed.text()
+    ed.setText("")
+    ed._push()
+    _pump(0.5)
+    assert not t.current_entry()["peaks"][0].get("name")
     for k in (0, 1):
         s = t.pairs["ee"][0][k]
         assert s.currentData() is None                       # zwei Peaks, trotzdem nichts vorgewählt

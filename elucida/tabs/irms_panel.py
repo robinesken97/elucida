@@ -4,7 +4,8 @@ ohne Spektrum. Rechnung, Zustand, Abbildung und Export kommen unverändert aus `
 from pathlib import Path
 
 from matplotlib.transforms import Bbox
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QAbstractItemView, QGridLayout, QLabel, QSizePolicy, QWidget
 
 from elucida.app import panel as P
@@ -27,16 +28,17 @@ class EaGrid(QWidget):
         g = self.g = QGridLayout(self)
         g.setContentsMargins(0, 0, 0, 0)
         g.setHorizontalSpacing(8)
-        g.setVerticalSpacing(8)
+        g.setVerticalSpacing(2 * P.ROW_GAP + 1)
         self.heads = [P.label(x, "text2") for x in ("%", T("ea_calc"), T("ea_found"), T("ea_chk_found2"), "Δ")]
         for c, lb in enumerate(self.heads):
-            lb.setAlignment(Qt.AlignCenter if c in (1, 4) else Qt.AlignLeft | Qt.AlignVCenter)
-            lb.setContentsMargins(10 if c in (2, 3) else 0, 0, 0, 0)   # über der Zahl im Feld
+            lb.setAlignment(Qt.AlignCenter if c else Qt.AlignLeft | Qt.AlignVCenter)
             g.addWidget(lb, 0, c)
         self.heads[4].setToolTip(T("pan_ea_mean"))
         for r, el in enumerate(SI.EA_ELEMENTS, 1):
             name, calc, delta = P.label(el, "text", strong=True), P.label("", "text"), P.label("", "text", strong=True)
             a, b = tab.at(*(P.Entry(ed[el], T("pan_enter"), 78) for ed in (tab.ea_found_ed, tab.ea_found2_ed)))
+            for x in (a, b):
+                x.spin.setAlignment(Qt.AlignCenter)
             for c, w in enumerate((name, calc, a, b, delta)):
                 if c in (1, 4):
                     w.setAlignment(Qt.AlignCenter)
@@ -46,6 +48,12 @@ class EaGrid(QWidget):
             self.rows[el] = (name, calc, a, b, delta)
         for c in (1, 4):
             g.setColumnStretch(c, 1)
+
+    def paintEvent(self, ev):
+        super().paintEvent(ev)
+        p, c = QPainter(self), QColor(STYLE.colors()["hair"])
+        for a, *_x in [r for r in self.rows.values() if r[0].isVisible()][1:]:
+            p.fillRect(QRect(0, self.g.cellRect(self.g.getItemPosition(self.g.indexOf(a))[0], 0).top() - P.ROW_GAP - 1, self.width(), 1), c)
 
     def pull(self, *_):
         t, got = self.tab, {r[0]: r for r in getattr(self.tab, "_ea_rows", None) or []}
@@ -230,7 +238,6 @@ class IRMSPanel(EaReport, SlotPanelTab, IRMSTab):
         self._doc_form = _Shown()                             # die Zahlen des Dokuments stehen jetzt hier
         self.only(self.table_box(a, self.tbl_ir, 5),          # die fertige Zeile darunter bleibt sichtbar; nur Zahlen aus einem
                   lambda: self.tbl_ir.rowCount() > 0 and not (self.st.get("ir_doc") and self.spectrum() is None))   # Dokument: Liste darüber
-        self.copy_line(a, T("pan_ir_line"), lambda: self._ir_line, T("ir_copy"))
         self.only(self.add_switch(a, T("pan_ir_strength"), self.cb_int), lambda: self.spectrum() is not None)
         self.only(self.add_switch(a, T("pan_ir_wn"), self.cb_irlab), lambda: self.F is not None)
         x = self.extra(a, "ir_bands")
@@ -242,11 +249,12 @@ class IRMSPanel(EaReport, SlotPanelTab, IRMSTab):
         b.clicked.connect(self.btn_thr_clear.click)
         b.clicked.connect(self.sync_soon)
         self.only(x.line(b), lambda: bool(self.st.get("ir_thr")))
+        self.copy_line(a, T("pan_ir_line"), lambda: self._ir_line, T("ir_copy"))
         a = self.part_raman = t.add(P.Topic())
         self.number(a, T("ir_prom"), self.sp_ram_prom)
         self.table_box(a, self.tbl_ram, 5)
-        self.copy_line(a, T("pan_raman_line"), lambda: self._ram_line, T("raman_copy"))
         self.only(self.add_switch(a, T("pan_ir_wn"), self.cb_irlab), lambda: self.F is not None)
+        self.copy_line(a, T("pan_raman_line"), lambda: self._ram_line, T("raman_copy"))
         self._add_dock("bands", "table", T("pan_bands"))
         for tb, kind in ((self.tbl_ir, "ir"), (self.tbl_ram, "raman")):
             tb.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -330,12 +338,12 @@ class IRMSPanel(EaReport, SlotPanelTab, IRMSTab):
         b.clicked.connect(lambda: (self.pview["folds"].add("ea2"), self.sync_panel()))
         self.only(t.line(b), lambda: have() and not self.ea_grid.second)
         self._build_ea_doc(t, have)
-        self.copy_line(t, T("pan_ea_line"), lambda: self._ea_line, T("ea_copy"))
         ed, = self.at(P.Line.of(self.ed_reason))
         ed.setMinimumWidth(80)
         ed.setMaximumWidth(P.CARD_W)
         ed.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.only(t.below(T("ea_chk_reason"), ed, tip=self.ed_reason.toolTip()), lambda: not self.st.get("ea_found"))
+        self.copy_line(t, T("pan_ea_line"), lambda: self._ea_line, T("ea_copy"))
         self._add_dock("ea", "edit", T("pan_ea"))
 
     # -- Aussehen -------------------------------------------------------------------------------------------

@@ -151,7 +151,7 @@ class EpsPanel(AutoPanelTab, EpsHost):
         t.add(P.Note(lambda: T("pan_conc_missing") if m.samples and not m.groups else ""))
         t.field(T("unit"), *self.at(P.Select(m.cmb_unit)))
         t.add(P.Note(lambda: T("pan_units_differ") if m.lbl_conc_intro.text() == T("conc_units_differ") else ""))
-        self.meas = t.add(P.RowList(self._meas_row))
+        self.meas = t.add(P.RowList(self._meas_row, heads=[("name", T("col_sample"), True), ("c", "<i>c</i>")]))
         self._places.append((m.lst_conc, "data"))
         t.add(P.Note(m.lbl_conc_warn, css=STYLE.NOTE_CSS))
         self.b_dil = P.TextButton(T("pan_dil_open"), "wand")
@@ -217,7 +217,7 @@ class EpsPanel(AutoPanelTab, EpsHost):
         return lb
 
     def _meas_row(self, i):
-        on, c, sw = P.Toggle(), P.Number(6, 0, 1e6, 1, 84, trim=True), P.Swatch(T("conc_col_color"))
+        on, c, sw = P.Toggle(), P.Number(6, 0, 1e6, 1, 76, trim=True), P.Swatch(T("conc_col_color"))
         on.setToolTip(T("pan_in_fit"))
         c.setSpecialValueText("–")
         name = P.label("", "text2")

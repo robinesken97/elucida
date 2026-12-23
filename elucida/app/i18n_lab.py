@@ -161,7 +161,9 @@ TEXTS = {
     "lab_solvate": ("Solvat", "Solvate"),
     "lab_solvate_ph": ("0.5 CH2Cl2", "0.5 CH2Cl2"),
     "lab_solvate_tip": ("Zum Vergleich: berechneter Massenanteil dieses Solvats", "For comparison: calculated mass fraction of this solvate"),
-    "lab_calc": ("ber. {v} %", "calc. {v}%"),
+    "lab_calc_word": ("berechnet", "calculated"),
+    "lab_eval": ("Auswertung", "Evaluation"),
+    "lab_peak_no": ("Peak {n}", "Peak {n}"),
     # DSC
     "lab_heat": ("Peaks", "Peaks"),
     "lab_heat_none": ("Noch kein Peak: Bereich im Bild aufziehen oder eintippen.", "No peak yet: drag the range in the figure or type it in."),

@@ -102,7 +102,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
                      a.field(T("epr_params"), self.b_params, self.b_params_off)]
         # eigene S = ½-Simulation: Kerne wählen und fitten, darunter g und Linienbreite (Startwert und Ergebnis)
         self._iso = [a.head(T("pan_epr_couplings"))]
-        self.list_nuc = a.add(P.RowList(self._nuc_row))
+        self.list_nuc = a.add(P.RowList(self._nuc_row, heads=[("n", T("col_n")), ("kind", T("col_nuc")), ("a", "<i>a</i>")]))
         self.stands_for(self.list_nuc, self.ed_nuclei)
         self._iso.append(a.line(self.push(T("pan_epr_nucleus"), "add", self.add_nucleus, T("epr_nuclei_tip"))))
         self.b_fit = self.push(T("pan_epr_fit"), "wand", self.fit_current, soft=True)
@@ -243,7 +243,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
                         loss=t.field(T("epr_kin_loss"), *self.at(P.Stepper(self.sp_kin_loss)), tip=T("epr_kin_loss_tip")))
         self._conc = [t.head(T("pan_epr_known")),
                       t.field(T("pan_epr_conc_unit"), *self.at(P.Select(self.cmb_conc_unit)), tip=T("epr_conc_unit_tip"))]
-        self.list_conc = t.add(P.RowList(self._conc_row))
+        self.list_conc = t.add(P.RowList(self._conc_row, heads=[("name", T("col_meas"), True), ("c", "<i>c</i>")]))
         self.stands_for(self.list_conc, self.ed_conc)
         t.add(P.Note(self.eval_note, css="color: palette(text);"))
         self._add_dock("eval", "target", T("pan_epr_eval"))

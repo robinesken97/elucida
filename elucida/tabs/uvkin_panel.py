@@ -1,7 +1,6 @@
 """UV-Vis-Kinetik und Titration mit der neuen Oberfläche: jede Reihe ein Chip (ihre Spektren zusammen umbenennen, zeigen,
 entfernen); „Auswertung“ stellt Kinetik oder Titration und darin Spektren, den Verlauf bei einer Wellenlänge oder die
 Auswertung daraus: Eyring bzw. Bindungskonstante (`uvkin_fits_panel`)."""
-import html
 
 from PySide6.QtGui import QTextDocumentFragment
 
@@ -178,6 +177,8 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         self.h_time, self.h_series = P.label("", "text2"), P.label(T("uvkin_series"), "text2")
         self.h_time.setFixedWidth(58)
         self.h_series.setFixedWidth(72)
+        for x in (self.h_time, self.h_series):
+            x.setAlignment(P.Qt.AlignCenter)
         self.build_volumes(t)
         self.list_head = t.add(P.row(P.label(T("ov_name"), "text2"), None, self.h_time, self.h_series, self._gap(30), self._gap(P.SWITCH_W), head=True))
         self.spectra = t.add(P.RowList(self._spec_row))
@@ -192,11 +193,10 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         return x
 
     def _spec_row(self, i):
-        on, name, t = P.Toggle(), P.label("", "text"), P.label("", "text2")
+        on, name, t = P.Toggle(), P.NameLabel(), P.label("", "text2")
         on.setToolTip(T("pan_in_fit"))
-        name.setTextFormat(P.Qt.RichText)
-        name.setMinimumWidth(10)
         t.setFixedWidth(58)
+        t.setAlignment(P.Qt.AlignCenter)
         eq = P.Number(3, -1, 1e4, 0.1, 58, T("uvtit_eq_tip"), trim=True)   # −1 = keine Angabe, 0 Äquivalente gibt es
         eq.setSpecialValueText("–")
         vol = P.Number(2, -1, 1e6, 5, 58, T("uvb_v_tip"), trim=True)
@@ -274,7 +274,7 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
             w.entry = e
             w.ser.pull()
             w.on.setChecked(bool(e.get("use", True)))
-            w.name.setText(html.escape(P.elided(e["label"], 26 if bind else 17)))
+            w.name.setText(e["label"])
             s, t0 = self.sample_of(e) or {}, start.get(str(e.get("series", "")).strip())
             tip = f"{s['time']:%Y-%m-%d %H:%M}" if s.get("time") else T("uvkin_time") + ": –"
             w.name.setToolTip(f"{e['label']}\n{tip}" if s else f"{e['label']}\n{T('uvkin_missing')}")

@@ -79,7 +79,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
     def build_eval(self):
         t = self.topic("orbitals", T("dft_orbitals"))
         self._add_dock("orbitals", "orbital", T("dft_orbitals"))
-        self.orbs = t.add(P.RowList(self._orb_row, 2))
+        self.orbs = t.add(P.RowList(self._orb_row, 2, [("name", T("col_orb"), True), ("val", "<i>E</i>")]))
         self.mo_rows = t.add(P.Topic())
         add = P.IconButton("add", T("dft_orb_mo_tip"))
         add.clicked.connect(self.add_molden_mo)
@@ -190,7 +190,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
         a.add(P.Note(lambda: "" if g.nics["files"] else T("pan_nics_none")))
         self.file_rows(a, g.tbl_nics_files, g.remove_nics)
         self.add_button(a, T("pan_nics_add"), g.add_nics, "nics", T("dft_nics_add"))
-        a.below(T("pan_geom_level"), *self.at(P.Line.of(g.ed_nics_geom, P.CARD_W - 40)), tip=T("dft_nics_geom_tip"))
+        a.below(T("pan_geom_level"), *self.at(P.Line.of(g.ed_nics_geom, P.CARD_W - 36)), tip=T("dft_nics_geom_tip"))
         self.row_nics_show = b.add(*self.at(P.Choice(g.cmb_nics_show, [T("dft_nics3d"), T("dft_nics_scan")])))
         self.nics_grid = b.add(P.Topic())
         for head, sp, btn, al in (("pan_nics_pos", g.sp_nics_pos, g.btn_nics_pos, g.sp_nics_alpha),
@@ -306,7 +306,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
         a.add(P.Note(lambda: "" if g.tbl.rowCount() else T("pan_acid_none")))
         self.file_rows(a, g.tbl, g.remove)
         self.add_button(a, T("pan_acid_add"), g.add, "acid", T("acid_add"))
-        a.below(T("pan_geom_level"), *self.at(P.Line.of(g.ed_geom, P.CARD_W - 40)), tip=T("acid_geom_tip"))
+        a.below(T("pan_geom_level"), *self.at(P.Line.of(g.ed_geom, P.CARD_W - 36)), tip=T("acid_geom_tip"))
         b.head(T("pan_orb_surface"))
         self.row_acid_iso = b.field(T("acid_iso"), *self.at(P.Stepper(g.sp_iso)), tip=T("acid_iso_tip"))
         b.field(T("dft_nics3d_alpha"), *self.at(P.Stepper(g.sp_alpha)))

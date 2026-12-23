@@ -127,7 +127,7 @@ class HRMSPanel(FilePanelTab, MS.HRMSTab):
         self._add_dock("ion", "compound", T("ms_adduct"))
 
         t = self.topic("found", T("kpi_found"))
-        self.list_found = t.add(P.RowList(self._found_row, 2))
+        self.list_found = t.add(P.RowList(self._found_row, 2, [("on", "<i>m</i>/<i>z</i>", True), ("src", T("col_source"), True), ("dev", T("col_dev"))]))
         self.stands_for(self.list_found, self.cmb_found, self.tbl_cand)
         manual = P.Entry(self.sp_manual, T("pan_enter"), trim=False)
         self.sp_manual.valueChanged.connect(lambda _v: self.manual_edited())
@@ -135,6 +135,7 @@ class HRMSPanel(FilePanelTab, MS.HRMSTab):
         t.add(P.Note(lambda: T("pan_ms_pick") if self.has_spectrum() else ""))
         t.add(P.Note(self.found_note))
         t.add(P.Note(self.lbl_ms_warn))
+        self.txt_ms.document().documentLayout().documentSizeChanged.connect(self._fit_line)
         self._line = [t.head(T("line_ms")), t.add(self.moved(self.txt_ms)),
                       t.line(self.push(T("pan_ms_copy"), "copy", lambda: MS.copy_rich(*self._ms_line), T("ms_copy")))]
         self._add_dock("found", "target", T("kpi_found"))
@@ -151,7 +152,7 @@ class HRMSPanel(FilePanelTab, MS.HRMSTab):
         self._add_dock("lc", "nmrv_peaks", T("pan_ms_lc"), T("ms_rt"))
 
         t = self.topic("flags", T("pan_ms_flags"))
-        self.list_flags = t.add(P.RowList(self._flag_row, 2))
+        self.list_flags = t.add(P.RowList(self._flag_row, 2, [("mz", "<i>m</i>/<i>z</i>", True), ("hint", T("ov_name"), True), ("dev", T("col_dev"))]))
         self.stands_for(self.list_flags, self.tbl_flags)
         t.add(P.Note(self.lbl_flags))
         self.sp_flag_ppm.valueChanged.connect(lambda _v: self.flag_ppm_edited())
@@ -161,7 +162,7 @@ class HRMSPanel(FilePanelTab, MS.HRMSTab):
 
         t = self.topic("own", T("ms_own_card"))
         t.add(P.Note(lambda: T("ms_own_empty") + "." if not self.tbl_own.rowCount() else T("pan_ms_own_note")))
-        self.list_own = t.add(P.RowList(self._own_row))
+        self.list_own = t.add(P.RowList(self._own_row, heads=[(lambda w, c=c: w.eds[c], T(f"ms_own_{n}")) for c, n in enumerate(OWN)]))
         self.stands_for(self.list_own, self.tbl_own)
         t.add(P.Note(lambda: self.lbl_own_bad.text() if all(r["formula"] for r in self.own_rows()) else ""))
         t.line(self.push(T("ms_own_add"), "add", self.own_new, T("ms_own_card_tip"), soft=True))
@@ -270,6 +271,11 @@ class HRMSPanel(FilePanelTab, MS.HRMSTab):
             w.dev.setText(f"{dev} ppm")
             w.hint.setText(P.elided(hint, 24))
             w.setToolTip(t.item(r, 0).toolTip())
+
+    def _fit_line(self, size):
+        """Fertige Zeile: Feld so hoch wie ihr Text."""
+        e = self.txt_ms
+        e.setFixedHeight(int(size.height()) + 1 + max(2, e.height() - e.viewport().height()))
 
     def _own_row(self, k):
         eds = [P.Line.on(lambda c=c: self.own_text(k, c), lambda s, c=c: self.tbl_own.item(k, c).setText(s), w_, hint=T(f"ms_own_{n}"))

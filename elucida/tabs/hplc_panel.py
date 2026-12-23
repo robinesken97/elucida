@@ -4,6 +4,7 @@ leer. Der Zustand steht direkt im Eintrag (core/lab_curves.py), alte Bedieneleme
 import uuid
 
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QSizePolicy
 
 from elucida.app import panel as P
 from elucida.app import style as STYLE
@@ -18,33 +19,40 @@ from elucida.tabs.sec import numbers
 
 KIND_TOPICS = {"chrom": ("peaks", "ratio", "with"), "report": ("rows", "ratio"), "tga": ("steps", "with"), "dsc": ("heat", "with")}
 OWN_TOPICS = {k for ks in KIND_TOPICS.values() for k in ks}
-NUM_W, RES_W = 62, 70
+NAME_W, NUM_W, RES_W = 84, 58, 74
 
 
 class Spans(P.RowList):
-    """Zeilen „Nummer  von – bis  Ergebnis  Papierkorb“ zu einer Liste von Bereichen im Eintrag; am Ende auf Wunsch eine leere
-    Zeile zum Eintippen, die erst mit beiden Grenzen gilt."""
+    """Tabelle zu einer Liste von Bereichen im Eintrag, eine Zeile je Bereich: Bezeichnung, von, bis, Ergebnis, Papierkorb; am
+    Ende auf Wunsch eine leere Zeile zum Eintippen, die erst mit beiden Grenzen gilt. first(w) -> Feld der ersten Spalte (sonst
+    „Peak 1“), extra(w) ergänzt die fertige Zeile; result: Kopf der Ergebnisspalte (Text oder Funktion)."""
 
-    def __init__(self, tab, key, tip, extra=None):
-        super().__init__(self._row)
-        self.tab, self.name, self.tip, self.extra_of, self.blank = tab, key, tip, extra, False
+    def __init__(self, tab, key, tip, title, result, first=None, extra=None):
+        super().__init__(self._row, heads=[("first", title, True), (lambda w: w.nums[0], T("col_from")), (lambda w: w.nums[1], T("col_to")),
+                                           ("res", result)])
+        self.tab, self.name, self.tip, self.first_of, self.extra_of, self.blank = tab, key, tip, first, extra, False
+        self.hint = ""                                         # Platzhalter der ersten Spalte statt „Peak 1“
 
     def items(self):
         e = self.tab.current_entry()
         return [] if e is None else LC.peaks_of(e) if e["kind"] == "chrom" else e.get(self.name) or []
 
     def _row(self, k):
-        no, res = P.label("", "text2"), P.label("", "text", strong=True)
-        no.setFixedWidth(14)
-        res.setMinimumWidth(RES_W)
-        nums = [P.Number(decimals=3, lo=-300, hi=1e5, step=0.1, width=NUM_W, trim=True, tip=T("pan_range_tip")) for _ in "ab"]
-        off = P.IconButton("trash", self.tip, danger=True)
         w = P.Topic()
-        w.form.addWidget(P.row(no, nums[0], P.label("–", "text2"), nums[1], res, None, off, spacing=6))
-        w.no, w.res, w.nums, w.off, w.key = no, res, nums, off, None
-        for n in nums:
+        w.key, w.res = None, P.label("", "text", strong=True)
+        w.res.setAlignment(Qt.AlignCenter)
+        w.res.setFixedWidth(RES_W)
+        w.nums = [P.Number(decimals=3, lo=-300, hi=1e5, step=0.1, width=NUM_W, trim=True, tip=T("pan_range_tip")) for _ in "ab"]
+        w.off = P.IconButton("trash", self.tip, danger=True)
+        w.first = self.first_of(w) if self.first_of is not None else P.label("", "text")
+        w.first.setMinimumWidth(NAME_W)
+        w.first.setMaximumWidth(P.CARD_W)
+        w.first.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        w.line = w.add(P.row(w.first, *w.nums, w.res, w.off, spacing=6))
+        w.line.layout().setStretch(0, 1)
+        for n in w.nums:
             n.edited.connect(lambda _v, n=n: self._edited(w, n))
-        off.clicked.connect(lambda: self.drop(w.key))
+        w.off.clicked.connect(lambda: self.drop(w.key))
         if self.extra_of is not None:
             self.extra_of(w)
         return w
@@ -88,7 +96,12 @@ class Spans(P.RowList):
         rows = self.set_count(len(its) + bool(self.blank), [x["id"] for x in its] + ["new"] * bool(self.blank))
         for k, w in enumerate(rows):
             x = its[k] if k < len(its) else None
-            w.no.setText(str(k + 1))
+            if isinstance(w.first, P.QLineEdit):
+                w.first.setPlaceholderText(self.hint or T("lab_peak_no", n=k + 1))
+                w.first.setEnabled(x is not None)             # erst die Grenzen, dann Name oder Solvat
+                w.first.pull()
+            else:
+                w.first.setText(T("lab_peak_no", n=k + 1))
             text, tip = results.get(x["id"], ("", "")) if x else ("", "")
             w.res.setText(text)
             w.res.setToolTip(tip)
@@ -254,7 +267,7 @@ class HplcPanel(SpanPanelTab, HplcTab):
         a, b = sorted((round(a, 3), round(b, 3)))
         self.update_entry(e, **{name: (e.get(name) or []) + [{"id": uuid.uuid4().hex[:6], "a": a, "b": b}]})
 
-    def change_span(self, name, key, **kw):
+    def change_span(self, name, key, /, **kw):
         e = self.current_entry()
         self.update_entry(e, **{name: [dict(x, **kw) if x["id"] == key else x for x in e.get(name) or []]})
 
@@ -352,11 +365,15 @@ class HplcPanel(SpanPanelTab, HplcTab):
 
         def named(w):
             w.ed = P.Line.on(lambda: next((x.get("name") or "" for x in self.list_peaks.items() if x["id"] == w.key), ""),
-                             lambda s: self.change_span("peaks", w.key, name=s.strip()), P.WIDE_W)
-            w.more = w.field(T("lab_peak_name"), w.ed)
-        self.list_peaks = t.add(Spans(self, "peaks", T("lab_peak_off"), named))
+                             lambda s: self.change_span("peaks", w.key, name=s.strip()), NAME_W)
+            P.name_fields(T("lab_peak_name"), [w.ed])
+            return w.ed
+        self.h_peaks = t.head(T("lab_heat"))
+        self.list_peaks = t.add(Spans(self, "peaks", T("lab_peak_off"), T("lab_peak_name"),
+                                      lambda: T("col_area") if len(self.list_peaks.items()) > 1 else "<i>t</i><sub>R</sub>", named))
         t.add(P.Note(lambda: "" if self.list_peaks.items() or self.list_peaks.blank else T("lab_peaks_none")))
         self.span_buttons(t, self.list_peaks)
+        t.head(T("lab_eval"))
         t.field(T("lab_base"), self.pick_field("base", lambda: [(T("lab_base_" + k), k) for k in LC.CHR.BASELINES]), tip=T("lab_base_tip"))
         ed = P.Line.on(lambda: ", ".join(f"{v:g}" for v in (self.current_entry() or {}).get("points") or []),
                        lambda s: self.put(points=[v for v, _p in numbers(s, "nm")[0]] or None), P.WIDE_W, T("lab_points_ph"))
@@ -506,14 +523,24 @@ class HplcPanel(SpanPanelTab, HplcTab):
         def solvate(w):
             w.ed = P._chem_line()
             w.ed._setup(lambda: next((x.get("solvate") or "" for x in self.list_steps.items() if x["id"] == w.key), ""),
-                        lambda s: self.change_span("steps", w.key, solvate=s.strip()), 112, T("lab_solvate_ph"))
+                        lambda s: self.change_span("steps", w.key, solvate=s.strip()), NAME_W, T("lab_solvate_ph"))
+            w.ed.setToolTip(T("lab_solvate_tip"))
+            P.name_fields(T("lab_solvate"), [w.ed])
+            return w.ed
+
+        def calculated(w):                                     # zum gemessenen Verlust darüber: der aus dem Solvat berechnete
             w.calc = P.label("", "text2")
-            w.calc.setFixedWidth(78)                           # leer genauso breit: die Felder stehen untereinander
-            w.calc.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            w.more = w.field(T("lab_solvate"), w.ed, w.calc, tip=T("lab_solvate_tip"))
-        self.list_steps = t.add(Spans(self, "steps", T("lab_step_off"), solvate))
+            w.calc.setFixedWidth(RES_W)
+            w.calc.setAlignment(Qt.AlignCenter)
+            gap = P.QWidget()
+            gap.setFixedWidth(w.off.sizeHint().width())
+            w.more = P.ruled(w.add(P.row(P.label(T("lab_calc_word"), "text2"), None, w.calc, gap, spacing=6)), dense=True)
+            w.more.joined = True
+        self.list_steps = t.add(Spans(self, "steps", T("lab_step_off"), T("lab_solvate"), "Δ<i>m</i>", solvate, calculated))
+        self.list_steps.hint = T("lab_solvate_ph")
         t.add(P.Note(lambda: "" if self.list_steps.items() or self.list_steps.blank else T("lab_steps_none")))
         self.span_buttons(t, self.list_steps)
+        t.head(T("lab_eval"))
         t.field(T("lab_reference"), self.pick_field("reference", lambda: [(T("lab_ref_" + k), k) for k in ("limit", "start")]))
         x = self.extra(t, "lab_half_tga")
         x.field(T("lab_half"), self.number_field("half", 1, tip=T("lab_half_tip"), hint="off"), unit="K", tip=T("lab_half_tip"))
@@ -523,11 +550,6 @@ class HplcPanel(SpanPanelTab, HplcTab):
     # DSC
     def _build_heat(self):
         t = self.topic("heat", T("lab_heat"))
-        t.field(T("lab_exo_dir"), self.pick_field("exo", lambda: [(T("lab_up"), "up"), (T("lab_down"), "down")]))
-        t.add(P.Note(lambda: T("lab_exo_file", v=self._exo_file) if self._exo_file and not (self.current_entry() or {}).get("exo") else ""))
-        self.row_mass = t.field(T("lab_mass"), self.number_field("mass", 3), unit="mg")
-        t.add(P.Note(lambda: T("lab_mass_file", v=f"{self._mass_file:g}") if self._mass_file and not (self.current_entry() or {}).get("mass") else ""))
-
         def onset(w):
             w.base = [P.Number(decimals=1, lo=-300, hi=2000, step=1, width=NUM_W, trim=True, tip=T("pan_range_tip")) for _ in "ab"]
             for n in w.base:
@@ -535,20 +557,22 @@ class HplcPanel(SpanPanelTab, HplcTab):
             w.base_off = P.IconButton("trash", T("pan_range_off"), danger=True)
             w.base_off.clicked.connect(lambda: self.change_span("peaks", w.key, base=None))
             w.on = P.label("", "text", strong=True)
-            w.on.setMinimumWidth(RES_W)
+            w.on.setFixedWidth(RES_W)
+            w.on.setAlignment(Qt.AlignCenter)
             w.b_base = self.push(T("lab_onset_pick"), "target", lambda: self.pick_span(("base", w.key), lambda a, b: self._set_base(w.key, a, b)))
             w.lab = P.label(T("lab_onset"), "text2")
-            w.more = P.QWidget()
-            v = P.QVBoxLayout(w.more)
-            v.setContentsMargins(20, 0, 0, 0)
-            v.setSpacing(P.ROW_GAP)
-            v.addWidget(P.row(w.lab, w.b_base, None))
-            w.base_row = P.row(w.base[0], P.label("–", "text2"), w.base[1], w.on, None, w.base_off, spacing=6)
-            v.addWidget(w.base_row)
-            w.form.addWidget(w.more)
-        self.list_heat = t.add(Spans(self, "peaks", T("lab_peak_off"), onset))
+            w.lab.setMinimumWidth(NAME_W)
+            w.more = P.ruled(w.add(P.row(w.lab, w.b_base, *w.base, w.on, w.base_off, spacing=6)), dense=True)
+            w.more.layout().setStretch(0, 1)
+            w.more.joined = True
+        self.list_heat = t.add(Spans(self, "peaks", T("lab_peak_off"), T("lab_peak_name"), "Δ<i>H</i> [J g⁻¹]", extra=onset))
         t.add(P.Note(lambda: "" if self.list_heat.items() or self.list_heat.blank else T("lab_heat_none")))
         self.span_buttons(t, self.list_heat)
+        t.head(T("lab_eval"))
+        t.field(T("lab_exo_dir"), self.pick_field("exo", lambda: [(T("lab_up"), "up"), (T("lab_down"), "down")]))
+        t.add(P.Note(lambda: T("lab_exo_file", v=self._exo_file) if self._exo_file and not (self.current_entry() or {}).get("exo") else ""))
+        self.row_mass = t.field(T("lab_mass"), self.number_field("mass", 3), unit="mg")
+        t.add(P.Note(lambda: T("lab_mass_file", v=f"{self._mass_file:g}") if self._mass_file and not (self.current_entry() or {}).get("mass") else ""))
         x = self.extra(t, "lab_window")
         x.field(T("lab_window"), self.number_field("window", 1, tip=T("lab_window_tip"), hint="auto"), unit="K", tip=T("lab_window_tip"))
         x.field(T("lab_half"), self.number_field("half", 1, tip=T("lab_half_tip"), hint="off"), unit="K", tip=T("lab_half_tip"))
@@ -663,14 +687,13 @@ class HplcPanel(SpanPanelTab, HplcTab):
             pct = len(rows) > 1
             self.list_peaks.show({k: (f"{R(x['percent'], 1):.1f} %" if pct else f"{x['t_R']:.2f}", f"t_R {x['t_R']:.3f}, {LC.CHR.sig(x['area'], 4)}")
                                   for k, x in rows.items()} if r else {})
-            for w in self.list_peaks.rows:
-                w.ed.pull()
+            self.h_peaks.show_count(len(self.list_peaks.items()))
             self.show_rows(self.rows_points, e.get("base") == "points")
         elif kind == "tga":
             for x, w in self.list_steps.show({k: (f"−{R(x['res']['loss'], 2):.2f} %" if x["res"] else "–", x["why"]) for k, x in rows.items()}):
-                w.ed.pull()
                 calc = rows.get(x["id"], {}).get("calc")
-                w.calc.setText(T("lab_calc", v=f"{R(calc, 2):.2f}") if calc is not None else "")
+                w.calc.setText(f"−{R(calc, 2):.2f} %" if calc is not None else "")
+                w.more.setVisible(calc is not None)
         elif kind == "dsc":
             self._sync_heat(e, r, rows)
         else:
@@ -733,14 +756,15 @@ class HplcPanel(SpanPanelTab, HplcTab):
         res = {}
         for k, x in rows.items():
             a = x["area"]
-            res[k] = ("–", x["why"]) if a is None else (f"{LC.CHR.sig(a['dh'])} J g⁻¹", f"T_peak {a['T_peak']:.1f} °C" + (
+            res[k] = ("–", x["why"]) if a is None else (f"{LC.CHR.sig(a['dh'])}", f"T_peak {a['T_peak']:.1f} °C" + (
                 f", {LC.CHR.sig(a['dH_kJ_mol'])} kJ mol⁻¹" if a["dH_kJ_mol"] is not None else ""))
         for x, w in self.list_heat.show(res):
             base, o = x.get("base"), rows.get(x["id"], {}).get("onset")
             picking = bool(self._span_pick) and self._span_pick[0] == ("base", x["id"])
             w.b_base.setText(T("lab_pick_done" if picking else "lab_onset_pick"))
             w.b_base.setVisible(not base or picking)
-            w.base_row.setVisible(bool(base))
+            for q in (*w.base, w.on, w.base_off):
+                q.setVisible(bool(base))
             w.on.setText(f"{LC.core.round_half_up(o['T_onset'], 1):.1f} °C" if o else "–")
             for n, v in zip(w.base, base or (0.0, 0.0)):
                 put_number(n, v)

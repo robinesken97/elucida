@@ -1,7 +1,6 @@
 """CV-Tab mit der neuen Oberfläche (Muster der anderen Tabs). Rechnung, Zustand, Abbildung, Export und SI kommen unverändert
 aus `CVTab`."""
 from PySide6.QtGui import QTextDocumentFragment
-from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from elucida.app import panel as P
 from elucida.app.i18n import T
@@ -189,10 +188,8 @@ class CVPanelTab(PanelTab, CVTab):
 
         t = self.topic("couples", T("pan_couple"))
         self._places.append((self.tbl_couples, "couples"))
-        self.box_couples = t.add(QWidget())
-        P.QVBoxLayout(self.box_couples).setContentsMargins(0, 0, 0, 0)
-        self.box_couples.layout().setSpacing(6)
-        self.couple_rows = []
+        self.box_couples, self.couple_rows = t.add(P.Topic()), []
+        self.couple_heads = self.box_couples.add(P.Heads(lambda: self.couple_rows, [(lambda w: w.nums[0], T("col_from")), (lambda w: w.nums[1], T("col_to"))]))
         b1, b2 = P.TextButton(T("pan_find"), "wand", soft=True, tip=T("pan_find_tip")), P.TextButton(T("pan_couple_add"), "add")
         b1.clicked.connect(self.suggest)
         b2.clicked.connect(self.add_couple)
@@ -208,8 +205,8 @@ class CVPanelTab(PanelTab, CVTab):
         self.b_pick = P.TextButton(T("pan_pick"), "target", soft=True, tip=T("cv_ref_pick_tip"))
         self.b_pick.clicked.connect(lambda: self.btn_ref_pick.setChecked(not self.btn_ref_pick.isChecked()))
         self._ref_int = [t.line(self.b_pick),
-                         t.field(T("pan_standard"), *self.at(P.Select(self.cmb_compound, 104),
-                                                             P.Stepper(self.sp_ref_value, 94, ends=False)),
+                         t.field(T("pan_standard"), *self.at(P.Select(self.cmb_compound, 95),
+                                                             P.Stepper(self.sp_ref_value, 97, ends=False)),
                                  tip=T("cv_ref_value_tip")),
                          t.field(T("pan_window"), *self.at(P.Stepper(self.sp_ref_lo, 72, ends=False)), "–",
                                  *self.at(P.Stepper(self.sp_ref_hi, 72, ends=False)), unit="V", tip=T("cv_ref_window_long"))]
@@ -305,24 +302,21 @@ class CVPanelTab(PanelTab, CVTab):
             w.hide()
             w.deleteLater()
         while len(self.couple_rows) < len(cs):
-            i, w = len(self.couple_rows), QWidget()
-            h = QHBoxLayout(w)
-            h.setContentsMargins(0, 0, 0, 0)
-            h.setSpacing(8)
-            w.nums = [P.Number(decimals=3, lo=-10, hi=10, step=0.01, width=82, tip=T("pan_couple_tip")) for _ in "ab"]
-            for j, n in enumerate(w.nums):
+            i = len(self.couple_rows)
+            nums = [P.Number(decimals=3, lo=-10, hi=10, step=0.01, width=82, tip=T("pan_couple_tip")) for _ in "ab"]
+            for j, n in enumerate(nums):
                 n.edited.connect(lambda v, i=i, j=j: self.couple_edited(i, j, v))
             off = P.IconButton("trash", T("pan_couple_off"), danger=True)
             off.clicked.connect(lambda _=False, i=i: self.drop_couple(i))
-            for x in (P.label(str(i + 1), "text2"), None, w.nums[0], P.label("–", "text2"), w.nums[1], P.label("V", "text2"), off):
-                h.addStretch(1) if x is None else h.addWidget(x)
-            lay.addWidget(w)
+            w = self.box_couples.add(P.row(P.label(str(i + 1), "text2"), None, nums[0], P.label("–", "text2"), nums[1], P.label("V", "text2"), off))
+            w.nums = nums
             self.couple_rows.append(w)
         for w, c in zip(self.couple_rows, cs):
             for n, v in zip(w.nums, c):
                 if not n.hasFocus():
                     n.set_value(v - self._offset)
         self.box_couples.setVisible(bool(cs))
+        self.couple_heads.soon()
 
     # -- Aussehen: was nur die CV hat ----------------------------------------------------------------------
     def look_first(self, t):

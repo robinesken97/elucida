@@ -7353,7 +7353,7 @@ def _g_ui(ctx):
             assert [w.xray_tab.right_tabs.tabText(i_) for i_ in range(w.xray_tab.right_tabs.count())] == \
                 [T("tab_figure"), T("xray_pack_page"), T("pxrd_page"), T("homa_page"), T("xr_tables"), T("xr_caption")]
             assert [w.dft_tab.right_tabs.tabText(i_) for i_ in range(w.dft_tab.right_tabs.count())] == \
-                [T("tab_figure"), T("dft_nics"), T("acid"), T("homa_page"), T("nbo_tab"), T("cmp_page"),
+                [T("tab_figure"), T("orp_page"), T("dft_nics"), T("acid"), T("homa_page"), T("nbo_tab"), T("cmp_page"),
                  "Multireference" if get_lang() == "en" else "Multireferenz", T("dft_pop_tab"), T("dft_si_tbl"),
                  T("tab_si_text")]   # Profil: nur im Pfad; Abbildung zuerst, SI zuletzt
             assert [w.hrms_tab.right_tabs.tabText(i_) for i_ in range(w.hrms_tab.right_tabs.count())] == \
@@ -26864,7 +26864,6 @@ def _g_panels(ctx):
         with section:
             # Kinetik: Zeile und Eintrag gehören fest zusammen, 0 Äquivalente bleiben 0, eigene Farbe je Reihe; Ergebnisseite
             # ohne Themen der Abbildung, jede Seite merkt sich ihr Thema
-            from PySide6.QtCore import Qt
             use_(True)
             w.show_tab("uvkin")
             w.replace_tab("uvkin")
@@ -26910,7 +26909,7 @@ def _g_panels(ctx):
             assert zero_.eq.text() == "0" and none_.eq.text() == "–" and not t_.chips.sig
             assert t_.spectra.rows[0] is zero_                                               # gezeigte Spektren zuerst
             zero_.on.click()
-            assert zero_.entry["use"] is False and zero_.on.checkState() == Qt.Unchecked
+            assert zero_.entry["use"] is False and not zero_.on.isChecked()
             # H-Zelle: obere Grenze der rechten Achse, Punkte wandern mit, Werte bleiben
             w.show_tab("hcell")
             w.replace_tab("hcell")

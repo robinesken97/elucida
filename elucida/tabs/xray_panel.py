@@ -80,7 +80,7 @@ class XrayPanel(MolPanel, XRAY.XrayTab):
         self.row_take = t.line(self.b_take, self.b_clear)
         self.h_par = t.head(T("pan_params"))
         self.h_par.setToolTip(T("pan_take_tip"))
-        self.pars = t.add(P.RowList(self._par_row))
+        self.pars = t.add(P.RowList(self._par_row, heads=[("name", T("col_size"), True), ("val", T("col_value"))]))
         t.add(P.Note(lambda: T("pan_params_none") if not (self.entry() or {}).get("params") else ""))
 
         t = self.topic("view", T("pan_view3d"))
@@ -122,7 +122,7 @@ class XrayPanel(MolPanel, XRAY.XrayTab):
         self.row_dis = a.field(T("xr_disorder"), *self.at(P.Select(self.cmb_dis)))
         self.h_frag = a.head(T("xr_frags"))
         self.h_frag.setToolTip(T("xr_frags_tip"))
-        self.frags = a.add(P.RowList(self._frag_row))
+        self.frags = a.add(P.RowList(self._frag_row, heads=[("name", T("col_frag"), True), ("kind", T("col_kind"))]))
         self.row_solv = self.add_switch(a, T("xr_hide_solv"), self.cb_solv)
         self.row_ions = self.add_switch(a, T("xr_hide_ions"), self.cb_ions)
 
@@ -181,7 +181,7 @@ class XrayPanel(MolPanel, XRAY.XrayTab):
         self.add_switch(p, T("xray_pack_h"), self.cb_pack_h)
         p.head(T("pan_contacts")).setToolTip(T("xray_pack_contacts_tip"))
         p.add(P.Note(lambda: (self.picked_text() if len(self.sel) == 2 else "") or T("pan_contacts_pick")))
-        self.contacts = p.add(P.RowList(self._contact_row))
+        self.contacts = p.add(P.RowList(self._contact_row, heads=[("name", T("col_contact"), True), ("val", T("col_value"))]))
         p.add(P.Note(lambda: "" if getattr(self, "_pack_rows", None) else T("xray_pack_none")))
         self.b_padd, self.b_pclear = P.TextButton(T("pan_contact_add"), "add", soft=True, tip=T("xray_pack_add_tip")), P.TextButton(T("xray_pack_clear"))
         self.b_padd.clicked.connect(self.pack_add_selected)

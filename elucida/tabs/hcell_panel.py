@@ -294,7 +294,7 @@ class HCellPanel(EntryPanelTab, HCellTab):
             sw.toggled.connect(lambda on, key=key: self._set_show(key, on))
             self.row_eff.append((key, sw, cap.field(T("hcell_show_" + key), sw, tip=T(f"hcell_{key}_tip"))))
         cap.head(T("pan_q_theory")).setToolTip(T("hcell_qtheo_tip"))
-        self.q_rows = cap.add(P.RowList(self._q_row))
+        self.q_rows = cap.add(P.RowList(self._q_row, heads=[("name", T("col_meas"), True), ("q", "<i>Q</i>")]))
         cap.add(P.Note(lambda: T("pan_q_hint")))
         self.sel_meas = P.Select(None, P.WIDE_W)
         self.sel_meas.picked.connect(self._meas_picked)
@@ -302,7 +302,7 @@ class HCellPanel(EntryPanelTab, HCellTab):
         pot.field(T("hcell_cycles"), *self.at(P.Line.of(self.ed_cycles)), tip=self.ed_cycles.toolTip())
         pot.field(T("hcell_ref"), *self.at(P.Line.of(self.ed_ref)), tip=self.ed_ref.toolTip())
         t.head(T("hcell_volt")).setToolTip(T("hcell_volt_tip"))
-        self.v_rows = t.add(P.RowList(self._v_row))
+        self.v_rows = t.add(P.RowList(self._v_row, heads=[("name", T("col_meas"), True), ("sel", T("col_pot"))]))
         t.add(P.Note(self._volt_note))
         t.head(T("hcell_fade")).setToolTip(T("hcell_fade_tip"))
         self.seg_fade = t.add(P.Segment([T("off"), T("hcell_fade_lin"), T("hcell_fade_exp")]))
@@ -400,10 +400,11 @@ class HCellPanel(EntryPanelTab, HCellTab):
         self.timer.start()
 
     def _q_row(self, i):
-        name, q = P.label("", "text"), P.Number(3, 0, 1e5, 0.01, 104, T("hcell_qtheo_tip"), trim=True)
+        name, q = P.label("", "text"), P.Number(3, 0, 1e5, 0.01, P.WIDE_W, T("hcell_qtheo_tip"), trim=True)
         name.setTextFormat(P.Qt.RichText)
         q.setSpecialValueText("–")
-        w = P.row(name, None, q, P.label("mAh", "text2"))
+        q.set_unit("mAh")
+        w = P.row(name, None, q)
         w.name, w.q, w.uid = name, q, None
         q.edited.connect(lambda v: self._set_q(w.uid, v))
         return w

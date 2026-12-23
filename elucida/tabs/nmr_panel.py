@@ -261,7 +261,7 @@ class GripMover(PM.Mover):
 
 class SpecRow(QAbstractButton):
     """Zeile der Spektrenliste: Kern und Name, darunter der Stand; rechts „In die SI“ und Entfernen. Ein Klick zeigt es."""
-    H = 48
+    H, LOW = 48, 34                                          # mit bzw. ohne Hinweis unter dem Namen
 
     def __init__(self, tab, i):
         super().__init__()
@@ -270,16 +270,18 @@ class SpecRow(QAbstractButton):
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.TabFocus)
         self.setAttribute(Qt.WA_Hover)
-        self.setFixedHeight(self.H)
+        self.setFixedHeight(self.LOW)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         h = QHBoxLayout(self)
-        h.setContentsMargins(10, 0, 6, 0)
+        h.setContentsMargins(8, 0, 8, 0)
         h.setSpacing(8)
-        h.addStretch(1)
+        self.words = QWidget()                               # Platz des gemalten Texts (Spaltenkopf)
+        self.words.setAttribute(Qt.WA_TransparentForMouseEvents)
+        h.addWidget(self.words, 1)
         self.use = P.Toggle(None, T("nmrw_use"))                # der einzige Schalter dafür
         self.off = P.IconButton("trash", T("nsi_remove"), danger=True)
-        h.addWidget(self.use)
         h.addWidget(self.off)
+        h.addWidget(self.use)
         self.use.toggled.connect(lambda on: tab.use_item(self.i, on))
         self.off.clicked.connect(lambda: tab.remove_item(self.i))
         self.clicked.connect(lambda: tab.show_item_at(self.i))
@@ -292,10 +294,12 @@ class SpecRow(QAbstractButton):
             self.d = d
             self.setToolTip(d["tip"])
             self.setAccessibleName(f"{d['plain']}, {d['state']}")
+            self.note = "" if d["state"] in (T("nsi_in_si"), T("nsi_out")) else d["state"]   # das sagt schon der Schalter
+            self.setFixedHeight(self.H if self.note else self.LOW)
         self.update()
 
     def sizeHint(self):
-        return QSize(220, self.H)
+        return QSize(220, self.height())
 
     def paintEvent(self, _ev):
         if self.d is None:
@@ -304,8 +308,8 @@ class SpecRow(QAbstractButton):
         if self.isChecked() or self.underMouse():
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(c["sel" if self.isChecked() else "hover"]))
-            p.drawRoundedRect(QRectF(self.rect()), 10, 10)
-        room = self.use.x() - 18
+            p.drawRoundedRect(QRectF(self.rect()), 7, 7)
+        room = self.off.x() - 16
         f = QFont(self.font())
         f.setWeight(QFont.DemiBold)
         doc = QTextDocument()
@@ -316,11 +320,11 @@ class SpecRow(QAbstractButton):
         doc.setHtml(f"<span style='color:{c['text']}'>{d['title']}</span>&nbsp; "
                     f"<span style='color:{c['text2']}; font-weight:400'>{_h.escape(name)}</span>")
         p.save()
-        p.translate(10, 5)
+        p.translate(8, 5 if self.note else (self.height() - doc.size().height()) / 2)
         doc.drawContents(p)
         p.restore()
         p.setPen(QColor(c["note"] if d["open"] else c["text2"]))
-        p.drawText(QRectF(10, 25, room, 18), Qt.AlignVCenter, QFontMetrics(self.font()).elidedText(d["state"], Qt.ElideRight, room))
+        p.drawText(QRectF(8, 25, room, 18), Qt.AlignVCenter, QFontMetrics(self.font()).elidedText(self.note, Qt.ElideRight, room))
         P._focus_ring(p, self, 10)
 
 
@@ -1142,11 +1146,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
 
     def _spectra_topic(self):
         t = self.topic("spectra", T("nmr_spectra"))
-        self.h_use = P.label(T("nmrw_use"), "text2")
-        self.h_use.setAlignment(Qt.AlignRight)
-        self.h_use.setContentsMargins(0, 0, 38, 0)
-        t.add(self.h_use)
-        self.list_spec = t.add(P.RowList(lambda i: SpecRow(self, i), 2))
+        self.list_spec = t.add(P.RowList(lambda i: SpecRow(self, i), 2, [("words", T("col_spec"), True), ("use", T("nmrw_use"))]))
         t.add(P.Note(lambda: "" if self.spectra() else T("nsi_none")))
         t.head("MNova")
         self.lb_docs = P.Note(lambda: self.lbl_mnova.text())
@@ -1425,7 +1425,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self.seg_cmp.changed.connect(lambda i: self.set_cmp_mode(NC.MODES[i]))
         t.add(P.Note(lambda: T("nmr_cmp_need_own") if self._kind() != "own" else ""))
         self.box_cmp = c = t.add(P.Topic())
-        self.list_cmp = c.add(P.RowList(self._cmp_row))
+        self.list_cmp = c.add(P.RowList(self._cmp_row, heads=[("name", T("col_spec"), True), ("ed", T("col_label"))]))
         c.add(P.Note(lambda: "\n".join(self.cmp_why())))
         self.row_off, = [c.field(T("nmr_cmp_offset"), *self.at(P.Stepper(self.sp_cmp_off)), tip=T("nmr_cmp_offset_tip"))]
         c.below(T("nmr_cmp_caption_long"), self.at(P.Line.of(self.ed_cmp_cap, P.CARD_W - 2 * P.CARD_PAD))[0])
@@ -1438,7 +1438,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
 
     def _cmp_row(self, k):
         on, name = P.Toggle(None, ""), P.label("", "text")
-        ed = P.Line.on(lambda: self._cmp_label(k), lambda text: self.set_cmp_label(k, text), 150)
+        ed = P.Line.on(lambda: self._cmp_label(k), lambda text: self.set_cmp_label(k, text), P.WIDE_W - P.SWITCH_W - 8)
         ed.setToolTip(T("nmr_cmp_label_tip"))
         ed.setAccessibleName(T("nmr_cmp_label"))
         on.toggled.connect(lambda v: self.set_member(k, v))
@@ -1513,7 +1513,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
     # -- Seite „SI-Text“ -------------------------------------------------------------------------------------------------------------
     def _si_topics(self):
         t = self.topic("assign", T("nmr_assign"))
-        self.list_sig = t.add(P.RowList(self._sig_row))
+        self.list_sig = t.add(P.RowList(self._sig_row, heads=[("text", T("col_signal"), True), ("ed", T("nmr_assign"))]))
         self._places.append((self.tbl_sig, "assign"))
         t.add(P.Note(lambda: T("nsi_assign_note") if self.tbl_sig.rowCount() else T("nsi_assign_none")))
         self._add_dock("assign", "tag", T("nmr_assign"))
@@ -1534,7 +1534,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self._add_dock("report", "letter", T("nsi_report"))
         t = self.topic("imp", T("nmr_imp_chip"))
         self.add_switch(t, T("nsi_imp_check"), self.cb_imp, T("nmr_imp_chip_long"))
-        self.list_imp = t.add(P.RowList(self._imp_row))
+        self.list_imp = t.add(P.RowList(self._imp_row, heads=[("text", T("col_signal"), True), ("ok", T("col_checked"))]))
         self._places.append((self.tbl_imp, "imp"))
         t.add(P.Note(lambda: self.lbl_imp.text() if self.cb_imp.isChecked() else ""))
         t.add(P.Note(lambda: (T("nsi_imp_note") if self.tbl_imp.rowCount() else T("nsi_imp_none")) if self.cb_imp.isChecked() else ""))
@@ -1543,7 +1543,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
     def _sig_row(self, r):
         text = QLabel("")
         text.setTextFormat(Qt.RichText)
-        ed = P.Line.on(lambda: self._cell(self.tbl_sig, r, 5), lambda v: self.tbl_sig.item(r, 5).setText(v), 170)
+        ed = P.Line.on(lambda: self._cell(self.tbl_sig, r, 5), lambda v: self.tbl_sig.item(r, 5).setText(v))
         ed.setToolTip(T("nmr_assign_tip"))
         w = P.row(text, None, ed)
         w.text, w.ed = text, ed
@@ -1687,7 +1687,6 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         s, kind, rows = self.current(), self._kind(), self.spec_rows()
         for w, d in zip(self.list_spec.set_count(len(rows), [d["uid"] for d in rows]), rows):
             w.show_data(d, s is not None and d["uid"] == s["uid"])
-        self.h_use.setVisible(bool(rows))
         if s is not None:
             self.ln_mhz.setPlaceholderText(T("nsi_freq_ph" if NMR.freq_missing(s, self.blocks()) else "pan_auto"))
         docs = bool(self.st.get("mnova"))

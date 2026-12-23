@@ -15,7 +15,7 @@ import numpy as np
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QFontMetricsF
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPen, QPixmap, QTextDocument
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPen, QPixmap, QTextDocument, QTextDocumentFragment
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel,
                                QLineEdit, QScrollArea, QScrollBar, QSizePolicy, QStyle, QStyleOptionComboBox, QStylePainter,
                                QVBoxLayout, QWidget)
@@ -33,7 +33,7 @@ FIELD_H = 32
 # Ein Raster für alle Karten (Nutzerwunsch 2026-12-23): Zeilen FIELD_H hoch, dazwischen ROW_GAP; zwischen Blöcken aus mehreren
 # Zeilen und vor Zwischenüberschriften BLOCK_GAP; nur Auswahllisten, deren Zeilen selbst eine Fläche haben, stehen dicht (DENSE)
 ROW_PAD = 3, 4                                               # Luft über und unter dem Feld in der Zeile, dazu `ROW_GAP`: Raster 45
-ROW_GAP, BLOCK_GAP, DENSE = 6, 16, 2
+ROW_GAP, BLOCK_GAP, DENSE = 6, 16, 5
 BLEED = 8                   # so weit reicht eine hinterlegte Fläche über den Text hinaus (Nutzerwunsch: nie bündig am Wort)
 CTRL_W = 138                # Zahlenfeld mit − und + außerhalb einer Karte
 WIDE_W = 200                # Wertespalte der Karte: Zahl, Auswahl und Text gleich breit (Nutzerwunsch), auch „von – bis“ zusammen
@@ -119,6 +119,21 @@ def label(text="", role="text2", strong=False):
     lb.setProperty("strong", strong)
     ink(lb, role)
     return lb
+
+
+class NameLabel(QLabel):
+    """Name in einer Listenzeile (reiner Text): so breit wie der Platz, zu lang -> Mitte weg."""
+
+    def __init__(self, text=""):
+        super().__init__(text)
+        self.setTextFormat(Qt.PlainText)
+        self.setMinimumWidth(40)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+
+    def paintEvent(self, _ev):
+        p = QPainter(self)
+        p.setPen(QColor(STYLE.colors()["text"]))
+        p.drawText(self.rect(), Qt.AlignLeft | Qt.AlignVCenter, self.fontMetrics().elidedText(self.text(), Qt.ElideMiddle, self.width()))
 
 
 def ink(lb, role):
@@ -837,6 +852,28 @@ class Number(QDoubleSpinBox):
         t = super().textFromValue(v)
         return t.rstrip("0").rstrip(".") if self.trim and "." in t else t
 
+    pad, unit = "2px 4px", None
+
+    def set_unit(self, text):
+        """Einheit grau rechts im Feld, die Zahl links (wie `Entry`): so bleibt das Feld so breit wie die übrigen."""
+        self.unit = label(text, "text2")
+        self.unit.setParent(self)
+        self.unit.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.pad, own = f"2px {self.unit.sizeHint().width() + 14}px 2px 9px", self._own
+        self._own = None
+        self.set_value(self.value(), own)
+        self._place_unit()
+
+    def _place_unit(self):
+        n = self.unit.sizeHint().width()
+        self.unit.setGeometry(self.width() - n - 11, 1, n, self.height() - 2)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if self.unit is not None:
+            self._place_unit()
+
     bad = False                                              # Eingabe nicht übernommen: Rand in der Warnfarbe
 
     def set_bad(self, on):
@@ -853,8 +890,8 @@ class Number(QDoubleSpinBox):
             self._special_reset.sync()
         if own != self._own:
             self._own = own
-            self.setStyleSheet("QAbstractSpinBox { padding: 2px 4px; color: %s; %s}"
-                               % (STYLE.colors()["text" if own else "text2"],
+            self.setStyleSheet("QAbstractSpinBox { padding: %s; color: %s; %s}"
+                               % (self.pad, STYLE.colors()["text" if own else "text2"],
                                   "border-color: %s; " % STYLE.colors()["warn"] if self.bad else "") + NO_ENDS)
 
     def wheelEvent(self, ev):
@@ -1074,20 +1111,59 @@ def hairlines(w):
     """Haarlinie mitten zwischen zwei Zeilen einer Gruppe: nie unter der Überschrift, nie nach der letzten Zeile."""
     p, c, last = QPainter(w), QColor(STYLE.colors()["hair"]), None
     for x in leaves(w):
-        if last is not None and getattr(x, "ruled", False) and getattr(last, "ruled", False):
-            a, b = last.mapTo(w, QPoint(0, last.height() - ROW_PAD[1])).y(), x.mapTo(w, QPoint(0, ROW_PAD[0])).y()
+        if last is not None and getattr(x, "ruled", False) and getattr(last, "ruled", False) and not getattr(x, "joined", False):
+            a, b = last.mapTo(w, QPoint(0, last.height() - last.pad[1])).y(), x.mapTo(w, QPoint(0, x.pad[0])).y()
             p.fillRect(QRect(0, (a + b) // 2, w.width(), 1), c)
         last = x
 
 
-def ruled(w):
-    """Zeile im Raster mit Haarlinien: Feld, 6 Luft, Linie, 6 Luft, Feld (mit `ROW_GAP` dazwischen)."""
+def ruled(w, dense=False):
+    """Zeile im Raster mit Haarlinien: Feld, 6 Luft, Linie, 6 Luft, Feld (mit `ROW_GAP` dazwischen). dense: Zeile einer dichten
+    Liste, ohne eigene Luft. Gehört eine Zeile zu der darüber, hat sie `joined` (keine Linie dazwischen)."""
     if not getattr(w, "ruled", False) and not getattr(w, "is_head", False):
-        w.ruled = True
+        w.ruled, w.pad = True, (0, 0) if dense else ROW_PAD
+        if dense:
+            return w
         m = w.layout().contentsMargins()
         w.layout().setContentsMargins(m.left(), m.top() + ROW_PAD[0], m.right(), m.bottom() + ROW_PAD[1])
         w.setMinimumHeight(FIELD_H + sum(ROW_PAD))
     return w
+
+
+class Heads(QWidget):
+    """Spaltenköpfe einer Liste, von selbst über ihren Spalten: cols = [(Name des Felds in der Zeile oder Funktion, Text
+    oder Funktion, links?)].
+    Mitte des Kopfs = Mitte der Spalte; links = Kopf beginnt mit dem Text darunter (Namen), über Eingabefeldern nie."""
+
+    def __init__(self, rows, cols):
+        super().__init__()
+        self.rows, self.cols = rows, [(c + (False,))[:3] for c in cols]
+        self.setFixedHeight(18)
+        self.setAccessibleName(", ".join(QTextDocumentFragment.fromHtml(t).toPlainText() for _c, t, _l in self.cols if not callable(t)))
+
+    def soon(self):
+        """Nach dem Auffrischen der Zeilen: die Spalten können anders breit sein."""
+        QTimer.singleShot(0, self, self.update)
+
+    def paintEvent(self, _ev):
+        p, c, f = QPainter(self), STYLE.colors(), QFont(self.font())
+        f.setPixelSize(13)
+        for get, text, left in self.cols:
+            xs = [get(r) if callable(get) else getattr(r, get) for r in self.rows() if r.isVisible()]
+            xs = [x for x in xs if x is not None and x.isVisible()]
+            if not xs:
+                continue
+            at = [x.mapToGlobal(QPoint(0, 0)).x() - self.mapToGlobal(QPoint(0, 0)).x() for x in xs]
+            a, b = min(at), max(q + x.width() for q, x in zip(at, xs))
+            doc = QTextDocument()
+            doc.setDefaultFont(f)
+            doc.setDocumentMargin(0)
+            doc.setHtml(f"<span style='color:{c['dim']}'>{text() if callable(text) else text}</span>")
+            n = doc.idealWidth()
+            p.save()
+            p.translate(max(0, min(a if left and not isinstance(xs[0], QLineEdit) else (a + b - n) / 2, self.width() - n)), (self.height() - doc.size().height()) / 2)
+            doc.drawContents(p)
+            p.restore()
 
 
 class Topic(QWidget):
@@ -1112,6 +1188,9 @@ class Topic(QWidget):
         lb.setToolTip(tip)
         w.label = lb
         h.addWidget(lb, 1)
+        if unit and len(widgets) == 1 and type(widgets[0]) is Number:
+            widgets[0].set_unit(unit)
+            unit = ""
         row = [label(x, "text2") if isinstance(x, str) else x for x in widgets + ((unit,) if unit else ())]
         for x in row:
             h.addWidget(x)
@@ -1189,13 +1268,17 @@ class RowList(QWidget):
     """Liste gleich gebauter Zeilen: make(i) baut die i-te, `set_count` ergänzt oder entfernt am Ende. Die Zeilen bleiben
     beim Auffrischen dieselben Widgets, ein Feld verliert dabei nie den Fokus."""
 
-    def __init__(self, make, spacing=ROW_GAP):
+    def __init__(self, make, spacing=ROW_GAP, heads=()):
         super().__init__()
-        self.dense = spacing <= DENSE                        # dichte Liste (Dateien, Orbitale): ohne Haarlinien
+        self.dense = spacing <= DENSE                        # dichte Liste (Dateien, Orbitale)
+        spacing = max(spacing, DENSE)
         self.make, self.rows = make, []
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(spacing)
+        self.head = Heads(lambda: self.rows, heads) if heads else None
+        if self.head is not None:
+            v.addWidget(self.head)
 
     @staticmethod
     def _release(w):
@@ -1217,8 +1300,11 @@ class RowList(QWidget):
             w.deleteLater()
         while len(self.rows) < n:
             w = self.make(len(self.rows))
-            if isinstance(w, FieldRow) and not self.dense:
-                ruled(w)
+            for x in w.findChildren(QLineEdit):               # Tabelleninhalte stehen mittig (Nutzerwunsch)
+                if not isinstance(x.parentWidget(), (QAbstractSpinBox, QComboBox)):
+                    x.setAlignment(Qt.AlignCenter)
+            if self.dense or isinstance(w, FieldRow):
+                ruled(w, self.dense)
             self.layout().addWidget(w)
             self.rows.append(w)
         for w, k in zip(self.rows, keys or ()):
@@ -1226,6 +1312,8 @@ class RowList(QWidget):
                 self._release(w)
             w.key = k
         self.setVisible(n > 0)
+        if self.head is not None:
+            self.head.soon()
         if had != n:
             refit(self)
         return self.rows

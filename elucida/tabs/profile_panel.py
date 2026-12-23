@@ -466,7 +466,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
         t = self.topic("import", T("rp_import_calculations"))
         t.add(P.Note(lambda: T("pf_import_hint")))
         self.candidates = []
-        self.import_rows = t.add(P.RowList(self._import_row, 2))
+        self.import_rows = t.add(P.RowList(self._import_row, 2, [("name", T("col_calc"), True), ("src", T("col_source"))]))
         ok, no = P.TextButton(T("pf_import_ok"), "add", soft=True), P.TextButton(T("cancel"))
         ok.clicked.connect(self._import)
         no.clicked.connect(lambda: self._import_done(None))
@@ -538,7 +538,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
         self.seg_conf = c.add(P.Segment([T("pf_conf_lowest"), T("pf_conf_boltzmann")]))
         self.seg_conf.setToolTip(T("pf_conf_tip"))
         self.seg_conf.changed.connect(lambda i: self.pages.set_conformers(self.chosen()[0], mode=PARTS.CONF.MODES[i]))
-        self.conf_rows = c.add(P.RowList(self._conf_row))
+        self.conf_rows = c.add(P.RowList(self._conf_row, heads=[("name", T("col_conf"), True), ("share", T("col_share")), ("g", "<i>g</i>")]))
         c.add(P.Note(self._conf_note))
         b = self.b_conf = P.TextButton(T("pf_conf_add"), "add", soft=True, tip=T("pf_conf_add_tip"))
         b.clicked.connect(lambda: self._calc_menu(self.b_conf, {m["uid"] for m in self._members()},

@@ -129,22 +129,22 @@ class HandPanelTab(AutoPanelTab):
         return self.only(t.add(w), lambda: table.rowCount() > 0)
 
     def copy_line(self, t, text, line, tip=""):
-        """Fertige Zeile für die SI: Überschrift mit „Kopieren“, darunter der Text, wie er in Word steht. line() ->
+        """Fertige Zeile für die SI: Überschrift, Text wie in Word, darunter „Kopieren“ (wie bei HRMS). line() ->
         (Klartext, HTML); ohne Inhalt keine Zeile."""
         from elucida.tabs.ir_ea import copy_rich
         b = P.TextButton(T("pan_copy_line"), "copy", tip=tip)
         b.clicked.connect(lambda: copy_rich(*line()))
-        w = t.field(text, b, tip=tip)
-        w.label.setProperty("strong", True)
-        P.ink(w.label, "text")
+        head, c = t.head(text), STYLE.colors()
+        head.setToolTip(tip)
         body = QLabel()
+        body.setStyleSheet(f"QLabel {{ background: {c['field']}; border: 1px solid {c['control']}; border-radius: 7px; padding: 8px 10px; }}")
         body.setTextFormat(Qt.RichText)
         body.setWordWrap(True)
         body.setTextInteractionFlags(Qt.TextSelectableByMouse)
         body.pull = lambda *_: body.setText(line()[1]) if body.text() != line()[1] else None
         t.add(body)
-        self.only([w, body], lambda: bool(line()[0]))
-        return w
+        self.only([head, body, t.line(b)], lambda: bool(line()[0]))
+        return head
 
     def reveal(self, widget):
         super().reveal(self.mirrors.get(widget, widget))

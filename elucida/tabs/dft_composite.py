@@ -268,7 +268,7 @@ class CompositePage:
         b = P.TextButton(T("cmp_files_add"), "add", soft=True, tip=T("cmp_files_tip"))
         b.clicked.connect(self.add_files)
         u.line(b)
-        self.rows_file = u.add(P.RowList(self._file_row, 2))
+        self.rows_file = u.add(P.RowList(self._file_row, 2, [("name", T("col_calc"), True), ("kind", T("col_method"))]))
 
     def _extra(self, i):
         x = (self.eq or {}).get("extra") or []
