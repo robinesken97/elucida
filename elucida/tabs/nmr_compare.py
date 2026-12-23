@@ -6,6 +6,7 @@ Ein Vergleich je Kern: die angehakten eigenen 1D-Spektren (`st["cmp"]["members"]
 Lösungsmittels; die Temperatur darf je Spur abweichen. In die SI kommt jede Gruppe mit mindestens zwei Spuren, wenn der
 Modus nicht „Einzeln“ ist und jede Spur Phase und Referenz bestätigt hat. Die Vorhersage steht nie im Zustand, in einer
 Abbildung, der SI, Word, PPTX, dem Datenpaket oder der Zwischenablage: nur `NMRView` am Bildschirm zeichnet sie.
+Für den Stapel über mehrere Verbindungen (Projekt, `app/nmr_stack.py`) rechnet `spectrum_curve` ohne Tab dieselbe Kurve.
 """
 from __future__ import annotations
 
@@ -150,6 +151,81 @@ def caption_html(specs, blocks, name, cmp_):
     free = (cmp_.get("caption") or "").strip()
     free = " " + SI.chem_html(free if free.endswith((".", "!", "?")) else free + ".") if free else ""
     return f"{caption_head(specs, blocks)} of <b>{_h.escape(name)}</b>.{free}"
+
+
+# -- Projekt: Spektren mehrerer Verbindungen ohne ihren Tab (app/nmr_stack.py) -------------------------------------------
+KEEP = ("uid", "file", "nuclei", "kind", "temp", "bruker", "procno", "params", "freqs", "solvent", "source", "proc", "si_use",
+        "dec_head")                        # was Kurve, Beschriftung, Unterschrift und Methodentext brauchen
+
+
+def entries(nmr, cdir):
+    """1D-Spektren einer Verbindung aus ihrer Projektdatei (`state["nmr"]`) in der Reihenfolge der SI, Pfade aufgelöst;
+    öffnet keine Messdatei."""
+    if not isinstance(nmr, dict) or not nmr.get("spectra"):
+        return []
+    from elucida.tabs import nmr as NMR
+    out = []
+    for s in NMR.ordered(nmr):
+        if s.get("kind", "1D") != "1D":
+            continue
+        d = {k: s[k] for k in KEEP if k in s}
+        for k in ("file", "bruker"):
+            if d.get(k) and not Path(d[k]).is_absolute():
+                d[k] = str((Path(cdir) / d[k]).resolve())
+        out.append(d)
+    return out
+
+
+def why_not(s):
+    """Warum ein Spektrum nicht im Stapel stehen kann -> None, „open“ (Phase oder Referenz nicht bestätigt), „raw“ (FID da,
+    im Tab aber nicht als Quelle gewählt) oder „image“ (nur ein MNova-Bild, keine Messpunkte)."""
+    if own_1d(s):
+        pr = s["proc"]
+        return None if pr.get("phase_ok") and pr.get("ref_status") == "confirmed" else "open"
+    return "raw" if s.get("bruker") else "image"
+
+
+def spectrum_curve(s, cache):
+    """Kurve eines eigenen 1D-Spektrums, wie der NMR-Tab sie rechnet (Phase, Basislinie und Referenz des Zustands) ->
+    dict(x = δ, y, sigma, lines = [(δ, Höhe)], solvent = [(lo, hi)], item = `nmr.proc_item`). Je Experiment ein Stand in `cache`."""
+    from elucida.core import nmr_analysis as NA
+    from elucida.tabs import nmr as NMR
+    ds, pr = NMR.raw_cached(s, cache), s["proc"]
+    slot, key = ("nmrstack", s["bruker"], s.get("procno")), json.dumps([pr, s.get("solvent")], sort_keys=True, default=str)
+    c = cache.get(slot)
+    if c is None or c["ds"] is not ds or c["key"] != key:
+        r, ref = NMR.real_spectrum(ds, pr), pr.get("ref") or 0.0
+        out = NMR.solvent_ranges(s, ds)
+        lines = NA.line_list(r["y"], ds["ax"], ds["sf"], r["sigma"], out, ds["aq"])
+        c = cache[slot] = dict(ds=ds, key=key, x=np.asarray(ds["ax"], float) + ref, y=r["y"], sigma=r["sigma"],
+                               lines=[(p[0] + ref, p[1]) for p in lines], solvent=[(a + ref, b + ref) for a, b in out],
+                               item=NMR.proc_item(s, ds, r))
+    return c
+
+
+def stack_xlim(nuc, curves):
+    """Gemeinsamer Bereich mehrerer Spektren -> (links, rechts), fallend: ¹H und ¹³C die übliche Achse, erweitert um jede Linie
+    ab `RANGE_MIN` der höchsten ihres Spektrums; andere Kerne die Linien selbst."""
+    from elucida.core import nmr_nuclei as NN
+    ends = [(float(c["x"].min()), float(c["x"].max())) for c in curves]
+    if nuc in AUTO:
+        spans = [(p, p) for c in curves for p, h in c["lines"] if h >= NN.RANGE_MIN * max(q for _p, q in c["lines"])]
+        return auto_xlim(nuc, spans, (min(a for a, _ in ends), max(b for _, b in ends)))
+    got = [NN.first_range(e, c["lines"]) for e, c in zip(ends, curves)]
+    return max(a for a, _ in got), min(b for _, b in got)
+
+
+def thin(x, y, lim, n=3000):
+    """Anzeige großer Spektren: Punkte im Bereich `lim`, je Abschnitt der tiefste und der höchste (kein Signal geht verloren).
+    Nur für den Bildschirm; Export und SI zeichnen alle Punkte."""
+    at = np.flatnonzero((x >= min(lim)) & (x <= max(lim)))
+    if len(at) <= 2 * n:
+        return x[at], y[at]
+    k = len(at) // n
+    cut = at[:len(at) // k * k].reshape(-1, k)
+    rows = np.arange(len(cut))
+    keep = np.unique(np.concatenate([cut[rows, y[cut].argmin(1)], cut[rows, y[cut].argmax(1)], at[[0, -1]], at[len(cut) * k:]]))
+    return x[keep], y[keep]
 
 
 # -- Vorhersage --------------------------------------------------------------------------------------------------------

@@ -561,7 +561,8 @@ class SimpleFigure(core.Figure):
             size = core.legend_size(cfg)
             if len(set(ys)) > 1:
                 h_pt = self.fig.get_size_inches()[1] * 72 * ax.get_position().height
-                size = min(size, 0.9 * h_pt * float(np.min(np.diff(sorted(set(ys))))) / abs(ylim[1] - ylim[0]))
+                rows = max(1 + 1.2 * str(t).count("\n") for t in texts)    # zweite Zeile (NMR: Lösungsmittel, Frequenz)
+                size = min(size, 0.9 * h_pt * float(np.min(np.diff(sorted(set(ys))))) / abs(ylim[1] - ylim[0]) / rows)
             ax2.set_yticks(ys)
             for t, c in zip(ax2.set_yticklabels([core.fmt_text(str(t), cfg) for t in texts], fontsize=size), colors):
                 t.set_color(c or "black")

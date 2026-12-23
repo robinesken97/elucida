@@ -1,0 +1,153 @@
+"""elucida/selftest_nmrstack.py - Selbsttest-Gruppe „nmrstack“: 1D-NMR-Spektren mehrerer Verbindungen gestapelt (Projektseite
+„Vergleich“). Erfundene Daten, eigenes Fenster mit der neuen Oberfläche. Meldungen nur mit cp1252-Zeichen."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from elucida.app.i18n import T
+from elucida.selftest_exports import Bench, pump
+
+
+def add_13c(bench, project="S4", solvent="DMSO"):
+    """Erfundenes ¹³C-Spektrum mit bestätigter Phase und Referenz in die Projektdatei einer Verbindung schreiben."""
+    from elucida.formats import bruker_nmr as BN
+    from elucida.tabs import nmr as NMR
+    d = bench.pub / project
+    exp = BN.make_test_1d(d / "data" / "nmr" / "1D" / "carbon", [(150.2, 0.6, 1.0), (128.4, 1.0, 1.0), (21.3, 0.8, 1.0)], nucleus="13C",
+                          bf1=125.76, o1p=100.0, sw_ppm=240.0, td=16384, si=16384, solvent=solvent)
+    ds = NMR.raw_dataset(exp)
+    st = bench.PRJ.load(d)
+    st["nmr"]["spectra"].append(dict(
+        uid="carbon01", file=str(exp), bruker=str(exp), procno=1, nuclei=["13C"], kind="1D", temp=298.0, solvent=solvent,
+        source="bruker", params=NMR.acq_params(exp),
+        proc=dict(NMR.raw_proc_defaults(ds), phase_ok=True, ref=-0.2, ref_status="confirmed", ref_src="click", ref_target=128.2)))
+    bench.PRJ.save(d, st)
+
+
+def page(bench):
+    """Vergleichsseite des Projekts, Verbindungen neu gelesen."""
+    cp = bench._publication()
+    cp.read_records()
+    return cp
+
+
+def fresh(bench):
+    cp = page(bench)
+    cp.add("nmr")
+    pump(0.5)
+    return cp, cp.tab
+
+
+def same_as_tab(bench, report):
+    """Ohne Tab gerechnet = im Tab gerechnet: Punkt für Punkt, Achse mit Referenz."""
+    from elucida.app import comparison as CMP
+    from elucida.tabs import nmr_compare as NC
+    bench._publication()
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("nmr")
+    pump(0.5)
+    t = w.nmr_tab
+    own = [s for s in t.spectra() if NC.own_1d(s)]
+    assert len(own) == 3
+    lines = {}
+    for s in own:
+        ds = t.raw_ds(s)
+        lines[s["uid"]] = (np.asarray(ds["ax"]) + s["proc"]["ref"], t.raw_y(s, ds)["y"].copy(), t.solvent_ranges(s, ds))
+    rec = CMP.read_compound(bench.prj)
+    got = {s["uid"]: NC.spectrum_curve(s, {}) for s in CMP.nmr_specs(rec, "1H")}
+    assert set(got) == set(lines)
+    for u, (x, y, out) in lines.items():
+        assert np.array_equal(got[u]["x"], x) and np.array_equal(got[u]["y"], y) and len(got[u]["solvent"]) == len(out), u
+    assert [NC.why_not(s) for s in rec["nmr1d"]].count("open") == 1 and "raw" in [NC.why_not(s) for s in rec["nmr1d"]]
+    x, y = lines[own[0]["uid"]][:2]
+    a, b = NC.thin(x, y, (9.0, 0.0))
+    at = (x <= 9.0) & (x >= 0.0)
+    assert len(a) < 10000 < at.sum() and b.max() == y[at].max() and b.min() == y[at].min() and np.isin(a, x).all()
+    report.append("NMR stack: curve computed without the tab equals the tab point by point, thinned display keeps every extreme: OK")
+
+
+def stack(bench, report):
+    """Neue Vergleichsart: Kern, Auswahl, Ordnen, Versatz, fallende Achse, Beschriftung; was fehlt, steht mit Grund da."""
+    from elucida.app import comparison as CMP
+    from elucida.tabs import nmr_compare as NC
+    bench._publication()
+    add_13c(bench)
+    cp, t = fresh(bench)
+    built = [k for k in ("nmr",) if bench.win._built(k)] if bench.win.project_dir is None else []
+    assert not built, "NMR-Tab für den Vergleich gebaut"
+    assert t.nuclei() == ["1H", "13C"] and t.st["nucleus"] == "1H" and CMP.default_chapter(cp.item) == "nmr"
+    rows, out, errors = t.rows()
+    assert [r[1]["name"] for r in rows] == ["S3", "S4"] and out == {"cmp_nmr_image": ["S2"]} and not errors
+    assert any("S2" in n and "MNova" in n for n in t._notes), t._notes
+    s2 = next(m for m in t.members() if m["dir"] == "S2")
+    assert t.none_text(s2) == T("cmp_nmr_none_image")
+    ax = t.F.ax
+    assert ax.xaxis_inverted() and ax.get_xlim()[1] <= 0.05 and ax.get_xlim()[0] >= 8.5
+    assert "\\mathcal{" in ax.get_xlabel() and "mathtt" not in ax.get_xlabel(), ax.get_xlabel()      # delta steil
+    lift = [float(np.median(c["y"] - c["val"])) for c in t.F.curves]
+    top = max(float(r[3]["y"].max()) for r in rows)
+    assert abs(lift[0] - t.st["stack_gap"] * top) < 1e-6 * top and lift[1] == 0
+    assert all(len(c["x"]) < 10000 for c in t.F.curves)      # Bildschirm ausgedünnt
+    # zweite Messung derselben Verbindung: das nächste bestätigte Spektrum, unterscheidbar beschriftet
+    s3 = next(m for m in t.members() if m["dir"] == "S3")
+    t.more_measurement(s3)
+    pump(0.8)
+    names = [r[1]["name"] for r in t.rows()[0]]
+    assert len(names) == 3 and len(set(names)) == 3 and sum("K" in n for n in names) == 2, names
+    t.move_item(0, 2)
+    pump(0.6)
+    assert [r[1]["name"] for r in t.rows()[0]] == names[1:] + names[:1]
+    # das unbestätigte wird genannt, nie gezeigt
+    m = t.members()[-1]
+    open_ = next(s for s in cp.records["S3"]["nmr1d"] if NC.why_not(s) == "open")
+    keep, m["nmr"] = m["nmr"], {"1H": open_["uid"]}
+    t.render()
+    assert len(t.F.curves) == 2 and any(T("cmp_nmr_open", names="").strip() in n for n in t._notes), t._notes
+    m["nmr"] = keep
+    # Beschriftung
+    for k in ("solvent", "freq"):
+        t.cb[k].setChecked(True)
+    pump(0.6)
+    ticks = [x.get_text() for x in t.F.ax2.get_yticklabels()]
+    assert len(ticks) == 3 and all("CDCl$_{3}$" in x and "500 MHz" in x for x in ticks), ticks
+    cap = t.si_caption("")
+    assert "from top to bottom" in cap and "500 MHz" in cap and "CDCl<sub>3</sub>" in cap and "Elucida" not in cap, cap
+    # eigener Bereich je Kern; nur Spektren dieses Kerns
+    t.set_axis("x", [8.0, 6.0])
+    pump(0.6)
+    assert tuple(t.F.ax.get_xlim()) == (8.0, 6.0)
+    t.cmb_nuc.setCurrentIndex(t.cmb_nuc.findData("13C"))
+    pump(0.8)
+    assert [r[1]["name"] for r in t.rows()[0]] == ["S4"] and t.F.ax.get_xlim()[0] > 150 and "13" in t.F.ax.get_xlabel().translate(
+        str.maketrans("¹³", "13")), t.F.ax.get_xlabel()
+    t.cmb_nuc.setCurrentIndex(t.cmb_nuc.findData("1H"))
+    pump(0.8)
+    assert tuple(t.F.ax.get_xlim()) == (8.0, 6.0)
+    t.set_axis("x", None)
+    t.sp_gap.setValue(0.0)
+    pump(0.8)
+    assert t.F.legend is not None and len({float(np.median(c["y"] - c["val"])) for c in t.F.curves}) == 1
+    cp.save()
+    report.append("NMR stack: nucleus, choice, order, offset, falling axis with its own range per nucleus, labels, refusals with reason: OK")
+
+
+def run(section, report, out, pub=None):
+    b = None
+
+    def bench():
+        nonlocal b
+        b = b or Bench(Path(out) / "nmrstack", pub)
+        return b
+    try:
+        with section:
+            # nmrstack: Kurve ohne Tab
+            same_as_tab(bench(), report)
+        with section:
+            # nmrstack: Vergleichsart gestapelt
+            stack(bench(), report)
+    finally:
+        if b is not None:
+            b.close()

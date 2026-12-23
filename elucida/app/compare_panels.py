@@ -472,6 +472,7 @@ class PanelsTab(CMP.CompareTab):
                 on = {m["dir"] for m in (it.get("st") or {}).get("members") or []}
                 key = json.dumps([it, rects[p["key"]][2:], self.scale(), self.letter(i), self.main.text_format(it["kind"]),
                                   [[d, r["name"], r["structure"], {k: e.get("fp") for k, e in r["tabs"].items()}]
+                                   + ([r["nmr1d"]] if it["kind"] == "nmr" else [])
                                    for d, r in self.page.records.items() if d in on]], sort_keys=True, default=str)
                 work.append((p, it, i, key))
         cache = self.page.__dict__.setdefault("_panel_cache", {})

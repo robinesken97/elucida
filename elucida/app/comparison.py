@@ -53,7 +53,7 @@ SOURCES = ("eps", "cv", "fluo", "epr", "irms", "xray", "dft", "nmr",   # Zustand
 CURVE_POINTS = 600                                  # glatte Kurven (TD-DFT verbreitert): weniger Punkte genügen
 MAX_POINTS = 1500                                  # Kurven im Stand: höchstens so viele Punkte (Datei bleibt klein)
 MAX_CYCLES = 10                                    # CV: Zyklen 1 … 10 je Messung im Stand (dazu der ausgewertete)
-KINDS = ("cv", "spectra", "hcell", "uvkin", "table", "panels")   # Reihenfolge im Menü „Neuer Vergleich …“
+KINDS = ("cv", "spectra", "nmr", "hcell", "uvkin", "table", "panels")   # Reihenfolge im Menü „Neuer Vergleich …“
 KIND_SOURCES = {"cv": ("cv",), "hcell": ("hcell",), "uvkin": ("uvkin",), "table": SOURCES}    # ohne Zustand des Vergleichs: alles, was er lesen könnte
 NORM_MIN = 0.02                                    # Normierungsbereich: Maximum darin mindestens 2 % des Spektrenmaximums
 EPR_NU_TOL = 2e-4                                  # gleiche Mikrowellenfrequenz (relativ), wie der EPR-Tab beim Dunkelspektrum
@@ -804,6 +804,7 @@ def read_compound(cdir, rel=None) -> dict:
     if struct and not Path(struct).is_absolute():
         struct = str((cdir / struct).resolve())
     snap = load_snapshot(cdir).get("tabs") or {}
+    from elucida.tabs import nmr_compare as NC
     tabs, stale, missing = {}, [], []
     for key in SOURCES:
         if not has_data(key, state.get(key)):
@@ -820,7 +821,13 @@ def read_compound(cdir, rel=None) -> dict:
             "formula": comp.get("formula") or "", "mw": comp.get("mw"), "mp": comp.get("mp") or "",
             "oil": bool(comp.get("oil")), "structure": struct if struct and Path(struct).exists() else None,
             "tabs": tabs, "stale": stale, "missing": missing, "old": [k for k, e in tabs.items() if old_rule(k, e, state.get(k), cdir)],
-            "kept": [k for k in tabs if kept_rule(k, state.get(k))]}
+            "kept": [k for k in tabs if kept_rule(k, state.get(k))], "nmr1d": NC.entries(state.get("nmr"), cdir)}
+
+
+def nmr_specs(rec, nuc=None) -> list:
+    """Eigene 1D-Spektren (Messpunkte vorhanden) einer Verbindung, wahlweise nur von einem Kern."""
+    from elucida.tabs import nmr_compare as NC
+    return [s for s in rec.get("nmr1d") or () if NC.own_1d(s) and nuc in (None, "", NC.nucleus(s))]
 
 
 SPECTRA_SOURCES = {"eps": ("eps",), "abs_norm": ("eps",), "em": ("fluo",), "abs_em": ("eps", "fluo"), "ir": ("irms",),
@@ -857,6 +864,8 @@ def needs(kind, st=None) -> tuple:
 
 def status(rec, kind, st=None) -> str:
     """„ok“, „outdated“ (Stand passt nicht mehr), „missing“ (Daten ohne Stand) oder „none“ (keine Daten)."""
+    if kind == "nmr":                                     # liest Rohdaten und Verarbeitung der Projektdatei, keinen Stand
+        return "ok" if nmr_specs(rec, (st or {}).get("nucleus")) else "none"
     keys = needs(kind, st)
     if kind == "table" and st is not None and not keys:   # nur Formel/M/Smp. oder eigene Spalten: Projektdatei, immer aktuell
         return "ok"
@@ -1087,7 +1096,7 @@ def ref_plain(ref):
 def default_chapter(item):
     """Kapitel der Gesamt-SI nach Art: CV-Stapel → Cyclic Voltammetry, Spektren nach Inhalt (UV-Vis, IR, EPR),
     Tabelle → eigene Überschrift am Ende (wie „Weitere“ mit `new:<Überschrift>`)."""
-    if item.get("kind") in ("cv", "hcell"):
+    if item.get("kind") in ("cv", "hcell", "nmr"):
         return item["kind"]
     if item.get("kind") == "uvkin":
         return "uvvis"
@@ -1400,7 +1409,7 @@ class CompareTab(TABS.FigureTab):
 
     def _say_no_data(self):
         """Hat keine Verbindung Daten für diesen Inhalt, nennt die leere Fläche die Tabs, aus denen sie kommen."""
-        g, keys = self.empty_guide, needs(self.KIND, self.st)
+        g, keys = self.empty_guide, needs(self.KIND, self.st) or (("nmr",) if self.KIND == "nmr" else ())
         if g is None or not keys or self.quick or not self.members():
             return
         none = all(status(self.page.records[m["dir"]], self.KIND, self.st) == "none" for m in self.members())
@@ -1717,6 +1726,10 @@ class CompareTab(TABS.FigureTab):
     def measurement_of(self, m, rec) -> str:
         """Welche Messung die Zeile zeigt (Kurztext je Art; leer = nicht unterscheidbar)."""
         return ""
+
+    def none_text(self, m) -> str:
+        """Warum eine Verbindung für diesen Vergleich nichts hat (Menü „+ Verbindung“)."""
+        return T("cmp_st_none")
 
     def label_of(self, m, rec=None) -> str:
         """Beschriftung der Zeile in Bild, Legende und Unterschrift: eigene, sonst der Name der Verbindung; steht die
@@ -4023,6 +4036,8 @@ class ComparePage(QWidget):
         cls = QuickEmpty if kind is None and (self.item or {}).get("quick") else TAB_CLASS.get(kind, CompareEmpty)
         if kind == "panels":                                  # eigenes Modul, das dieses hier importiert
             from elucida.app.compare_panels import PanelsTab as cls
+        elif kind == "nmr":
+            from elucida.app.nmr_stack import NMRStackTab as cls
         if self.shown_ui and PANEL.enabled(self.main.settings):   # nie gezeigte Seiten (Gesamt-SI, Felder) ohne Oberfläche
             from elucida.app.compare_ui import panel_class
             cls = panel_class(cls)

@@ -4651,8 +4651,8 @@ TEXTS = {
     "cmp_new_spectra": ("Spektren", "Spectra"),
     "cmp_new_table": ("Tabelle", "Table"),
     "cmp_new": ("Neuer Vergleich …", "New comparison …"),
-    "cmp_new_hint": ("CV-Stapel, Spektren, H-Zelle, UV-Vis-Kinetik oder Eigenschaftstabelle über mehrere Verbindungen "
-                     "hinweg.", "CV stack, spectra, H-Cell, UV-Vis kinetics or property table across several compounds."),
+    "cmp_new_hint": ("CV-Stapel, Spektren, NMR, H-Zelle, UV-Vis-Kinetik oder Eigenschaftstabelle über mehrere Verbindungen "
+                     "hinweg.", "CV stack, spectra, NMR, H-Cell, UV-Vis kinetics or property table across several compounds."),
     "cmp_new_cv_tip": ("Neuer Vergleich: je Verbindung ein Cyclovoltammogramm, versetzt übereinander",
                        "New comparison: one cyclic voltammogram per compound, stacked"),
     "cmp_new_spectra_tip": ("Neuer Vergleich: UV-Vis- und/oder Emissionsspektren mehrerer Verbindungen in einem Bild",
@@ -9871,6 +9871,32 @@ TEXTS.update({
     "uvq_col_range": ("Integration [nm]", "Integration [nm]"),
     "uvq_col_F": ("Emission (Integral)", "Emission (integral)"),
     "calc_qy_ex_file": ("λex eingetragen: {a} nm, laut Messdatei {b} nm.", "λex entered: {a} nm, according to the data file {b} nm."),
+})
+TEXTS.update({                                      # Vergleichsart „NMR gestapelt“ (app/nmr_stack.py)
+    "cmp_new_nmr": ("NMR gestapelt", "NMR Stack"),
+    "cmp_new_nmr_tip": ("Neuer Vergleich: 1D-NMR-Spektren eines Kerns übereinander auf gemeinsamer ppm-Achse",
+                        "New comparison: 1D NMR spectra of one nucleus, stacked on a common ppm axis"),
+    "cmp_kind_nmr": ("NMR gestapelt", "NMR stack"),
+    "cmp_nmr_nucleus": ("Kern", "Nucleus"),
+    "cmp_nmr_nucleus_tip": ("In einem Bild stehen nur Spektren desselben Kerns.", "One figure shows spectra of one nucleus only."),
+    "cmp_nmr_spec_tip": ("Welches 1D-Spektrum dieses Kerns die Zeile zeigt", "Which 1D spectrum of this nucleus the row shows"),
+    "cmp_nmr_gap_tip": ("Abstand der Grundlinien in Vielfachen des höchsten Signals; 0 legt die Spektren übereinander",
+                        "Distance of the baselines in multiples of the highest signal; 0 overlays the spectra"),
+    "cmp_nmr_solvent": ("Lösungsmittel nennen", "Show solvent"),
+    "cmp_nmr_freq": ("Frequenz nennen", "Show frequency"),
+    "cmp_nmr_temp": ("Temperatur nennen", "Show temperature"),
+    "cmp_nmr_unconfirmed": ("Phase oder Referenz nicht bestätigt", "phase or reference not confirmed"),
+    "cmp_nmr_none_image": ("nur MNova-Bild, keine Messpunkte", "MNova image only, no data points"),
+    "cmp_nmr_none_raw": ("FID im NMR-Tab nicht als Quelle gewählt", "FID not chosen as source in the NMR tab"),
+    "cmp_nmr_image": ("Nur als Bild aus MNova vorhanden, ohne Messpunkte, daher nicht gezeigt: {names}. FID oder .mnova im NMR-Tab laden.",
+                      "Available only as an image from MNova without data points, therefore not shown: {names}. Load the FID or the .mnova file in the NMR tab."),
+    "cmp_nmr_raw": ("FID vorhanden, aber nicht verarbeitet, daher nicht gezeigt: {names}. Im NMR-Tab „Bruker“ als Quelle wählen.",
+                    "FID present but not processed, therefore not shown: {names}. Choose “Bruker” as the source in the NMR tab."),
+    "cmp_nmr_open": ("Phase oder Referenz im NMR-Tab nicht bestätigt, daher nicht gezeigt: {names}",
+                     "Phase or reference not confirmed in the NMR tab, therefore not shown: {names}"),
+    "cmp_nmr_scale": ("Andere Bezugssubstanz der δ-Skala als das erste Spektrum, daher nicht gezeigt: {names}",
+                      "Different reference compound of the δ scale than the first spectrum, therefore not shown: {names}"),
+    "cmp_nmr_outside": ("{name}: keine Messpunkte im gezeigten Bereich", "{name}: no data points in the range shown"),
 })
 from elucida.app.i18n_lab import TEXTS as _LAB  # noqa: E402  (HPLC + TGA, Berichte, JCAMP-DX, mzML: reine Daten)
 TEXTS.update(_LAB)

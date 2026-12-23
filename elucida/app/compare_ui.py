@@ -154,7 +154,7 @@ class ComparePanel(AutoPanelTab):
         if empty:
             m.addSeparator()
             for x in empty:
-                m.addAction(f"{core.si_units(self.label_of(x))}  ({T('cmp_st_none')})").setEnabled(False)
+                m.addAction(f"{core.si_units(self.label_of(x))}  ({self.none_text(x)})").setEnabled(False)
 
     # -- Karte der gewählten Verbindung ---------------------------------------------------------------------------
     def item_head(self, t):
