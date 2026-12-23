@@ -53,7 +53,7 @@ Versionszählung seit 2026-11 neu: 1.0.0 ist die erste stabile Version; die Vorv
 Installierte Vorversionen erkennen 1.0.x nicht als Update (Versionsvergleich), das ist bekannt und so gewollt. Versionsangaben in Kommentaren, Regeln und Selbsttest wie
 „seit 2.3“ oder „bis 2.7.1“ meinen die alte Zählung (vor 1.0.0); „1.2.0“ meint den nie veröffentlichten Zwischenstand, der in 1.3.0 aufging. Seit 2026-12 gibt es 2.0.0 der neuen Zählung; ältere Kommentare mit 
 1. `APP_VERSION` in `elucida/__init__.py` erhöhen.
-2. `CHANGELOG.md` **und** `CHANGELOG.de.md` ergänzen (Titel und Notes erzeugt `tools/release_notes.py` daraus); bei sichtbaren
+2. `CHANGELOG.md` **und** `CHANGELOG.de.md` ergänzen (Titel und Notes erzeugt `tools/release_notes.py` daraus; bei langen Abschnitten oben `### Highlights`, dann stehen im Release nur diese mit Link); bei sichtbaren
    Änderungen `docs/manual.en.md` **und** `docs/manual.de.md` (README nur für Neues von Gewicht).
 3. Selbsttest, commit, push, dann **ein** Lauf: `gh workflow run build.yml --ref main -f release=vX.Y.Z`. Der Release-Job legt Tag und
    Release nur an, wenn alle vier Builds grün sind, und bricht ab, wenn das Tag nicht zu `APP_VERSION` passt. Zufällige Fehler

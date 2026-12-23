@@ -17,6 +17,16 @@
 
 Elucida hat eine neue Oberfläche: große Abbildung, die Einstellungen als Themen unter ihr und „Exportieren“ in jeder Ansicht oben rechts. Neu sind unter anderem der Tab „HPLC + TGA“, der SI-Aufbau mit Vorgaben der Verlage, ein überarbeiteter Reaktionspfad und ein neuer Zeicheneditor. Dazu kommen viele Korrekturen beim Lesen, Rechnen und Speichern; schon gespeicherte Zahlen ändern sich nur dort, wo vorher falsch gelesen wurde, sonst erst auf „Neu auswerten“.
 
+### Highlights
+- **Neue Oberfläche:** große Abbildung, die Einstellungen als Themen darunter und „Exportieren“ (Strg+E) in jeder Ansicht oben rechts.
+- **SI von Anfang bis Ende:** Kapitel, Reihenfolge und eigene Texte festlegen, mit Vorgaben für ACS, Angewandte, Nature, Elsevier und Thieme.
+- **NMR:** eigene FIDs ohne TopSpin auswerten, auch ¹⁹F, ³¹P, ¹¹B und andere Kerne, 2D-Spektren und ein Methodentext mit den verwendeten Werten.
+- **Neuer Tab „HPLC + TGA“:** Chromatogramme mit Peakflächen, ee und dr, TGA und DSC.
+- **UV-Vis und Fluoreszenz:** Bindungskonstanten aus Titrationen, Eyring-Parameter und relative Quantenausbeuten.
+- **Elektrochemie:** CV-Dateien von mehr Geräten, Elektrolyse mit Faraday-Ausbeute, Maßstabsbalken.
+- **DFT und Reaktionspfad:** ORCA 7.0, zusammengesetzte Energien, Barrieren, Konformere und Export des Diagramms als CDXML.
+- **Neuer Zeicheneditor** für Strukturen und Schemata, dazu PowerPoint-Export mit bearbeitbaren Tabellen.
+
 ### Neu
 
 #### Oberfläche

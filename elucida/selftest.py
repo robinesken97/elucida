@@ -13904,6 +13904,13 @@ def _g_project_si(ctx):
                 txt_ = RN.notes(APP_VERSION, en_, de_)
                 assert txt_.startswith("## English") and "## Deutsch" in txt_ and f"{APP_NAME}-windows-x64.zip" in txt_
                 assert f"## {APP_VERSION}" not in txt_ and "\n## 1." not in txt_          # nur dieser Abschnitt
+                # mit „### Highlights“ nur Einleitung und Highlights samt Link, ohne den ganzen Abschnitt
+                long_ = "## 9.9.9\nIntro\n\n### Highlights\n- one\n\n### Added\n- extra\n\n## 9.9.8\n- old\n"
+                kurz_ = RN.notes("9.9.9", long_, long_)
+                assert kurz_.count("- one") == 2 and "Intro" in kurz_ and "- extra" not in kurz_ and "- old" not in kurz_
+                assert "/blob/v9.9.9/CHANGELOG.md" in kurz_ and "/blob/v9.9.9/CHANGELOG.de.md" in kurz_
+                voll_ = RN.notes("9.9.9", long_.replace("### Highlights", "### New"), long_)
+                assert "- extra" in voll_
                 try:
                     RN.notes("0.0.1", en_, de_)
                     raise AssertionError("fehlende Version nicht erkannt")
