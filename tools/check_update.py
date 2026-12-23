@@ -38,6 +38,8 @@ def running():
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Elucida.exe", "/FO", "CSV", "/NH"], capture_output=True, text=True).stdout
         return [x for x in out.splitlines() if x.startswith('"Elucida.exe"')]
     out = subprocess.run(["ps", "-axo", "command="], capture_output=True, text=True).stdout
+    if MAC:                                                   # ohne Pfadvergleich: Umlaute stehen in ps anders
+        return [x for x in out.splitlines() if x.rstrip().endswith("Elucida.app/Contents/MacOS/Elucida") and "/usr/bin/open" not in x]
     return [x for x in out.splitlines() if "/Elucida" in x and str(PLACE) in x and "check_update" not in x and "swap.sh" not in x]
 
 
@@ -45,7 +47,7 @@ def kill():
     if WIN:
         subprocess.run(["taskkill", "/F", "/T", "/IM", "Elucida.exe"], capture_output=True)
     else:
-        subprocess.run(["pkill", "-9", "-f", str(PLACE)], capture_output=True)
+        subprocess.run(["pkill", "-9", "-f", "Elucida.app/Contents/MacOS/Elucida" if MAC else str(PLACE)], capture_output=True)
     time.sleep(3)
 
 

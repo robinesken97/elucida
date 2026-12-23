@@ -329,13 +329,11 @@ step() { printf '%s %s\n' "$(date +%Y-%m-%dT%H:%M:%S)" "$1" >> "$ELU_LOG" 2>/dev
 main="$ELU_TARGET${ELU_EXE:+/$ELU_EXE}"
 app_pid=""
 start_app() {
-    if [ "$ELU_KIND" = macos ]; then /usr/bin/open -n "$ELU_TARGET"
+    # macOS: "open -W" laeuft so lange wie die App. Nie den Pfad in "ps" suchen: Umlaute stehen dort anders (zerlegt oder maskiert).
+    if [ "$ELU_KIND" = macos ]; then /usr/bin/open -n -W "$ELU_TARGET" >/dev/null 2>&1 & app_pid=$!
     else ( cd / && exec "$main" ) >/dev/null 2>&1 & app_pid=$!; fi
 }
-alive() {
-    if [ "$ELU_KIND" = macos ]; then ps -axo command= | grep -F -- "$main" | grep -v grep >/dev/null
-    else kill -0 "$app_pid" 2>/dev/null; fi
-}
+alive() { kill -0 "$app_pid" 2>/dev/null; }
 printf ready > "$ELU_READY"
 i=0
 while kill -0 "$ELU_PID" 2>/dev/null; do
