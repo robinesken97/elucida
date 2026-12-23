@@ -77,6 +77,8 @@ and unpack it. Neither installation nor Python is needed.
 | macOS, Intel (macOS 14 or later) | `Elucida-macos-x64.zip` | `Elucida.app` |
 | Linux | `Elucida-linux-x64.AppImage` or `.tar.gz` | make executable, then start |
 
+Elucida is mainly used and tested on Windows. The packages for macOS and Linux pass automatic checks; 2.0.0 has had little
+hands-on use there yet. Known on Linux: in a test with the screen reader interface active, moving with the Tab key crashed.
 The app is not code-signed, so your system warns you on first start. The
 [manual](docs/manual.en.md#download-and-start) explains how to open it anyway.
 

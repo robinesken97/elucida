@@ -77,6 +77,9 @@ laden und entpacken. Installation und Python sind nicht nötig.
 | macOS, Intel (ab macOS 14) | `Elucida-macos-x64.zip` | `Elucida.app` |
 | Linux | `Elucida-linux-x64.AppImage` oder `.tar.gz` | ausführbar machen, dann starten |
 
+Hauptsächlich genutzt und getestet wird Elucida unter Windows. Die Pakete für macOS und Linux durchlaufen automatische
+Prüfungen, von Hand ist 2.0.0 dort noch wenig erprobt. Bekannt unter Linux: In einem Test mit aktiver Schnittstelle für
+Bildschirmleser stürzte die Bedienung mit der Tabulatortaste ab.
 Die App ist nicht signiert, deshalb warnt das System beim ersten Start. Wie man sie trotzdem öffnet, steht im
 [Handbuch](docs/manual.de.md#herunterladen-und-starten).
 
