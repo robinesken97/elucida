@@ -177,21 +177,24 @@ class EpsPanel(AutoPanelTab, EpsHost):
         self.files = t.add(P.RowList(self._file_row, 2))
 
         t = self.topic("bands", T("pan_bands"))
+        self.h_bands = t.head(T("pan_bands_shown"))
         self._add_dock("bands", "chart", T("pan_bands"))
-        self.band_eps, amax, self.band_bin = self._cell(""), self._cell("<i>A</i> ≤", 56), self._cell("", 30)
-        amax.setAlignment(Qt.AlignCenter)
+        self.band_lam, self.band_eps, amax, self.band_bin = self._cell("<i>λ</i>"), self._cell(""), self._cell("<i>A</i> ≤", 56), self._cell("", 30)
+        for x in (self.band_lam, self.band_eps, amax):
+            x.setAlignment(Qt.AlignCenter)                    # Formelzeichen mittig über den Werten (Nutzerwunsch 2026-12-23)
         amax.setToolTip(T("pan_band_cut"))
-        self.band_head = t.add(P.row(self._cell("", 20), self._cell("<i>λ</i>", 78), self.band_eps, None, amax, self.band_bin))
+        self.band_head = t.add(P.row(self.band_lam, None, self.band_eps, None, amax, self.band_bin, self._cell("", P.SWITCH_W), spacing=12, head=True))
         self.bands = t.add(P.RowList(self._band_row))
         self._places.append((m.ed_bands, "bands"))
         t.add(P.Note(self._band_warnings, css=STYLE.NOTE_CSS))
+        t.head(T("pan_bands_find"))
+        t.add(P.Note(lambda: T("pan_bands_hint"), css=f"color: {STYLE.colors()['dim']}; font-size: 13px;"))
         self.ln_band = P.Line.on(lambda: "", self.add_bands, hint=T("pan_band_add_ph"))
         t.field(T("pan_band_add"), self.ln_band)
         self.sw_auto = P.Toggle(None, T("pan_bands_auto"))
         self.sw_auto.toggled.connect(self.auto_bands)
         t.field(T("pan_bands_auto"), self.sw_auto)
         self.row_sh = self.add_switch(t, T("find_shoulders"), m.cb_shoulders)
-        t.add(P.Note(lambda: T("pan_bands_hint")))
         t.head(T("pan_fit_all"))
         t.field("<i>A</i> ≤", *self.at(P.Stepper(m.sp_cut)), tip=T("cutoff_tip").split("\n")[0])
         t.field(T("min_points"), *self.at(P.Stepper(m.sp_min)))
@@ -214,15 +217,15 @@ class EpsPanel(AutoPanelTab, EpsHost):
         return lb
 
     def _meas_row(self, i):
-        on, c, sw = QCheckBox(), P.Number(6, 0, 1e6, 1, 84, trim=True), P.Swatch(T("conc_col_color"))
+        on, c, sw = P.Toggle(), P.Number(6, 0, 1e6, 1, 84, trim=True), P.Swatch(T("conc_col_color"))
         on.setToolTip(T("pan_in_fit"))
         c.setSpecialValueText("–")
         name = P.label("", "text2")
         name.setTextFormat(Qt.RichText)                       # Probenname wie in der Datei, nie als Formelzeichen gesetzt
         name.setMinimumWidth(10)
         unit = self._cell("", 42)
-        w = P.row(on, name, c, unit, sw)
-        w.layout().setStretch(1, 1)
+        w = P.row(name, c, unit, sw, on)
+        w.layout().setStretch(0, 1)
         w.on, w.name, w.c, w.unit, w.sw = on, name, c, unit, sw
         on.clicked.connect(lambda v, i=i: self.use_sample(i, v))
         c.edited.connect(lambda v, i=i: self.set_conc(i, v))
@@ -349,11 +352,11 @@ class EpsPanel(AutoPanelTab, EpsHost):
 
     # -- Banden: Wert, Häkchen und eigener Grenzwert in einer Zeile ----------------------------------------------------
     def _band_row(self, i):
-        on, lam, val = QCheckBox(), self._cell("", 78, True), P.label("", "text")
+        on, lam, val = P.Toggle(None, T("pan_band_in_fig")), P.label("", "text"), P.label("", "text")
         on.setToolTip(T("pan_band_in_fig"))
         cut = P.Number(2, 0, 5, 0.1, 56, T("pan_band_cut"), trim=True)
         off = P.IconButton("trash", T("pan_band_drop"), danger=True)
-        w = P.row(on, lam, val, None, cut, off)
+        w = P.row(lam, None, val, None, cut, off, on, spacing=12)
         w.on, w.lam, w.val, w.cut, w.off = on, lam, val, cut, off
         on.clicked.connect(lambda v, i=i: self.main.table.item(i, 0).setCheckState(Qt.Checked if v else Qt.Unchecked))
         cut.edited.connect(lambda v, i=i: self.main.table.item(i, 5).setText(f"{v:g}" if v else ""))
@@ -402,13 +405,16 @@ class EpsPanel(AutoPanelTab, EpsHost):
         m, own = self.main, {int(round(b)) for b in self.own_bands()}
         t = m.table
         self.band_head.setVisible(t.rowCount() > 0)
+        self.h_bands.setVisible(t.rowCount() > 0)
+        self.h_bands.show_count(t.rowCount())
         self.band_eps.setText(STYLE.sci(t.horizontalHeaderItem(2).text()) if t.rowCount() else "")
         self.band_bin.setVisible(bool(own))
         for i, w in enumerate(self.bands.set_count(t.rowCount(), list(m._row_keys[:t.rowCount()]))):
             w.on.setChecked(t.item(i, 0).checkState() == Qt.Checked)
             lam, _x, sh = t.item(i, 7).text().partition(" ")
             w.lam.setText(f"{lam} nm {sh}".strip())
-            w.val.setText(t.item(i, 2).text())
+            eps, pm, err = t.item(i, 2).text().partition(" ± ")
+            w.val.setText(f"<b>{eps}</b> <span style='color:{STYLE.colors()['dim']}'>± {err}</span>" if pm else eps)
             cut = float(t.item(i, 5).text() or 0)
             if not w.cut.hasFocus():
                 w.cut.set_value(cut, abs(cut - m.glob["cutoff"]) > 1e-9)
@@ -416,6 +422,10 @@ class EpsPanel(AutoPanelTab, EpsHost):
             keep = w.off.sizePolicy()
             keep.setRetainSizeWhenHidden(bool(own))           # Papierkorb nur an eigenen Banden, die Spalte bleibt gerade
             w.off.setSizePolicy(keep)
+        for head, cells in ((self.band_lam, [w.lam for w in self.bands.rows]), (self.band_eps, [w.val for w in self.bands.rows])):
+            wide = max([x.sizeHint().width() for x in (head, *cells)])
+            for x in (head, *cells):
+                x.setFixedWidth(wide)                         # Spalte so breit wie ihr längster Wert
         auto = not own or m.cb_bands_add.isChecked()
         self._quiet(self.sw_auto, auto)
         self.row_sh.setVisible(auto)

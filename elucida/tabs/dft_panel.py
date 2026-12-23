@@ -120,11 +120,11 @@ class DftPanel(MolPanel, DFT.DFTTab):
         super().build_eval()
 
     def _orb_row(self, i):
-        on, name, val, off = P.QCheckBox(), P.label("", "text"), P.label("", "text2"), P.IconButton("trash", T("pan_remove"), danger=True)
+        on, name, val, off = P.Toggle(), P.label("", "text"), P.label("", "text2"), P.IconButton("trash", T("pan_remove"), danger=True)
         on.setAccessibleName(T("pan_visible"))
         on.clicked.connect(lambda v: self.cmb_orb.setCurrentIndex(i + 1 if v else 0))
         off.clicked.connect(lambda: self._drop_orbital(i))
-        w = P.row(on, name, None, val, off)
+        w = P.row(name, None, val, off, on)
         w.on, w.name, w.val = on, name, val
         return w
 

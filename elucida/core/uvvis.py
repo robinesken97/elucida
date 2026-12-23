@@ -270,18 +270,24 @@ TEXT_DEFAULTS = {"font": "Arial", "symbol_font": "Times New Roman", "greek": Tru
 # Schriftgrößen der Achsen (Nutzerwunsch 2026-11-27): Achsentitel, Achsenzahlen, Legende in pt; fehlt oder 0 = auto
 # (aus der Exportgröße wie bisher, Bild pixelgleich). Bewusst nicht in TEXT_DEFAULTS: nur gespeichert, wenn gesetzt
 SIZE_KEYS = ("axis_pt", "tick_pt", "legend_pt")
+# auto = Vielfaches von font_size (Nutzerwunsch 2026-12-23: Achsen kleiner, vorher 1.3 und 1.0)
+AUTO_SIZE = {"axis_pt": 1.0, "tick_pt": 0.875, "legend_pt": 0.8}
+
+
+def auto_size(cfg, key):
+    return cfg.get(key) or cfg["font_size"] * AUTO_SIZE[key]
 
 
 def axis_title_size(cfg):
-    return cfg.get("axis_pt") or cfg["font_size"] * 1.3
+    return auto_size(cfg, "axis_pt")
 
 
 def legend_size(cfg):
-    return cfg.get("legend_pt") or cfg["font_size"] * 0.8
+    return auto_size(cfg, "legend_pt")
 
 
 def tick_size(cfg):
-    return cfg.get("tick_pt") or cfg["font_size"]
+    return auto_size(cfg, "tick_pt")
 
 
 def inset_sizes(cfg):
@@ -290,14 +296,14 @@ def inset_sizes(cfg):
     fs, i = cfg["font_size"], cfg["inset"]
     if i.get("sizes"):                                       # Bildstil der SI: Endwerte in seinen Grenzen (`presets.fit_cfg`)
         return tuple(i["sizes"])
-    t, n, leg = (cfg[k] / auto if cfg.get(k) else 1.0 for k, auto in (("axis_pt", fs * 1.3), ("tick_pt", fs), ("legend_pt", fs * 0.8)))
+    t, n, leg = (cfg[k] / (fs * AUTO_SIZE[k]) if cfg.get(k) else 1.0 for k in SIZE_KEYS)
     own = any(cfg.get(k) for k in SIZE_KEYS)
     return (i["font_size"] * t, i["font_size"] * 0.9 * n, i["font_size"] * 0.8 * leg, i["table_font_size"] * n,
             max(1.0, t, n, leg) if own else None)
 
 
 def set_tick_size(cfg, *axes):
-    """Eigene Größe der Achsenzahlen; auto fasst nichts an (Zahlen bleiben bei rcParams font.size)."""
+    """Eigene Größe der Achsenzahlen; auto fasst nichts an (`setup_fonts` setzt sie in rcParams)."""
     if cfg.get("tick_pt"):
         for a in axes:
             a.tick_params(which="both", labelsize=cfg["tick_pt"])
@@ -1396,7 +1402,7 @@ def setup_fonts(plt, cfg):
     plt.rcParams.update({
         "font.family": "sans-serif",
         "font.sans-serif": [family] + cfg["font"],
-        "font.size": cfg["font_size"],
+        "font.size": cfg["font_size"], "xtick.labelsize": tick_size(cfg), "ytick.labelsize": tick_size(cfg),
         "mathtext.fontset": "custom",
         "mathtext.rm": family,
         "mathtext.it": f"{family}:italic",

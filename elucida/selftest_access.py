@@ -132,6 +132,26 @@ def pages(w, out, pump):
     yield "start", None
 
 
+def rhythm(t):
+    """Zeilen eines Themas auf dem Raster der Karten (`panel.ROW_GAP` …)? -> [(Zeile, Zeile, Abstand)] daneben."""
+    from PySide6.QtCore import QPoint
+    from elucida.app import panel as P
+    from elucida.app import style as STYLE
+
+    def rows(x):
+        lay = QWidget.layout(x)
+        if isinstance(x, (P.Topic, P.RowList)):
+            for i in range(lay.count()):
+                c = STYLE.item_at(lay, i).widget()
+                if c is not None and c.isVisible():
+                    yield from rows(c)
+        else:
+            yield x
+    got = sorted(((x.mapTo(t, QPoint(0, 0)).y(), x.height(), type(x).__name__) for x in rows(t)), key=lambda r: r[0])
+    ok = {P.DENSE, P.ROW_GAP, P.ROW_GAP + 1, P.ROW_GAP + P.ROW_PAD[0], P.BLOCK_GAP}      # +1: Tabelle; + ROW_PAD: Zeile hinter einem Umschalter
+    return [(a[2], b[2], b[0] - a[0] - a[1]) for a, b in zip(got, got[1:]) if b[0] - a[0] - a[1] not in ok]
+
+
 def nmr_pages(w, pump):
     """Die Qt-Seiten des NMR-Tabs, wie `run` sie bei jedem Tab durchgeht (sein Umschalter führt auch zur Webseite)."""
     from types import SimpleNamespace
@@ -559,7 +579,7 @@ def run(section, report, out, w0, pump):
             assert demo, told[-3:]                            # der Grund steht nur im Protokoll
             assert w.open_project(demo / "S3", ask=False) is not False
             pump(0.5)
-            bad, halts = [], {}
+            bad, halts, off = [], {}, []
             for name, tab in pages(w, out, pump):
                 halts[name] = look(w, name, bad)
                 for i in list(getattr(tab, "_pages", [])):
@@ -572,11 +592,14 @@ def run(section, report, out, w0, pump):
                             tab.show_topic(key)
                             pump(0.02)
                             look(w, f"{name} {i} {key}", bad, rounds=False)
+                            if tab.topics[key].isVisible():
+                                off += [(name, i, key, *r) for r in rhythm(tab.topics[key])]
                 if getattr(tab, "_pages", None):
                     tab.right_tabs.setCurrentIndex(tab._pages[0])
                     pump(0.05)
             assert not bad, (len(bad), sorted({b_[0] for b_ in bad}), bad[:12])
             assert min(halts.values()) >= 8, halts
+            assert not off, (len(off), off[:12])              # ein Abstand für alle Karten (Nutzerwunsch 2026-12-23)
             report.append(f"Keyboard and screen reader: Tab and Shift+Tab run through every page ({len(halts)} pages, up to "
                           f"{max(halts.values())} stops), every stop has a name, a role and its state: OK")
         with section:

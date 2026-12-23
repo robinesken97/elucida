@@ -12,6 +12,8 @@
 
 ### Changed
 - **Pages with a single topic** (NBO, NICS, ACID, HOMA …) no longer have a bar: the commands of “⋯” are at the bottom of the card, and a button next to the page switch opens a closed card again. The drawing area of the result pages fills its frame.
+- **Axis titles and axis numbers** are smaller in the automatic size (16 and 14 pt instead of 21 and 16 pt at the standard size), also in existing projects. Sizes you set yourself stay; the font sizes in the text format bring back the old values.
+- **Cards with settings:** all rows follow one grid with equal spacing. A line runs below the title, and section titles are centred between two lines.
 
 ## 2.0.0 – 2026-12-23
 

@@ -26,7 +26,7 @@ class Spans(P.RowList):
     Zeile zum Eintippen, die erst mit beiden Grenzen gilt."""
 
     def __init__(self, tab, key, tip, extra=None):
-        super().__init__(self._row, 8)
+        super().__init__(self._row)
         self.tab, self.name, self.tip, self.extra_of, self.blank = tab, key, tip, extra, False
 
     def items(self):
@@ -40,7 +40,6 @@ class Spans(P.RowList):
         nums = [P.Number(decimals=3, lo=-300, hi=1e5, step=0.1, width=NUM_W, trim=True, tip=T("pan_range_tip")) for _ in "ab"]
         off = P.IconButton("trash", self.tip, danger=True)
         w = P.Topic()
-        w.form.setSpacing(6)
         w.form.addWidget(P.row(no, nums[0], P.label("–", "text2"), nums[1], res, None, off, spacing=6))
         w.no, w.res, w.nums, w.off, w.key = no, res, nums, off, None
         for n in nums:
@@ -379,7 +378,7 @@ class HplcPanel(SpanPanelTab, HplcTab):
     def _build_rows(self):
         t = self.topic("rows", T("lab_rows"))
         t.add(P.Note(lambda: T("lab_rows_how") if self._cands else ""))
-        self.list_rows = t.add(P.RowList(lambda _k: self._cand_row(), 4))
+        self.list_rows = t.add(P.RowList(lambda _k: self._cand_row()))
         t.add(P.Note(lambda: RP.state_text(self._cand_state) or ("" if self._cands else T("lab_rows_none")), css=STYLE.NOTE_CSS))
         t.add(P.Note(self._sum_note))
         t.add(P.Note(self.todo_note, css=STYLE.NOTE_CSS))
@@ -541,8 +540,8 @@ class HplcPanel(SpanPanelTab, HplcTab):
             w.lab = P.label(T("lab_onset"), "text2")
             w.more = P.QWidget()
             v = P.QVBoxLayout(w.more)
-            v.setContentsMargins(20, 0, 0, 4)
-            v.setSpacing(4)
+            v.setContentsMargins(20, 0, 0, 0)
+            v.setSpacing(P.ROW_GAP)
             v.addWidget(P.row(w.lab, w.b_base, None))
             w.base_row = P.row(w.base[0], P.label("–", "text2"), w.base[1], w.on, None, w.base_off, spacing=6)
             v.addWidget(w.base_row)

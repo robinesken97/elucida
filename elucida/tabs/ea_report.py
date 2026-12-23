@@ -26,7 +26,7 @@ class EaReport:
         on = lambda: bool(self.st.get("ea_doc"))                                          # noqa: E731
         self.only(t.head(T("eax_title")), on)
         t.add(P.Note(lambda: T("eax_how") if self._ea_cands else ""))
-        self.list_ea = t.add(P.RowList(lambda _k: self._ea_row(), 4))
+        self.list_ea = t.add(P.RowList(lambda _k: self._ea_row()))
         t.add(P.Note(lambda: (RP.state_text(self._ea_state) or ("" if self._ea_cands else T("eax_none"))) if on() else "", css=STYLE.NOTE_CSS))
         t.add(P.Note(lambda: T("eax_hidden", n=self._ea_hidden) if self._ea_hidden else ""))
         one, two, off = (P.TextButton(T(k), icon) for k, icon in (("eax_take", "check"), ("eax_take2", "check"), ("eax_close", "trash")))

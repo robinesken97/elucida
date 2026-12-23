@@ -466,7 +466,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
             gv = QVBoxLayout(g)
             gv.setSpacing(6)
             gv.setContentsMargins(12, 0, 12, 8)               # bündig mit dem Titel der Karte
-            rows = P.RowList(lambda i, key=key: TextBlock(lambda: self.copy_text(key, i)), 10)
+            rows = P.RowList(lambda i, key=key: TextBlock(lambda: self.copy_text(key, i)), P.BLOCK_GAP)
             none = P.label("", "text2")
             none.setWordWrap(True)
             if key == "lines":                                # nur Ausgabe: Text und Peakliste bleiben, wie sie sind
@@ -1442,7 +1442,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         ed.setToolTip(T("nmr_cmp_label_tip"))
         ed.setAccessibleName(T("nmr_cmp_label"))
         on.toggled.connect(lambda v: self.set_member(k, v))
-        w = P.row(on, name, None, ed)
+        w = P.row(name, None, ed, on)
         w.on, w.name, w.ed = on, name, ed
         return w
 
@@ -1487,7 +1487,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
 
     def _raw_topic(self):
         t = self.topic("raw", T("nmr_raw"))
-        self.list_raw = t.add(P.RowList(self._raw_row, 4))
+        self.list_raw = t.add(P.RowList(self._raw_row))
         self._places.append((self.tbl_raw, "raw"))
         t.add(P.Note(self.lbl_raw_why, css=STYLE.WARN_CSS))
         t.add(P.Note(lambda: T("nsi_raw_note")))
@@ -1513,7 +1513,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
     # -- Seite „SI-Text“ -------------------------------------------------------------------------------------------------------------
     def _si_topics(self):
         t = self.topic("assign", T("nmr_assign"))
-        self.list_sig = t.add(P.RowList(self._sig_row, 4))
+        self.list_sig = t.add(P.RowList(self._sig_row))
         self._places.append((self.tbl_sig, "assign"))
         t.add(P.Note(lambda: T("nsi_assign_note") if self.tbl_sig.rowCount() else T("nsi_assign_none")))
         self._add_dock("assign", "tag", T("nmr_assign"))
@@ -1534,7 +1534,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self._add_dock("report", "letter", T("nsi_report"))
         t = self.topic("imp", T("nmr_imp_chip"))
         self.add_switch(t, T("nsi_imp_check"), self.cb_imp, T("nmr_imp_chip_long"))
-        self.list_imp = t.add(P.RowList(self._imp_row, 4))
+        self.list_imp = t.add(P.RowList(self._imp_row))
         self._places.append((self.tbl_imp, "imp"))
         t.add(P.Note(lambda: self.lbl_imp.text() if self.cb_imp.isChecked() else ""))
         t.add(P.Note(lambda: (T("nsi_imp_note") if self.tbl_imp.rowCount() else T("nsi_imp_none")) if self.cb_imp.isChecked() else ""))

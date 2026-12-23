@@ -12,6 +12,8 @@
 
 ### Geändert
 - **Seiten mit nur einem Thema** (NBO, NICS, ACID, HOMA …) haben keine Leiste mehr: Die Befehle von „⋯“ stehen unten in der Karte, und ein Knopf neben dem Seitenumschalter öffnet eine geschlossene Karte wieder. Die Zeichenfläche der Ergebnisseiten füllt ihren Rahmen.
+- **Achsentitel und Achsenzahlen** sind in der automatischen Größe kleiner (bei der Standardgröße 16 und 14 pt statt 21 und 16 pt), auch in vorhandenen Projekten. Eigene Größen bleiben; „Schriftgröße“ im Textformat setzt die alten Werte wieder.
+- **Karten mit Einstellungen:** Alle Zeilen stehen in einem einheitlichen Raster mit gleichen Abständen. Unter dem Titel steht eine Linie, Zwischenüberschriften mittig zwischen zwei Linien.
 
 ## 2.0.0 – 2026-12-23
 

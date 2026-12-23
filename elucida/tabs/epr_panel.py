@@ -263,7 +263,6 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
     def _ranges(self, t, title, ed, key):
         """Feldbereiche als Liste „von – bis“, auch im Bild aufzuziehen. -> (Widget mit allem, Liste)"""
         box = t.add(P.Topic())
-        box.form.setSpacing(8)
         box.head(title).setToolTip(ed.toolTip())
         lst = box.add(RangeList(EPR.ranges, ed.text, lambda s: (ed.setText(s), ed.editingFinished.emit()), "mT"))
         self.stands_for(lst, ed)

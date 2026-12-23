@@ -26605,7 +26605,7 @@ def _g_lanes(ctx):
             cv_z.render()
             fs_z = cv_z.F.cfg["font_size"]
             auto_z = sizes_z(cv_z.F)
-            assert auto_z[:2] == (fs_z * 1.3, fs_z * 1.3) and auto_z[2] == {round(fs_z, 2)} and \
+            assert auto_z[:2] == (fs_z, fs_z) and auto_z[2] == {round(fs_z * 0.875, 2)} and \
                 auto_z[3] == {round(fs_z * 0.8, 2)}, (auto_z, fs_z)                    # auto = bisherige Größen
             png0_z = png_z()
             # Karte: drei Felder mit „auto“ in jedem Tab mit Achsen, X-Ray/DFT mit eigenem Hinweis (PXRD, IRC, NICS)

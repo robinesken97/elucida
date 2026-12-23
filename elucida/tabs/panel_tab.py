@@ -36,8 +36,8 @@ class TitleEdit(QWidget):
         self.row, self.store, self._src, self._loaded = row, store, None, None
         self._html, self._qt = SYN.doc_html, SYN.simple_to_qt
         v = QVBoxLayout(self)
-        v.setContentsMargins(0, 6, 0, 0)
-        v.setSpacing(6)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(P.ROW_GAP)
         v.addWidget(P.label(T("pan_title"), "text"))
         self.ed = TABS._label_edit(self.commit)
         self.ed.setAccessibleName(T("pan_title"))

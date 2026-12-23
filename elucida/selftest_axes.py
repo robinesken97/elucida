@@ -384,7 +384,7 @@ def _inset_text(w, report):
     assert near(auto, (i["font_size"], 0.9 * i["font_size"], 0.8 * i["font_size"], i["table_font_size"])), auto
     assert list(F.inset_size) == list(i["size"]), "Vorgabe unverändert"
     try:
-        w.update_text_format("epsilon", {"axis_pt": 1.3 * 1.3 * fs, "tick_pt": 1.4 * fs, "legend_pt": 1.5 * 0.8 * fs})
+        w.update_text_format("epsilon", {"axis_pt": 1.3 * fs, "tick_pt": 1.4 * 0.875 * fs, "legend_pt": 1.5 * 0.8 * fs})
         w.render()
         big = sizes()
         assert near([b / a for a, b in zip(auto, big)], (1.3, 1.4, 1.5, 1.4), 1e-6), (auto, big)

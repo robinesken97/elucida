@@ -92,8 +92,8 @@ class PhiTopics(StateFields):
             em, ab = P.TextButton(T("fl_em"), "add", tip=T("uvq_add_em_tip")), P.TextButton(T("fl_abs"), "add", tip=T("uvq_add_abs_tip"))
             em.clicked.connect(lambda _=False, w=w: self.pick_emission(w))
             ab.clicked.connect(lambda _=False, w=w: self.pick_absorption(w))
-            self._rows_when(lambda w=w: bool(self.qy.rows(w)), a.add(P.row(self._gap_w(20), P.label(T("ov_name"), "text2"), None, self._head_a(), self._gap_w(26))))
-            self.qy_lists[w] = a.add(P.RowList(lambda i, w=w: self._qy_row(w, i), 4))
+            self._rows_when(lambda w=w: bool(self.qy.rows(w)), a.add(P.row(P.label(T("ov_name"), "text2"), None, self._head_a(), self._gap_w(30), self._gap_w(P.SWITCH_W), head=True)))
+            self.qy_lists[w] = a.add(P.RowList(lambda i, w=w: self._qy_row(w, i)))
             a.line(em, ab)
             self._range_row(a, w)
         m = parts[2]
@@ -111,6 +111,7 @@ class PhiTopics(StateFields):
     def _head_a(self):
         lb = P.label("<i>A</i>(λ<sub>ex</sub>)", "text2")
         lb.setFixedWidth(78)
+        lb.setAlignment(P.Qt.AlignCenter)
         return lb
 
     @staticmethod
@@ -120,7 +121,7 @@ class PhiTopics(StateFields):
         return x
 
     def _qy_row(self, which, i):
-        on, name = P.QCheckBox(), P.label("", "text")
+        on, name = P.Toggle(), P.label("", "text")
         on.setToolTip(T("pan_in_fit"))
         name.setTextFormat(P.Qt.RichText)
         name.setMinimumWidth(10)
@@ -131,8 +132,8 @@ class PhiTopics(StateFields):
         on.clicked.connect(lambda v: self._qy_put(which, row(), use=None if v else False))
         A.edited.connect(lambda v: self._qy_put(which, row(), A=None if v <= NO_A else v))
         off.clicked.connect(lambda: self.qy.remove(which, [row()["uid"]], row()["label"]) and self.sync_soon())
-        w = P.row(on, name, A, off)
-        w.layout().setStretch(1, 1)
+        w = P.row(name, A, off, on)
+        w.layout().setStretch(0, 1)
         w.on, w.name, w.A = on, name, A
         return w
 

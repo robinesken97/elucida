@@ -67,8 +67,8 @@ class ExportPopup(QFrame):
         last = str(s.value("export/scope", "view"))
         self.seg.set_current(self.scopes.index(last) if last in self.scopes else 0, tell=False)
         self.seg.changed.connect(lambda _i: self.sync())
+        v.addWidget(self.seg)                                 # erst der Platz, dann zeigen (sonst blitzt ein Fenster auf)
         self.seg.setVisible(len(texts) > 1)
-        v.addWidget(self.seg)
         chosen = self._last()
         for key, kinds in (("exp_row_figure", EXP.FIGS), ("exp_row_data", EXP.DATA), ("exp_row_text", EXP.TEXT)):
             w = QWidget()

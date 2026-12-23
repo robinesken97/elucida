@@ -398,12 +398,11 @@ def fit_cfg(cfg, style):
     more = max(lo, (style.get("index_min") or 0) / INDEX)   # Achsentitel mit Hochgestelltem: auch das nicht zu klein
     fit = lambda pt, lo=lo: min(max(pt, lo), hi)           # noqa: E731
     base = cfg["font_size"]
-    from elucida.core.uvvis import inset_sizes
+    from elucida.core.uvvis import auto_size, inset_sizes
     *inset, grow = inset_sizes(cfg)                         # vor den Grenzen des Hauptbilds, sonst wirkten sie im Inset doppelt
     was = copy.deepcopy((cfg.get("axis_pt"), cfg.get("tick_pt"), cfg.get("legend_pt"), base, inset))
-    for key, pt, least in (("axis_pt", cfg.get("axis_pt") or base * 1.3, more), ("tick_pt", cfg.get("tick_pt") or base, lo),
-                           ("legend_pt", cfg.get("legend_pt") or base * 0.8, lo)):
-        if fit(pt, least) != pt:
+    for key, pt, least in ((k, auto_size(cfg, k), least) for k, least in (("axis_pt", more), ("tick_pt", lo), ("legend_pt", lo))):
+        if fit(pt, least) != pt or fit(base) != base:
             cfg[key] = fit(pt, least)
     cfg["font_size"] = fit(base)
     cfg["struct_pt"] = min(max(lo, 0.85 * (cfg.get("legend_pt") or base * 0.8)), hi)     # Atomsymbole eingesetzter Strukturen

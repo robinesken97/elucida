@@ -14,6 +14,7 @@ import re
 import numpy as np
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation, Signal
+from PySide6.QtGui import QFontMetricsF
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPen, QPixmap, QTextDocument
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel,
                                QLineEdit, QScrollArea, QScrollBar, QSizePolicy, QStyle, QStyleOptionComboBox, QStylePainter,
@@ -27,7 +28,12 @@ CARD_W = 372                # Karte mit dem gewählten Thema
 CARD_PAD = 18
 CHIP_H = 34
 DOCK_H = 52
+HEAD_H = 44                                                  # Kopf der Karte: Titel mit 16 Luft oben und unten
 FIELD_H = 32
+# Ein Raster für alle Karten (Nutzerwunsch 2026-12-23): Zeilen FIELD_H hoch, dazwischen ROW_GAP; zwischen Blöcken aus mehreren
+# Zeilen und vor Zwischenüberschriften BLOCK_GAP; nur Auswahllisten, deren Zeilen selbst eine Fläche haben, stehen dicht (DENSE)
+ROW_PAD = 3, 4                                               # Luft über und unter dem Feld in der Zeile, dazu `ROW_GAP`: Raster 45
+ROW_GAP, BLOCK_GAP, DENSE = 6, 16, 2
 BLEED = 8                   # so weit reicht eine hinterlegte Fläche über den Text hinaus (Nutzerwunsch: nie bündig am Wort)
 CTRL_W = 138                # Zahlenfeld mit − und + außerhalb einer Karte
 WIDE_W = 200                # Wertespalte der Karte: Zahl, Auswahl und Text gleich breit (Nutzerwunsch), auch „von – bis“ zusammen
@@ -138,6 +144,11 @@ class Toggle(QAbstractButton):
             src.toggled.connect(self.pull)
             self.pull()
 
+    def setToolTip(self, tip):
+        super().setToolTip(tip)
+        if tip and not self.accessibleName():                 # Schalter in einer Liste: sein Hinweis ist sein Name
+            self.setAccessibleName(tip)
+
     def pull(self, *_):
         if self.src is not None and self.isChecked() != self.src.isChecked():
             self.blockSignals(True)
@@ -168,7 +179,7 @@ class Checks(QWidget):
         self.grid = QGridLayout(self)
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setHorizontalSpacing(12)
-        self.grid.setVerticalSpacing(8)
+        self.grid.setVerticalSpacing(ROW_GAP)
         for src in srcs:
             cb = QCheckBox(src.text())
             cb.src = src
@@ -690,10 +701,9 @@ class _StepEnd(QAbstractButton):
 
     def paintEvent(self, _ev):
         c, p = STYLE.colors(), _painter(self)
-        p.setBrush(tint("sel", t=0.9 if self.underMouse() and self.isEnabled() else 0.4))
-        r = QRectF(self.rect())
-        p.setClipRect(r)
-        p.drawRoundedRect(r.adjusted(0, 0, 10, 0) if self.left else r.adjusted(-10, 0, 0, 0), 7, 7)
+        if self.underMouse() and self.isEnabled():
+            p.setBrush(tint("sel", t=0.8))
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(2, 2, -2, -2), 5, 5)
         draw_icon(p, self, self.name, c["text" if self.underMouse() else "text2"] if self.isEnabled() else c["disabled"],
                   self.rect(), 14)
 
@@ -1019,6 +1029,67 @@ def name_fields(text, widgets):
             w.setAccessibleName(text)
 
 
+class Head(STYLE.SciLabel):
+    """Zwischenüberschrift: Linie, Wort, Linie über die volle Breite, die Linien auf der Mitte der Versalien. Eine Anzahl steht
+    gedämpft daneben (`show_count`). top/bottom: Luft über und unter dem Wort."""
+    AIR = 12
+
+    def __init__(self, text="", top=0, bottom=0):
+        super().__init__(text)
+        self.word = text
+        self.setAlignment(Qt.AlignHCenter | Qt.AlignBottom)
+        self.setContentsMargins(0, top, 0, bottom)
+        self.setStyleSheet(f"color: {STYLE.colors()['head']}; background: transparent; font-weight: 600;")
+
+    def show_count(self, n):
+        self.setText(f"{self.word}&nbsp; <span style='color:{STYLE.colors()['dim']}; font-weight:400'>{n}</span>")
+
+    def paintEvent(self, ev):
+        super().paintEvent(ev)
+        r = self.contentsRect()
+        m = self.contentsMargins()
+        wide = min(self.sizeHint().width() - m.left() - m.right(), r.width()) if self.text() else 0
+        side = (r.width() - wide) // 2 - self.AIR
+        if side < 8:
+            return
+        fm = QFontMetricsF(self.font())
+        p, y = QPainter(self), round(r.bottom() + 1 - fm.descent() - fm.capHeight() / 2)
+        c = QColor(STYLE.colors()["hair"])
+        p.fillRect(QRect(r.left(), y, side, 1), c)
+        p.fillRect(QRect(r.right() + 1 - side, y, side, 1), c)
+
+
+def leaves(w):
+    """Sichtbare Zeilen eines Themas von oben nach unten, auch die aus Gruppen und Listen."""
+    lay = QWidget.layout(w)
+    for x in (STYLE.item_at(lay, i).widget() for i in range(lay.count())):
+        if x is not None and x.isVisible():
+            if isinstance(x, (Topic, RowList)):
+                yield from leaves(x)
+            else:
+                yield x
+
+
+def hairlines(w):
+    """Haarlinie mitten zwischen zwei Zeilen einer Gruppe: nie unter der Überschrift, nie nach der letzten Zeile."""
+    p, c, last = QPainter(w), QColor(STYLE.colors()["hair"]), None
+    for x in leaves(w):
+        if last is not None and getattr(x, "ruled", False) and getattr(last, "ruled", False):
+            a, b = last.mapTo(w, QPoint(0, last.height() - ROW_PAD[1])).y(), x.mapTo(w, QPoint(0, ROW_PAD[0])).y()
+            p.fillRect(QRect(0, (a + b) // 2, w.width(), 1), c)
+        last = x
+
+
+def ruled(w):
+    """Zeile im Raster mit Haarlinien: Feld, 6 Luft, Linie, 6 Luft, Feld (mit `ROW_GAP` dazwischen)."""
+    if not getattr(w, "ruled", False) and not getattr(w, "is_head", False):
+        w.ruled = True
+        m = w.layout().contentsMargins()
+        w.layout().setContentsMargins(m.left(), m.top() + ROW_PAD[0], m.right(), m.bottom() + ROW_PAD[1])
+        w.setMinimumHeight(FIELD_H + sum(ROW_PAD))
+    return w
+
+
 class Topic(QWidget):
     """Inhalt eines Themas: Zeilen „Beschriftung … Feld(er)“. `title` steht im Kopf der Karte, `info` rechts daneben."""
 
@@ -1027,7 +1098,8 @@ class Topic(QWidget):
         self.title, self.info = title, ""
         self.form = QVBoxLayout(self)
         self.form.setContentsMargins(0, 0, 0, 0)
-        self.form.setSpacing(10)
+        self.form.setSpacing(ROW_GAP)
+        self._switch = False                                 # zuletzt kam ein Umschalter: seine Seiten beginnen mit etwas Luft
 
     def field(self, text, *widgets, tip="", unit=""):
         """Zeile „Beschriftung … Feld(er)“; -> Widget der Zeile (zum Ein- und Ausblenden)."""
@@ -1045,38 +1117,51 @@ class Topic(QWidget):
             h.addWidget(x)
         share_column(row, h.spacing())
         name_fields(text, row)
-        w.setMinimumHeight(FIELD_H)
-        self.form.addWidget(w)
+        w.low = isinstance(row[-1], Toggle)
+        self.form.addWidget(ruled(w))
         return w
+
+    def paintEvent(self, ev):
+        super().paintEvent(ev)
+        if not isinstance(self.parentWidget(), Topic):       # das Thema zeichnet für seine Gruppen mit
+            hairlines(self)
 
     def below(self, text, widget, tip=""):
         """Lange Texte: Beschriftung oben, darunter das Feld in voller Breite; -> Widget der Zeile."""
         w = FieldRow()
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(6)
+        v.setSpacing(ROW_GAP)
         w.label = label(text, "text")
         w.label.setToolTip(tip)
         v.addWidget(w.label)
         v.addWidget(widget)
         name_fields(text, [widget])
-        self.form.addWidget(w)
+        self.form.addWidget(ruled(w))
         return w
 
     def head(self, text):
         """Zwischenüberschrift."""
-        lb = label(text, "text", strong=True)
-        lb.setContentsMargins(0, 8, 0, 0)
+        last = STYLE.item_at(self.form, self.form.count() - 1).widget() if self.form.count() else None
+        lb = Head(text, 5 if getattr(last, "low", False) else 11, 2)      # 24 zur Zeile darüber, 14 zur nächsten (Tinte)
         self.form.addWidget(lb)
         return lb
 
     def add(self, w):
+        if isinstance(w, Topic):
+            if self._switch:
+                w.form.setContentsMargins(0, ROW_PAD[0], 0, 0)
+        else:
+            self._switch = isinstance(w, Segment)
+        if isinstance(w, FieldRow):
+            ruled(w)
         self.form.addWidget(w)
         return w
 
     def line(self, *widgets):
         """Zeile ohne Beschriftung, linksbündig (Textknöpfe)."""
         w = QWidget()
+        w.setMinimumHeight(FIELD_H)
         h = QHBoxLayout(w)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(12)
@@ -1104,8 +1189,9 @@ class RowList(QWidget):
     """Liste gleich gebauter Zeilen: make(i) baut die i-te, `set_count` ergänzt oder entfernt am Ende. Die Zeilen bleiben
     beim Auffrischen dieselben Widgets, ein Feld verliert dabei nie den Fokus."""
 
-    def __init__(self, make, spacing=6):
+    def __init__(self, make, spacing=ROW_GAP):
         super().__init__()
+        self.dense = spacing <= DENSE                        # dichte Liste (Dateien, Orbitale): ohne Haarlinien
         self.make, self.rows = make, []
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
@@ -1131,6 +1217,8 @@ class RowList(QWidget):
             w.deleteLater()
         while len(self.rows) < n:
             w = self.make(len(self.rows))
+            if isinstance(w, FieldRow) and not self.dense:
+                ruled(w)
             self.layout().addWidget(w)
             self.rows.append(w)
         for w, k in zip(self.rows, keys or ()):
@@ -1143,9 +1231,10 @@ class RowList(QWidget):
         return self.rows
 
 
-def row(*widgets, spacing=8):
-    """Zeile einer Liste ohne Rand; None = dehnbarer Platz."""
+def row(*widgets, spacing=8, head=False):
+    """Zeile einer Liste ohne Rand; None = dehnbarer Platz. head: Spaltenköpfe, ohne Haarlinie darunter."""
     w = FieldRow()
+    w.is_head = head
     h = QHBoxLayout(w)
     h.setContentsMargins(0, 0, 0, 0)
     h.setSpacing(spacing)
@@ -1228,7 +1317,7 @@ class _Edges(QWidget):
 
 
 class Card(QWidget):
-    """Schwebende Karte: Titel, rechts daneben Kurztext und Schließen, darunter ein Thema (die anderen verborgen)."""
+    """Schwebende Karte: im Kopf Titel, Kurztext und Schließen, unter der Linie ein Thema (die anderen verborgen)."""
     closed = Signal()
 
     def __init__(self, close_tip, parent=None):
@@ -1237,10 +1326,12 @@ class Card(QWidget):
         self.setFixedWidth(CARD_W)
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Maximum)
         v = QVBoxLayout(self)
-        v.setContentsMargins(CARD_PAD - BLEED, 12, 6, 14)
-        v.setSpacing(6)
-        h = QHBoxLayout()
-        h.setContentsMargins(BLEED, 0, 4, 0)
+        v.setContentsMargins(CARD_PAD - BLEED, 0, 6, 9)
+        v.setSpacing(0)
+        self.head = QWidget()
+        self.head.setFixedHeight(HEAD_H)
+        h = QHBoxLayout(self.head)
+        h.setContentsMargins(BLEED, 0, 0, 0)
         h.setSpacing(8)
         self.title, self.info = label("", "text", strong=True), label("", "text2")
         self.title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
@@ -1248,15 +1339,17 @@ class Card(QWidget):
         f.setPixelSize(16)
         self.title.setFont(f)
         self.close_ = IconButton("close", close_tip)
+        self.close_.setFixedSize(32, 32)
         self.close_.clicked.connect(self.closed)
         h.addWidget(self.title, 1)
         h.addWidget(self.info)
         h.addWidget(self.close_)
-        v.addLayout(h)
+        v.addWidget(self.head)
         self.inner = QWidget()
         self.stack = QVBoxLayout(self.inner)
-        self.stack.setContentsMargins(BLEED, 4, CARD_PAD - 6, 4)
+        self.stack.setContentsMargins(BLEED, 10, CARD_PAD - 6, 3)
         self.stack.setSpacing(0)
+        self.stack.addStretch(1)                              # nimmt den einen Punkt Reserve von `_high`, sonst wächst eine Zeile
         self.glow = Glow(self.inner)
         self.scroll = _HugScroll(self.inner)
         v.addWidget(self.scroll)
@@ -1268,7 +1361,7 @@ class Card(QWidget):
 
     def add(self, topic):
         topic.hide()
-        self.stack.addWidget(topic)
+        self.stack.insertWidget(self.stack.count() - 1, topic)
 
     def show_topic(self, topic):
         if topic is not self.topic:
@@ -1306,6 +1399,8 @@ class Card(QWidget):
         p.setPen(QPen(QColor(c["border_strong"]), 1))
         p.setBrush(QColor(c["card"]))
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 16, 16)
+        if self.topic is not None:
+            p.fillRect(QRectF(1, self.head.geometry().bottom(), self.width() - 2, 1), QColor(c["hair"]))
 
 
 # ---------------------------------------------------------------------------- Leiste mit den Themen

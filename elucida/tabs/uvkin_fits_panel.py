@@ -185,16 +185,19 @@ class FitTopics(StateFields):
         self.h_T, self.h_k = P.label("", "text2"), P.label("<i>k</i>", "text2")
         self.h_T.setFixedWidth(70)
         self.h_k.setFixedWidth(84)
-        self._rows_when(lambda: on() and f.source() == "fits", t.add(P.row(P.label(T("uvkin_series"), "text2"), None, self.h_T, self.h_k)))
-        self.ey_fits = t.add(P.RowList(self._fit_row, 4))
+        self._rows_when(lambda: on() and f.source() == "fits", t.add(P.row(P.label(T("uvkin_series"), "text2"), None, self.h_T, self.h_k, head=True)))
+        self.ey_fits = t.add(P.RowList(self._fit_row))
         self.h_T2, u = P.label("", "text2"), P.label("<i>u</i>(<i>k</i>)", "text2")
         self.h_T2.setFixedWidth(70)
+        self.h_T.setAlignment(P.Qt.AlignCenter)
+        self.h_T2.setAlignment(P.Qt.AlignCenter)
         k2 = P.label("<i>k</i>", "text2")
         for lb in (k2, u):
             lb.setFixedWidth(80)
+            lb.setAlignment(P.Qt.AlignCenter)
         u.setToolTip(T("uve_u_tip"))
-        self._rows_when(table, t.add(P.row(self._gap(20), self.h_T2, k2, u, None, self._gap(26))))
-        self.ey_table = t.add(P.RowList(self._table_row, 4))
+        self._rows_when(table, t.add(P.row(self.h_T2, k2, u, None, self._gap(30), self._gap(P.SWITCH_W), head=True)))
+        self.ey_table = t.add(P.RowList(self._table_row))
         add = P.TextButton(T("uve_add"), "add")
         add.clicked.connect(self.add_k_row)
         self._rows_when(table, t.line(add))
@@ -237,7 +240,7 @@ class FitTopics(StateFields):
         self.sync_soon()
 
     def _table_row(self, i):
-        on, n, off = P.QCheckBox(), self._T_number(), P.IconButton("trash", T("uve_row_off"), danger=True)
+        on, n, off = P.Toggle(), self._T_number(), P.IconButton("trash", T("uve_row_off"), danger=True)
         on.setToolTip(T("uve_use"))
         get = lambda key: lambda: k_short(self._k_row(i).get(key))                                 # noqa: E731
         k, u = (P.Line.on(get(key), lambda text, key=key: self._put_k(i, key, text), 80, "–") for key in "ku")
@@ -246,7 +249,7 @@ class FitTopics(StateFields):
         on.clicked.connect(lambda v: self._put_row(i, "use", None if v else False))
         n.edited.connect(lambda v: self._put_row(i, "T", self._T_in(v)))
         off.clicked.connect(lambda: self.drop_k_row(i))
-        w = P.row(on, n, k, u, None, off)
+        w = P.row(n, k, u, None, off, on)
         w.on, w.n, w.k, w.u = on, n, k, u
         return w
 

@@ -179,8 +179,8 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         self.h_time.setFixedWidth(58)
         self.h_series.setFixedWidth(72)
         self.build_volumes(t)
-        self.list_head = t.add(P.row(P.label(T("ov_name"), "text2"), None, self.h_time, self.h_series, self._gap(30)))
-        self.spectra = t.add(P.RowList(self._spec_row, 4))
+        self.list_head = t.add(P.row(P.label(T("ov_name"), "text2"), None, self.h_time, self.h_series, self._gap(30), self._gap(P.SWITCH_W), head=True))
+        self.spectra = t.add(P.RowList(self._spec_row))
         self.build_fill(t)
         super().build_eval()
 
@@ -192,7 +192,7 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         return x
 
     def _spec_row(self, i):
-        on, name, t = P.QCheckBox(), P.label("", "text"), P.label("", "text2")
+        on, name, t = P.Toggle(), P.label("", "text"), P.label("", "text2")
         on.setToolTip(T("pan_in_fit"))
         name.setTextFormat(P.Qt.RichText)
         name.setMinimumWidth(10)
@@ -205,8 +205,8 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         ser = P.Line.on(lambda: self._spec(i).get("series", ""), lambda text: self._put(i, 2, text), width=72, hint="–")
         ser.setToolTip(T("uvkin_series_tip"))
         off = P.IconButton("trash", T("pan_remove"), danger=True)
-        w = P.row(on, name, t, eq, vol, ser, off)
-        w.layout().setStretch(1, 1)
+        w = P.row(name, t, eq, vol, ser, off, on)
+        w.layout().setStretch(0, 1)
         w.on, w.name, w.t, w.eq, w.vol, w.ser = on, name, t, eq, vol, ser
         on.clicked.connect(lambda v: self._put(i, 0, P.Qt.Checked if v else P.Qt.Unchecked))
         eq.edited.connect(lambda v: self._put(i, 4, f"{v:g}" if v >= 0 else ""))

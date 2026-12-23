@@ -630,7 +630,7 @@ class CheckCard(P.Topic):
     def __init__(self, access):
         super().__init__(T("pre_check"))
         self.acc, self.lines, self.bad = access, [], 0
-        self.list = self.add(P.RowList(lambda _i: _CheckRow(self), 10))
+        self.list = self.add(P.RowList(lambda _i: _CheckRow(self)))
         self.b = P.TextButton(T("sic_measure"), tip=T("sic_measure_tip"))
         self.b.clicked.connect(self.measure)
         self.row_b = self.line(self.b)
