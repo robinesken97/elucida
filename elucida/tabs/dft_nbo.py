@@ -506,7 +506,9 @@ class NboPage:
         self.lbl_fig.setWordWrap(True)
         self.lbl_fig.setStyleSheet(STYLE.HINT_CSS)
         g.layout().addWidget(self.lbl_fig)
+        self.lbl_fig.setContentsMargins(17, 0, 17, 0)
         self.pg_fig = TABS.result_page(g)
+        self.host.fill_card(g)
         # Resonanzstrukturen (CML)
         g = self._card()
         self.rs_fig = MplFigure(figsize=(6.3, 4.3), dpi=TABS.PREVIEW_DPI)
@@ -515,6 +517,7 @@ class NboPage:
         self.rs_host.setMinimumHeight(280)
         g.layout().addWidget(self.rs_host, 1)
         self.pg_rs = TABS.result_page(g)
+        self.rs_host.fill_card(g)
         # NPA
         g = self._card()
         self.tbl_npa = self._grid([T("nbo_col_atom"), "q" + STYLE.QTY + " [e]", T("nbo_col_core"),

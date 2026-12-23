@@ -1464,11 +1464,14 @@ class Stage(QWidget):
 
     def set_mode(self, figure, empty):
         """figure: Abbildung zu sehen (Fläche in Canvas-Farbe); empty: noch keine Daten (ohne Leiste und Karte)."""
-        self.foot.setVisible(not empty and self.bar)
         self.empty = empty
+        self.fit_foot()
         self.figure = figure and not empty
         self.fit_side()
         self.update()
+
+    def fit_foot(self):
+        self.foot.setVisible(not self.empty and self.bar)
 
     def fit_side(self):
         """Neben der Abbildung bleibt der Platz der Karte frei (nichts springt), eine Ergebnisseite nutzt ihn mit."""

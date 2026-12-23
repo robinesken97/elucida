@@ -42,10 +42,6 @@ class PageStage(P.Stage):
         n = sum(not b.isHidden() and not b.icon_only for b in self.dock.buttons.values())
         self.foot.setVisible(not self.empty and self.bar and n > 1)
 
-    def set_mode(self, figure, empty):
-        super().set_mode(figure, empty)
-        self.fit_foot()
-
 
 class Tail(QWidget):
     """Befehle von „⋯“ am Ende der Karte, wenn die Leiste fehlt: Untermenüs nebeneinander, einzelne Befehle je in einer Zeile.

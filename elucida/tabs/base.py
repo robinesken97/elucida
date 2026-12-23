@@ -2074,6 +2074,17 @@ class CanvasHost(QWidget):
         l_, t_, r_, b_ = self.card
         p.drawRoundedRect(self.rect().adjusted(l_, t_, -r_, -b_), 12, 12)
 
+    def fill_card(self, group):
+        """Die Fläche reicht bis an den Rahmen der Ergebniskarte `group`; Texte darunter behalten ihren Rand."""
+        self.fills = group
+
+    def sizeHint(self):
+        """In der Karte nur das Mindestmaß: sonst hielte die Abbildung nach dem Verkleinern des Fensters die alte Höhe fest."""
+        return self.minimumSize() if self.__dict__.get("fills") else super().sizeHint()
+
+    def minimumSizeHint(self):
+        return self.minimumSize() if self.__dict__.get("fills") else super().minimumSizeHint()
+
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
         self.fit_timer.start()
@@ -2081,6 +2092,9 @@ class CanvasHost(QWidget):
     def showEvent(self, ev):
         """Wieder sichtbar (Reiter „Abbildung“, Anleitung -> Abbildung): Größe kann sich verborgen geändert haben."""
         super().showEvent(ev)
+        if self.__dict__.get("fills"):                       # erst hier: der Aufbau des Tabs gleicht alle Kartenränder an
+            v = self.fills.layout()
+            v.setContentsMargins(0, 0, 0, 8 if v.count() > 1 else 0)
         self.fit_timer.start()
 
 
