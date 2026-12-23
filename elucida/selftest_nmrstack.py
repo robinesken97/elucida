@@ -93,6 +93,17 @@ def stack(bench, report):
     top = max(float(r[3]["y"].max()) for r in rows)
     assert abs(lift[0] - t.st["stack_gap"] * top) < 1e-6 * top and lift[1] == 0
     assert all(len(c["x"]) < 10000 for c in t.F.curves)      # Bildschirm ausgedünnt
+    # Hinweis abschaltbar: die Verbindung hat keinen Chip, also im Menü „+ Verbindung“
+    from PySide6.QtWidgets import QMenu
+    menu = QMenu()
+    t.fill_add_menu(menu)
+    act = [a for a in menu.actions() if a.text() == T("cmp_drop_note", name="S2")]
+    assert len(act) == 1, [a.text() for a in menu.actions()]
+    act[0].trigger()
+    pump(0.3)
+    assert not s2["on"] and not t.rows()[1] and not any("S2" in n for n in t._notes), t._notes
+    t.set_on(s2, True)
+    pump(0.3)
     # zweite Messung derselben Verbindung: das nächste bestätigte Spektrum, unterscheidbar beschriftet
     s3 = next(m for m in t.members() if m["dir"] == "S3")
     t.more_measurement(s3)
@@ -228,6 +239,13 @@ def export(bench, report):
     assert w.skip_part == keep
     assert [k for k, _bl in got] == ["nmr"] and [b[0] for b in got[0][1]] == ["image", "figcap"], got
     assert "NMR spectra of <b>S3</b> and <b>S4</b>" in got[0][1][1][1] and any("S2" in x for x in told), (got[0][1][1], told)
+    # SI-Aufbau: Zeile im Kapitel NMR, und das Dokument der Gesamt-SI enthält Bild und Unterschrift
+    from elucida.app import si_doc as SIDOC
+    ref = "|cmp:" + cp.item["uid"]
+    assert [i.chapter for i in SIDOC.project_items(bench.pub, main=w) if i.ref == ref] == ["nmr"]
+    assert [ch.key for ch in SIDOC.project_rows(bench.pub, {"nmr"}, w) if any(r.id == ref for r in ch.rows)] == ["nmr"]
+    blocks, _rep = SIDOC.Collector(w, bench.pub, [], {"nmr"}).blocks()
+    assert any(b[0] == "figcap" and "NMR spectra of <b>S3</b> and <b>S4</b>" in b[1] for b in blocks), blocks
     # Feld einer Zusammenstellung
     uid = cp.item["uid"]
     cp.add("panels")

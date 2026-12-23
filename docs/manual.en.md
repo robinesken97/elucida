@@ -379,7 +379,8 @@ quick evaluation.
 - **NMR stack:** 1D spectra of one nucleus on a common ppm axis, from several compounds or from one compound at different
   temperatures or in different solvents (**Another Measurement**).
   - **Which spectra:** data points are required, i.e. an own spectrum from a Bruker FID or a .mnova document with confirmed phase
-    and reference in the NMR tab. An MNova image contains no data points and is refused; the reason is given below the figure.
+    and reference in the NMR tab. An MNova image contains no data points and is refused; the reason is given below the figure until you
+    choose "Stop listing …" in the menu **+ Compound**.
     The spectra are computed as in the NMR tab from the stored settings, so there is no "Refresh" here.
   - **Figure:** **Nucleus**, **Gap** between the baselines (0 overlays the spectra), the name next to each curve, optionally with
     solvent, frequency and temperature. The ppm range is kept per nucleus (topic **Axes**).

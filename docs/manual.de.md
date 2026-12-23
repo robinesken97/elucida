@@ -392,7 +392,7 @@ leeren** leert die Liste. Doppelklick auf eine Datei öffnet ihre Einzelauswertu
   Verbindung bei verschiedenen Temperaturen oder in verschiedenen Lösungsmitteln (**Weitere Messung**).
   - **Welche Spektren:** Es braucht Messpunkte, also ein eigenes Spektrum aus einem Bruker-FID oder einem .mnova-Dokument mit
     bestätigter Phase und Referenz im NMR-Tab. Ein MNova-Bild enthält keine Messpunkte und wird abgelehnt; der Grund steht unter
-    dem Bild. Gerechnet wird wie im NMR-Tab aus den gespeicherten Einstellungen, ein „Aktualisieren“ gibt es hier nicht.
+    dem Bild, bis Sie im Menü **+ Verbindung** „… nicht mehr nennen“ wählen. Gerechnet wird wie im NMR-Tab aus den gespeicherten Einstellungen, ein „Aktualisieren“ gibt es hier nicht.
   - **Bild:** **Kern**, **Abstand** der Grundlinien (0 legt die Spektren übereinander), Name neben jeder Kurve, auf Wunsch mit
     Lösungsmittel, Frequenz und Temperatur. Der ppm-Bereich gilt je Kern (Thema **Achsen**).
   - **Skalierung:** **Auf höchstes Signal skalieren** gibt allen Spektren dieselbe Höhe, bezogen auf den gezeigten oder einen

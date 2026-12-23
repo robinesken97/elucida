@@ -9886,6 +9886,7 @@ TEXTS.update({                                      # Vergleichsart „NMR gesta
     "cmp_nmr_freq": ("Frequenz nennen", "Show frequency"),
     "cmp_nmr_temp": ("Temperatur nennen", "Show temperature"),
     "cmp_nmr_unconfirmed": ("Phase oder Referenz nicht bestätigt", "phase or reference not confirmed"),
+    "cmp_drop_note": ("{name} nicht mehr nennen", "Stop listing {name}"),
     "cmp_nmr_none_image": ("nur MNova-Bild, keine Messpunkte", "MNova image only, no data points"),
     "cmp_nmr_none_raw": ("FID im NMR-Tab nicht als Quelle gewählt", "FID not chosen as source in the NMR tab"),
     "cmp_nmr_image": ("Nur als Bild aus MNova vorhanden, ohne Messpunkte, daher nicht gezeigt: {names}. FID oder .mnova im NMR-Tab laden.",

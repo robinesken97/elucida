@@ -155,6 +155,8 @@ class ComparePanel(AutoPanelTab):
             m.addSeparator()
             for x in empty:
                 m.addAction(f"{core.si_units(self.label_of(x))}  ({self.none_text(x)})").setEnabled(False)
+                if x.get("on", True) and self.none_text(x) != T("cmp_st_none"):      # steht als Hinweis unter dem Bild
+                    m.addAction(T("cmp_drop_note", name=core.si_units(self.label_of(x))), lambda x=x: self.set_on(x, False))
 
     # -- Karte der gewählten Verbindung ---------------------------------------------------------------------------
     def item_head(self, t):
