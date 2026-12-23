@@ -1597,6 +1597,7 @@ class CompareTab(TABS.FigureTab):
         st = self.st
         if not st.get("structures", True):
             return []
+        stacked = bool(st.get("stack", st.get("stack_gap", 0) > 0))   # NMR gestapelt hat nur den Abstand
         (x0, x1), (y0, y1) = cfg["xlim"], cfg["ylim"]
         items, seen = [], set()
         dirs = [m["dir"] for m, *_ in traces]
@@ -1608,7 +1609,7 @@ class CompareTab(TABS.FigureTab):
             inside = (x >= min(x0, x1)) & (x <= max(x0, x1)) & np.isfinite(y)
             if not inside.any():
                 continue
-            if st.get("stack"):
+            if stacked:
                 py = (float(np.median(y[inside])) - y0) / ((y1 - y0) or 1.0)
 
                 def near(X, Y, w_, h_, py=py):                    # rechts, knapp über der eigenen Grundlinie
@@ -1622,7 +1623,7 @@ class CompareTab(TABS.FigureTab):
                     return np.abs(X + w_ / 2 - px) + np.abs(Y + h_ / 2 - py)
             items.append((f"struktur_{m['key']}", rec["structure"],
                           m["color"] if st.get("struct_color", True) and dirs.count(m["dir"]) == 1 else None, near))
-        return self.structure_images(items, 22.0, between=bool(st.get("stack")))
+        return self.structure_images(items, 22.0, between=stacked)
 
     def members(self):
         """Mitglieder dieses Vergleichs, die zum Projekt gehören (in Listen- bzw. Projektreihenfolge)."""

@@ -370,6 +370,14 @@ def breaks(bench, report):
     pump(1.0)
     assert "axes" not in t.st and np.array_equal(picture(), was)     # wie vorher, Bildpunkt für Bildpunkt
     # Zusammenstellung: das Feld zeigt dieselben Bereiche
+    # Struktur neben der eigenen Kurve: von oben nach unten wie die Spektren, Platz auch zwischen den Kurven
+    t.cb["structures"].setChecked(True)
+    pump(1.0)
+    imgs = t.figure_spec()[0]["images"]
+    ys = np.linspace(0.0, 0.9, 91)
+    at = [ys[int(np.argmin([float(im["prefer"](0.7, v, 0.2, 0.1)) for v in ys]))] for im in imgs]
+    assert len(imgs) == 2 and all(im["between"] for im in imgs) and at[0] - at[1] > 0.3, at
+    t.cb["structures"].setChecked(False)
     t.set_parts([(9.0, 6.0), (3.5, 2.0)])
     pump(1.0)
     cp.save()
