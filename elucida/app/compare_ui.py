@@ -363,4 +363,6 @@ def panel_class(cls):
     if cls.KIND is None:
         return cls
     base = {"panels": PanelsPanel, "table": TablePanel}.get(cls.KIND, ComparePanel)
+    if cls.KIND == "nmr":
+        from elucida.app.nmr_stack_panel import NMRStackPanel as base
     return type(cls.__name__ + "Ui", (base, cls), {"DISPLAY_EXTRA": {**cls.DISPLAY_EXTRA, "axes": {}}})

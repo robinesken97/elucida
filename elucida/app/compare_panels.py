@@ -550,7 +550,7 @@ class PanelsTab(CMP.CompareTab):
         if F is None:
             return {"x": None, "notes": notes or [T("cmp_pn_no_data", name=it["name"])]}
         b, fw = F.ax.get_position(), fig.get_size_inches()[0]
-        return {"notes": notes, "kind": it["kind"], "x": (F.cfg.get("xlabel"), tuple(map(float, F.ax.get_xlim()))),
+        return {"notes": notes, "kind": it["kind"], "x": (F.cfg.get("xlabel"), tuple(map(float, F.ax.get_xlim()))), "breaks": F.cfg.get("x_breaks") or [],
                 "margins": (float(b.x0 * fw + self._letter_room(F, i)), float(max(0.03, (1 - b.x1) * fw)))}
 
     def _looks(self, got):
@@ -568,7 +568,8 @@ class PanelsTab(CMP.CompareTab):
                 if self.st["align"] and len(keys) > 1:
                     pn["margins"] = tuple(max(ok[q]["margins"][s] for q in keys) for s in (0, 1))
                 # nur dieselbe Größe (Text der Achse samt Referenz); die H-Zelle setzt ihre Achse selbst
-                same = [q for q in keys if ok[q]["x"][0] == ok[k]["x"][0] and ok[q]["kind"] != "hcell"]
+                same = [q for q in keys if ok[q]["x"][0] == ok[k]["x"][0] and ok[q]["kind"] != "hcell" and ok[q]["breaks"] == ok[k]["breaks"]
+                        and (not ok[k]["breaks"] or ok[q]["x"] == ok[k]["x"])]     # unterbrochene Achse: nur mit genau derselben
                 if self.st["shared_x"] and k in same and len(same) > 1:
                     lims = [ok[q]["x"][1] for q in same]
                     lo, hi = min(min(v) for v in lims), max(max(v) for v in lims)

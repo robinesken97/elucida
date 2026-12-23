@@ -395,6 +395,10 @@ leeren** leert die Liste. Doppelklick auf eine Datei öffnet ihre Einzelauswertu
     dem Bild, bis Sie im Menü **+ Verbindung** „… nicht mehr nennen“ wählen. Gerechnet wird wie im NMR-Tab aus den gespeicherten Einstellungen, ein „Aktualisieren“ gibt es hier nicht.
   - **Bild:** **Kern**, **Abstand** der Grundlinien (0 legt die Spektren übereinander), Name neben jeder Kurve, auf Wunsch mit
     Lösungsmittel, Frequenz und Temperatur. Der ppm-Bereich gilt je Kern (Thema **Achsen**).
+  - **Unterbrochene Achse:** **Achse unterbrechen** (Thema **Achsen**, x-Achse) blendet das breiteste Stück ohne Signal aus; jeder
+    weitere Klick fügt eine Unterbrechung hinzu. Die Grenzen der Bereiche stehen darunter und lassen sich ändern, ein Bereich
+    lässt sich entfernen. Alle Bereiche haben denselben Maßstab; was sich überlappt oder berührt, wird zusammengefasst. Für die
+    Skalierung zählen dann nur die gezeigten Bereiche. Unterschrift und Methodentext nennen sie, CSV und Excel behalten alle Punkte.
   - **Skalierung:** **Auf höchstes Signal skalieren** gibt allen Spektren dieselbe Höhe, bezogen auf den gezeigten oder einen
     eigenen Bereich (**Signal aus [ppm]**). **Ohne Lösungsmittelsignal** nimmt dessen Linien davon aus; sind sie höher, laufen sie
     oben aus dem Bild. Ein Spektrum ohne Signal in diesem Bereich wird nicht gezeigt. **Faktor** streckt ein einzelnes Spektrum

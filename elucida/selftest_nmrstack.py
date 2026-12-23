@@ -151,8 +151,9 @@ def scaling(bench, report):
     """Faktor je Spektrum: gezeigter oder eigener Bereich, ohne Lösungsmittel, eigener Faktor, aus; steht überall gleich."""
     cp, t = fresh(bench)
     assert t.st["scale"] and t.st["scale_skip"]
-    lim, window, data, out = t.scaled(t.rows()[0])
-    assert window == lim and len(data) == 2 and not out
+    parts, window, data, out = t.scaled(t.rows()[0])
+    lim, = parts
+    assert window == parts and len(data) == 2 and not out
     for d, c in zip(data, t.F.curves):
         x, y = d["c"]["x"], d["c"]["y"]
         at = (x >= lim[1]) & (x <= lim[0])
@@ -170,7 +171,7 @@ def scaling(bench, report):
     t.sp_sto.setValue(6.0)
     pump(0.8)
     own = t.scaled(t.rows()[0])
-    assert own[1] == [8.0, 6.0] and own[2][0]["f"] > 1.5 * data[0]["f"], (own[1], own[2][0]["f"], data[0]["f"])
+    assert own[1] == [[8.0, 6.0]] and own[2][0]["f"] > 1.5 * data[0]["f"], (own[1], own[2][0]["f"], data[0]["f"])
     assert "between 8.00 and 6.00 ppm, excluding the solvent signal (" in t.si_caption(""), t.si_caption("")
     assert t.F.ax.get_ylim()[1] >= own[2][0]["hi"]
     t.sp_sfrom.setValue(5.9)
@@ -257,6 +258,130 @@ def export(bench, report):
     report.append("NMR stack: every format, CSV with all raw points and the factor, project SI in the NMR chapter, panel of a composite figure: OK")
 
 
+def breaks(bench, report):
+    """Unterbrochene Achse: Skala hin und zurück, keine Linie über der Lücke, Faktor nur aus den gezeigten Teilen, Texte, Export,
+    Rückgängig; ohne Bereiche dasselbe Bild wie vorher."""
+    import re
+    from elucida.app import comparison as CMP
+    from elucida.core import broken_axis as BRK
+    from elucida.tabs import nmr_compare as NC
+    cuts, lim = [{"lo": 4.0, "hi": 6.0}, {"lo": 7.6, "hi": 8.2}], (9.0, 1.0)
+    fwd, inv = BRK.scale(cuts, lim)
+    x = np.linspace(9.0, 1.0, 801)
+    assert np.allclose(inv(fwd(x)), x, atol=1e-9) and (np.diff(fwd(x)) < 0).all()
+    assert BRK.shown(cuts, lim) == [(1.0, 4.0), (6.0, 7.6), (8.2, 9.0)]
+    a, b = (np.diff(fwd(np.array(p)))[0] / (p[1] - p[0]) for p in ((1.0, 4.0), (6.2, 7.0)))
+    assert abs(a - b) < 1e-9                                 # ein Massstab
+    cx, cy = BRK.clip(x, np.ones_like(x), cuts, lim, (0.0, 2.0))
+    ok = np.isfinite(cy)
+    assert BRK.inside(cx[ok], cuts).all() and not any(ok[k] and ok[k + 1] and abs(cx[k] - cx[k + 1]) > 0.1 for k in range(len(cx) - 1))
+    assert NC.break_at((9.0, 0.0), [8.4, 7.2, 2.0]) == (2.0 + 0.15 * 5.2, 7.2 - 0.15 * 5.2) and NC.break_at((9.0, 0.0), [5.0]) == (3.0, 6.0)
+
+    cp, t = fresh(bench)
+    s3 = next(m for m in t.members() if m["dir"] == "S3")
+    t.more_measurement(s3)
+    pump(1.0)
+
+    def picture():
+        F = t.build(None)
+        F.fig.canvas.draw()
+        return np.asarray(F.fig.canvas.buffer_rgba()).copy()
+    was, whole = picture(), t.scaled(t.rows()[0])[2]
+    assert t.F.ax.get_xscale() == "linear" and not t.parts_own() and "broken" not in t.si_caption("") + t.methods_text()
+    t.b_break.click()                                        # eine Unterbrechung im breitesten leeren Stück
+    pump(1.0)
+    parts = t.parts_own()
+    assert len(parts) == 2 and parts[0][0] > parts[0][1] > parts[1][0] > parts[1][1], parts
+    assert all(NC.within(np.array([p for p, _h in d["c"]["lines"] if parts[1][1] <= p <= parts[0][0]]), parts).all() for d in whole)
+    assert len(t.parts_list.rows) == 2 and not t.can_range("x") and t.can_range("y")
+    # Teile ohne das höchste Signal: der Faktor kommt nur aus dem Gezeigten
+    row = t.parts_list.rows[1]
+    row.hi.setValue(2.8)
+    pump(1.0)
+    parts = t.parts_own()
+    assert parts[1][0] == 2.8
+    got, window, data, out = t.scaled(t.rows()[0])
+    assert got == window == parts and len(data) == 3 and not out
+    for d, d0 in zip(data, whole):
+        at = NC.within(d["c"]["x"], parts)
+        for lo, hi in d["skip"]:
+            at &= (d["c"]["x"] < lo) | (d["c"]["x"] > hi)
+        assert abs(d["f"] * np.abs(d["c"]["y"][at]).max() - 1) < 1e-12 and d["f"] > 1.2 * d0["f"]
+    ax = t.F.ax
+    gap = (parts[1][0] + 1e-6, parts[0][1] - 1e-6)
+    for ln in ax.lines:                                      # auch in den Dateien läuft nichts quer
+        px, py = np.asarray(ln.get_xdata(), float), np.asarray(ln.get_ydata(), float)
+        ok = np.isfinite(px) & np.isfinite(py)
+        assert not ((px[ok] > gap[0]) & (px[ok] < gap[1])).any()
+        assert not (ok[:-1] & ok[1:] & (np.minimum(px[:-1], px[1:]) <= gap[0]) & (np.maximum(px[:-1], px[1:]) >= gap[1])).any()
+    for v in (8.43, 6.65, 2.34):                             # Bildschirmposition und zurück: echte ppm
+        p = ax.transData.transform((v, 0))
+        assert abs(ax.transData.inverted().transform(p)[0] - v) < 1e-9 and t.hover_text(v, None, "") == f"\u03b4 {v:.3f} ppm"
+    assert t.hover_text(sum(gap) / 2, None, "") == ""
+    ticks = [v for v in ax.xaxis.get_majorticklocs() if parts[1][1] <= v <= parts[0][0]]
+    assert all(any(lo <= v <= hi for v in ticks) for hi, lo in parts) and BRK.inside(ticks, t.F.cfg["x_breaks"]).all(), ticks
+    t.F.fig.canvas.draw()
+    boxes = sorted((q.label1.get_window_extent() for q in ax.xaxis.get_major_ticks() if q.label1.get_text() and q.label1.get_visible()),
+                   key=lambda q: q.x0)
+    assert all(p.x1 < q.x0 for p, q in zip(boxes, boxes[1:]))
+    shown = f"{parts[0][0]:.2f}\u2013{parts[0][1]:.2f} and {parts[1][0]:.2f}\u2013{parts[1][1]:.2f} ppm"
+    cap, meth = t.si_caption(""), t.methods_text()
+    assert f"Shown: {shown}; the axis is broken between these ranges" in cap and "highest signal in the ranges shown" in cap, cap
+    assert f"the ranges {shown} at the same scale; the axis is broken" in meth, meth
+    # Export: alle Punkte in der CSV, in der SVG kein Strich quer; Zusammenstellung und Gesamt-SI
+    files, bad = bench.export("all", bench.pub)
+    assert not bad, bad
+    table = next(p for p in files if p.name.endswith("_data.csv")).read_text(encoding="utf-8-sig").splitlines()
+    assert len(table) - 1 == 65536 and table[0].count("factor in the figure") == 3
+    svg = next(p for p in files if p.suffix == ".svg").read_text(encoding="utf-8")
+    long_ = [d for d in re.findall(r'<path d="([^"]+)"', svg) if d.count("L") > 60]
+    assert len(long_) == 3, len(long_)
+    for d in long_:
+        runs = sorted((np.array(re.findall(r"(-?[\d.]+) (-?[\d.]+)", r), float) for r in d.split("M")[1:]), key=lambda r: r[0, 0])
+        assert len(runs) == 2 and runs[1][:, 0].min() - runs[0][:, 0].max() > 2.0, [r[[0, -1]] for r in runs]     # Lücke in pt
+    cp.item["si"] = {"on": True}
+    cp.save()
+    blocks = CMP.si_blocks(bench.win, bench.pub, bench.pub / "si_test", {"nmr"})      # samt den Vergleichen davor
+    assert any(q[0] == "figcap" and "broken between" in q[1] for _k, bl in blocks for q in bl), blocks
+    # überlappende Bereiche: zusammengefasst und gesagt; ein einzelner ist wieder der gewöhnliche Bereich
+    told, keep = [], t.tell
+    t.tell = lambda text, *a, **k: told.append(text)
+    t._store_parts([(9.0, 6.0), (2.0, 0.0), (6.5, 5.0)])
+    assert t.parts_own() == [(9.0, 5.0), (2.0, 0.0)] and told == [T("cmp_nmr_merged", r="9.00\u20135.00 and 2.00\u20130.00")], told
+    t._part_in(0, (4.0, 5.0))                                # verkehrt herum: nicht übernommen, Grund genannt
+    assert t.parts_own()[0] == (9.0, 5.0) and len(told) == 2
+    t.tell = keep
+    pump(1.0)
+    cp.undo(-1)
+    pump(1.0)
+    t = cp.tab
+    assert t.parts_own() == parts, t.parts_own()
+    cp.undo(1)
+    pump(1.0)
+    t = cp.tab
+    assert t.parts_own() == [(9.0, 5.0), (2.0, 0.0)]
+    t.st["nucleus"] = "13C"                                  # je Kern getrennt
+    assert not t.parts_own()
+    t.st["nucleus"] = "1H"
+    t._store_parts(t.parts_own()[:1])
+    pump(1.0)
+    assert not t.parts_own() and t.axes_own()["x"] == [9.0, 5.0] and t.F.ax.get_xscale() == "linear"
+    t._store_parts([])
+    pump(1.0)
+    assert "axes" not in t.st and np.array_equal(picture(), was)     # wie vorher, Bildpunkt für Bildpunkt
+    # Zusammenstellung: das Feld zeigt dieselben Bereiche
+    t.set_parts([(9.0, 6.0), (3.5, 2.0)])
+    pump(1.0)
+    cp.save()
+    uid = cp.item["uid"]
+    cp.add("panels")
+    pump(0.5)
+    cp.tab.add_panel(uid)
+    pump(1.0)
+    assert len(cp.tab.F.boxes) == 1 and "broken between" in cp.tab.si_caption(""), cp.tab.si_caption("")
+    report.append("NMR stack: broken axis, ppm to position and back, empty gap, factor from the shown ranges, texts, export, undo, no ranges = same picture: OK")
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -277,6 +402,9 @@ def run(section, report, out, pub=None):
         with section:
             # nmrstack: Export und SI
             export(bench(), report)
+        with section:
+            # nmrstack: unterbrochene Achse
+            breaks(bench(), report)
     finally:
         if b is not None:
             b.close()

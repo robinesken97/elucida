@@ -384,6 +384,10 @@ quick evaluation.
     The spectra are computed as in the NMR tab from the stored settings, so there is no "Refresh" here.
   - **Figure:** **Nucleus**, **Gap** between the baselines (0 overlays the spectra), the name next to each curve, optionally with
     solvent, frequency and temperature. The ppm range is kept per nucleus (topic **Axes**).
+  - **Broken axis:** **Break Axis** (topic **Axes**, x axis) hides the widest stretch without signals; every further click adds
+    another break. The limits of the ranges are listed below and can be changed, and a range can be removed. All ranges have the
+    same scale; ranges that overlap or touch are merged. Only the ranges shown then count for the scaling. Caption and methods
+    text state them, CSV and Excel keep all points.
   - **Scaling:** **Scale to highest signal** gives all spectra the same height, based on the range shown or a range of your own
     (**Signal from [ppm]**). **Ignore solvent signal** excludes the solvent lines; if they are higher, they run out of the figure at
     the top. A spectrum without a signal in this range is not shown. **Factor** additionally stretches a single spectrum. Caption and
