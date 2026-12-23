@@ -1575,6 +1575,18 @@ Absorption and emission in one figure, as commonly shown in papers:
   goes into the data package; if it is missing, the page says so.
 - **Isosurface like IboView:** threshold type "Density" (fraction of |ψ|², default 80%) or "Absolute" (±ψ, default
   0.01), decimals and step as in IboView.
+- **Orbital overview:** orient the molecule in the single view, then choose "Orbital overview" in the Orbitals topic: all
+  orbitals of a range in one figure, each in exactly this view, size, surface and colour. The range is relative (HOMO−3 to
+  LUMO+3) or by number; single orbitals can be left out and their sign inverted. Columns, order, width and the lines below
+  (HOMO/LUMO, number, energy, occupation) can be set, α and β are kept apart. The calculation runs in the background, "Cancel"
+  stops it. It needs a Molden file; without one the loaded cube files are shown, which give no energy or occupation. The
+  export writes the figure as SVG, PDF, PNG or PPTX (orbitals as embedded images), with "Also one SVG each" additionally every
+  orbital as a file of its own, all the same size. In the SI the caption gives the range, the isovalue or density fraction and,
+  if the output is loaded, the method.
+  **Active space** (multireference): shows all active orbitals with their occupation from the file. The ORCA output of the same geometry says
+  which ones are active, otherwise the fractional occupations of the Molden file; active orbitals with exactly 2 or 0 electrons are then
+  missing. With state-averaged CASSCF, orbitals and occupations belong to the averaged density. The caption names the averaged
+  states only if the output lists them completely; Elucida does not read their weights, add them to the text by hand.
 - **Energy profile:** an energy profile compares several compounds and therefore belongs to a reaction path of the
   project (Computational Chemistry, see above); it can be edited only there, the page no longer exists in the DFT tab of a
   compound (profile data saved there earlier stay in the project file). Species = the opt/freq calculations, each with label, step

@@ -80,6 +80,7 @@ def pictures(ctx, tab_page=None):
     for s in series:
         stem = f"{name}_epsilon" + (f"_{core.safe_name(s)}" if len(series) > 1 else "")
         out["eps:fig/" + s] = [here[stem]] if stem in here else []
+    out["dft:orbitals"] = sorted(p for s, p in here.items() if s.startswith(f"{name}_dft_orbitals"))
     out["overlay:nto"] = sorted(p for s, p in here.items() if s.startswith(f"{name}_NTO_"))
     for e in (state.get("xray") or {}).get("entries") or []:
         f = core.safe_name(e.get("name") or e.get("block") or "")

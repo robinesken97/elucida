@@ -107,7 +107,7 @@ def card(state, ref):
         return "hcell", name if st.get("entries") and (st.get("el") or {}).get("entries") else ""
     if tab == "dft" and origin(ref) == "dft_figs":
         many = bool(st.get("entries") or (st.get("nics") or {}).get("files"))
-        return "dft", ("nics" if name == "nics" else "report") if many else ""
+        return "dft", {"nics": "nics", "orbitals": "orbpanel"}.get(name, "report") if many else ""
     return (tab, "") if tab in ("irms", "hrms", "uvkin", "cv", "sec") and name == "main" else None
 
 
@@ -237,7 +237,8 @@ def items_from_state(state, legacy_off=(), setup=()):
     for ref, title, data in (
             ("dft:profile", "si_item_profile", prof.get("species") or prof.get("sp") or prof.get("annotations") or
              prof.get("edges") or prof.get("composition_assets")),
-            ("dft:irc", "si_item_irc", prof.get("irc")), ("dft:nics", "si_item_nics", (dft.get("nics") or {}).get("files")),
+            ("dft:irc", "si_item_irc", prof.get("irc")),
+            ("dft:orbitals", "orp_page", any((e.get("orbpanel") or {}).get("on") for e in dft.get("entries") or [])), ("dft:nics", "si_item_nics", (dft.get("nics") or {}).get("files")),
             ("dft:acid", "si_item_acid", (dft.get("acid") or {}).get("cube") or (dft.get("acid") or {}).get("inc"))):
         if data:
             add(ref, "figure", f"{_tab('dft')} · {T(title)}", "figs", "dft", paged=True)
@@ -420,8 +421,11 @@ def items(main, want=None, whole=False, skip_figs=None):
         main.si_step(T("tab_dft"))
         got = main.si_part("dft", lambda: main.dft_tab.pages.si_figures(img, title), [])
         refs = {"profile": "dft:profile", "IRC": "dft:irc", "NICS": "dft:nics", "NICS3D": "dft:nics", "ACID": "dft:acid"}
-        for ref, lead, bl in split(got, lambda i: refs.get(Path(str(got[i][1])).stem.rsplit("_dft_", 1)[-1], "dft:profile")
-                                   if got[i][0] == "image" else None, "dft:profile"):
+
+        def ref_of(path):
+            end = Path(str(path)).stem.rsplit("_dft_", 1)[-1]
+            return "dft:orbitals" if end.startswith("orbitals") else refs.get(end, "dft:profile")      # eine Tafel je Geometrie
+        for ref, lead, bl in split(got, lambda i: ref_of(got[i][1]) if got[i][0] == "image" else None, "dft:profile"):
             bl = EX.si_keep(main, "dft", bl)
             if bl:
                 add(ref, bl, paged=True)

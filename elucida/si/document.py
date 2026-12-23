@@ -89,7 +89,7 @@ def captions(it):
     """Trägt das Element genau eine Unterschrift, die sich ersetzen lässt? (Auch ohne Blöcke; der Export prüft es genau.)"""
     if it.blocks is not None:
         return sum(b[0] == "figcap" for b in it.blocks) == 1
-    return it.kind == "figure" and it.ref not in ("nmr:spectra", "nmr:compare", "dft:nics", "overlay:nto")
+    return it.kind == "figure" and it.ref not in ("nmr:spectra", "nmr:compare", "dft:nics", "dft:orbitals", "overlay:nto")
 
 
 def resizable(it):

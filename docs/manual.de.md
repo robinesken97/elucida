@@ -1631,6 +1631,18 @@ Absorption und Emission in einer Abbildung, wie in Publikationen üblich:
   Tabelle.
 - **Isofläche wie IboView:** Schwellentyp „Dichte“ (Anteil von |ψ|², Standard 80 %) oder „Absolut“ (±ψ, Standard 0.01),
   Stellen und Schrittweite wie in IboView.
+- **Orbitalübersicht:** Molekül in der Einzelansicht ausrichten, dann im Thema Orbitale auf „Orbitalübersicht“: alle
+  Orbitale eines Bereichs auf einer Tafel, jedes in genau dieser Ansicht, Größe, Fläche und Farbe. Der Bereich gilt relativ
+  (HOMO−3 bis LUMO+3) oder nach Nummer; einzelne Orbitale lassen sich ausschließen und ihr Vorzeichen umkehren. Spalten,
+  Reihenfolge, Breite und die Zeilen darunter (HOMO/LUMO, Nummer, Energie, Besetzung) sind einstellbar, α und β stehen
+  getrennt. Gerechnet wird im Hintergrund, „Abbrechen“ hält an. Grundlage ist eine Molden-Datei; ohne sie erscheinen die
+  geladenen Cube-Dateien, die keine Energie oder Besetzung nennen. Der Export schreibt die Tafel als SVG, PDF, PNG oder PPTX (Orbitale
+  als eingebettete Bilder), mit „Auch einzeln als SVG“ zusätzlich jedes Orbital als eigene, gleich große Datei. In die SI
+  kommt die Tafel mit einer Unterschrift, die Bereich, Isowert oder Dichteanteil und, wenn die Ausgabe geladen ist, die Methode nennt.
+  **Aktiver Raum** (Multireferenz): zeigt alle aktiven Orbitale mit ihrer Besetzung aus der Datei. Welche aktiv sind, sagt die ORCA-Ausgabe
+  derselben Geometrie, sonst die gebrochenen Besetzungen der Molden-Datei; dann fehlen aktive Orbitale mit genau 2 oder 0 Elektronen. Bei
+  State-Averaged CASSCF gehören Orbitale und Besetzungen zur gemittelten Dichte. Die Unterschrift nennt die gemittelten Zustände
+  nur, wenn die Ausgabe sie vollständig auflistet; Gewichte liest Elucida nicht, sie gehören von Hand in den Text.
 - **Energieprofil:** Ein Energieprofil vergleicht mehrere Verbindungen und gehört deshalb in einen Reaktionspfad des
   Projekts (Computerchemie, siehe oben); nur dort lässt es sich bearbeiten, im DFT-Tab einer Verbindung gibt es den Reiter
   nicht mehr (früher dort gespeicherte Profildaten bleiben in der Projektdatei). Spezies = die Opt/Freq-Rechnungen, je mit Label, Schritt und

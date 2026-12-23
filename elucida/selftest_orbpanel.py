@@ -296,6 +296,42 @@ def active(bench, report):
     report.append("Orbital overview: active space with occupations from the file (invented data), states only if printed: OK")
 
 
+def si(bench, report):
+    """SI, SI-Aufbau und Karte im Tab „Export“: Tafel mit Unterschrift, die Isowert und Methode nennt."""
+    from elucida.si import items as ITEMS
+    from elucida.tabs import export as EXPORT
+    w, t, e = _open(bench, "si.molden")
+    g, out = t.orbpanel, bench.out / "si"
+    out.mkdir(exist_ok=True)
+    refs = lambda: [i.ref for i in ITEMS.items_from_state(w.get_state())]      # noqa: E731
+    assert "dft:orbitals" not in refs()
+    assert g.create()
+    pump(0.2)
+    assert refs().count("dft:orbitals") == 1 and ITEMS.card(w.get_state(), "dft:orbitals") == ("dft", "orbpanel")
+    its = [i for i in ITEMS.items(w, want=("dft_figs",)) if i.ref == "dft:orbitals"]
+    assert len(its) == 1 and [b[0] for b in its[0].blocks][:2] == ["image", "figcap"], its
+    w.dft_state.update(orb_iso_mode="abs", orb_abs=0.03)
+    keep = t.calc_of
+    try:
+        t.calc_of = lambda _e: dict(program="ORCA", keywords=["! B3LYP D4 def2-TZVP"])
+        cap = g.caption(e, "X")
+    finally:
+        t.calc_of = keep
+    assert "isovalue ±0.03 a.u." in cap and "at the B3LYP-D4/def2-TZVP level of theory" in cap, cap
+    got = t.pages.si_figures(out, "X")
+    k = next(i for i, b in enumerate(got) if b[0] == "image" and "_dft_orbitals" in str(b[1]))
+    assert got[k + 1][0] == "figcap" and "HOMO" in got[k + 1][1] and got[k][2] <= 16.01
+    pid = EXPORT.si_pid(w, "dft", Path(str(got[k][1])).stem)
+    assert pid == "orbpanel" and any(p[2] == pid for p in EXPORT.parts(w, "dft"))
+    assert len(EXPORT.si_keep(w, "dft", got)) == len(got)
+    figs = [x for x in w.si_part("dft", lambda: t.pages.si_figures(out, "X"), []) if x[0] == "figcap"]
+    assert sum("isovalue ±0.03" in x[1] for x in figs) == 1
+    w.dft_state.update(orb_iso_mode="frac")
+    t._drop_orbpanel()
+    assert all(p[2] != "orbpanel" for p in EXPORT.parts(w, "dft"))
+    report.append("Orbital overview in the SI: caption with isovalue and method, own item and export card: OK")
+
+
 def background(bench, report):
     """Im Hintergrund mit Anzeige; „Abbrechen“ lässt das Bild stehen, „Neu berechnen“ holt es nach."""
     from elucida.app import jobs as JOBS
@@ -367,6 +403,9 @@ def run(section, report, out, pub=None):
         with section:
             # orbpanel: aktiver Raum
             active(bench(), report)
+        with section:
+            # orbpanel: SI und Exportkarte
+            si(bench(), report)
         with section:
             # orbpanel: Hintergrund und Abbrechen
             background(bench(), report)

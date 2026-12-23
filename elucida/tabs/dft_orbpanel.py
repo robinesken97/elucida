@@ -575,9 +575,11 @@ class OrbitalPanelPage:
         return "; ".join(out)
 
     def level(self, e):
+        """Methode/Basis der Rechnung; "" ohne Ausgabe und bei CASSCF (die Stichwortzeile nennt dort nur die Basis)."""
         from elucida.tabs import dft_pages as PAGES
         try:
-            return PAGES.level_of_theory(self.tab.calc_of(e))
+            c = self.tab.calc_of(e)
+            return "" if (c or {}).get("multireference") else PAGES.level_of_theory(c)
         except Exception:                                 # nur Molden oder Cube geladen: keine Rechnung dazu
             return ""
 
@@ -594,11 +596,14 @@ class OrbitalPanelPage:
         whole = a is not None and sorted(r["no"] for r in shown) == list(range(a["lo"], a["hi"] + 1))
         what = "Active orbitals" if whole else f"Molecular orbital{'s' if n > 1 else ''}"
         more = f" ({OP.active_text(a)})" if whole else ""
+        if a is not None and a["result"] and not whole:
+            iso_of = f", calculated with {OP.active_text(a)}"
+        else:
+            iso_of = f", calculated at the {html.escape(lev)} level of theory" if lev else ""
         given = [w for w, on in (("orbital energies", st["energy"] and any(r["ev"] is not None for r in shown)),
                                  ("occupation numbers", st["occ"] and any(r["occ"] is not None for r in shown))) if on]
         return (f"{what} of <b>{html.escape(name)}</b>{more}: {html.escape(self.range_text(got))}"
-                + (f", calculated at the {html.escape(lev)} level of theory" if lev else "")
-                + f"; {iso}" + (f"; {' and '.join(given)} are given below the orbitals" if given else "") + ".")
+                + iso_of + f"; {iso}" + (f"; {' and '.join(given)} are given below the orbitals" if given else "") + ".")
 
     # -- Karte (verborgen, gespiegelt in `dft_panel`) ----------------------------------------------------
     def _cards(self):
