@@ -2,10 +2,10 @@
 
     python tools/release_notes.py 1.16.0 > notes.md
 
-Nimmt den Abschnitt „## <Version> – …“ aus beiden Changelogs (bis zum nächsten „## “) und setzt ihn unter
-„## English“ bzw. „## Deutsch“, danach die Download-Tabelle. Hat der Abschnitt „### Highlights“, stehen im Release nur
-Einleitung und Highlights mit einem Link auf das vollständige Changelog dieser Version (Nutzerwunsch 2026-12-23). Fehlt die Version in einem Changelog, bricht das
-Skript mit Fehler ab – so erscheint kein Release ohne Beschreibung.
+Nimmt den Abschnitt „## <Version> – …“ aus CHANGELOG.md (bis zum nächsten „## “), danach die Download-Tabelle. Nur Englisch
+(Nutzerwunsch 2026-12-23), das deutsche Changelog ist verlinkt. Hat der Abschnitt „### Highlights“, stehen im Release nur
+Einleitung und Highlights. Fehlt die Version in einem der beiden Changelogs, bricht das Skript mit Fehler ab – so erscheint
+kein Release ohne Beschreibung.
 """
 from __future__ import annotations
 
@@ -42,36 +42,32 @@ def unwrap(text: str) -> str:
     return "\n".join(out)
 
 
-def short(text: str, link: str) -> str:
-    """Einleitung und Highlights samt Link auf alle Änderungen; ohne „### Highlights“ der ganze Abschnitt."""
+def short(text: str) -> str:
+    """Einleitung und Highlights; ohne „### Highlights“ der ganze Abschnitt."""
     m = re.search(r"^### Highlights\s*$", text, re.M)
     if not m:
         return text
     nxt = re.search(r"^### ", text[m.end():], re.M)
-    return (text[:m.end() + nxt.start()] if nxt else text).strip() + "\n\n" + link
+    return (text[:m.end() + nxt.start()] if nxt else text).strip()
 
 
 def download_table(app: str = APP) -> str:
     rows = [("Windows", "windows-x64.zip"), ("macOS Apple Silicon (M1+)", "macos-arm64.zip"),
             ("macOS Intel (macOS 14+)", "macos-x64.zip"), ("Linux (AppImage)", "linux-x64.AppImage"),
-            ("Linux (folder / Ordner)", "linux-x64.tar.gz")]
-    lines = ["## Download", "", "| System | File / Datei |", "|---|---|"]
+            ("Linux (folder)", "linux-x64.tar.gz")]
+    lines = ["## Download", "", "| System | File |", "|---|---|"]
     lines += [f"| {s} | `{app}-{f}` |" for s, f in rows]
-    lines += ["", "The app is not code-signed; see the README for the first launch. Linux AppImage: `chmod +x`, "
-              "then start. · Die App ist nicht signiert; erster Start siehe README. Linux-AppImage: `chmod +x`, "
-              "dann starten."]
+    lines += ["", "The app is not code-signed; see the README for the first launch. Linux AppImage: `chmod +x`, then start."]
     return "\n".join(lines)
 
 
 def notes(version: str, en: str, de: str) -> str:
-    s_en, s_de = (unwrap(s) if s else s for s in (section(en, version), section(de, version)))
-    missing = [n for n, s in (("CHANGELOG.md", s_en), ("CHANGELOG.de.md", s_de)) if not s]
+    missing = [n for n, t in (("CHANGELOG.md", en), ("CHANGELOG.de.md", de)) if not section(t, version)]
     if missing:
         raise ValueError(f"Version {version} fehlt in {', '.join(missing)}")
     url = f"https://github.com/{REPO}/blob/v{version}/"
-    s_en = short(s_en, f"All changes in detail: [CHANGELOG.md]({url}CHANGELOG.md)")
-    s_de = short(s_de, f"Alle Änderungen im Einzelnen: [CHANGELOG.de.md]({url}CHANGELOG.de.md)")
-    return f"## English\n\n{s_en}\n\n## Deutsch\n\n{s_de}\n\n{download_table()}\n"
+    links = f"All changes in detail: [CHANGELOG.md]({url}CHANGELOG.md) ([Deutsch]({url}CHANGELOG.de.md))"
+    return f"{short(unwrap(section(en, version)))}\n\n{links}\n\n{download_table()}\n"
 
 
 def main(argv):
