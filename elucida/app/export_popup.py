@@ -1,7 +1,7 @@
 """Popover „Exportieren“ am Knopf oben rechts in der Werkzeugleiste, in jeder Ansicht gleich: was (gezeigte Ansicht oder
 alles), Formate zum Ankreuzen, Speichern. Die letzte Wahl bleibt gemerkt und „Speichern“ hat den Fokus: Klick + Eingabetaste (oder Strg+E +
 Eingabetaste) wiederholt den Export. Kein eigenes Fenster und nicht modal; schließt mit Esc oder einem Klick daneben."""
-from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt
 from PySide6.QtWidgets import QApplication, QCheckBox, QFrame, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from elucida.app import exporting as EXP
@@ -50,7 +50,11 @@ class ExportPopup(QFrame):
             self.save = None
         else:
             self._choices(v)
-        QApplication.instance().installEventFilter(self)
+        # Nur Hauptfenster und sein QWindow, nie die ganze Anwendung: deren Filter bekäme auch die inneren Elemente eingebetteter
+        # Webseiten, und PySide stürzt unter macOS und Linux ab, sobald es dafür ein Python-Objekt anlegt.
+        self.watched = [x for x in (main, main.windowHandle()) if x is not None]
+        for x in self.watched:
+            x.installEventFilter(self)
         self.setStyleSheet(f"QFrame#exportPopup {{ background: {STYLE.colors()['card']}; "
                            f"border: 1px solid {STYLE.colors()['border_strong']}; border-radius: 12px; }}")
 
@@ -169,8 +173,9 @@ class ExportPopup(QFrame):
 
     def dismiss(self):
         app = QApplication.instance()
-        if app is not None:
-            app.removeEventFilter(self)
+        for x in self.watched:
+            x.removeEventFilter(self)
+        self.watched = []
         if self.main.__dict__.get("_export_popup") is self:
             self.main.__dict__.pop("_export_popup")
         inside = self.isAncestorOf(app.focusWidget()) or app.focusWidget() is self if app and app.focusWidget() else True
@@ -186,23 +191,24 @@ class ExportPopup(QFrame):
             return self.save.click()                          # Qt klickt fokussierte Knöpfe nur in Dialogen mit Eingabe
         super().keyPressEvent(ev)
 
+    def event(self, ev):
+        if ev.type() == QEvent.ShortcutOverride and ev.key() == Qt.Key_Escape:   # Esc gehört hier dem Popover (`keyPressEvent`)
+            ev.accept()
+            return True
+        return super().event(ev)
+
     def eventFilter(self, obj, ev):
         from shiboken6 import isValid
         if not isValid(self) or not self.isVisible():
             return False
         if ev.type() == QEvent.Resize and obj is self.main:
             self.dismiss()
-        elif ev.type() == QEvent.MouseButtonPress and isinstance(obj, QWidget) and obj is not self \
-                and not self.isAncestorOf(obj) and obj.window() is self.main:
-            self.dismiss()
-            if obj is self.button:                            # Klick auf den Knopf schließt nur
-                return True
-        elif ev.type() in (QEvent.KeyPress, QEvent.ShortcutOverride) and ev.key() == Qt.Key_Escape \
-                and isinstance(obj, QWidget) and (obj is self or self.isAncestorOf(obj)):
-            if ev.type() == QEvent.KeyPress:
+        elif ev.type() == QEvent.MouseButtonPress and obj is not self.main:      # QWindow: Klick, bevor ihn ein Element bekommt
+            at, b = ev.position().toPoint(), self.button
+            if not self.geometry().contains(at):
+                on = b is not None and b.isVisible() and QRect(b.mapTo(self.main, QPoint(0, 0)), b.size()).contains(at)
                 self.dismiss()
-            ev.accept()
-            return True
+                return on                                     # Klick auf den Knopf schließt nur
         return False
 
 

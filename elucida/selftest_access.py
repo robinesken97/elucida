@@ -6,6 +6,7 @@ Meldungen nur mit cp1252-Zeichen."""
 from __future__ import annotations
 
 import os
+import sys
 
 from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QAccessible
@@ -460,18 +461,77 @@ def word(d, report):
 
 
 class Stray(QObject):
-    """Merkt sich jedes Element, das ohne Platz im Fenster gezeigt wird: Qt macht daraus ein eigenes Fenster, das kurz aufblitzt."""
+    """Merkt sich jedes Element, das ohne Platz im Fenster gezeigt wird: Qt macht daraus ein eigenes Fenster, das kurz aufblitzt.
+    Nur unter Windows: ein Filter für die ganze Anwendung bekommt auch die inneren Elemente der Webseiten, und dafür stürzt PySide auf
+    den anderen Systemen ab. Die geprüfte Reihenfolge des Einhängens ist überall gleich."""
 
     def __init__(self):
         super().__init__()
         self.got = []
-        QApplication.instance().installEventFilter(self)
+        if sys.platform == "win32":
+            QApplication.instance().installEventFilter(self)
 
     def eventFilter(self, o, ev):
         if ev.type() == QEvent.Show and isinstance(o, QWidget) and o.isWindow() and o.windowType() == Qt.Window \
                 and not isinstance(o, (QMainWindow, QDialog)):
             self.got.append(words(o))
         return False
+
+
+def popup_over_web(w, report, demo, pump):
+    """Exportfenster über dem Zeicheneditor: der Fokus darf in die Webseite wandern; Esc, Klick daneben, auf den Knopf und
+    Größenänderung schließen, ein Klick ins Exportfenster nicht."""
+    from PySide6.QtCore import QPoint
+    from elucida.app import export_popup as POP
+    from elucida.app.drawing_editor import DrawingEditor
+    assert w.open_project(demo / "S3", ask=False) is not False
+    for key in w._tab_keys:
+        w.show_tab(key)
+        pump(0.4)
+        ed = next((e for e in w.findChildren(DrawingEditor) if e.isVisible()), None)
+        if ed is not None:
+            break
+    assert ed is not None, w._tab_keys
+    win, b, tall = w.windowHandle(), POP.export_button(w), w.height()
+    for _ in range(200):                                      # Webseite geladen: sie hat ihr Eingabefeld
+        if ed.view.focusProxy() is not None:
+            break
+        pump(0.05)
+
+    def shown():
+        pop = POP.toggle(w)
+        pump(0.1)
+        assert pop is not None and pop.isVisible() and w.__dict__.get("_export_popup") is pop
+        return pop
+
+    def gone():
+        pump(0.1)
+        return "_export_popup" not in w.__dict__
+    click = lambda at: QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, at)      # noqa: E731
+    mid = lambda x: x.mapTo(w, x.rect().center())                                     # noqa: E731
+    pop = shown()
+    for _ in range(3):                                        # Fokus hin und her: hier stürzte es ab
+        ed.view.setFocus(Qt.OtherFocusReason)
+        pump(0.05)
+        pop.save.setFocus(Qt.OtherFocusReason)
+        pump(0.05)
+    click(pop.mapTo(w, QPoint(6, 6)))
+    pump(0.1)
+    assert pop.isVisible(), "Klick ins Exportfenster"
+    at = next(p for p in (mid(ed.view), ed.view.mapTo(w, QPoint(20, ed.view.height() - 20))) if not pop.geometry().contains(p))
+    click(at)
+    assert gone(), "Klick in die Webseite"
+    shown()
+    click(mid(b))
+    assert gone(), "Klick auf den Knopf"
+    pop = shown()
+    QTest.keyClick(pop.save, Qt.Key_Escape)
+    assert gone(), "Esc"
+    shown()
+    w.resize(w.width(), tall - 20)
+    assert gone(), "Groesse"
+    w.resize(w.width(), tall)
+    report.append("Export popover over the drawing editor: focus moves into the page, Esc, click beside, button and resize close it: OK")
 
 
 def run(section, report, out, w0, pump):
@@ -516,6 +576,9 @@ def run(section, report, out, w0, pump):
             assert min(halts.values()) >= 8, halts
             report.append(f"Keyboard and screen reader: Tab and Shift+Tab run through every page ({len(halts)} pages, up to "
                           f"{max(halts.values())} stops), every stop has a name, a role and its state: OK")
+        with section:
+            # Exportfenster über einer eingebetteten Webseite
+            popup_over_web(w, report, demo, pump)
         with section:
             # Fokusring: nur nach der Tab-Taste, um das Element herum; Umschalter und Kacheln melden ihren Zustand
             assert w.open_project(demo / "S3", ask=False) is not False
