@@ -887,8 +887,8 @@ regressions and R², the structure and a photo of the cuvette with the backgroun
    (e.g. shoulders) can be entered as a list ("in addition to automatically found" keeps both), and
    **"Find shoulders automatically"** adds shoulders (in the figure optionally marked "(sh)"); the labels can carry
    indices **λ₁/ε₁ …**.
-   In the results table, the tick next to λ decides whether a band appears in the figure, and a
-   double-click on **"Cutoff A"** sets an own cutoff for that band (e.g. to include a point just
+   In the **Bands** card, the switch on the right decides whether a band appears in the figure, and the
+   field **"A ≤"** sets an own cutoff for that band (e.g. to include a point just
    above A = 1). Bands with an own cutoff are highlighted; optionally, excluded points are shown as
    open symbols in the inset.
 5. **Layout:**
@@ -1047,7 +1047,7 @@ How the spectra of one solution change over time – stability over days, or a r
   Instrument baselines (“Baseline 100%T/0%T”) are not offered.
 - The **series** (e.g. the concentration) is prefilled only when the sample name states a concentration unambiguously
   (“…-20uM”); otherwise enter it – in the table, or for several selected rows at once under “Selection”. Rows without a
-  series are not evaluated (hint). Saturated spectra are not detected: uncheck them.
+  series are not evaluated (hint). Saturated spectra are not detected: turn them off with the switch on the right.
 - **View**: “Spectra over time” shows one series coloured along time, labelled with the time since its
   first spectrum. “Absorbance against time” shows for each series the absorbance at the **wavelength** (integer; auto =
   maximum of the first spectrum) against the time since its first spectrum; with **Maximum ±** the maximum within
@@ -1524,7 +1524,7 @@ Absorption and emission in one figure, as commonly shown in papers:
   molecule figure. **Distances in the Packing** suggests, per molecule pair, the shortest contact
   below the sum of the van der Waals radii (Bondi 1964; elements without a Bondi radius are not suggested) plus the
   tolerance, centroid distances of planar 5- to 7-membered rings (Cg···Cg up to the given value, with slip) and
-  interplanar distances only for parallel rings (within "Parallel up to"; otherwise the angle). Tick a row to show it
+  interplanar distances only for parallel rings (within "Parallel up to"; otherwise the angle). Turn on the switch of a row to show it
   as a dashed line with its value, or pick two atoms of different molecules in the packing figure and press "Two
   picked atoms". The page **Distances** lists the shown distances with symmetry codes; the caption names view,
   rule and distances (more than eight go into a table). With "In the SI (Word)" the packing figure follows the
@@ -1591,6 +1591,19 @@ Absorption and emission in one figure, as commonly shown in papers:
   goes into the data package; if it is missing, the page says so.
 - **Isosurface like IboView:** threshold type "Density" (fraction of |ψ|², default 80%) or "Absolute" (±ψ, default
   0.01), decimals and step as in IboView.
+- **Orbital overview:** orient the molecule in the single view, then choose "Orbital overview" in the Orbitals topic: all
+  orbitals of a range in one figure, each in exactly this view, size, surface and colour. The range is relative (HOMO−3 to
+  LUMO+3) or by number; single orbitals can be left out and their sign inverted. Columns, order, width and the lines below
+  (HOMO/LUMO, number, energy, occupation) can be set, α and β are kept apart. The calculation runs in the background, "Cancel"
+  stops it. It needs a Molden file; without one the loaded cube files are shown, which give no energy or occupation. The
+  export writes the figure as SVG, PDF, PNG or PPTX (orbitals as embedded images), with "Also one SVG each" additionally every
+  orbital as a file of its own, all the same size. In the SI the caption gives the range, the isovalue or density fraction and,
+  if the output is loaded, the method. There it is arranged anew for the A4 page (columns from the text width, text never scaled down)
+  and, if it does not fit on one page, split between two rows ("Figure S1 (continued)"); columns and width set in the tab apply to the image export only.
+  **Active space** (multireference): shows all active orbitals with their occupation from the file. The ORCA output of the same geometry says
+  which ones are active, otherwise the fractional occupations of the Molden file; active orbitals with exactly 2 or 0 electrons are then
+  missing. With state-averaged CASSCF, orbitals and occupations belong to the averaged density. The caption names the calculated
+  states only if the output lists them completely; Elucida does not read averaging and weights, add them to the text by hand.
 - **Energy profile:** an energy profile compares several compounds and therefore belongs to a reaction path of the
   project (Computational Chemistry, see above); it can be edited only there, the page no longer exists in the DFT tab of a
   compound (profile data saved there earlier stay in the project file). Species = the opt/freq calculations, each with label, step

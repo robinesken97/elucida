@@ -2,18 +2,30 @@
 
 # Änderungen
 
-## Noch nicht veröffentlicht
+## 2.0.1 – 2026-12-24
+
+### Highlights
+- **Update in der App:** neue Versionen lassen sich ab jetzt direkt in Elucida laden und einspielen.
+- **NMR gestapelt:** Spektren mehrerer Verbindungen oder Bedingungen übereinander, auf Wunsch mit unterbrochener ppm-Achse.
+- **Orbitalübersicht:** alle Orbitale eines Bereichs oder der aktive Raum auf einer Tafel, für die SI auf A4 angeordnet.
+- **H-Zelle:** Kapazitätsverlust pro Zyklus und pro Tag aus einem Fit.
+- **Ruhigere Karten:** einheitliche Abstände, klare Gruppen und kleinere Achsenschrift.
 
 ### Neu
 - **Vergleich „NMR gestapelt“:** 1D-Spektren eines Kerns von mehreren Verbindungen oder von einer Verbindung unter mehreren Bedingungen übereinander auf gemeinsamer ppm-Achse. Abstand, Bereich, Farbe und Beschriftung (auf Wunsch mit Lösungsmittel, Frequenz und Temperatur) sind einstellbar, ebenso die Skalierung auf das höchste Signal eines Bereichs, ohne Lösungsmittelsignal und mit eigenem Faktor je Spektrum. Die ppm-Achse lässt sich unterbrechen: mehrere Bereiche nebeneinander im selben Maßstab, dazwischen ein Achsenbruch. Unterschrift und Methodentext nennen die gezeigten Bereiche, dazu wie die CSV jeden Faktor. Nötig sind eigene Spektren mit bestätigter Phase und Referenz; ein MNova-Bild ohne Messpunkte wird mit Grund abgelehnt.
 - **NMR, Nachkommastellen in der SI:** Verschiebungen aller Kerne außer ¹H stehen in der SI mit einer Stelle, auch wenn die Zeile aus dem MNova-Text oder der Peakliste kommt. „Wie in der Quelle“ (Seite SI-Text) behält die Stellen; der eingefügte Text ändert sich nie, und Signale, die gerundet gleich wären, behalten eine Stelle mehr.
 - **Update in der App:** „Aktualisieren“ in der Update-Meldung lädt die neue Version, prüft ihre Prüfsumme, und nach „Neu starten“ ersetzt Elucida sich selbst. Startet die neue Version nicht, kommt die bisherige zurück; sonst wird sie nach einer Minute entfernt. Ohne Schreibrechte bleibt es beim Link zur Release-Seite.
 - **H-Zelle, Kapazitätsverlust:** Auf Wunsch gibt ein linearer oder exponentieller Fit der Entladekapazität (letzte N oder alle ausgewerteten Zyklen) den Verlust in % pro Zyklus und pro Tag mit Standardfehler und R². Der Fit lässt sich im Bild zeigen, Tabelle, CSV, Bildunterschrift und Methodentext nennen Modell, Zyklen und Bezug.
+- **DFT, Orbitalübersicht:** Ein Knopf stellt alle Orbitale eines Bereichs (HOMO−3 bis LUMO+3 oder nach Nummer) in der eingestellten Ansicht auf eine Tafel, mit Nummer, HOMO/LUMO und auf Wunsch Energie darunter, α und β getrennt. Auf Wunsch kommt jedes Orbital auch als eigene, gleich große SVG. „Aktiver Raum“ zeigt bei Multireferenz-Rechnungen alle aktiven Orbitale mit der Besetzung aus der Datei. In der SI wird die Tafel für die A4-Seite neu angeordnet und bei vielen Orbitalen auf mehrere Seiten geteilt.
 
 ### Geändert
 - **Seiten mit nur einem Thema** (NBO, NICS, ACID, HOMA …) haben keine Leiste mehr: Die Befehle von „⋯“ stehen unten in der Karte, und ein Knopf neben dem Seitenumschalter öffnet eine geschlossene Karte wieder. Die Zeichenfläche der Ergebnisseiten füllt ihren Rahmen.
-- **Achsentitel und Achsenzahlen** sind in der automatischen Größe kleiner (bei der Standardgröße 16 und 14 pt statt 21 und 16 pt), auch in vorhandenen Projekten. Eigene Größen bleiben; „Schriftgröße“ im Textformat setzt die alten Werte wieder.
-- **Karten mit Einstellungen:** Alle Zeilen stehen in einem einheitlichen Raster mit gleichen Abständen. Unter dem Titel steht eine Linie, Zwischenüberschriften mittig zwischen zwei Linien.
+- **Achsentitel und Achsenzahlen** sind in der automatischen Größe kleiner (bei der Standardgröße 16 und 14 pt statt 21 und 16 pt), auch in vorhandenen Projekten. Eigene Größen bleiben; die alten Werte lassen sich unter „Schrift“ eintragen.
+- **Karten mit Einstellungen:** Alle Zeilen stehen in einem einheitlichen Raster mit gleichen Abständen. Unter dem Titel steht eine Linie, Gruppen haben eine Überschrift zwischen zwei Linien, und feine Linien trennen ihre Zeilen. Statt Häkchen schalten Schalter am rechten Rand Messungen, Banden, Orbitale und Fragmente an und aus.
+
+### Behoben
+- **Fenster „Exportieren“:** beim Öffnen blitzt unter Windows kein leeres Fenster mehr auf.
+- **NMR, Texte:** ohne Beschriftungen im Bild war die Karte rechts abgeschnitten.
 
 ## 2.0.0 – 2026-12-23
 

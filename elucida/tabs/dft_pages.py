@@ -2857,6 +2857,8 @@ class DftPages:
             out.append(("NICS", lambda fig: self.build_nics(fig)[0], self.nics_caption))
         if self.nics3d()[0] is not None:
             out.append(("NICS3D", lambda fig: self.build_nics3d(fig, False)[0], self.nics3d_caption))
+        orbs = getattr(self.tab, "orbpanel", None)           # Orbitalübersicht je Geometrie (eigenes Modul)
+        out += orbs.figures() if orbs is not None else []
         acid = getattr(self.tab, "acid_page", None)          # Reiter ACID (eigenes Modul): Export und SI wie NICS
         return out + (acid.figures() if acid is not None else [])
 
@@ -2881,6 +2883,8 @@ class DftPages:
                 F.cfg["output"] = str(PRJ.with_ext(out, "." + F.cfg["_main_fmt"]))
                 F.export()                               # core.Figure.export liefert keine Liste
                 files += [PRJ.with_ext(out, "." + e) for e in [F.cfg["_main_fmt"]] + F.cfg["extra_formats"]]
+        orbs = getattr(self.tab, "orbpanel", None)
+        files += orbs.single_files(base) if orbs is not None else []
         g, _ = self.nics3d()
         if g is not None:                                 # Gitter als Cube (NICS in ppm), z. B. für andere Programme
             from elucida.core import orbitals as ORB
@@ -2957,13 +2961,17 @@ class DftPages:
                                         for a, n, g, rel, deg, w, on in conf]))
         return files
 
-    def si_figures(self, out_dir, name, own=False):
-        """SI: [("image", …), ("figcap", …)] je Abbildung (Energieprofil, IRC, NICS-Scan)."""
+    def si_figures(self, out_dir, name, own=False, page=True):
+        """SI: [("image", …), ("figcap", …)] je Abbildung (Energieprofil, IRC, NICS-Scan). page=False (Folien): die
+        Orbitalübersicht wie im Tab statt für die Word-Seite angeordnet."""
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         out = []
         for key, build, cap in self.figures():
             if key == "profile" and len(self.levels_spec()[0]) < 2:
                 continue                                  # eine einzige Stufe ist kein Profil (ein Strich bei 0): nicht in die SI
+            if page and key.startswith("orbitals"):
+                out += self.tab.orbpanel.si_blocks(key, out_dir, name)
+                continue
             fig = MplFigure(figsize=(8, 6), dpi=TABS.PREVIEW_DPI)
             FigureCanvasAgg(fig)
             F = build(fig)

@@ -917,8 +917,8 @@ linearen Regressionen und R², die Struktur und ein freigestelltes Foto der Küv
 4. **Auswertung:** Schichtdicke und Fit-Cutoff eintragen. Banden werden automatisch gefunden;
    zusätzliche Banden (z. B. Schultern) lassen sich als Liste eintragen („zusätzlich zu den
    automatisch gefundenen“ behält beide), optional mit Indizes **λ₁/ε₁ …** an den Labels, und **„Schultern automatisch suchen“** ergänzt Schultern
-   (in der Abbildung optional mit „(sh)“ markiert). In der Ergebnistabelle entscheidet das Häkchen vor λ, ob eine Bande im Bild
-   erscheint, und ein Doppelklick auf **„Cutoff A“** setzt einen eigenen Cutoff für diese Bande
+   (in der Abbildung optional mit „(sh)“ markiert). In der Karte **Banden** entscheidet der Schalter rechts, ob eine Bande im Bild
+   erscheint, und das Feld **„A ≤“** setzt einen eigenen Cutoff für diese Bande
    (z. B. um einen Punkt knapp über A = 1 mitzunehmen). Banden mit eigenem Cutoff sind farbig
    hinterlegt; optional zeigt das Inset ausgeschlossene Punkte als offene Symbole.
 5. **Layout:**
@@ -1080,8 +1080,8 @@ Wie sich die Spektren einer Lösung über die Zeit ändern – Stabilität über
   Ansicht „Spektren über die Zeit“, mit ihrem Namen. Gerätebasislinien („Baseline 100%T/0%T“) werden nicht angeboten.
 - Die **Reihe** (z. B. die Konzentration) ist nur vorbelegt, wenn der Probenname eine Konzentration eindeutig nennt
   („…-20uM“); sonst trägt man sie ein – in der Tabelle oder für mehrere markierte Zeilen auf einmal unter „Auswahl“.
-  Zeilen ohne Reihe werden nicht ausgewertet (Hinweis). Gesättigte Spektren erkennt das Programm nicht: Häkchen
-  entfernen.
+  Zeilen ohne Reihe werden nicht ausgewertet (Hinweis). Gesättigte Spektren erkennt das Programm nicht: mit dem
+  Schalter rechts ausnehmen.
 - **Ansicht**: „Spektren über die Zeit“ zeigt eine Reihe im Farbverlauf, beschriftet mit der Zeit
   seit ihrem ersten Spektrum. „Absorbanz gegen Zeit“ zeigt für jede Reihe die Absorbanz bei der **Wellenlänge**
   (ganzzahlig; auto = Maximum des ersten Spektrums) gegen die Zeit seit ihrem ersten Spektrum; mit **Maximum ±** das
@@ -1575,7 +1575,7 @@ Absorption und Emission in einer Abbildung, wie in Publikationen üblich:
   Hintergrund wie im Molekülbild. **Abstände in der Packung** schlägt je Molekülpaar den kürzesten
   Kontakt unter der Summe der van-der-Waals-Radien (Bondi 1964; Elemente ohne Bondi-Radius werden nicht vorgeschlagen)
   plus Toleranz vor, dazu Schwerpunktabstände ebener 5- bis 7-Ringe (Cg···Cg bis zum eingestellten Wert, mit Versatz)
-  und Ebenenabstände nur für parallele Ringe (innerhalb „Parallel bis“, sonst der Winkel). Ein Häkchen zeigt den Abstand
+  und Ebenenabstände nur für parallele Ringe (innerhalb „Parallel bis“, sonst der Winkel). Der Schalter rechts zeigt den Abstand
   als gestrichelte Linie mit Wert; oder zwei Atome verschiedener Moleküle im Packungsbild anklicken und „Zwei gewählte
   Atome“ drücken. Die Seite **Abstände** listet die gezeigten Abstände mit Symmetriecodes; die Unterschrift nennt
   Blickrichtung, Regel und Abstände (mehr als acht kommen in eine Tabelle). Mit „In die SI (Word)“ folgt das
@@ -1647,6 +1647,20 @@ Absorption und Emission in einer Abbildung, wie in Publikationen üblich:
   Tabelle.
 - **Isofläche wie IboView:** Schwellentyp „Dichte“ (Anteil von |ψ|², Standard 80 %) oder „Absolut“ (±ψ, Standard 0.01),
   Stellen und Schrittweite wie in IboView.
+- **Orbitalübersicht:** Molekül in der Einzelansicht ausrichten, dann im Thema Orbitale auf „Orbitalübersicht“: alle
+  Orbitale eines Bereichs auf einer Tafel, jedes in genau dieser Ansicht, Größe, Fläche und Farbe. Der Bereich gilt relativ
+  (HOMO−3 bis LUMO+3) oder nach Nummer; einzelne Orbitale lassen sich ausschließen und ihr Vorzeichen umkehren. Spalten,
+  Reihenfolge, Breite und die Zeilen darunter (HOMO/LUMO, Nummer, Energie, Besetzung) sind einstellbar, α und β stehen
+  getrennt. Gerechnet wird im Hintergrund, „Abbrechen“ hält an. Grundlage ist eine Molden-Datei; ohne sie erscheinen die
+  geladenen Cube-Dateien, die keine Energie oder Besetzung nennen. Der Export schreibt die Tafel als SVG, PDF, PNG oder PPTX (Orbitale
+  als eingebettete Bilder), mit „Auch einzeln als SVG“ zusätzlich jedes Orbital als eigene, gleich große Datei. In die SI
+  kommt die Tafel mit einer Unterschrift, die Bereich, Isowert oder Dichteanteil und, wenn die Ausgabe geladen ist, die Methode nennt.
+  Dort wird sie für die A4-Seite neu angeordnet (Spalten nach Satzbreite, Schrift nie verkleinert) und, wenn sie nicht auf eine Seite passt,
+  zwischen zwei Zeilen geteilt („Figure S1 (continued)“); Spalten und Breite aus dem Tab gelten nur für den Bildexport.
+  **Aktiver Raum** (Multireferenz): zeigt alle aktiven Orbitale mit ihrer Besetzung aus der Datei. Welche aktiv sind, sagt die ORCA-Ausgabe
+  derselben Geometrie, sonst die gebrochenen Besetzungen der Molden-Datei; dann fehlen aktive Orbitale mit genau 2 oder 0 Elektronen. Bei
+  State-Averaged CASSCF gehören Orbitale und Besetzungen zur gemittelten Dichte. Die Unterschrift nennt die berechneten Zustände
+  nur, wenn die Ausgabe sie vollständig auflistet; Mittelung und Gewichte liest Elucida nicht, sie gehören von Hand in den Text.
 - **Energieprofil:** Ein Energieprofil vergleicht mehrere Verbindungen und gehört deshalb in einen Reaktionspfad des
   Projekts (Computerchemie, siehe oben); nur dort lässt es sich bearbeiten, im DFT-Tab einer Verbindung gibt es den Reiter
   nicht mehr (früher dort gespeicherte Profildaten bleiben in der Projektdatei). Spezies = die Opt/Freq-Rechnungen, je mit Label, Schritt und

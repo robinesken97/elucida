@@ -544,6 +544,7 @@ class PanelTab:
         f = card.body.layout()
         f.setRowWrapPolicy(f.RowWrapPolicy.WrapAllRows)
         STYLE.field_heights(card.body)
+        card._show_row()                                      # auch ohne Texte im Bild nur die Knöpfe der schmalen Karte
         return card
 
     def extra(self, topic, name):

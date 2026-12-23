@@ -278,7 +278,7 @@ def figures_from_blocks(blocks, tables=False):
     out = []
     for k, b in enumerate(blocks):
         if b[0] == "image":
-            cap = blocks[k + 1][1] if k + 1 < len(blocks) and blocks[k + 1][0] == "figcap" else ""
+            cap = blocks[k + 1][1] if k + 1 < len(blocks) and blocks[k + 1][0] in ("figcap", "figcont") else ""
             out.append((b[1], b[2], b[3], b[4] if len(b) > 4 else None, cap))
         elif tables and b[0] in ("params", "crystal"):
             prev = blocks[k - 1] if k and blocks[k - 1][0] == "tabcap" else None

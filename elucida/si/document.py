@@ -89,12 +89,13 @@ def captions(it):
     """Trägt das Element genau eine Unterschrift, die sich ersetzen lässt? (Auch ohne Blöcke; der Export prüft es genau.)"""
     if it.blocks is not None:
         return sum(b[0] == "figcap" for b in it.blocks) == 1
-    return it.kind == "figure" and it.ref not in ("nmr:spectra", "nmr:compare", "dft:nics", "overlay:nto")
+    return it.kind == "figure" and it.ref not in ("nmr:spectra", "nmr:compare", "dft:nics", "dft:orbitals", "overlay:nto")
 
 
 def resizable(it):
-    """Lässt sich die Breite einstellen? Nur Abbildungen auf ganzer Seite (die Bilder der Rechnungen stehen zweispaltig)."""
-    return it.kind == "figure" or it.ref.split(SEP)[-1].startswith("xray:structure/")
+    """Lässt sich die Breite einstellen? Nur Abbildungen auf ganzer Seite (die Bilder der Rechnungen stehen zweispaltig);
+    die Orbitalübersicht ist schon für die Seite angeordnet."""
+    return it.kind == "figure" and it.ref.split(SEP)[-1] != "dft:orbitals" or it.ref.split(SEP)[-1].startswith("xray:structure/")
 
 
 def chapter_title(key):
@@ -315,7 +316,7 @@ def _resized(blocks, width):
     out = []
     for b in blocks:
         k = {"image": 2, "ole": 3}.get(b[0])
-        if k and b[k]:
+        if k and b[k] and not SI.is_fixed(b):
             w = min(max(float(width), WIDTH_RANGE[0]), WIDTH_RANGE[1])
             b = b[:k] + (w, b[k + 1] * w / b[k]) + b[k + 2:]
         out.append(b)

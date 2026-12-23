@@ -2,18 +2,30 @@
 
 # Changelog
 
-## Unreleased
+## 2.0.1 – 2026-12-24
+
+### Highlights
+- **Update inside the app:** from now on new versions can be downloaded and installed directly in Elucida.
+- **NMR stack:** spectra of several compounds or conditions above each other, optionally with a broken ppm axis.
+- **Orbital overview:** all orbitals of a range or the active space in one figure, arranged for A4 in the SI.
+- **H-cell:** capacity loss per cycle and per day from a fit.
+- **Calmer cards:** equal spacing, clear groups and smaller axis fonts.
 
 ### Added
 - **Comparison “NMR stack”:** 1D spectra of one nucleus, from several compounds or from one compound under several conditions, on a common ppm axis. Gap, range, color and label (optionally with solvent, frequency and temperature) can be set, as can scaling to the highest signal of a range, without the solvent signal and with a factor of your own per spectrum. The ppm axis can be broken: several ranges side by side at the same scale with an axis break between them. Caption and methods text state the ranges shown and, like the CSV, every factor. It needs own spectra with confirmed phase and reference; an MNova image without data points is refused with the reason.
 - **NMR, decimals in the SI:** shifts of all nuclei except ¹H are given with one decimal in the SI, also when the line comes from the MNova text or the peak list. “As in the source” (SI Text page) keeps the decimals; the pasted text never changes, and signals that would become equal after rounding keep one more decimal.
 - **Update inside the app:** “Update” in the update message downloads the new version, verifies its checksum, and after “Restart” Elucida replaces itself. If the new version does not start, the previous one is restored; otherwise it is removed after a minute. Without write permission the link to the release page remains.
 - **H-cell, capacity loss:** on request a linear or exponential fit of the discharge capacity (last N or all evaluated cycles) gives the loss in % per cycle and per day with standard error and R². The fit can be shown in the figure; table, CSV, caption and methods text state model, cycles and reference.
+- **DFT, orbital overview:** one button puts all orbitals of a range (HOMO−3 to LUMO+3 or by number) into one figure in the current view, with number, HOMO/LUMO and optionally the energy below, α and β apart. On request each orbital is also written as an SVG of its own, all the same size. “Active space” shows all active orbitals of multireference calculations with the occupation from the file. In the SI the figure is arranged anew for the A4 page and split over several pages when there are many orbitals.
 
 ### Changed
 - **Pages with a single topic** (NBO, NICS, ACID, HOMA …) no longer have a bar: the commands of “⋯” are at the bottom of the card, and a button next to the page switch opens a closed card again. The drawing area of the result pages fills its frame.
-- **Axis titles and axis numbers** are smaller in the automatic size (16 and 14 pt instead of 21 and 16 pt at the standard size), also in existing projects. Sizes you set yourself stay; the font sizes in the text format bring back the old values.
-- **Cards with settings:** all rows follow one grid with equal spacing. A line runs below the title, and section titles are centred between two lines.
+- **Axis titles and axis numbers** are smaller in the automatic size (16 and 14 pt instead of 21 and 16 pt at the standard size), also in existing projects. Sizes you set yourself stay; the old values can be entered under “Font”.
+- **Cards with settings:** all rows follow one grid with equal spacing. A line runs below the title, and groups have a title between two lines, and fine lines separate their rows. Switches at the right edge replace the ticks that turn measurements, bands, orbitals and fragments on and off.
+
+### Fixed
+- **“Export” window:** no empty window flashes up on Windows when it opens.
+- **NMR, texts:** without labels in the figure the card was cut off on the right.
 
 ## 2.0.0 – 2026-12-23
 

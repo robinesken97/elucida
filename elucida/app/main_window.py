@@ -5111,7 +5111,7 @@ class MainWindow(QMainWindow):
 
     def dft_has_data(self) -> bool:
         """Hat der DFT-Tab etwas für die SI? Eine Bedingung für Einzel- und Gesamt-SI: lesbare Rechnungen (samt
-        Ladungen/HOMA), IRC, NICS (Scan oder Gitter), ACID (Cube oder AICD-Ausgabe), lesbare NBO-Ausgabe."""
+        Ladungen/HOMA), IRC, Orbitalübersicht, NICS (Scan oder Gitter), ACID (Cube oder AICD-Ausgabe), lesbare NBO-Ausgabe."""
         ds = self.dft_state
         acid = ds.get("acid") or {}
         if (ds.get("profile") or {}).get("irc") or (ds.get("nics") or {}).get("files") or acid.get("cube") \
@@ -5120,7 +5120,8 @@ class MainWindow(QMainWindow):
         if not (ds.get("entries") or (ds.get("nbo") or {}).get("files")):
             return False                                # ohne Einträge den Tab nicht bauen
         dt = self.dft_tab
-        return any(dt.calc_of(e) is not None for e in dt.entries()) or dt.nbo.has_data()
+        return any(dt.calc_of(e) is not None for e in dt.entries()) or dt.nbo.has_data() \
+            or any((e.get("orbpanel") or {}).get("on") for e in dt.entries())
 
     def si_figure_choices(self):
         """[(Schlüssel, Titel)] der Tabs mit Abbildung für die Auswahl im SI-Dialog (Reihenfolge wie die SI)."""
@@ -5180,7 +5181,7 @@ class MainWindow(QMainWindow):
             if "xray" not in off and any(self.xray_tab.structure(e) is not None for e in self.xray_tab.entries()):
                 blocks += self.si_part("xray", self.si_xray_part)
             if "dft" not in off and self.dft_has_data():
-                blocks += keep("dft", self.si_part("dft", lambda: self.dft_tab.pages.si_figures(work, name)))
+                blocks += keep("dft", self.si_part("dft", lambda: self.dft_tab.pages.si_figures(work, name, page=False)))
             figs = PPTX.figures_from_blocks(blocks)
             if not figs:
                 return self.notify(T("pptx_none"))
@@ -5584,7 +5585,7 @@ class MainWindow(QMainWindow):
                 self.skip_part(ex, part=T(self._tab_spec(self.tab_key_of(t))[3]))
         if not eps_done:
             figs += eps()
-        if "dft" not in skip and self.dft_has_data():         # Energieprofil, IRC, NICS, ACID (NBO/Orbitale: si_blocks)
+        if "dft" not in skip and self.dft_has_data():         # Energieprofil, IRC, Orbitalübersicht, NICS, ACID (NBO/Orbitale: si_blocks)
             self.si_step(T("tab_dft"))
             figs += EXPORTTAB.si_keep(self, "dft", self.si_part("dft", lambda: self.dft_tab.pages.si_figures(out_dir, name)))
         return SI.two_per_page(figs)

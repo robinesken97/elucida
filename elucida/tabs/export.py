@@ -82,6 +82,8 @@ def parts(main, key):
             if e.get("orbitals"):
                 out.append((T("export_part_orbitals", name=nm), lambda n, nm=nm: (rest(n) or "").startswith(f"_{nm}_"),
                             "orb:" + nm))
+        if any((e.get("orbpanel") or {}).get("on") for e in st.get("entries") or []):
+            out.append((T("orp_page"), has("_orbitals"), "orbpanel"))
         if (st.get("nics") or {}).get("files"):
             out.append(("NICS", has("_NICS"), "nics"))
         out.append((T("export_part_report"), None, "report"))
@@ -181,7 +183,7 @@ def feeds(key, pid, si_only=False):
     if key == "xray":
         return out | ({"pptx"} if pid == "structure" else {"si"} if pid in ("packing", "pxrd") else set())
     if key == "dft":
-        return out | ({"pptx", "si"} if pid in ("nics", "report") else {"si"} if pid.startswith("orb:") else set())
+        return out | ({"pptx", "si"} if pid in ("nics", "orbpanel", "report") else {"si"} if pid.startswith("orb:") else set())
     if key == "overlay" and pid == "nto":
         return out | {"si"}                               # NTO-Bilder: SI über si_calc_tables, keine Folie
     return out | {"si"} | ({"pptx"} if key in PPTX_KEYS else set())
@@ -212,6 +214,8 @@ def si_pid(main, key, stem):
     if key == "dft":
         if "_dft_NICS" in stem:
             return "nics"
+        if "_dft_orbitals" in stem:
+            return "orbpanel"
         head, _, tail = stem.partition("_")
         es = main.dft_state.get("entries") or []
         if head.isdigit() and int(head) < len(es) and not stem.endswith("_dft") and "_nbo" not in stem \
@@ -235,7 +239,7 @@ def si_keep(main, key, blocks):
             drop = si_pid(main, key, Path(str(b[1])).stem) in off
             if not drop:
                 out.append(b)
-        elif drop and b[0] in ("figcap", "text"):         # Unterschrift des weggelassenen Bilds (Orbitale: „text“)
+        elif drop and b[0] in ("figcap", "figcont", "text"):         # Unterschrift des weggelassenen Bilds (Orbitale: „text“)
             drop = False
         else:
             drop = False
