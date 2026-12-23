@@ -2961,13 +2961,17 @@ class DftPages:
                                         for a, n, g, rel, deg, w, on in conf]))
         return files
 
-    def si_figures(self, out_dir, name, own=False):
-        """SI: [("image", …), ("figcap", …)] je Abbildung (Energieprofil, IRC, NICS-Scan)."""
+    def si_figures(self, out_dir, name, own=False, page=True):
+        """SI: [("image", …), ("figcap", …)] je Abbildung (Energieprofil, IRC, NICS-Scan). page=False (Folien): die
+        Orbitalübersicht wie im Tab statt für die Word-Seite angeordnet."""
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         out = []
         for key, build, cap in self.figures():
             if key == "profile" and len(self.levels_spec()[0]) < 2:
                 continue                                  # eine einzige Stufe ist kein Profil (ein Strich bei 0): nicht in die SI
+            if page and key.startswith("orbitals"):
+                out += self.tab.orbpanel.si_blocks(key, out_dir, name)
+                continue
             fig = MplFigure(figsize=(8, 6), dpi=TABS.PREVIEW_DPI)
             FigureCanvasAgg(fig)
             F = build(fig)

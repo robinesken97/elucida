@@ -8,6 +8,7 @@ Gitter eines großen Moleküls belegten zusammen mehrere GB (`orbitals.trim_volu
 from __future__ import annotations
 
 import functools
+import glob
 import html
 import io
 import math
@@ -28,6 +29,8 @@ from elucida.app.i18n import T
 from elucida.app.style import HINT_CSS
 from elucida.core import orbitals as ORB
 from elucida.core import orbpanel as OP
+from elucida.si import lines as SI
+from elucida.si import presets as PRE
 from elucida.tabs import base as TABS
 from elucida.tabs import xray as XRAY
 
@@ -478,24 +481,36 @@ class OrbitalPanelPage:
         small = max(min(pt, OP.MIN_PT), pt * room / wide) if wide > room else pt
         return text, small, wide * small / pt > room * 1.001
 
-    def draw(self, fig, e, got, tiles, one=None):
+    @staticmethod
+    def _heights(text, pt):
+        """Zoll: Zeile, Beschriftung einer Kachel, Überschrift eines Blocks."""
+        line = 1.28 * pt / 72
+        return line, max(len(ls) for ls in text.values()) * line + 0.03, 1.5 * line
+
+    def draw(self, fig, e, got, tiles, one=None, page=None):
         """Tafel in fig: je Orbital ein eingebettetes Bild, darunter seine Beschriftung als Text. -> PanelFigure
-        one: nur dieses Orbital, so groß wie eine Kachel und mit derselben Schrift und Zeilenzahl wie alle anderen."""
+        one: nur dieses Orbital, so groß wie eine Kachel und mit derselben Schrift und Zeilenzahl wie alle anderen.
+        page: Teil einer Word-Seite, dict(st=cols, w, pt; got=alle Orbitale) aus `si_blocks`."""
         t, st = self.tab, self.st(e)
         cfg = t.base_cfg()
         TABS.core.setup_fonts(TABS.plt, cfg)
+        style = PRE.active()
+        if page is not None:
+            st = {**st, **page["st"]}
+        elif style:                                         # wird nach dem Zeichnen auf die Breite des Stils verkleinert
+            k = PRE.scale_of(style, st["w"], st["w"] / 2)
+            st = {**st, "pt": min(max(st["pt"], (style.get("font_min") or 0) / k), (style.get("font_max") or 99) / k)}
         fig.clear()
         F = PanelFigure(cfg, fig, t.st.get("bg", "white"))
-        rows = [r for _, b in got for r in b]
+        rows = [r for _, b in (page["got"] if page else got) for r in b]
         h, w = tiles[rows[0]["id"]].shape[:2]
         spins, W, counts = any(s for s, _ in got), st["w"] / 2.54, [len(b) for _, b in got]
-        tw = OP.layout(counts, st["cols"], W, h / w, 0, 0)["tile"][0]
+        tw = OP.layout(counts, st["cols"], W, h / w, 0, 0, page is not None)["tile"][0]
         text, pt, F.tight = self._texts(rows, st, tw * 0.98, one is not None and spins)
-        line = 1.28 * pt / 72
-        label = max(len(ls) for ls in text.values()) * line + 0.03
+        line, label, head = self._heights(text, pt)
         if one is not None:
             got, spins, W, counts = [("", [one])], False, tw, [1]
-        at = OP.layout(counts, st["cols"], W, h / w, label, 1.5 * line if spins else 0)
+        at = OP.layout(counts, st["cols"], W, h / w, label, head if spins else 0, page is not None)
         H = at["size"][1]
         fig.set_size_inches(W, H, forward=False)
         cfg["figsize_in"] = [W, H]
@@ -522,6 +537,43 @@ class OrbitalPanelPage:
         return self.draw(fig, e, got, self.tiles(e, got)) if got else None
 
     # -- Unterschrift, Export ----------------------------------------------------------------------------
+    def si_blocks(self, key, out_dir, name):
+        """Tafel für Word: neu angeordnet nach Satzbreite und Seitenhöhe (`OP.page_plan`), Schrift nie verkleinert; was nicht auf
+        eine Seite passt, folgt als „Figure Sn (continued)“. Spalten und Breite des Tabs gelten nur für seinen eigenen Export."""
+        e = dict(self.on_entries())[key]
+        cap = next(c for k, _, c in self.figures() if k == key)(name)
+        got = self.chosen(e)[0]
+        tiles, rows = self.tiles(e, got), [r for _, b in got for r in b]
+        TABS.core.setup_fonts(TABS.plt, self.tab.base_cfg())
+        style, spins = PRE.active() or {}, any(s for s, _ in got)
+        st = self.st(e)
+        st["pt"] = min(max(st["pt"], style.get("font_min") or 0, OP.MIN_PT), style.get("font_max") or 99)
+
+        def fit(w):
+            text, pt, _ = self._texts(rows, st, (w or w_max) * 0.98)
+            if w is not None and pt < st["pt"]:
+                return None
+            _, label, head = self._heights(text, pt)
+            return label, head if spins else 0
+        w_max = min(SI.TEXT_W / 1440, (style.get("width") or style.get("max_w") or 1e3) / 25.4)
+        room = SI.figure_room_cm(cap)                       # die Grenze des Stils gilt samt Unterschrift
+        h_max = min(room, (style.get("max_h") or 1e3) / 10 - (SI.PAGE_BODY_CM - SI.HEADING_CM - room)) / 2.54
+        lo = (style.get("between") or (0, 0))[0] if not style.get("width") else 0
+        h, w = tiles[rows[0]["id"]].shape[:2]
+        plan = OP.page_plan([len(b) for _, b in got], h / w, w_max, h_max, fit, (min(style.get("widths") or [0]) / 25.4, lo / 25.4))
+        base = f"{TABS.core.safe_name(name)}_dft_{key}"
+        for old in Path(out_dir).glob(f"{glob.escape(base)}_part*.*"):       # eigene Zwischendateien eines längeren Laufs
+            old.unlink(missing_ok=True)
+        out = []
+        for k, part in enumerate(plan["parts"]):
+            fig = MplFigure(figsize=(6, 6), dpi=TABS.PREVIEW_DPI)
+            FigureCanvasAgg(fig)
+            some = [(got[b][0], got[b][1][i:j]) for b, i, j in part]
+            F = self.draw(fig, e, some, tiles, page=dict(st=dict(cols=plan["cols"], w=plan["w"] * 2.54, pt=st["pt"]), got=got))
+            img = TABS.si_image(F, Path(out_dir) / (base + (f"_part{k + 1}" if k else "") + ".svg"), bonds=True)
+            out += [img + (None, True), ("figcont", html.escape(self.range_text(some)) + ".") if k else ("figcap", cap)]
+        return out
+
     def single_files(self, base, entry=None):
         """Auf Wunsch jedes Orbital als eigene SVG `<base>_<Kürzel>_MO22_HOMO.svg`: alle gleich groß, samt Beschriftung."""
         files = []

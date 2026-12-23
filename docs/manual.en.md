@@ -1582,7 +1582,8 @@ Absorption and emission in one figure, as commonly shown in papers:
   stops it. It needs a Molden file; without one the loaded cube files are shown, which give no energy or occupation. The
   export writes the figure as SVG, PDF, PNG or PPTX (orbitals as embedded images), with "Also one SVG each" additionally every
   orbital as a file of its own, all the same size. In the SI the caption gives the range, the isovalue or density fraction and,
-  if the output is loaded, the method.
+  if the output is loaded, the method. There it is arranged anew for the A4 page (columns from the text width, text never scaled down)
+  and, if it does not fit on one page, split between two rows ("Figure S1 (continued)"); columns and width set in the tab apply to the image export only.
   **Active space** (multireference): shows all active orbitals with their occupation from the file. The ORCA output of the same geometry says
   which ones are active, otherwise the fractional occupations of the Molden file; active orbitals with exactly 2 or 0 electrons are then
   missing. With state-averaged CASSCF, orbitals and occupations belong to the averaged density. The caption names the averaged

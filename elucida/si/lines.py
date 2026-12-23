@@ -575,11 +575,12 @@ def _run_xml(text, st, size=22):
     return f'<w:r><w:rPr>{props}</w:rPr><w:t xml:space="preserve">{t}</w:t></w:r>'
 
 
-def _seq_xml(kind, num, size=22):
+def _seq_xml(kind, num, size=22, again=False):
     """Word-Feld SEQ (Abbildungs-/Tabellennummer), fett, mit fortlaufendem Vorgabewert; in einer SI mit eigenen
-    SEQ-Feldern zählt Word beim Aktualisieren (F9) einfach weiter."""
+    SEQ-Feldern zählt Word beim Aktualisieren (F9) einfach weiter. again: dieselbe Nummer noch einmal (\\c)."""
     props = _FONT + f'<w:b/><w:bCs/><w:sz w:val="{size}"/><w:szCs w:val="{size}"/>'
-    return (f'<w:fldSimple w:instr=" SEQ {kind} \\* ARABIC "><w:r><w:rPr>{props}</w:rPr><w:t>{num}</w:t></w:r>'
+    same = "\\c " if again else ""
+    return (f'<w:fldSimple w:instr=" SEQ {kind} {same}\\* ARABIC "><w:r><w:rPr>{props}</w:rPr><w:t>{num}</w:t></w:r>'
             '</w:fldSimple>')
 
 
@@ -607,6 +608,18 @@ def _block_cm(t):
     return _text_cm(t[1] if len(t) > 1 and isinstance(t[1], str) else "", extra=0.35)
 
 
+def is_fixed(b):
+    """Bild, das schon für die Word-Seite angeordnet ist (Orbitalübersicht) und nicht mehr verkleinert wird: siebtes Feld."""
+    return b[0] == "image" and len(b) > 6 and bool(b[6])
+
+
+def figure_room_cm(cap):
+    """Höhe, die ein Bild mit dieser Unterschrift allein auf einer Seite haben darf; eine Kapitelüberschrift darüber und eine
+    Zeile mehr Unterschrift haben noch Platz."""
+    return PAGE_BODY_CM - HEADING_CM - 0.63 - _text_cm(cap, prefix=12) - LINE_CM
+
+
+CAPS = ("figcap", "figcont")         # Unterschrift und „(continued)“ eines geteilten Bilds
 CAP_EST_CM = 0.21 + 0.42 + LINE_CM   # Unterschrift einer Abbildung, solange ihr Text noch nicht feststeht (eine Zeile)
 
 
@@ -638,7 +651,11 @@ def two_per_page(blocks, per_page=2):
     beginnt eine neue Seite und zählt mit. Bilder werden – im Seitenverhältnis – so verkleinert, dass alles auf die
     Seite passt (16 × 11 cm mit zweizeiliger Unterschrift sind zu zweit sonst ≈ 1 cm zu hoch); keine Abbildung mit
     Unterschrift nimmt mehr als die halbe Seite ein. Text mit `after` (eigener Text im SI-Aufbau, `document.Mark`) bleibt unter
-    seiner Abbildung, solange die Bilder dafür nicht zu klein werden."""
+    seiner Abbildung, solange die Bilder dafür nicht zu klein werden. Schon angeordnete Bilder (`is_fixed`) behalten ihre Größe;
+    ist eines mit Unterschrift höher als sein Anteil der Seite, steht es allein."""
+    cap_cm = lambda c: 0.63 + (_text_cm(c[1], prefix=12) if c else 0.0)                      # noqa: E731
+    fixed_cm = lambda figs: sum(i[3] for i, _c, _t in figs if is_fixed(i))                   # noqa: E731
+    loose = lambda figs: sum(not is_fixed(i) for i, _c, _t in figs)                          # noqa: E731
     tail_cm = lambda figs: sum(_block_cm(x) for _i, _c, tail in figs for x in tail)           # noqa: E731
     if not _PAGED:
         return list(blocks)
@@ -647,7 +664,17 @@ def two_per_page(blocks, per_page=2):
     while i < len(blocks):
         b = blocks[i]
         if b[0] == "image":
-            cap = blocks[i + 1] if i + 1 < len(blocks) and blocks[i + 1][0] == "figcap" else None
+            cap = blocks[i + 1] if i + 1 < len(blocks) and blocks[i + 1][0] in CAPS else None
+            if is_fixed(b) and b[3] + cap_cm(cap) > PAGE_BODY_CM / per_page or cur.get("solo"):
+                own = is_fixed(b) and b[3] + cap_cm(cap) > PAGE_BODY_CM / per_page
+                if cur["figs"] or own and sum(_block_cm(x) for x in cur["text"]) + b[3] + cap_cm(cap) > PAGE_BODY_CM and cur["text"]:
+                    pages.append(cur)
+                    cur = {"text": [], "figs": []}
+                if own:
+                    cur["figs"].append([list(b), cap, []])
+                    cur["solo"] = True
+                    i += 2 if cap else 1
+                    continue
             n = len(cur["figs"]) + 1
             full = tail_cm(cur["figs"]) and (PAGE_BODY_CM - sum(_block_cm(x) for x in cur["text"]) - tail_cm(cur["figs"])
                                              - n * CAP_EST_CM) / n < MIN_FIG_CM
@@ -663,7 +690,8 @@ def two_per_page(blocks, per_page=2):
         if cur["figs"] and getattr(b[1] if len(b) > 1 else None, "after", False):
             n, used = len(cur["figs"]), sum(_block_cm(x) for x in cur["text"] + [b]) + tail_cm(cur["figs"])
             caps = sum(0.21 + 0.42 + (_text_cm(c[1], prefix=12) if c else 0.0) for _, c, _t in cur["figs"])
-            if (PAGE_BODY_CM - used - caps) / n >= MIN_FIG_CM:
+            rest = PAGE_BODY_CM - used - caps - fixed_cm(cur["figs"])
+            if rest >= loose(cur["figs"]) * MIN_FIG_CM and rest >= 0:
                 cur["figs"][-1][2].append(b)
                 i += 1
                 continue
@@ -678,7 +706,7 @@ def two_per_page(blocks, per_page=2):
     for pg in pages:                                    # langer Text davor (Gesamt-SI: Auswertung je Verbindung):
         used = sum(_block_cm(t) for t in pg["text"])
         caps = sum(0.21 + 0.42 + (_text_cm(c[1], prefix=12) if c else 0.0) for _, c, _t in pg["figs"]) + tail_cm(pg["figs"])
-        if pg["text"] and pg["figs"] and (PAGE_BODY_CM - used - caps) / len(pg["figs"]) < MIN_FIG_CM:
+        if pg["text"] and pg["figs"] and PAGE_BODY_CM - used - caps - fixed_cm(pg["figs"]) < loose(pg["figs"]) * MIN_FIG_CM:
             split += [{"text": pg["text"], "figs": []}, {"text": [], "figs": pg["figs"]}]   # Bilder auf neue Seite
         else:
             split.append(pg)
@@ -694,8 +722,14 @@ def two_per_page(blocks, per_page=2):
             if pg["text"]:                               # neben Text: die Bilder teilen sich den Rest, jedes mit seiner
                 n = len(pg["figs"])                      # Unterschrift höchstens eine halbe Seite
                 hmax = min((PAGE_BODY_CM - used - caps) / n, PAGE_BODY_CM / per_page - caps / n)
+            space, still = PAGE_BODY_CM - used - caps, fixed_cm(pg["figs"])
+            if still:                                        # die anderen Bilder teilen sich, was daneben bleibt
+                hmax = min(hmax, (space - still) / max(1, loose(pg["figs"])))
             for img, _, _t in pg["figs"]:
-                if img[3] > hmax > 0:
+                if is_fixed(img):                            # nur eine sehr lange eigene Unterschrift lässt weniger Platz
+                    if still > space > 0:
+                        img[2], img[3] = img[2] * space / still, img[3] * space / still
+                elif img[3] > hmax > 0:
                     f = hmax / img[3]
                     img[2], img[3] = img[2] * f, hmax
         out += pg["text"]
@@ -737,16 +771,17 @@ def _para(runs, size=22, **kw):
     return "<w:p>" + _ppr(**kw) + "".join(_run_xml(t, s, size) for t, s in runs) + "</w:p>"
 
 
-def _label_para(kind, num, runs, **kw):
+def _label_para(kind, num, runs, again=False, **kw):
     """„Figure S1: …“ / „Table S1: …“ – Kürzel und Nummer fett, der Doppelpunkt nie (Robin 2026-11-27, Abbildungen und
-    Tabellen gleich); Vorlagen mit Punkt (Zeitschriften) wie bisher."""
+    Tabellen gleich); Vorlagen mit Punkt (Zeitschriften) wie bisher. again: „Figure S1 (continued): …“."""
     tpl = TEMPLATES[_TEMPLATE]
     lab = _run_xml(labels()[0] if kind == "Figure" else labels()[1], {"b"})
     if _TEMPLATE == "group":                   # SI der Gruppe: Doppelpunkt nie fett
         colon = _run_xml(":", set())
     else:
         colon = _run_xml(tpl["colon"], {"b"}) if tpl["colon"] else ""
-    return "<w:p>" + _ppr(**kw) + lab + _seq_xml(kind, num) + colon + _run_xml(" ", set()) + \
+    return "<w:p>" + _ppr(**kw) + lab + _seq_xml(kind, num, again=again) + \
+        (_run_xml(" (continued)", {"b"}) if again else "") + colon + _run_xml(" ", set()) + \
         "".join(_run_xml(t, s) for t, s in runs) + "</w:p>"
 
 
@@ -836,7 +871,7 @@ def _plain(markup):
 def alt_text(blocks, i):
     """Alternativtext des Bilds an Stelle i: seine Unterschrift, beim Schema die Synthese, sonst die nächste Überschrift darüber."""
     nxt = blocks[i + 1] if i + 1 < len(blocks) else ("",)
-    if nxt[0] == "figcap":
+    if nxt[0] in CAPS:
         return _plain(nxt[1])
     for b in reversed(blocks[:i]):
         if b[0] == "synthesis":
@@ -928,7 +963,7 @@ def toc_entries(blocks):
             brk = True
         elif k == "image":                               # wie two_per_page: Bild + Abstand, Unterschrift
             add(b[3] + 0.21 + 0.42)
-        elif k == "figcap":
+        elif k in CAPS:
             add(_text_cm(b[1], prefix=12))
         elif k in ("char", "text"):
             add(_text_cm(b[1] if isinstance(b[1], str) else "", extra=0.35))
@@ -960,8 +995,9 @@ def write_docx(path, blocks, columns=1):
     """Blöcke:
     ("synthesis", Name)                   „Synthesis of <b>Name</b>“
     ("char", HTML)                        Charakterisierungsabsatz (Abstand davor wie in der SI)
-    ("image", PNG, Breite cm, Höhe cm[, SVG[, CDX]])  Abbildung zentriert; optional bearbeitbare Begleitdateien
+    ("image", PNG, Breite cm, Höhe cm[, SVG[, CDX[, fest]]])  Abbildung zentriert; optional bearbeitbare Begleitdateien
     ("figcap", HTML)                      „Figure Sn: …“
+    ("figcont", HTML)                     „Figure Sn (continued): …“ unter dem nächsten Teil derselben Abbildung
     ("tabcap", Markup, Name)              „Table Sn: <Markup> <b>Name</b>.“
     ("crystal", Kopf, Zeilen)             Kristalldaten (erste Spalte breiter, Referenz fett, Methode zusammengefasst)
     ("params", Kopf, Zeilen[, Optionen])  Ausgewählte Bindungen/Winkel; Optionen dict(bold_cols, top, fit) (Vergleich)
@@ -1029,6 +1065,8 @@ def write_docx(path, blocks, columns=1):
         elif k == "figcap":
             n_fig += 1
             body.append(_label_para("Figure", n_fig, html_runs(nbsp(b[1])), after=240))
+        elif k == "figcont":
+            body.append(_label_para("Figure", max(1, n_fig), html_runs(nbsp(b[1])), again=True, after=240))
         elif k == "tabcap":
             n_tab += 1
             name = [(" ", set()), (b[2] + ".", {"b"})] if b[2] else [(".", set())]   # ohne Namen: nur der Punkt

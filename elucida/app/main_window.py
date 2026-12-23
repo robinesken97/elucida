@@ -5180,7 +5180,7 @@ class MainWindow(QMainWindow):
             if "xray" not in off and any(self.xray_tab.structure(e) is not None for e in self.xray_tab.entries()):
                 blocks += self.si_part("xray", self.si_xray_part)
             if "dft" not in off and self.dft_has_data():
-                blocks += keep("dft", self.si_part("dft", lambda: self.dft_tab.pages.si_figures(work, name)))
+                blocks += keep("dft", self.si_part("dft", lambda: self.dft_tab.pages.si_figures(work, name, page=False)))
             figs = PPTX.figures_from_blocks(blocks)
             if not figs:
                 return self.notify(T("pptx_none"))

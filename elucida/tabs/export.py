@@ -239,7 +239,7 @@ def si_keep(main, key, blocks):
             drop = si_pid(main, key, Path(str(b[1])).stem) in off
             if not drop:
                 out.append(b)
-        elif drop and b[0] in ("figcap", "text"):         # Unterschrift des weggelassenen Bilds (Orbitale: „text“)
+        elif drop and b[0] in ("figcap", "figcont", "text"):         # Unterschrift des weggelassenen Bilds (Orbitale: „text“)
             drop = False
         else:
             drop = False

@@ -442,7 +442,7 @@ def fit_blocks(blocks, style):
     hat seine Größe schon und bleibt."""
     out = []
     for b in blocks or ():
-        if b[0] == "image" and b[2] and b[3]:
+        if b[0] == "image" and b[2] and b[3] and not (len(b) > 6 and b[6]):      # b[6]: im Stil für die Seite angeordnet
             k = scale_of(style, b[2], b[3])
             if k < 0.999:
                 b = b[:2] + (b[2] * k, b[3] * k) + b[4:]

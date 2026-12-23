@@ -38,7 +38,7 @@ def hexatriene():
 
 
 def make_molden(path, spins=False, occ=None):
-    """Molden-Datei (erfunden): 38 Orbitale, HOMO = MO 22. spins: α und β (Radikalkation, β-HOMO = MO 21); occ:
+    """Molden-Datei (erfunden): 38 Orbitale, HOMO = MO 22; p-Funktionen der Ebene tiefer, damit MO 21 bis 24 alle pi sind. spins: α und β (Radikalkation, β-HOMO = MO 21); occ:
     {Nummer: Besetzung} gebrochen besetzter Orbitale."""
     els, X = hexatriene()
     L = ["[Molden Format]", "[Title]", " invented example (extended Hueckel)", "[Atoms] AU"]
@@ -52,7 +52,7 @@ def make_molden(path, spins=False, occ=None):
             L += [f" {a:.8E} {c:.8E}" for a, c in zip(ex, co)]
             shells.append((i, l, ex, co))
         L.append("")
-        h += [-300.0, -21.4, -11.4, -11.4, -11.4] if e == "C" else [-13.6]
+        h += [-300.0, -21.4, -14.5, -14.5, -11.4] if e == "C" else [-13.6]
     n = len(h)
     b = ORB.Basis(dict(els=els, xyz=X / ORB.BOHR, shells=shells, pure={}, mos=[dict(c=c, spin="a") for c in np.eye(n)]))
     b.setup()
@@ -333,6 +333,87 @@ def si(bench, report):
     report.append("Orbital overview in the SI: caption with isovalue and method, own item and export card: OK")
 
 
+def si_page(bench, report):
+    """SI auf A4: neu angeordnet, nie breiter als der Satz oder höher als eine Seite, Schrift nie verkleinert, geteilt nur
+    zwischen ganzen Zeilen; jedes Orbital genau einmal. Bildmaße aus der Word-Datei."""
+    import re
+
+    from elucida.si import lines as SI
+    from elucida.si import presets as PRE
+    w, t, e = _open(bench, "a4.molden", spins=True)
+    g, out = t.orbpanel, bench.out / "si_a4"
+    out.mkdir(exist_ok=True)
+    draw, tiles, seen = g.draw, g.tiles, []
+
+    def spy(fig, e_, got, tl, **kw):
+        F = draw(fig, e_, got, tl, **kw)
+        seen.append(([r["id"] for _, b in got for r in b], F, [s for s, b in got if b]))
+        return F
+    flat = np.full((60, 100, 4), 200, np.uint8)
+    styles = [None] + [PRE.values("style", p.id) for p in PRE.STYLES] + [dict(PRE.values("style", "acs"), width=84.7)]
+    assert g.create()
+    try:
+        g.draw = spy
+        g.tiles = lambda e_, got, *a, **k: {r["id"]: flat for _, b in got for r in b}         # nur die Anordnung zählt
+        rows = g.rows(e)
+        one = [r["id"] for r in rows if r["spin"] == "b"]
+        for n, spins, aspect in ((1, 0, 0.6), (4, 0, 0.6), (12, 0, 0.6), (38, 0, 0.6), (40, 1, 0.6), (8, 1, 0.6), (12, 0, 2.2)):
+            flat = np.full((int(100 * aspect), 100, 4), 200, np.uint8)
+            hi = n // 2 if spins else n
+            g.put(mode="abs", lo=1, hi=hi, off=[] if spins else one, cols=2, w=18.0, pt=8.0, energy=True, occ=False)
+            want = [r["id"] for _, b in g.chosen(e)[0] for r in b]
+            assert len(want) == n, (n, len(want))
+            for style in styles if n < 12 else (None, styles[-1]):                    # viele Bilder: nur ohne Stil und der engste
+                seen.clear()
+                with PRE.drawing(style, word=True):
+                    got = PRE.fit_blocks(g.si_blocks(g.key_of(e), out, "X"), style or {})
+                other = ("image", got[0][1], 16.0, 11.0, None)
+                blocks = SI.two_per_page([other, ("figcap", "Something else.")] + got + [other, ("figcap", "The last one.")])
+                doc = out / f"a4_{n}_{spins}.docx"
+                SI.write_docx(doc, blocks)
+                with zipfile.ZipFile(doc) as z:
+                    xml = z.read("word/document.xml").decode()
+                size = [(int(a) / 360000, int(b) / 360000) for a, b in re.findall(r'<wp:extent cx="(\d+)" cy="(\d+)"', xml)]
+                assert len(size) == len(seen) + 2 and [i for ids, _, _ in seen for i in ids] == want, (n, size)
+                assert xml.count("(continued)") == len(seen) - 1 == xml.count("SEQ Figure \\c") and xml.count("SEQ Figure") == len(size)
+                w_max = min(SI.TEXT_W / 567, ((style or {}).get("width") or 1e3) / 10) + 0.01
+                lo, up = (style or {}).get("font_min") or 0, (style or {}).get("font_max") or 99
+                caps = [b[1] for b in got if b[0] in SI.CAPS]
+                for (cw, ch), (ids, F, heads), cap in zip(size[1:-1], seen, caps):
+                    kept = cw / 2.54 / F.fig.get_size_inches()[0]                 # Verkleinerung nach dem Zeichnen: keine
+                    assert cw <= w_max and ch + 0.63 + SI._text_cm(cap, prefix=12) <= SI.PAGE_BODY_CM, (n, cw, ch)
+                    assert kept > 0.99 and lo <= F.pt <= up and F.pt >= min(OP.MIN_PT, up) and not F.tight, (n, kept, F.pt)
+                    tw, th = [v * 2.54 for v in (F.tiles[0].get_position().width * F.fig.get_size_inches()[0],
+                                                 F.tiles[0].get_position().height * F.fig.get_size_inches()[1])]
+                    assert max(tw, th) >= 3.4 or w_max < 9, (n, tw, th)
+                    assert max(tw, th) < (5.4 if aspect < 1 else 9), (n, tw, th)
+                    same = {tuple(round(v * s, 2) for v, s in zip((a.get_position().width, a.get_position().height), f.fig.get_size_inches()))
+                            for _, f, _ in seen for a in f.tiles}
+                    assert len(same) == 1, (n, same)
+                    assert all(x.get_position()[1] > 0 for x in F.labels)
+                if style is None:
+                    cols = [len({round(a.get_position().x0, 3) for a in F.tiles}) for _, F, _ in seen]
+                    assert aspect > 1 or cols[0] == {1: 1, 4: 4, 12: 4, 38: 4, 40: 4, 8: 4}[n], cols
+                    assert (len(seen) > 1) == (n > 30), (n, len(seen))
+                    assert all(len(ids) % cols[0] == 0 for ids, _, _ in seen[:-1]), "nur zwischen ganzen Zeilen geteilt"
+                    if n == 1:
+                        assert size[1][0] < 6
+        assert (g.st(e)["cols"], g.st(e)["w"]) == (2, 18.0)                       # die Einstellung im Tab bleibt
+        # im SI-Aufbau keine Breite, die die Schrift verkleinert; Vorschau zählt den zweiten Teil nicht als neue Abbildung
+        from elucida.app import si_preview as SIP
+        from elucida.si import document as DOC
+        from elucida.si import items as ITEMS
+        it = next(i for i in ITEMS.items_from_state(w.get_state()) if i.ref == "dft:orbitals")
+        assert not DOC.resizable(it) and DOC._resized(got[:1], 5.0) == got[:1]
+        two = [("image", "", 10.0, 12.0, None, None, True), ("figcap", "a"), ("image", "", 10.0, 9.0, None, None, True), ("figcont", "b"),
+               ("image", "", 10.0, 9.0, None), ("figcap", "c")]
+        assert [b.n for pg in SIP.pages(two) for b in pg if b.kind == "cap"] == [1, 1, 2]
+    finally:
+        g.draw, g.tiles = draw, tiles
+    t._drop_orbpanel()
+    report.append("Orbital overview in the SI: arranged for A4 (1, 4, 12, 38 orbitals, alpha/beta 40), all styles, split between rows: OK")
+
+
 def background(bench, report):
     """Im Hintergrund mit Anzeige; „Abbrechen“ lässt das Bild stehen, „Neu berechnen“ holt es nach."""
     from elucida.app import jobs as JOBS
@@ -407,6 +488,9 @@ def run(section, report, out, pub=None):
         with section:
             # orbpanel: SI und Exportkarte
             si(bench(), report)
+        with section:
+            # orbpanel: SI auf A4
+            si_page(bench(), report)
         with section:
             # orbpanel: Hintergrund und Abbrechen
             background(bench(), report)

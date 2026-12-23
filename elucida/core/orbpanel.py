@@ -156,10 +156,59 @@ def over(top, base):
     return (np.concatenate([np.clip(rgb, 0, 1), a], axis=2) * 255 + 0.5).astype(np.uint8)
 
 
-def layout(counts, cols, w_in, aspect, label_in, head_in):
+TILE_CM = (3.5, 5.0)                            # Word-Seite: längere Kante einer Kachel, kleinste und größte
+
+
+def page_plan(counts, aspect, w_max, h_max, fit, gap=(0.0, 0.0)):
+    """Anordnung für eine Word-Seite (Zoll) -> dict(cols, w, parts), unabhängig von der Einstellung der Tafel. w_max: Satzbreite,
+    h_max: Platz über der Unterschrift; fit(Breite) -> (Höhe der Beschriftung, der Überschrift), None: sie passt nicht unter die
+    Kachel; gap: Breiten, die der Bildstil nicht erlaubt (von, bis). parts: je Seite [(Block, erstes, Ende)], geteilt nur zwischen
+    ganzen Zeilen, jeder Teil mit der Überschrift seines Blocks."""
+    long = max(1.0, aspect)
+    small, big = (v / 2.54 / long for v in TILE_CM)
+    found = []
+    for cols in range(1, max(counts) + 1):
+        room = (w_max - GAP * (cols - 1)) / cols
+        if room < small and found:
+            break
+        for k in range(7):                                  # so klein wie üblich, breiter nur für die Beschriftung
+            tw = min(room, big) + (room - min(room, big)) * k / 6
+            got = fit(tw)
+            if got:
+                break
+        else:
+            if found or cols > 1:
+                break
+            got = fit(None)                                 # eine Spalte und trotzdem zu breit: verkleinern wie in der Tafel
+        w = cols * tw + GAP * (cols - 1)
+        if gap[0] < w < gap[1] <= w_max:
+            w, tw = gap[1], (gap[1] - GAP * (cols - 1)) / cols
+        high = h_max - got[0] - got[1]
+        if tw * aspect > high:                              # sehr hohes Molekül: eine Zeile muss auf die Seite passen
+            tw = high / aspect
+            if fit(tw) is None and found:
+                continue
+            w = cols * tw + GAP * (cols - 1)
+        rows = sum(math.ceil(n / cols) for n in counts)
+        found.append(((rows if cols > 1 or max(counts) == 1 else math.inf, rows * cols - sum(counts), -cols), cols, w, got))
+    # die meisten Spalten, die lesbar bleiben; eine weniger, wenn dadurch keine Zeile dazukommt und weniger Plätze leer bleiben
+    _, cols, w, (label, head) = min(found[-2:], key=lambda f: f[0])
+    parts, cur = [], []
+    for bi, n in enumerate(counts):
+        for i in range(0, n, cols):
+            j = min(n, i + cols)
+            new = [*cur[:-1], (bi, cur[-1][1], j)] if cur and cur[-1][0] == bi else [*cur, (bi, i, j)]
+            if cur and layout([b - a for _, a, b in new], cols, w, aspect, label, head, True)["size"][1] > h_max + 1e-6:
+                parts.append(cur)
+                new = [(bi, i, j)]
+            cur = new
+    return dict(cols=cols, w=w, parts=parts + [cur])
+
+
+def layout(counts, cols, w_in, aspect, label_in, head_in, keep=False):
     """Lagen in Zoll von oben links: Kacheln je Block, Überschriften, Größe. counts: Zahl je Block, aspect: Höhe/Breite.
-    Alle Kacheln sind gleich groß, auch über die Blöcke hinweg."""
-    cols = max(1, min(cols, max(counts)))
+    Alle Kacheln sind gleich groß, auch über die Blöcke hinweg. keep: Spaltenzahl auch mit weniger Orbitalen halten."""
+    cols = cols if keep else max(1, min(cols, max(counts)))
     tw = (w_in - GAP * (cols - 1)) / cols
     th, y, tiles, heads = tw * aspect, 0.0, [], []
     for n in counts:

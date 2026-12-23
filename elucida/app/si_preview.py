@@ -128,6 +128,9 @@ def stand_in(ctx, it, pics):
                 w, h = min(w, BODY_W), h * min(1.0, BODY_W / w)
             else:
                 w, h = (path is not None and _png_cm(path)) or (16.0, 11.0)
+            if ref == "dft:orbitals" and path is not None:     # geteilte Tafel: Folgeteile tragen dieselbe Nummer
+                out += [("image", str(path), w, h, None, None, True), ("figcont", BLANK * 30) if "_part" in Path(path).stem else cap]
+                continue
             out += [("image", str(path or ""), w, h, None), cap]
         if ref.startswith("xray:structure/"):
             out += [("tabcap", BLANK * 40, ""), ("params", [""] * 4, [[""] * 4] * 8)]
@@ -226,10 +229,10 @@ def _height(b, cols):
     size = 0.62 if cols > 1 or k == "note" else 1.0
     plain = re.sub(r"<[^>]+>", "", x if isinstance(x, str) else "")
     per = max(20, int(SI.TEXT_W / 567 / SI.CHAR_CM / cols / (size if size < 1 else 1.0)))
-    return -(-(len(plain) + (12 if k in ("figcap", "tabcap") else 0)) // per) * SI.LINE_CM * size + (0.63 if k == "figcap" else 0.35)
+    return -(-(len(plain) + (12 if k in ("figcap", "figcont", "tabcap") else 0)) // per) * SI.LINE_CM * size + (0.63 if k in SI.CAPS else 0.35)
 
 
-KIND = {"figcap": "cap", "tabcap": "cap", "heading": "head", "synthesis": "head", "section": "head", "subsection": "head", "params": "table", "crystal": "table",
+KIND = {"figcap": "cap", "figcont": "cap", "tabcap": "cap", "heading": "head", "synthesis": "head", "section": "head", "subsection": "head", "params": "table", "crystal": "table",
         "coords": "table", "energies": "table", "mono": "text", "fields": "text"}
 
 
@@ -263,7 +266,7 @@ def pages(blocks):
         if k == "image":
             w, h = min(b[2] or 16.0, BODY_W), b[3] or 11.0
             h = h * w / (b[2] or 16.0)
-            cap = blocks[i + 1] if i + 1 < n and blocks[i + 1][0] == "figcap" else None
+            cap = blocks[i + 1] if i + 1 < n and blocks[i + 1][0] in SI.CAPS else None
             need = h + (_height(cap, 1) if cap else 0.3)
             if y and y + need > BODY_H + 0.05:
                 y = new()
@@ -292,6 +295,8 @@ def pages(blocks):
         num = 0
         if k == "figcap":
             nf += 1
+            num = nf
+        elif k == "figcont":
             num = nf
         elif k == "tabcap":
             nt += 1

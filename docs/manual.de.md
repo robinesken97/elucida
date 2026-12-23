@@ -1639,6 +1639,8 @@ Absorption und Emission in einer Abbildung, wie in Publikationen üblich:
   geladenen Cube-Dateien, die keine Energie oder Besetzung nennen. Der Export schreibt die Tafel als SVG, PDF, PNG oder PPTX (Orbitale
   als eingebettete Bilder), mit „Auch einzeln als SVG“ zusätzlich jedes Orbital als eigene, gleich große Datei. In die SI
   kommt die Tafel mit einer Unterschrift, die Bereich, Isowert oder Dichteanteil und, wenn die Ausgabe geladen ist, die Methode nennt.
+  Dort wird sie für die A4-Seite neu angeordnet (Spalten nach Satzbreite, Schrift nie verkleinert) und, wenn sie nicht auf eine Seite passt,
+  zwischen zwei Zeilen geteilt („Figure S1 (continued)“); Spalten und Breite aus dem Tab gelten nur für den Bildexport.
   **Aktiver Raum** (Multireferenz): zeigt alle aktiven Orbitale mit ihrer Besetzung aus der Datei. Welche aktiv sind, sagt die ORCA-Ausgabe
   derselben Geometrie, sonst die gebrochenen Besetzungen der Molden-Datei; dann fehlen aktive Orbitale mit genau 2 oder 0 Elektronen. Bei
   State-Averaged CASSCF gehören Orbitale und Besetzungen zur gemittelten Dichte. Die Unterschrift nennt die gemittelten Zustände
