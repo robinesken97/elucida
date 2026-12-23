@@ -743,8 +743,9 @@ class TabSource(Source):
                     pg.nics["show"] == "3d" or not any(d["scan"] for d in pg.nics_data()[0]))
                 return built("_NICS3D" if grid else "_NICS", pg.nics_copy)
             if on(t.orbpanel.group):
-                e = t.entry()
-                return built("_" + t.orbpanel.key_of(e), lambda fig: t.orbpanel.build(fig, e))
+                e, sfx = t.entry(), "_" + t.orbpanel.key_of(t.entry())
+                return sfx, lambda base: self._built(lambda fig: t.orbpanel.build(fig, e), base.with_name(base.name + sfx)) \
+                    + t.orbpanel.single_files(base, e)
             if on(t.acid_page.group):
                 return built("_ACID", lambda fig: t.acid_page.build(fig, False)[0])
             if on(t.nbo.page):

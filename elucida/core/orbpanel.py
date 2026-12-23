@@ -9,7 +9,7 @@ import math
 import numpy as np
 
 DEFAULT = dict(on=False, mode="rel", below=3, above=3, lo=0, hi=0, off=[], flip=[], cols=4, order="asc", name=True, number=True,
-               energy=True, occ=False, w=16.0, pt=8.0)
+               energy=True, occ=False, w=16.0, pt=8.0, single=False)
 MAX = 60                                        # so viele Orbitale höchstens auf einer Tafel
 GAP = 0.07                                      # Abstand der Kacheln (Zoll)
 MIN_PT = 6.0                                    # kleinste Schrift, wenn eine Beschriftung breiter ist als ihre Kachel

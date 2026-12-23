@@ -442,8 +442,26 @@ class OrbitalPanelPage:
             self.sync()
 
     # -- Bild --------------------------------------------------------------------------------------------
-    def draw(self, fig, e, got, tiles):
-        """Tafel in fig: je Orbital ein eingebettetes Bild, darunter seine Beschriftung als Text. -> PanelFigure"""
+    @staticmethod
+    def _texts(rows, st, room, spin=False):
+        """Beschriftungen für Kacheln der Breite room (Zoll) -> ({id: Zeilen}, Schriftgröße, passt nicht)."""
+        from matplotlib.text import Text
+        fig = MplFigure(dpi=72)
+        renderer = FigureCanvasAgg(fig).get_renderer()
+        pt = float(st["pt"])
+
+        def width(text):
+            x = Text(0, 0, text, fontsize=pt)
+            x.set_figure(fig)
+            return x.get_window_extent(renderer).width / 72
+        text = {r["id"]: OP.lines(r, st, width, room, spin) for r in rows}
+        wide = max((width(s) for ls in text.values() for s in ls), default=0)
+        small = max(min(pt, OP.MIN_PT), pt * room / wide) if wide > room else pt
+        return text, small, wide * small / pt > room * 1.001
+
+    def draw(self, fig, e, got, tiles, one=None):
+        """Tafel in fig: je Orbital ein eingebettetes Bild, darunter seine Beschriftung als Text. -> PanelFigure
+        one: nur dieses Orbital, so groß wie eine Kachel und mit derselben Schrift und Zeilenzahl wie alle anderen."""
         t, st = self.tab, self.st(e)
         cfg = t.base_cfg()
         TABS.core.setup_fonts(TABS.plt, cfg)
@@ -451,31 +469,19 @@ class OrbitalPanelPage:
         F = PanelFigure(cfg, fig, t.st.get("bg", "white"))
         rows = [r for _, b in got for r in b]
         h, w = tiles[rows[0]["id"]].shape[:2]
-        spins = any(s for s, _ in got)
-        W = st["w"] / 2.54
-        renderer = FigureCanvasAgg(MplFigure(dpi=72)).get_renderer()
-
-        def width(text, pt):
-            from matplotlib.text import Text
-            x = Text(0, 0, text, fontsize=pt)
-            x.set_figure(renderer_fig)
-            return x.get_window_extent(renderer).width / 72
-        renderer_fig = MplFigure(dpi=72)
-        pt = float(st["pt"])
-        room = OP.layout([len(b) for _, b in got], st["cols"], W, h / w, 0, 0)["tile"][0] * 0.98
-        text = {r["id"]: OP.lines(r, st, lambda s: width(s, pt), room) for r in rows}
-        wide = max((width(s, pt) for ls in text.values() for s in ls), default=0)
-        if wide > room:
-            pt = max(OP.MIN_PT, pt * room / wide)
-        F.tight = wide * pt / float(st["pt"]) > room * 1.001
-        n = max(len(ls) for ls in text.values())
+        spins, W, counts = any(s for s, _ in got), st["w"] / 2.54, [len(b) for _, b in got]
+        tw = OP.layout(counts, st["cols"], W, h / w, 0, 0)["tile"][0]
+        text, pt, F.tight = self._texts(rows, st, tw * 0.98, one is not None and spins)
         line = 1.28 * pt / 72
-        at = OP.layout([len(b) for _, b in got], st["cols"], W, h / w, n * line + 0.03, 1.5 * line if spins else 0)
+        label = max(len(ls) for ls in text.values()) * line + 0.03
+        if one is not None:
+            got, spins, W, counts = [("", [one])], False, tw, [1]
+        at = OP.layout(counts, st["cols"], W, h / w, label, 1.5 * line if spins else 0)
         H = at["size"][1]
         fig.set_size_inches(W, H, forward=False)
         cfg["figsize_in"] = [W, H]
         tw, th = at["tile"]
-        F.tiles, F.labels = [], []
+        F.tiles, F.labels, F.pt, F.h_cm = [], [], pt, H * 2.54
         for bi, (spin, b) in enumerate(got):
             if spins:
                 fig.text(0.0, 1 - at["heads"][bi] / H, f"{OP.SPINS.get(spin, '')} orbitals", fontsize=pt, ha="left", va="top",
@@ -488,7 +494,6 @@ class OrbitalPanelPage:
                 for i, s in enumerate(text[r["id"]]):
                     F.labels.append(fig.text((x + tw / 2) / W, 1 - (y + th + 0.03 + (i + 0.5) * line) / H, s, fontsize=pt,
                                              ha="center", va="center"))
-        F.pt, F.h_cm = pt, H * 2.54
         return F
 
     def build(self, fig, e=None):
@@ -498,6 +503,28 @@ class OrbitalPanelPage:
         return self.draw(fig, e, got, self.tiles(e, got)) if got else None
 
     # -- Unterschrift, Export ----------------------------------------------------------------------------
+    def single_files(self, base, entry=None):
+        """Auf Wunsch jedes Orbital als eigene SVG `<base>_<Kürzel>_MO22_HOMO.svg`: alle gleich groß, samt Beschriftung."""
+        files = []
+        if not self.tab.fmt().get("svg"):
+            return files
+        for key, e in self.on_entries():
+            if not self.st(e)["single"] or entry not in (None, e):
+                continue
+            got = self.chosen(e)[0]
+            tiles = self.tiles(e, got)
+            for r in [r for _, b in got for r in b]:
+                fig = MplFigure(figsize=(4, 4), dpi=TABS.PREVIEW_DPI)
+                FigureCanvasAgg(fig)
+                F = self.draw(fig, e, got, tiles, one=r)
+                name = f"MO{r['no']}{r['spin']}" if r["no"] is not None else TABS.core.safe_name(r["item"].get("label", "orbital"))
+                name += "_" + r["front"].replace("\u2212", "-") if r["front"] else ""
+                out = Path(base).with_name(f"{Path(base).name}_{key}_{name}.svg").resolve()
+                F.cfg.update(output=str(out), extra_formats=[], _base_dir=out.parent)
+                F.export()
+                files.append(out)
+        return files
+
     def on_entries(self):
         """[(Kürzel, Geometrie)] mit Übersicht; bei mehreren Geometrien mit ihrem Namen wie im Export."""
         from elucida.tabs.dft import export_names
@@ -564,7 +591,7 @@ class OrbitalPanelPage:
         self.cmb_order.currentIndexChanged.connect(lambda *_: self.put(order=self.cmb_order.currentData()))
         self.spins = dict(below=_spin(0, 99), above=_spin(0, 99), lo=_spin(0, 99999), hi=_spin(0, 99999), cols=_spin(1, 10),
                           w=_spin(4.0, 40.0, 0.5, 1, " cm"), pt=_spin(6.0, 20.0, 0.5, 1, " pt"))
-        self.checks = {k: QCheckBox(T("orp_" + k)) for k in ("name", "number", "energy", "occ")}
+        self.checks = {k: QCheckBox(T("orp_" + k)) for k in ("name", "number", "energy", "occ", "single")}
         for key, w in self.spins.items():
             w.valueChanged.connect(lambda v, key=key: self.put(**{key: v}))
         for key, w in self.checks.items():

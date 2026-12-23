@@ -235,6 +235,8 @@ class DftPanel(MolPanel, DFT.DFTTab):
         b.head(T("orp_below"))
         self.orp_checks = {k: self.add_switch(b, T("orp_" + k), g.checks[k]) for k in ("name", "number", "energy", "occ")}
         b.field(T("size"), *self.at(P.Stepper(g.spins["pt"])))
+        b.head(T("orp_export"))
+        self.add_switch(b, T("orp_single"), g.checks["single"], T("orp_single_tip"))
         t.add(P.Note(lambda: T("orp_view_hint")))
 
     def _drop_orbpanel(self):

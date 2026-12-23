@@ -2883,6 +2883,8 @@ class DftPages:
                 F.cfg["output"] = str(PRJ.with_ext(out, "." + F.cfg["_main_fmt"]))
                 F.export()                               # core.Figure.export liefert keine Liste
                 files += [PRJ.with_ext(out, "." + e) for e in [F.cfg["_main_fmt"]] + F.cfg["extra_formats"]]
+        orbs = getattr(self.tab, "orbpanel", None)
+        files += orbs.single_files(base) if orbs is not None else []
         g, _ = self.nics3d()
         if g is not None:                                 # Gitter als Cube (NICS in ppm), z. B. für andere Programme
             from elucida.core import orbitals as ORB

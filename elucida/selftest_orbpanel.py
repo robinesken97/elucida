@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import math
 import time
+import zipfile
 from pathlib import Path
 
 import numpy as np
 
-from elucida.app.exporting import new_fig
+from elucida.app.exporting import new_fig, size_cm
 from elucida.app.i18n import T
 from elucida.core import orbitals as ORB
 from elucida.core import orbpanel as OP
@@ -194,6 +195,17 @@ def page(bench, report):
     assert not bad and {f.suffix for f in files} >= {".svg", ".pdf", ".png", ".pptx"}, (bad, files)
     svg = next(f for f in files if f.suffix == ".svg").read_text(encoding="utf-8")
     assert svg.count("<image") == 8 and "orbitals" in next(f for f in files if f.suffix == ".svg").stem, svg.count("<image")
+    # Stufe 2: jedes Orbital als eigene, gleich große SVG, nur mit SVG-Export und nie als eigene Folie
+    g.put(single=True)
+    pump(0.1)
+    one, bad = bench.export("view", bench.out / "exp1")
+    svgs = sorted(f for f in one if f.suffix == ".svg" and "_MO" in f.stem)
+    sizes = {tuple(round(v, 3) for v in size_cm(f)) for f in svgs}
+    assert not bad and len(svgs) == 8 and len(sizes) == 1 and any(f.stem.endswith("_MO21_HOMO-1") for f in svgs), (bad, one, sizes)
+    assert all(f.read_text(encoding="utf-8").count("<image") == 1 for f in svgs) and len(one) == len(files) + 8
+    with zipfile.ZipFile(next(f for f in one if f.suffix == ".pptx")) as z:
+        assert sum(n.startswith("ppt/slides/slide") for n in z.namelist()) == 1
+    g.put(single=False)
     # relativ -> Nummern beginnt mit demselben Bereich
     g.cmb_mode.setCurrentIndex(1)
     pump(0.1)
