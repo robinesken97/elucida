@@ -27206,6 +27206,7 @@ def _g_panels(ctx):
             assert lst_.rows[0].layout().totalMinimumSize().height() > f_.height() > 2 * P_.FIELD_H          # Zeile wächst mit
             nl_ = P_.NameLabel("Messung_mit_einem_langen_Dateinamen.csv")
             nl_.resize(150, 20)
+            nl_._fit()                                                           # verborgen kommt kein resizeEvent
             assert len([x_ for x_ in nl_._cut() if x_]) == 2 and nl_.minimumHeight() > nl_.fontMetrics().height()
             tb_ = STYLE.check_table(["Text", "Element"])                          # Schalter rechts, lange Texte brechen um
             tb_.setItemDelegateForColumn(1, STYLE.RichDelegate(tb_, STYLE.sci))
@@ -27214,11 +27215,11 @@ def _g_panels(ctx):
                 STYLE.check_row(tb_, k_, ["ein sehr langer Text für eine schmale Spalte" if k_ == 0 else "kurz", "Label"])
             tb_.resize(300, 200)
             tb_.show()
-            app.processEvents()
+            QApplication.processEvents()
             hh_ = tb_.horizontalHeader()
             assert hh_.sectionViewportPosition(0) > hh_.sectionViewportPosition(1) > hh_.sectionViewportPosition(2)
             assert STYLE.wrap_rows(tb_, 1, 8) and tb_.rowHeight(0) > tb_.rowHeight(1) == STYLE.CHECK_ROW_H
-            app.processEvents()
+            QApplication.processEvents()
             bar_ = tb_.findChildren(STYLE._SideBar)[0]
             assert bar_.isVisible() and bar_.x() > tb_.width() // 2 and tb_.height() == STYLE.rows_height(tb_, 8)
             it_ = tb_.item(1, 0)
