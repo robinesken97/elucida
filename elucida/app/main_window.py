@@ -6992,6 +6992,8 @@ def main():
         rc = GPU.probe(folder)
         release_widgets(app)
         sys.exit(rc)
+    from elucida import selftest_update
+    update = selftest_update.args(sys.argv)              # nur im Build: die gebaute App aktualisiert sich selbst
     global _OWN_SCALE
     had_scale = "QT_SCALE_FACTOR" in os.environ
     apply_ui_scale(QSettings(str(SETTINGS_FILE), QSettings.IniFormat) if SETTINGS_FILE
@@ -7007,6 +7009,8 @@ def main():
     if getattr(sys, "frozen", False):                    # nach einem Update: dem Helfer melden, dass diese Version läuft
         QTimer.singleShot(0, w.updates.report_started)
     w.open_start_args(sys.argv[1:])
+    if update:
+        selftest_update.run(w, *update)
     rc = app.exec()
     release_widgets(app)
     sys.exit(rc)

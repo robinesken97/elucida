@@ -110,6 +110,12 @@ jobs:
         if: runner.os == 'macOS'
         run: ditto -c -k --sequesterRsrc --keepParent dist/Elucida.app Elucida-${{ matrix.label }}.zip
 
+      # Die gebaute App aktualisiert sich mit ihrem eigenen Paket und kehrt bei einem kaputten zur alten zurück
+      - name: Update der fertigen App (Windows, macOS)
+        timeout-minutes: 30
+        if: runner.os != 'Linux'
+        run: python tools/check_update.py Elucida-${{ matrix.label }}.zip
+
       - name: Packen (Linux)
         if: runner.os == 'Linux'
         run: tar -C dist -czf Elucida-${{ matrix.label }}.tar.gz Elucida
@@ -142,6 +148,14 @@ jobs:
         run: |
           ./Elucida-${{ matrix.label }}.AppImage --selftest selftest_appimage --selftest-group smoke --selftest-isnet
           cat selftest_appimage/selftest_report.txt
+
+      - name: Update der fertigen App (Linux, Ordner und AppImage)
+        timeout-minutes: 40
+        if: runner.os == 'Linux'
+        env: { QT_QPA_PLATFORM: offscreen, APPIMAGE_EXTRACT_AND_RUN: "1" }
+        run: |
+          python tools/check_update.py Elucida-${{ matrix.label }}.tar.gz
+          python tools/check_update.py Elucida-${{ matrix.label }}.AppImage
 
       - uses: actions/upload-artifact@v6
         with:
