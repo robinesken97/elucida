@@ -1151,7 +1151,7 @@ class Heads(QWidget):
         for get, text, left in self.cols:
             xs = [get(r) if callable(get) else getattr(r, get) for r in self.rows() if r.isVisible()]
             xs = [x for x in xs if x is not None and x.isVisible()]
-            if not xs:
+            if not xs or all(isinstance(x, QLabel) and not x.text() for x in xs):   # leere Spalte: kein Kopf
                 continue
             at = [x.mapToGlobal(QPoint(0, 0)).x() - self.mapToGlobal(QPoint(0, 0)).x() for x in xs]
             a, b = min(at), max(q + x.width() for q, x in zip(at, xs))

@@ -21,9 +21,11 @@
 ### Geändert
 - **Seiten mit nur einem Thema** (NBO, NICS, ACID, HOMA …) haben keine Leiste mehr: Die Befehle von „⋯“ stehen unten in der Karte, und ein Knopf neben dem Seitenumschalter öffnet eine geschlossene Karte wieder. Die Zeichenfläche der Ergebnisseiten füllt ihren Rahmen.
 - **Achsentitel und Achsenzahlen** sind in der automatischen Größe kleiner (bei der Standardgröße 16 und 14 pt statt 21 und 16 pt), auch in vorhandenen Projekten. Eigene Größen bleiben; die alten Werte lassen sich unter „Schrift“ eintragen.
-- **Karten mit Einstellungen:** Alle Zeilen stehen in einem einheitlichen Raster mit gleichen Abständen. Unter dem Titel steht eine Linie, Gruppen haben eine Überschrift zwischen zwei Linien, und feine Linien trennen ihre Zeilen. Statt Häkchen schalten Schalter am rechten Rand Messungen, Banden, Orbitale und Fragmente an und aus.
+- **Karten mit Einstellungen:** Alle Zeilen stehen in einem einheitlichen Raster mit gleichen Abständen. Unter dem Titel steht eine Linie, Gruppen haben eine Überschrift zwischen zwei Linien, und feine Linien trennen ihre Zeilen. Statt Häkchen schalten Schalter am rechten Rand Messungen, Banden, Orbitale und Fragmente an und aus. Listen haben Spaltenköpfe, Felder beginnen an einer gemeinsamen Kante, und die fertigen Zeilen für IR, Raman, EA und HRMS sehen überall gleich aus.
+- **HPLC + TGA, Integration:** Peaks, Stufen und DSC-Peaks stehen als Tabelle mit einer Zeile je Eintrag: Name oder Solvat, Grenzen und Ergebnis.
 
 ### Behoben
+- **HPLC, Peaknamen:** ein eingetippter Name eines Peaks wurde nicht gespeichert.
 - **Fenster „Exportieren“:** beim Öffnen blitzt unter Windows kein leeres Fenster mehr auf.
 - **NMR, Texte:** ohne Beschriftungen im Bild war die Karte rechts abgeschnitten.
 
