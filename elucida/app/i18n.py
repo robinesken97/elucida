@@ -2582,7 +2582,6 @@ TEXTS = {
     "hcell_col_n": ("Zyklen", "Cycles"),
     "hcell_col_h": ("Dauer [h]", "Duration [h]"),
     "hcell_kpi_ret": ("Erhalt", "Retention"),
-    "hcell_kpi_fade": ("Verlust je Zyklus", "Loss per cycle"),
     "hcell_fade": ("Kapazitätsverlust (Fit)", "Capacity Loss (Fit)"),
     "hcell_fade_tip": ("Verlust in % pro Zyklus und pro Tag aus einem Fit der Entladekapazität, mit Standardfehler der Steigung. Linear: bezogen "
                        "auf den Fitwert am ersten gefitteten Zyklus. Exponentiell: ln Q, bezogen auf die jeweilige Kapazität.",

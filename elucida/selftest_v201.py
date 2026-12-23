@@ -71,9 +71,10 @@ def lone_topic(bench, report):
             continue
         w.show_tab(key)
         pump(0.3)
-        for page in ["", *(p for p in t.own_pages() if t.page_there(p))]:
-            t.go_page(page)
+        for i, text in enumerate(list(t.seg_page.items)):       # alle Seiten, auch ohne eigene Themen (Ergebnisse, SI-Text)
+            t.seg_page.set_current(i)
             pump(0.15)
+            page = t._page if t._page != "rest" else text
             t.sync_panel()
             pages += 1
             n = [k for k, b in t.dock.buttons.items() if not b.isHidden() and not b.icon_only]
@@ -82,7 +83,8 @@ def lone_topic(bench, report):
             if t.lone is None:
                 assert t.btn_card.isHidden() and t.card.tail.isHidden(), (key, page)
                 continue
-            found.append(f"{key}/{page}")
+            found.append(f"{key}/{page}".encode("cp1252", "replace").decode("cp1252"))
+            assert t.btn_card.isVisible() or t.card.topic is t.topics[t.lone], (key, page)
             lone = t.lone
             t.show_topic(lone)
             pump(0.05)
@@ -176,7 +178,6 @@ def fade_tab(bench, report):
     assert f"{loss})% per cycle" in text and "first fitted cycle" in text and "No smoothing was applied" in text and "Elucida" not in text, text
     assert t.tbl_sum.item(0, 11).text() == loss and not t.tbl_sum.isColumnHidden(11) and loss in t._fade_note(), loss
     assert "Dashed line" in t.si_caption("X") and any(c.get("ls") == "--" for c in t.F.curves)
-    assert any(v.startswith(loss) for _k, v, *_ in t.kpis())
     w.grab().save(str(bench.out / "fade.png"))
     base = bench.out / "fade"
     base.mkdir()
@@ -194,7 +195,7 @@ def fade_tab(bench, report):
     t.seg_fade.set_current(0)
     pump(0.5)
     assert not t._fade and "or fitting was applied" in t.methods_text()
-    report.append("H-Cell tab: capacity loss the same in card, table, tile, CSV and methods text, line and caption on request: OK")
+    report.append("H-Cell tab: capacity loss the same in card, table, CSV and methods text, line and caption on request: OK")
 
 
 def run(section, report, out, pub=None):

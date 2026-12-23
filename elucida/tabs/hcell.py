@@ -260,6 +260,7 @@ class HCellTab(TABS.FigureTab):
         return self.st.get("view", "capacity")
     COLOR_ROLES = tuple((f"col_{k}", SI_LOOK[k][0], f"tf_col_{k}") for k in ("charge", "discharge", "ce"))   # Stilkarte
     STATE_KEY = "hcell"
+    _fade = {}                                                # Fit der Entladekapazität je Messung (`fade_of`), sonst leer
     GUIDE, GUIDE_ACTION = "hcell", ("guide_add", "add_files")
     CAP_FIELDS = ("conc", "solvent")
     X_RANGE = (0.0, 100000.0, 0, 1.0)
@@ -1051,10 +1052,9 @@ class HCellTab(TABS.FigureTab):
         foc = self.focus()
         if foc is None or getattr(self, "_page", "") == "el":
             return self.el.kpis()
-        s, f = foc[3], (self._fade.get(foc[0]["uid"]) or {}).get("cycle")
+        s = foc[3]
         return [(T("hcell_kpi_ret"), f"{s['retention']:.1f} %" if s["retention"] is not None else "–"),
-                (T("hcell_kpi_ce"), f"{s['ce_mean']:.1f} %" if s["ce_mean"] is not None else "–")] + (
-                    [(T("hcell_kpi_fade"), loss_text(f) + " %")] if f else [])
+                (T("hcell_kpi_ce"), f"{s['ce_mean']:.1f} %" if s["ce_mean"] is not None else "–")]
 
     def export_to(self, base: Path):
         """Abbildung wie die anderen Tabs, dazu die Tabelle je Zyklus als CSV (die Kurven-CSV entfällt: Effizienz auf
