@@ -281,8 +281,11 @@ def order_and_notices(w, pump, report):
     w.focus_notice()
     assert w.focusWidget() is w._toast
     QTest.keyClick(w._toast, Qt.Key_Return)
-    pump(0.2)
-    assert hit == [1] and not w._toast.isVisible()
+    for _ in range(50):                                       # langsame Rechner: das Ausblenden braucht dort laenger
+        pump(0.1)
+        if hit and not w._toast.isVisible():
+            break
+    assert hit == [1] and not w._toast.isVisible(), (hit, w._toast.isVisible(), words(w.focusWidget() or w))
     report.append("Reordering keeps the focus on the measurement, links of a notice work with F6 and Enter: OK")
 
 

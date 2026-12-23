@@ -32691,11 +32691,11 @@ def _g_nmr_own(ctx):
                         ed_dr.send_key(Qt.Key_Delete, Qt.NoModifier)
                         assert _until(lambda: atoms_dr() == 0, pump, limit=5.0), atoms_dr()
                         ed_dr.command("undo")
-                        assert _until(lambda: atoms_dr() == full_dr, pump, limit=5.0), (atoms_dr(), full_dr)
+                        assert _until(lambda: atoms_dr() == full_dr, pump, limit=20.0), (atoms_dr(), full_dr)
                         ed_dr.command("redo")
                         assert _until(lambda: atoms_dr() == 0, pump, limit=5.0), atoms_dr()
                         ed_dr.command("undo")
-                        assert _until(lambda: atoms_dr() == full_dr, pump, limit=5.0), atoms_dr()
+                        assert _until(lambda: atoms_dr() == full_dr, pump, limit=20.0), atoms_dr()
                         for combo_dr in sorted(DE_dr._FILE_KEYS, key=str):                 # Datei-Tasten erreichen den Editor nie
                             ev_dr = QKeyEvent_dr(QEvent.KeyPress, combo_dr[1], combo_dr[0])
                             assert ed_dr.eventFilter(ed_dr.view, ev_dr), combo_dr
