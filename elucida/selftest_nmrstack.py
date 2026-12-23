@@ -194,6 +194,51 @@ def scaling(bench, report):
     report.append("NMR stack: scaling to the highest signal of the shown or an own range without the solvent, own factor, noise refused, text: OK")
 
 
+def export(bench, report):
+    """Alle Formate, CSV mit jedem Messpunkt und Faktor, Gesamt-SI, SI-Aufbau (Kapitel NMR) und Feld einer Zusammenstellung."""
+    import csv
+    from elucida.app import comparison as CMP
+    from elucida.app import project as PRJ
+    cp, t = fresh(bench)
+    files, bad = bench.export("all", bench.pub)
+    assert not bad, bad
+    assert {".pdf", ".svg", ".png", ".pptx", ".csv", ".xlsx", ".docx"} <= {p.suffix for p in files}, files
+    data = t.scaled(t.rows()[0])[2]
+    path = next(p for p in files if p.name.endswith("_data.csv"))
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        rows = list(csv.reader(fh))
+    assert len(rows) - 1 == len(data[0]["c"]["x"]) == 65536
+    for k, d in enumerate(data):
+        got = np.array([[float(r[2 * k]), float(r[2 * k + 1])] for r in rows[1:]])
+        assert np.allclose(got[:, 0], d["c"]["x"], rtol=0, atol=1e-8) and np.allclose(got[:, 1], d["c"]["y"], rtol=1e-9)   # Rohwerte
+        assert rows[0][2 * k].startswith(d["rec"]["name"] + ": ") and f"factor in the figure {d['f']:.6g})" in rows[0][2 * k + 1], rows[0]
+    text = next(p for p in files if p.name.endswith("_methods.txt")).read_text(encoding="utf-8")
+    assert "the resulting factors are" in text and "`" not in text, text
+    # Gesamt-SI: Kapitel NMR, Bild und Unterschrift; das nicht gezeigte Spektrum steht in der Meldung
+    cp.item["si"] = {"on": True}
+    cp.save()
+    w, told = bench.win, []
+    keep = w.skip_part
+    w.skip_part = lambda ex, *a, **k: told.append(str(ex))
+    try:
+        out = PRJ.work_dir(bench.pub, "si", "test_nmr")
+        got = CMP.si_blocks(w, bench.pub, out, {"nmr"})
+    finally:
+        w.__dict__.pop("skip_part", None)
+    assert w.skip_part == keep
+    assert [k for k, _bl in got] == ["nmr"] and [b[0] for b in got[0][1]] == ["image", "figcap"], got
+    assert "NMR spectra of <b>S3</b> and <b>S4</b>" in got[0][1][1][1] and any("S2" in x for x in told), (got[0][1][1], told)
+    # Feld einer Zusammenstellung
+    uid = cp.item["uid"]
+    cp.add("panels")
+    pump(0.5)
+    cp.tab.add_panel(uid)
+    pump(1.0)
+    assert cp.tab.F is not None and len(cp.tab.F.boxes) == 1, cp.tab._notes
+    cp.save()
+    report.append("NMR stack: every format, CSV with all raw points and the factor, project SI in the NMR chapter, panel of a composite figure: OK")
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -211,6 +256,9 @@ def run(section, report, out, pub=None):
         with section:
             # nmrstack: Skalierung
             scaling(bench(), report)
+        with section:
+            # nmrstack: Export und SI
+            export(bench(), report)
     finally:
         if b is not None:
             b.close()

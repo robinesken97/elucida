@@ -18,7 +18,7 @@ from elucida import export_checks as CHECK
 
 TABS_ = ("compound", "syn", "nmr", "irms", "hrms", "hplc", "eps", "uvkin", "fluo", "overlay", "cv", "sec", "hcell", "epr", "xray", "dft", "other")
 COMPARE = ("cv", "spectra:eps", "spectra:abs_norm", "spectra:em", "spectra:abs_em", "spectra:ir", "spectra:epr", "spectra:epr_g",
-           "spectra:sec", "spectra:td", "hcell", "uvkin", "table", "panels")
+           "spectra:sec", "spectra:td", "nmr", "hcell", "uvkin", "table", "panels")
 PARTS = TABS_ + tuple("cmp:" + k for k in COMPARE) + ("path", "faults")
 SLOW = ("dft", "epr", "path", "cmp:spectra:abs_norm", "cmp:spectra:em", "cmp:spectra:epr_g", "cmp:spectra:sec")   # nur im Werkzeug
 

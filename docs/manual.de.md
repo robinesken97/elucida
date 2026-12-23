@@ -327,7 +327,7 @@ Energietabelle, Rechnung für die SI und Konformere.
 
 Der Reiter **Vergleich** der Projektseite stellt Verbindungen des Projekts nebeneinander, beliebig viele benannte
 Vergleiche. Der Reiter zeigt sie als Karten wie die Reaktionspfade (Vorschau, Name, Stand); die Karte **Neuer Vergleich …**
-legt einen CV-Stapel, einen Spektrenvergleich, einen H-Zelle- oder UV-Vis-Kinetik-Vergleich, eine Tabelle oder eine Zusammenstellung an, ein Rechtsklick auf eine Karte entfernt den Eintrag
+legt einen CV-Stapel, einen Spektrenvergleich, gestapelte NMR-Spektren, einen H-Zelle- oder UV-Vis-Kinetik-Vergleich, eine Tabelle oder eine Zusammenstellung an, ein Rechtsklick auf eine Karte entfernt den Eintrag
 (exportierte Dateien bleiben). Ein Klick auf eine Karte öffnet den Vergleich in voller Fenstergröße; zurück geht es über
 die Pfadleiste oben (Projektname), deren letzter Eintrag auch zwischen den Vergleichen wechselt. Er ist aufgebaut wie ein Tab: Abbildung bzw. Tabelle, die Einstellungen in Themen, **Exportieren** oben
 rechts. Gespeichert wird in `publication.elucida`. **Rückgängig/Wiederholen** (Menü Bearbeiten, Strg+Z) gelten im offenen
@@ -388,6 +388,18 @@ leeren** leert die Liste. Doppelklick auf eine Datei öffnet ihre Einzelauswertu
   (andere Frequenz, keine Frequenz in der Datei), steht als Hinweis unter dem Bild und wird nicht gezeigt. **SEC: Endspektrum
   (normiert)** und **TD-DFT: berechnetes Spektrum (ε)** nehmen das Endspektrum des SEC-Tabs und die Rechnung des TD-DFT-Tabs;
   SEC nur als Absorbanz (ein Rohsignal steht als Hinweis unter dem Bild und wird nicht gezeigt).
+- **NMR gestapelt:** 1D-Spektren eines Kerns übereinander auf gemeinsamer ppm-Achse, von mehreren Verbindungen oder von einer
+  Verbindung bei verschiedenen Temperaturen oder in verschiedenen Lösungsmitteln (**Weitere Messung**).
+  - **Welche Spektren:** Es braucht Messpunkte, also ein eigenes Spektrum aus einem Bruker-FID oder einem .mnova-Dokument mit
+    bestätigter Phase und Referenz im NMR-Tab. Ein MNova-Bild enthält keine Messpunkte und wird abgelehnt; der Grund steht unter
+    dem Bild. Gerechnet wird wie im NMR-Tab aus den gespeicherten Einstellungen, ein „Aktualisieren“ gibt es hier nicht.
+  - **Bild:** **Kern**, **Abstand** der Grundlinien (0 legt die Spektren übereinander), Name neben jeder Kurve, auf Wunsch mit
+    Lösungsmittel, Frequenz und Temperatur. Der ppm-Bereich gilt je Kern (Thema **Achsen**).
+  - **Skalierung:** **Auf höchstes Signal skalieren** gibt allen Spektren dieselbe Höhe, bezogen auf den gezeigten oder einen
+    eigenen Bereich (**Signal aus [ppm]**). **Ohne Lösungsmittelsignal** nimmt dessen Linien davon aus; sind sie höher, laufen sie
+    oben aus dem Bild. Ein Spektrum ohne Signal in diesem Bereich wird nicht gezeigt. **Faktor** streckt ein einzelnes Spektrum
+    zusätzlich. Unterschrift und Methodentext nennen Bereich und Faktoren; die CSV enthält alle Punkte unskaliert und den Faktor
+    im Kopf der Spalte.
 - **H-Zelle:** Kapazität gegen Zyklus mehrerer Lade/Entlade-Messungen in einem Bild, Coulomb-Effizienz an der rechten Achse.
 - **UV-Vis-Kinetik:** Absorbanz gegen die Zeit mehrerer Kinetik-Reihen in einem Bild (**Reihe** je Verbindung,
   **Zeiteinheit**; absolut oder relativ zum ersten Spektrum [%]). **Fits zeigen** fügt den Fit erster Ordnung jeder Reihe
@@ -425,7 +437,7 @@ leeren** leert die Liste. Doppelklick auf eine Datei öffnet ihre Einzelauswertu
 Abbildungen landen als PDF/SVG/PNG in `comparisons/figures/`, Tabellen als Excel/CSV in `comparisons/tables/` und als
 Word in `comparisons/SI/` des Projektordners, Dateiname = Name des Vergleichs. **Gesamt-SI → Aufnehmen** (Standard
 aus) nimmt den Vergleich in die Gesamt-SI des Projekts: Abbildungen mit „Figure Sn“, Tabellen mit „Table Sn“, fortlaufend
-nummeriert, im gewählten **Kapitel** nach den Verbindungen (Vorgabe: CV-Stapel → Cyclic Voltammetry, Spektren je nach
+nummeriert, im gewählten **Kapitel** nach den Verbindungen (Vorgabe: CV-Stapel → Cyclic Voltammetry, NMR → NMR Spectra, Spektren je nach
 Inhalt UV-Vis, IR oder EPR, Tabelle → eigene Überschrift am Ende wie im Tab „Weitere“; leer = Name des Vergleichs).
 Gezeichnet wird genau, was die Seite zeigt.
 
