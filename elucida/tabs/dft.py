@@ -18,6 +18,7 @@ import numpy as np
 from elucida.core import orbitals as ORB
 from elucida.tabs import xray as XRAY
 from elucida.tabs import dft_acid as ACID
+from elucida.tabs import dft_orbpanel as ORP
 from elucida.tabs import dft_pages as PAGES
 from elucida.formats.elements import element_of
 from elucida.app import jobs as JOBS
@@ -823,6 +824,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         # Reihenfolge: Abbildung, Auswertungen, Tabellen und Text für die SI zuletzt; Auswertungen ohne Daten erscheinen
         # nicht als Reiter (result_empty), was dann nicht passt, steht unter „Mehr ▾“ (ResultTabs)
         self.to_right(self.pages.prof_group, T("dft_profile"))
+        self.to_right(self.orbpanel.group, T("orp_page"))
         self.to_right(self.pages.nics_group, T("dft_nics"))
         self.to_right(self.acid_page.group, T("acid"))
         self.to_right(self.homa.page, T("homa_page"))
@@ -849,8 +851,9 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         self.to_right(self.group_titled("dft_si"), T("tab_si_text"))     # wie in den anderen Tabs (Karte: „Rechnung für die SI“)
 
     def result_empty(self):
-        """Seiten ohne Daten (keine Reiter): NICS, ACID, NBO, Multireferenz, Ladungen, HOMA ohne Ringe."""
-        return [(self.pages.nics_group, self.pages.nics_stack.currentIndex() == 0),
+        """Seiten ohne Daten (keine Reiter): Orbitalübersicht, NICS, ACID, NBO, Multireferenz, Ladungen, HOMA ohne Ringe."""
+        return [(self.orbpanel.group, self.orbpanel.stack.currentIndex() == 0),
+                (self.pages.nics_group, self.pages.nics_stack.currentIndex() == 0),
                 (self.acid_page.group, self.acid_page.stack.currentIndex() == 0),
                 (self.homa.page, self.homa.tbl.rowCount() == 0),
                 (self.nbo.page, self.nbo.stack.currentIndex() == 0),
@@ -865,7 +868,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         # Die Seite „Energieprofil“ bringt ihre eigene Spalte mit: solange sie offen ist, weicht die Spalte der 3D-Ansicht
         self.right_tabs.currentChanged.connect(self._profile_column)
         self.show_profile_tab()
-        for stack in (self.pages.nics_stack, self.acid_page.stack, self.nbo.stack, self.pop_page.stack):
+        for stack in (self.orbpanel.stack, self.pages.nics_stack, self.acid_page.stack, self.nbo.stack, self.pop_page.stack):
             stack.currentChanged.connect(lambda *_: self.sync_result_tabs())   # Daten geladen/entfernt: Reiter folgt
         self.sync_result_tabs()
 
@@ -1110,6 +1113,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
                    self.cb_orb_lab):
             w_.toggled.connect(self.changed)
         self.pages = PAGES.DftPages(self)
+        self.orbpanel = ORP.OrbitalPanelPage(self)                   # Orbitalübersicht: Bereich, Anordnung
+        self.lv.addWidget(self.orbpanel.card)
         for card in (self.pages.nics_card, self.pages.nics_display,   # NICS: Dateien (Daten), Abbildung (Darstellung)
                      self.pages.nics_texts.box):                        # feste Texte des Scans (Achsentitel, Legende)
             self.lv.addWidget(card)
@@ -1245,6 +1250,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             self.pages.sync_nics()
             self.acid_page.sync()
             self.nbo.sync()
+        self.orbpanel.sync()
         self.pages.refresh()
 
     # -- Atomlabels -----------------------------------------------------------------------
@@ -2619,6 +2625,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         pg = self.pages
         return [(pg.prof_group, lambda tmp: self.copy_built(tmp, lambda fig: pg.build(fig)[0])),
                 (pg.nics_group, lambda tmp: self.copy_built(tmp, pg.nics_copy)),
+                (self.orbpanel.group, lambda tmp: self.copy_built(tmp, self.orbpanel.build)),
                 (self.acid_page.group, lambda tmp: self.copy_built(tmp, lambda fig: self.acid_page.build(fig, False)[0]))]
 
     def export_to(self, base: Path):

@@ -223,6 +223,8 @@ class PathWorkspace(QWidget):
         rt_ = self.host.tab.right_tabs
         self.host.tab.pages.nics_enabled = False               # auch die NICS-Karten der linken Spalte
         self.host.tab.pages.sync_nics()
+        self.host.tab.orbpanel.enabled = False                 # Orbitalübersicht ebenso
+        self.host.tab.orbpanel.sync()
         self.host.tab.acid_page.enabled = False
         self.host.tab.acid_page.sync()
         self.host.tab.nbo.enabled = False                      # NBO ebenso (gehört zur einzelnen Verbindung)
@@ -234,7 +236,7 @@ class PathWorkspace(QWidget):
         if mr_ is not None:
             mr_.enabled = False
             mr_.card.hide()
-        for page_ in (self.host.tab.pages.nics_group, self.host.tab.acid_page.group, getattr(self.host.tab, "mr_page", None),
+        for page_ in (self.host.tab.orbpanel.group, self.host.tab.pages.nics_group, self.host.tab.acid_page.group, getattr(self.host.tab, "mr_page", None),
                       homa_.page if homa_ is not None else None, self.host.tab.nbo.page):
             i_ = next((k for k in range(rt_.count()) if page_ is not None
                        and (rt_.widget(k) is page_ or rt_.widget(k).isAncestorOf(page_))), -1)

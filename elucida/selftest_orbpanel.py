@@ -1,0 +1,314 @@
+"""elucida/selftest_orbpanel.py - Selbsttest-Gruppe „orbpanel“: Orbitalübersicht des DFT-Tabs. Alle Orbitale sind erfunden: eine
+erweiterte Hückel-Rechnung an all-trans-Hexatrien mit idealisierter Geometrie. Meldungen nur mit cp1252-Zeichen."""
+from __future__ import annotations
+
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+
+from elucida.app.exporting import new_fig
+from elucida.app.i18n import T
+from elucida.core import orbitals as ORB
+from elucida.core import orbpanel as OP
+from elucida.selftest_exports import Bench, pump
+
+_S1 = {"C": ([71.6168370, 13.0450960, 3.5305122], [0.15432897, 0.53532814, 0.44463454]),
+       "H": ([3.42525091, 0.62391373, 0.16885540], [0.15432897, 0.53532814, 0.44463454])}
+_C2 = ([2.9412494, 0.6834831, 0.2222899], [-0.09996723, 0.39951283, 0.70011547], [0.15591627, 0.60768372, 0.39195739])
+
+
+def hexatriene():
+    """(Elemente, Lagen in Å), eben, idealisiert."""
+    xy, a = [(0.0, 0.0)], math.radians(30)
+    for k in range(5):
+        r = 1.35 if k % 2 == 0 else 1.45
+        xy.append((xy[-1][0] + r * math.cos(a), xy[-1][1] + (1 if k % 2 == 0 else -1) * r * math.sin(a)))
+    els, X = ["C"] * 6, [np.array([x, y, 0.0]) for x, y in xy]
+    for k in range(6):
+        up = -1 if k % 2 == 0 else 1
+        els.append("H")
+        X.append(X[k] + np.array([0.0, up * 1.09, 0.0]))
+        if k in (0, 5):
+            els.append("H")
+            X.append(X[k] + 1.09 * np.array([math.cos(a) * (-1 if k == 0 else 1), -up * math.sin(a), 0.0]))
+    return els, np.array(X)
+
+
+def make_molden(path, spins=False, occ=None):
+    """Molden-Datei (erfunden): 38 Orbitale, HOMO = MO 22. spins: α und β (Radikalkation, β-HOMO = MO 21); occ:
+    {Nummer: Besetzung} gebrochen besetzter Orbitale."""
+    els, X = hexatriene()
+    L = ["[Molden Format]", "[Title]", " invented example (extended Hueckel)", "[Atoms] AU"]
+    L += [f"{e} {i + 1} {6 if e == 'C' else 1} " + " ".join(f"{v / ORB.BOHR:.8f}" for v in p) for i, (e, p) in enumerate(zip(els, X))]
+    L += ["[GTO]"]
+    shells, h = [], []
+    for i, e in enumerate(els):
+        L.append(f" {i + 1} 0")
+        for t, l, (ex, co) in [("s", 0, _S1[e])] + ([("s", 0, _C2[:2]), ("p", 1, (_C2[0], _C2[2]))] if e == "C" else []):
+            L.append(f" {t} {len(ex)} 1.00")
+            L += [f" {a:.8E} {c:.8E}" for a, c in zip(ex, co)]
+            shells.append((i, l, ex, co))
+        L.append("")
+        h += [-300.0, -21.4, -11.4, -11.4, -11.4] if e == "C" else [-13.6]
+    n = len(h)
+    b = ORB.Basis(dict(els=els, xyz=X / ORB.BOHR, shells=shells, pure={}, mos=[dict(c=c, spin="a") for c in np.eye(n)]))
+    b.setup()
+    H = 1.75 * b.S * (np.add.outer(h, h) / 2)
+    H[np.diag_indices(n)] = h
+    x, U = np.linalg.eigh(b.S)
+    S12 = U @ np.diag(x ** -0.5) @ U.T
+    E, V = np.linalg.eigh(S12 @ H @ S12)
+    C = S12 @ V
+    L.append("[MO]")
+    for spin, last, shift in (("Alpha", 22, 0.0), ("Beta", 21, 0.4)) if spins else (("Alpha", 22, 0.0),):
+        for k in range(n):
+            o = (1.0 if spins else 2.0) if k < last else 0.0
+            L += [" Sym= A", f" Ene= {(E[k] + shift) / ORB.HARTREE_EV:.8f}", f" Spin= {spin}", f" Occup= {(occ or {}).get(k + 1, o):.6f}"]
+            L += [f" {j + 1} {C[j, k]:.10f}" for j in range(n)]
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text("\n".join(L) + "\n", encoding="utf-8")
+    return Path(path)
+
+
+# ---------------------------------------------------------------------------- Abschnitte
+def choice(report):
+    """Auswahl, Beschriftung, Ausschnitt und Lagen ohne Oberfläche."""
+    def rows(table):
+        names = {s: ORB.frontier_names(s, table) for s in table}
+        return OP.rows_of(table, names, {(no, s): dict(file="x", mo=no) for s in table for no, _, _ in table[s]})
+    one = {"": [(k, 2.0 if k <= 10 else 0.0, -20.0 + k) for k in range(1, 21)]}
+    st = dict(OP.DEFAULT)
+    ids = lambda s, r=None: [x["id"] for _, b in OP.blocks(r or rows(one), {**st, **s}) for x in b]      # noqa: E731
+    assert ids({}) == [str(k) for k in range(7, 15)]                             # HOMO−3 bis LUMO+3
+    assert ids(dict(below=0, above=0, order="desc")) == ["11", "10"]
+    assert ids(dict(mode="abs", lo=12, hi=9, off=["11"])) == ["9", "10", "12"]
+    assert ids(dict(below=99, above=99)) == [str(k) for k in range(1, 21)]
+    two = {"a": [(k, 1.0 if k <= 5 else 0.0, -9.0 + k) for k in range(1, 9)], "b": [(k, 1.0 if k <= 4 else 0.0, -8.0 + k) for k in range(1, 9)]}
+    got = OP.blocks(rows(two), {**st, "below": 0, "above": 0})
+    assert [(s, [r["no"] for r in b]) for s, b in got] == [("a", [5, 6]), ("b", [4, 5])]
+    r = got[0][1][0]
+    assert OP.parts(r, st) == [["HOMO", "MO 5"], ["\u22124.00 eV"]] and OP.parts(r, {**st, "occ": True}, True)[0][0] == "HOMO α"
+    assert OP.lines(r, {**st, "occ": True}, len, 99) == ["HOMO (MO 5)", "\u22124.00 eV, n = 1.00"]
+    assert OP.lines(r, {**st, "occ": True}, len, 10) == ["HOMO", "MO 5", "\u22124.00 eV", "n = 1.00"]
+    assert OP.parts(r, {**st, "name": False, "number": False})[0] == ["MO 5"]      # nie ganz ohne Kennung
+    zero = rows({"": [(1, 2.0, 0.0), (2, 0.0, 0.0)]})
+    assert all(x["ev"] is None for x in zero)                                    # Datei ohne Energien: keine erfinden
+    frac = {"": [(1, 2.0, -9.0), (2, 1.2, -5.0), (3, 0.8, -1.0)]}
+    assert not OP.blocks(rows(frac), st) and len(ids(dict(mode="abs", lo=2, hi=3), rows(frac))) == 2
+    P = np.random.default_rng(1).normal(size=(4000, 3)) * (3.0, 1.0, 0.5)
+    Q = OP.hull(P)
+    for a in np.random.default_rng(2).normal(size=(30, 3)):
+        a = a / np.linalg.norm(a)
+        assert len(Q) < 600 and 0 <= (P @ a).max() - (Q @ a).max() < 0.1
+    at = OP.layout([5, 2], 4, 6.0, 0.5, 0.3, 0.2)
+    xs = [x + at["tile"][0] for b in at["tiles"] for x, _ in b]
+    assert max(xs) < 6.0 + 1e-9 and len(at["heads"]) == 2 and at["tiles"][1][0][1] > at["tiles"][0][4][1] + at["tile"][1] + 0.3
+    base, top = np.zeros((2, 2, 4), np.uint8), np.zeros((2, 2, 4), np.float32)
+    base[0, 0], top[1, 0] = (255, 0, 0, 255), (0, 0, 1, 0.5)                      # oben links; Zeile 0 des Orbitals ist unten
+    out = OP.over(top, base)
+    assert tuple(out[0, 0]) == (128, 0, 128, 255) and not out[1].any()
+    report.append("Orbital overview: range by HOMO/LUMO or number, alpha/beta blocks, labels, common frame, layout: OK")
+
+
+def _open(bench, name, **kw):
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("dft")
+    pump(0.2)
+    t = w.dft_tab
+    e = t.load_molden(str(make_molden(bench.out / "in" / name, **kw)))
+    assert e is not None and t.entry() is e, w.last_notice
+    e.pop("orbpanel", None)                                    # dieselbe Geometrie wie im Abschnitt davor
+    t.sync_widgets()
+    pump(0.2)
+    return w, t, e
+
+
+def page(bench, report):
+    """Knopf → Seite; Kacheln gleich groß und gleich ausgerichtet wie die Einzelansicht; Export und Rückgängig."""
+    w, t, e = _open(bench, "overview.molden")
+    assert "orbpanel" not in e and not t.page_there("orbpanel")
+    before = [k for k, _, _ in t.pages.figures()]
+    assert not any(k.startswith("orbitals") for k in before)
+    e["view"] = [float(v) for v in (np.array([[0.9, 0.1, 0.42], [-0.2, 0.96, 0.2], [-0.4, -0.26, 0.88]])).ravel()]
+    t.render()
+    t.show_topic("orbitals")
+    pump(0.1)
+    assert t.b_orp.isVisible()
+    t.b_orp.click()
+    pump(0.3)
+    g = t.orbpanel
+    assert t._page == "orbpanel" and t.page_there("orbpanel") and e["orbpanel"] == {"on": True}, (t._page, e["orbpanel"])
+    F = g.F
+    ids = [r["id"] for _, b in g.chosen(e)[0] for r in b]
+    assert ids == [str(k) for k in range(19, 27)] and len(F.tiles) == 8, (ids, g._notes)
+    boxes = [ax.get_position().bounds for ax in F.tiles]
+    assert max(abs(b[2] - boxes[0][2]) + abs(b[3] - boxes[0][3]) for b in boxes) < 1e-9
+    assert [x.get_text() for x in F.labels[:2]][0].startswith("HOMO\u22123") and any("LUMO+3" in x.get_text() for x in F.labels)
+    r = F.fig.canvas.get_renderer()
+    ext = [x.get_window_extent(r) for x in F.labels]
+    assert not any(a.overlaps(b) for i, a in enumerate(ext) for b in ext[i + 1:]), "Beschriftungen überlappen"
+    assert not any(a.overlaps(ax.bbox) for a in ext for ax in F.tiles), "Beschriftung im Bild"
+    got = g.chosen(e)[0]
+    imgs = g.tiles(e, got)
+    assert len({im.shape for im in imgs.values()}) == 1
+    a, b = imgs["22"], imgs["23"]
+    side = a[..., 3] > 250                                                        # Atome decken: überall dieselben Stellen
+    assert side.sum() > 200 and (a[..., 3] > 0).sum() > side.sum() and not np.array_equal(a, b)
+    # Bild wie die Einzelansicht: dieselbe Drehung, derselbe Isowert, dieselben Farben
+    one = t.build(new_fig(), e, interactive=False)
+    frame = g._frame(e, [x["item"] for _, bb in got for x in bb], False, 400)
+    assert np.allclose(one.R, frame["R"]) and (one.orb["plus"], one.orb["minus"]) == g.colors(e)[:2]
+    g.toggle("flip", "22")
+    pump(0.1)
+    f = g.tiles(e, g.chosen(e)[0])["22"]
+    assert np.array_equal(f[..., 3], a[..., 3]) and not np.array_equal(f, a)
+    g.toggle("off", "19")
+    pump(0.1)
+    assert len(g.F.tiles) == 7 and np.array_equal(g.tiles(e, g.chosen(e)[0])["22"], f), "Ausschließen ändert den Maßstab"
+    n = len(t.orp_rows.rows)
+    t.sync_panel()
+    assert n == 8 and not t.orp_rows.rows[0].on.isChecked() and t.orp_rows.rows[1].on.isChecked()
+    w.undo()
+    pump(0.3)
+    t = w.dft_tab
+    e, g = t.entry(), t.orbpanel
+    assert not e["orbpanel"].get("off") and e["orbpanel"]["flip"] == ["22"], e["orbpanel"]
+    # nur einmal gerechnet: Spalten und Reihenfolge ordnen fertige Kacheln neu
+    keep = ORB.render
+    try:
+        ORB.render = None
+        g.put(order="desc")
+        g.put(cols=5)
+    finally:
+        ORB.render = keep
+    pump(0.1)
+    assert g.F is not None and g.F.labels[0].get_text().startswith("LUMO+3") and len(g.F.tiles) == 8, g._notes
+    key = g.key_of(e)
+    cap = next(c for k, _, c in t.pages.figures() if k == key)("X")
+    assert "HOMO\u22123 to LUMO+3" in cap and "80% of the respective orbital density" in cap and "Elucida" not in cap, cap
+    assert not bench.twice(t)
+    files, bad = bench.export("view", bench.out / "exp")
+    assert not bad and {f.suffix for f in files} >= {".svg", ".pdf", ".png", ".pptx"}, (bad, files)
+    svg = next(f for f in files if f.suffix == ".svg").read_text(encoding="utf-8")
+    assert svg.count("<image") == 8 and "orbitals" in next(f for f in files if f.suffix == ".svg").stem, svg.count("<image")
+    # relativ -> Nummern beginnt mit demselben Bereich
+    g.cmb_mode.setCurrentIndex(1)
+    pump(0.1)
+    assert (e["orbpanel"]["lo"], e["orbpanel"]["hi"]) == (19, 26) and t.orp_abs[0].isVisible() and not t.orp_rel[0].isVisible()
+    g.put(lo=1, hi=0)
+    pump(0.1)
+    assert g.F is not None or g.fig.texts, "leere Seite"
+    g.put(lo=22, hi=22, cols=4)
+    pump(0.1)
+    assert len(g.F.tiles) == 1 and "Molecular orbital of" in g.caption(e, "X")
+    t._drop_orbpanel()
+    pump(0.2)
+    assert "orbpanel" not in e and t._page == "" and not t.page_there("orbpanel")
+    assert [k for k, _, _ in t.pages.figures()] == before
+    report.append("Orbital overview page: button, equal tiles in the current view, exclude, invert, order, undo, export: OK")
+
+
+def open_shell(bench, report):
+    """α und β in getrennten Blöcken; Cubes ohne Molden-Datei; gebrochene Besetzung ohne HOMO."""
+    w, t, e = _open(bench, "cation.molden", spins=True)
+    g = t.orbpanel
+    assert g.create()
+    t.show_topic("orbpanel")
+    pump(0.2)
+    got = g.chosen(e)[0]
+    assert [(s, b[0]["no"], b[-1]["no"]) for s, b in got] == [("a", 19, 26), ("b", 18, 25)]
+    heads = [x.get_text() for x in g.F.fig.texts if x not in g.F.labels]
+    assert heads == ["α orbitals", "β orbitals"] and len(g.F.tiles) == 16, heads
+    assert "(α)" in g.caption(e, "X") and "(β)" in g.caption(e, "X")
+    # nur Cubes (Beispielprojekt): HOMO und LUMO, Energien nur, wenn die Rechnung sie nennt
+    e2 = next(x for x in t.entries() if not x.get("molden") and len(x.get("orbitals") or []) == 2)
+    t.st["current"] = e2.get("uid") or e2["file"]
+    if t.entry() is not e2:
+        t.tbl.selectRow(t.entries().index(e2))
+    pump(0.2)
+    assert t.entry() is e2
+    rows = g.rows(e2)
+    assert len(rows) == 2 and all(r["no"] is not None for r in rows), rows
+    assert g.create()
+    pump(0.2)
+    assert len(g.chosen(e2)[0][0][1]) == 2, (g.st(e2), rows)
+    report.append("Orbital overview: alpha and beta in separate blocks, cube files without a Molden file: OK")
+
+
+def background(bench, report):
+    """Im Hintergrund mit Anzeige; „Abbrechen“ lässt das Bild stehen, „Neu berechnen“ holt es nach."""
+    from elucida.app import jobs as JOBS
+    w, t, e = _open(bench, "jobs.molden")
+    g, keep = t.orbpanel, JOBS.ON
+    # langsam genug zum Abbrechen
+    draw, calls = ORB.render, []
+
+    def slow(*a, cancel=None, **kw):
+        for _ in range(20):
+            time.sleep(0.01)
+            if cancel is not None:
+                cancel()
+        calls.append(1)
+        return draw(*a, cancel=cancel, **kw)
+
+    def wait(ok, s=60):
+        t0 = time.time()
+        while not ok() and time.time() - t0 < s:
+            pump(0.05)
+        assert ok(), (g._notes, [j.key[:2] for j in w.job_bar.jobs])
+    try:
+        JOBS.ON, ORB.render = True, slow
+        assert g.create()
+        t.show_topic("orbpanel")
+        wait(lambda: any(j.key[1] == "paint" for j in w.job_bar.jobs))
+        assert g.F is None and g.fig.texts[0].get_text() == T("surf_busy")
+        wait(lambda: len(calls) >= 1)
+        w.job_bar.cancel()
+        pump(0.3)
+        n = len(calls)
+        assert g.F is None and T("orp_stopped") in g._notes and t.row_orp_again.isVisible(), g._notes
+        pump(0.6)
+        assert len(calls) <= n + 1 and not w.job_bar.jobs, "rechnet nach dem Abbrechen weiter"
+        t.orp_again.click()
+        wait(lambda: g.F is not None and not w.job_bar.jobs)
+        assert len(g.F.tiles) == 8 and not t.row_orp_again.isVisible() and not g._notes
+        first = g.F
+        g.put(above=5)                                        # neuer Bereich: das bisherige Bild bleibt bis zum Ergebnis
+        assert g.F is first
+        wait(lambda: g.F is not first and not w.job_bar.jobs)
+        assert len(g.F.tiles) == 10
+        big = [k for k, v in w.extra_cache.items() if isinstance(v, ORB.Volume) and v._grad is not None and k[1] == e["molden"]]
+        assert len(big) <= 1, "Gradienten der Übersicht bleiben im Speicher"
+    finally:
+        JOBS.ON, ORB.render = keep, draw
+        w.job_bar.cancel()
+        pump(0.3)
+    report.append("Orbital overview in the background: progress, cancel, calculate again, previous figure stays: OK")
+
+
+def run(section, report, out, pub=None):
+    b = None
+
+    def bench():
+        nonlocal b
+        b = b or Bench(Path(out) / "orbpanel", pub)
+        return b
+    try:
+        with section:
+            # orbpanel: Auswahl, Beschriftung, Lagen
+            choice(report)
+        with section:
+            # orbpanel: Seite, Export, Rückgängig
+            page(bench(), report)
+        with section:
+            # orbpanel: offenschalig, Cubes
+            open_shell(bench(), report)
+        with section:
+            # orbpanel: Hintergrund und Abbrechen
+            background(bench(), report)
+    finally:
+        if b is not None:
+            b.close()

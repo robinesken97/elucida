@@ -742,6 +742,9 @@ class TabSource(Source):
                 grid = any(d["grid"] for d in pg.nics_data()[0]) and (
                     pg.nics["show"] == "3d" or not any(d["scan"] for d in pg.nics_data()[0]))
                 return built("_NICS3D" if grid else "_NICS", pg.nics_copy)
+            if on(t.orbpanel.group):
+                e = t.entry()
+                return built("_" + t.orbpanel.key_of(e), lambda fig: t.orbpanel.build(fig, e))
             if on(t.acid_page.group):
                 return built("_ACID", lambda fig: t.acid_page.build(fig, False)[0])
             if on(t.nbo.page):

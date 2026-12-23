@@ -2857,6 +2857,8 @@ class DftPages:
             out.append(("NICS", lambda fig: self.build_nics(fig)[0], self.nics_caption))
         if self.nics3d()[0] is not None:
             out.append(("NICS3D", lambda fig: self.build_nics3d(fig, False)[0], self.nics3d_caption))
+        orbs = getattr(self.tab, "orbpanel", None)           # Orbitalübersicht je Geometrie (eigenes Modul)
+        out += orbs.figures() if orbs is not None else []
         acid = getattr(self.tab, "acid_page", None)          # Reiter ACID (eigenes Modul): Export und SI wie NICS
         return out + (acid.figures() if acid is not None else [])
 

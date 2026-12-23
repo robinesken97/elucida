@@ -1,5 +1,5 @@
 """DFT mit der neuen Oberfläche: jede Geometrie ein Chip; unten Orbitale, Messen, Ansicht und Nummern, danach das Aussehen.
-NICS, ACID, NBO, Multireferenz und HOMA stehen unter „⋯“; ihre Karte gehört zu ihrer Ergebnisseite."""
+Orbitalübersicht, NICS, ACID, NBO, Multireferenz und HOMA stehen unter „⋯“; ihre Karte gehört zu ihrer Ergebnisseite."""
 import html
 import re
 from pathlib import Path
@@ -7,6 +7,7 @@ from pathlib import Path
 from elucida.app import panel as P
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
+from elucida.core import orbpanel as OP
 from elucida.si import lines as SI
 from elucida.tabs import dft as DFT
 from elucida.tabs.mol_panel import MolPanel
@@ -18,23 +19,23 @@ class DftPanel(MolPanel, DFT.DFTTab):
     REMOVE = "pan_remove_geometry"
     STAY = ("measure", "view", "number")
     LOOK = ("orbitals", "measure", "view", "number", "style", "labels", "font", "size")
-    MORE = ("composite", "nics", "acid", "nbo", "mr", "homa", "size")
-    CARDS = ((("dft_structures", "dft_orbitals", "dft_numbering", "xr_display", "dft_measure", "xr_align", "dft_nics_card",
+    MORE = ("orbpanel", "composite", "nics", "acid", "nbo", "mr", "homa", "size")
+    CARDS = ((("dft_structures", "dft_orbitals", "orp_card", "dft_numbering", "xr_display", "dft_measure", "xr_align", "dft_nics_card",
                "dft_nics_display", "acid_card", "acid_display", "acid_arrows_card", "homa_card", "nbo_card",
                "nbo_display", "mr_card", "cmp_card"), "hand", "", None, "hand"),)
 
     TOPIC_PAGES = dict(MolPanel.TOPIC_PAGES, nics=("nics",), acid=("acid",), nbo=("nbo",), mr=("mr",), texts_nics=("nics",),
-                       composite=("composite",),
+                       composite=("composite",), orbpanel=("orbpanel",),
                        font=("", "nics"))
 
     def own_pages(self):
-        return {"nics": self.pages.nics_group, "acid": self.acid_page.group, "nbo": self.nbo.page, "mr": self.mr_page,
+        return {"orbpanel": self.orbpanel.group, "nics": self.pages.nics_group, "acid": self.acid_page.group, "nbo": self.nbo.page, "mr": self.mr_page,
                 "homa": self.homa.page, "composite": self.composite.page}
 
     def topic_has(self, key):
         if key == "font" and self._page == "nics":
             return super().topic_has("texts_nics")            # Schrift hat nur der Scan, nicht das 3D-Bild
-        return {"mr": self.mr_page.choice.count() > 1, "homa": self.homa.tbl.rowCount() > 0}.get(key, super().topic_has(key))
+        return {"orbpanel": self.orbpanel.on(self.entry()), "mr": self.mr_page.choice.count() > 1, "homa": self.homa.tbl.rowCount() > 0}.get(key, super().topic_has(key))
 
     def replaced(self):
         return (self.tbl, self.cmb_orb, self.pages.tbl_nics_files, self.acid_page.tbl, self.nbo.tbl_files, self.homa.cb_si)
@@ -88,6 +89,9 @@ class DftPanel(MolPanel, DFT.DFTTab):
         b = P.TextButton(T("pan_orb_load"), "add", soft=True, tip=T("dft_orb_add_tip"))
         b.clicked.connect(self.add_orbital)
         t.line(b)
+        self.b_orp = P.TextButton(T("orp_make"), "grid", tip=T("orp_make_tip"))
+        self.b_orp.clicked.connect(self.make_orbpanel)
+        self.row_orp = t.line(self.b_orp)
         s = self.surf_rows = t.add(P.Topic())
         s.head(T("pan_orb_surface"))
         s.add(*self.at(P.Choice(self.cmb_iso, [T("pan_orb_frac"), T("pan_orb_abs")]))).setToolTip(T("dft_orb_iso_tip"))
@@ -109,6 +113,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
         self.build_view(t)
 
         self._number_topic()
+        self._orbpanel_topic()
         self._nics_topic()
         self._acid_topic()
         self._nbo_topic()
@@ -200,6 +205,81 @@ class DftPanel(MolPanel, DFT.DFTTab):
     def build_pages(self):
         g = self.pages
         self.add_page_figure("nics", PageFigure(g.nics_canvas, lambda: g.nics_fig, g.nics_texts))   # Texte hat nur der Scan
+
+    # -- Orbitalübersicht --------------------------------------------------------------------------------------------
+    def make_orbpanel(self):
+        if self.orbpanel.create():
+            self.sync_result_tabs()
+            self.show_topic("orbpanel")
+
+    def _orbpanel_topic(self):
+        t, g = self.topic("orbpanel", T("orp_page")), self.orbpanel
+        self._add_dock("orbpanel", "grid", T("orp_page"))
+        a, b = self.parts(t, [T("orp_range"), T("tab_figure")], "orbpanel_part")
+        a.add(*self.at(P.Choice(g.cmb_mode, [T("orp_rel_short"), T("orp_abs_short")])))
+        self.orp_rel = [a.field("HOMO \u2212", *self.at(P.Stepper(g.spins["below"])), tip=T("orp_rel_tip")),
+                        a.field("LUMO +", *self.at(P.Stepper(g.spins["above"])), tip=T("orp_rel_tip"))]
+        self.orp_abs = [a.field(T("orp_from"), *self.at(P.Stepper(g.spins["lo"])), tip=T("orp_abs_tip")),
+                        a.field(T("orp_to"), *self.at(P.Stepper(g.spins["hi"])), tip=T("orp_abs_tip"))]
+        self.orp_head = a.head(T("orp_which"))
+        self.orp_rows = a.add(P.RowList(self._orp_row, 2))
+        self.orp_again = P.TextButton(T("orp_again"), "cycle", soft=True)
+        self.orp_again.clicked.connect(lambda: g.retry())
+        self.row_orp_again = a.line(self.orp_again)
+        off = P.TextButton(T("orp_drop"), "trash", tip=T("orp_drop_tip"))
+        off.clicked.connect(self._drop_orbpanel)
+        a.line(off)
+        b.field(T("orp_cols"), *self.at(P.Stepper(g.spins["cols"])), tip=T("orp_cols_tip"))
+        b.field(T("orp_order"), *self.at(P.Select(g.cmb_order)))
+        b.field(T("orp_w"), *self.at(P.Stepper(g.spins["w"])), tip=T("orp_w_tip"))
+        b.head(T("orp_below"))
+        self.orp_checks = {k: self.add_switch(b, T("orp_" + k), g.checks[k]) for k in ("name", "number", "energy", "occ")}
+        b.field(T("size"), *self.at(P.Stepper(g.spins["pt"])))
+        t.add(P.Note(lambda: T("orp_view_hint")))
+
+    def _drop_orbpanel(self):
+        self.orbpanel.discard()
+        self.go_page("")
+        self.show_topic("orbitals")
+        self.tell(T("pan_removed", name=T("orp_page")), links=[(T("act_undo"), self.main.undo)])
+
+    def _orp_row(self, i):
+        on, name, val, flip = P.QCheckBox(), P.label("", "text"), P.label("", "text2"), P.IconButton("cycle", T("orp_flip"))
+        w = P.row(on, name, None, val, flip)
+        on.setAccessibleName(T("pan_visible"))
+        on.clicked.connect(lambda *_: self.orbpanel.toggle("off", w.rid))
+        flip.clicked.connect(lambda *_: self.orbpanel.toggle("flip", w.rid))
+        w.on, w.name, w.val, w.flip, w.rid = on, name, val, flip, ""
+        return w
+
+    def _sync_orbpanel(self, e):
+        g, rows = self.orbpanel, []
+        try:
+            rows = OP.in_range(g.rows(e), g.st(e)) if g.on(e) else []
+            some = bool(e) and g.enabled and not g.on(e) and bool(e.get("molden") or e.get("orbitals"))
+        except Exception:                                     # unlesbare Datei: der Hinweis steht auf der Seite
+            some = False
+        st = g.st(e)
+        self.row_orp.setVisible(some)
+        for w in self.orp_rel:
+            w.setVisible(st["mode"] == "rel")
+        for w in self.orp_abs:
+            w.setVisible(st["mode"] == "abs")
+        rows = rows if len(rows) <= 2 * OP.MAX else []
+        self.orp_head.setVisible(bool(rows))
+        for r, w in zip(rows, self.orp_rows.set_count(len(rows))):
+            bits = OP.parts(r, {**OP.DEFAULT, "occ": st["occ"]}, spin=True)
+            w.rid = r["id"]
+            w.on.setChecked(r["id"] not in st["off"])
+            w.name.setText(html.escape(bits[0][0] if len(bits[0]) == 1 else f"{bits[0][0]} ({r['no']})"))
+            w.val.setText(html.escape(bits[1][-1] if len(bits) > 1 else ""))
+            w.flip.role = "accent" if r["id"] in st["flip"] else "text2"
+            w.flip.update()
+        self.row_orp_again.setVisible(bool(g.on(e) and g.why_stopped(e)))
+        known = g.rows(e) if rows else []
+        self.orp_checks["energy"].setEnabled(any(r["ev"] is not None for r in known))
+        self.orp_checks["occ"].setEnabled(any(r["occ"] is not None for r in known))
+        self.orp_checks["name"].setEnabled(any(r["front"] for r in known))
 
     def _acid_topic(self):
         t, g = self.topic("acid", "ACID"), self.acid_page
@@ -300,6 +380,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
         self.surf_rows.setVisible(k is not None)
         self.row_iso.label.setText(T("pan_orb_enclose" if st.get("orb_iso_mode", "frac") == "frac" else "pan_orb_abs"))
         self.row_clear.setVisible(bool(self.sel))
+        self._sync_orbpanel(e)
 
         self.num_idle.setVisible(not self.numbering)
         self.num_busy.setVisible(self.numbering)

@@ -240,15 +240,16 @@ class PathPages:
 
 
 class PathMolPanel(PathPages, DftPanel):
-    """3D-Ansicht der Rechnungen eines Pfads; was zu einer einzelnen Verbindung gehört (NICS, ACID, NBO, Multireferenz, HOMA),
+    """3D-Ansicht der Rechnungen eines Pfads; was zu einer einzelnen Verbindung gehört (Orbitalübersicht, NICS, ACID, NBO, Multireferenz, HOMA),
     gibt es hier nicht (ui.md), die zusammengesetzten Energien stehen beim Diagramm."""
     ADD_FILES = "pf_calcs"
     MORE = ("size",)
-    NOT_HERE = ("nics", "acid", "nbo", "mr", "homa", "composite", "texts_nics")
+    NOT_HERE = ("orbpanel", "nics", "acid", "nbo", "mr", "homa", "composite", "texts_nics")
 
     def __init__(self, main, state):
         super().__init__(main, state)
-        self.pages.nics_enabled = self.acid_page.enabled = self.nbo.enabled = self.mr_page.enabled = False
+        self.orbpanel.enabled = self.pages.nics_enabled = self.acid_page.enabled = self.nbo.enabled = self.mr_page.enabled = False
+        self.orbpanel.sync()
         self.pages.sync_nics()
         self.acid_page.sync()
         self.nbo.sync()
@@ -257,7 +258,7 @@ class PathMolPanel(PathPages, DftPanel):
         return key not in self.NOT_HERE and super().topic_has(key)
 
     def result_empty(self):
-        gone = {self.pages.nics_group, self.acid_page.group, self.homa.page, self.nbo.page, self.mr_page}
+        gone = {self.orbpanel.group, self.pages.nics_group, self.acid_page.group, self.homa.page, self.nbo.page, self.mr_page}
         return [(w, True if w in gone else e) for w, e in super().result_empty()]
 
     def render(self, push=True):

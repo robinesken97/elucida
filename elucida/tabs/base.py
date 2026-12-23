@@ -1430,12 +1430,13 @@ STEP_TITLES = {
         "Beschriftung", "Abschnitte", "Spindichte und Hyperfein", "NICS-Abbildung",
         "ACID-Abbildung", "ACID-Pfeile", "Packung", "PXRD-Abbildung", "NBO-Darstellung",
         "Beschriftungen: NICS-Scan", "Beschriftungen: PXRD", "Beschriftungen: Abklingkurve", "Beschriftungen: Elektrolyse",   # PageTexts (s3texte)
-        "Beschriftungen: NTO", "NTO-Darstellung",
+        "Beschriftungen: NTO", "NTO-Darstellung", "Orbitalübersicht",
         "Farben und Linien", "Ausschnitte", "2D-Darstellung", "Schrift"),
 }
 # Karten links, die eine Ergebnisseite rechts ändern (i18n-Schlüssel Karte -> Schlüssel der Reiter): die Karte nennt
 # den Reiter, und eine Eingabe dort markiert ihn, solange er nicht angezeigt ist (`ResultTabs.mark`; nie selbst wechseln)
 CARD_PAGES = {
+    "orp_card": ("orp_page",),
     "dft_nics_card": ("dft_nics",), "dft_nics_display": ("dft_nics",), "acid_card": ("acid",),
     "acid_display": ("acid",), "acid_arrows_card": ("acid",), "nbo_card": ("nbo_tab",), "nbo_display": ("nbo_tab",),
     "homa_card": ("homa_page",), "xray_pack_contacts": ("xray_pack_page",), "pxrd_card": ("pxrd_page",),
