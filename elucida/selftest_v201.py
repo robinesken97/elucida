@@ -427,7 +427,7 @@ def updater_ui(bench, report):
     """Ablauf im Fenster mit Attrappen: Laden, Abbrechen, Fehler, Neustart nur gespeichert und nie bei laufendem Export."""
     import time
 
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import Qt, QTimer
     from PySide6.QtWidgets import QApplication, QPushButton
 
     from elucida.app import update_ui as UI
@@ -437,6 +437,31 @@ def updater_ui(bench, report):
     for key in ("source", "place", "translocated", "foreign", "rights", "space", "no_asset", "no_digest", "size", "url", "checksum", "archive", "helper"):
         assert UI.reason(U.Refused(key, path="p")) and all(TEXTS["updr_" + key]), key
     assert _refused(f.offer, {"assets": []}) == "source"           # aus dem Quelltext bleibt es beim Link
+    news = {"version": "99.0.0", "url": "https://example.invalid", "asset": "", "assets": [], "notes": "Neues"}
+
+    def message(info, press):
+        """Update-Meldung wirklich öffnen und den Knopf drücken -> (Text, Knöpfe)"""
+        got = []
+
+        def look():
+            box = QApplication.activeModalWidget()
+            got.extend([box.text(), [b.text() for b in box.buttons()], box.detailedText()])
+            next(b for b in box.buttons() if b.text() == press).click()
+        QTimer.singleShot(100, look)
+        w.show_update(info, True)
+        return got
+    text, buttons, notes = message(news, T("upd_later"))
+    assert T("updr_source") in text and T("upd_now") not in buttons and T("upd_open") in buttons and notes == "Neues", (text, buttons)
+    begun = []
+    f.offer, f.start = lambda _i: None, begun.append
+    try:
+        text, buttons, _n = message(news, T("upd_later"))
+        assert T("upd_now") in buttons and T("upd_open") in buttons and "99.0.0" in text and not begun, (text, buttons)
+        message(news, T("upd_now"))
+        assert begun == [news]
+        w.show_update(dict(news, version="0.1.0"), False)              # ältere Version: keine Meldung
+    finally:
+        del f.offer, f.start
     app = bench.out / "app" / "Elucida"
     (app / "_internal").mkdir(parents=True)
     (app / "Elucida.exe").write_text("x")
