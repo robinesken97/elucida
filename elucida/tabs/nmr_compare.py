@@ -215,11 +215,30 @@ def stack_xlim(nuc, curves):
     return max(a for a, _ in got), min(b for _, b in got)
 
 
-def height(c, lim, skip=()):
-    """Höchster Betrag der Kurve `c` (`spectrum_curve`) im Bereich `lim` ohne die Bereiche `skip`; None, wenn dort nichts über
+def within(x, parts):
+    """Welche Punkte liegen in einem der Bereiche?"""
+    at = np.zeros(len(x), bool)
+    for p in parts:
+        at |= (x >= min(p)) & (x <= max(p))
+    return at
+
+
+def break_at(part, positions):
+    """Wo eine Unterbrechung am meisten Platz spart: das breiteste Stück ohne Signal zwischen zwei Signalen von `part`, an beiden
+    Enden mit etwas Grundlinie; ohne zwei Signale das mittlere Drittel -> (lo, hi)."""
+    lo, hi = sorted(part)
+    at = sorted(p for p in positions if lo <= p <= hi)
+    a, b = max(zip(at, at[1:]), key=lambda q: q[1] - q[0], default=(lo, hi))
+    if len(at) < 2 or b - a < 0.05 * (hi - lo):
+        return lo + (hi - lo) / 3, hi - (hi - lo) / 3
+    return a + 0.15 * (b - a), b - 0.15 * (b - a)
+
+
+def height(c, parts, skip=()):
+    """Höchster Betrag der Kurve `c` (`spectrum_curve`) in den Bereichen `parts` ohne die Bereiche `skip`; None, wenn dort nichts über
     dem Rauschen liegt (`nmr_analysis.LINE_NSIG` · σ)."""
     from elucida.core import nmr_analysis as NA
-    at = (c["x"] >= min(lim)) & (c["x"] <= max(lim))
+    at = within(c["x"], parts)
     for a, b in skip:
         at &= (c["x"] < a) | (c["x"] > b)
     h = float(np.abs(c["y"][at]).max()) if at.any() else 0.0

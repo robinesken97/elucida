@@ -17,7 +17,6 @@ import numpy as np
 from matplotlib.figure import Figure as MplFigure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
-from matplotlib.ticker import MaxNLocator
 from matplotlib.transforms import IdentityTransform
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from PySide6.QtCore import QEvent, Qt, Signal
@@ -33,6 +32,7 @@ from elucida.core import nmr_look as LOOK
 from elucida.core import nmr_nuclei as NN
 from elucida.core import nmr_place as PLACE
 from elucida.core import uvvis as core
+from elucida.core.broken_axis import CutLocator as _CutLocator, cut_functions, merge_ranges, slashes
 from elucida.tabs import base as TABS
 
 
@@ -161,36 +161,6 @@ def label_row(centers, groups, pitch, lo, hi):
     return out
 
 
-def merge_ranges(items):
-    """Überlappende Bereiche zusammenfassen (Schnitte) -> neue Liste, aufsteigend."""
-    out = []
-    for r in sorted(({"lo": float(r["lo"]), "hi": float(r["hi"])} for r in items), key=lambda r: r["lo"]):
-        if out and r["lo"] <= out[-1]["hi"]:
-            out[-1]["hi"] = max(out[-1]["hi"], r["hi"])
-        else:
-            out.append(r)
-    return out
-
-
-def cut_functions(cuts, lo, hi, gap=None):
-    """Skala ohne die ausgeblendeten Bereiche (Mnova „Cut“): jeder Schnitt schrumpft auf eine schmale Lücke (gap in
-    ppm). -> (vor, zurück) für matplotlibs FunctionScale, streng monoton (auch weit außerhalb der Daten linear)."""
-    span = max(hi - lo, 1e-9)
-    gap, far = (0.004 * span if gap is None else gap), 1e3 * span
-    xs, us, shift = [lo - far], [lo - far], 0.0
-    for c in merge_ranges(cuts):
-        a, b = max(c["lo"], lo), min(c["hi"], hi)
-        if b <= a:
-            continue
-        xs += [a, b]
-        us += [a - shift, a - shift + gap]
-        shift += (b - a) - gap
-    xs.append(hi + far)
-    us.append(hi + far - shift)
-    xs, us = np.array(xs), np.array(us)
-    return (lambda v: np.interp(v, xs, us)), (lambda u: np.interp(u, us, xs))
-
-
 def nucleus_axis_label(nucleus):
     """„δ ¹H (ppm)“, δ steil wie in Mnova (Nutzerwunsch, Ausnahme im NMR). Arial hat nur ¹²³ als hochgestellte Zeichen:
     andere Massenzahlen (¹⁹F, ³¹P, ¹⁵N …) als Mathtext-Exponent, sonst stünde ein leeres Kästchen da."""
@@ -206,75 +176,6 @@ def num(v, d):
     """Zahl im Bild: feste Stellen, echtes Minuszeichen, nie „−0.0“."""
     s = f"{v:.{d}f}"
     return (s[1:] if float(s) == 0 else s).replace("-", "\u2212") if s.startswith("-") else s
-
-
-class _CutLocator(MaxNLocator):
-    """Teilstriche wie in der Vorlage (Dichte über nbins), aber keine in einem Schnitt oder direkt an seinen Rändern
-    (Beschriftungen stießen dort zusammen). minor: Zwischenstriche auf halber Teilung. char_px: Breite einer Ziffer –
-    passen die Zahlen nicht zwischen ihre Striche (z. B. „7.525“ bei feiner Teilung), wird die Teilung gröber; Haupt- und
-    Zwischenstriche rechnen gleich und bleiben deckungsgleich. sep_px: Mindestabstand zweier Zahlen über einen Bruch."""
-
-    def __init__(self, cuts, near_px, nbins, minor=False, sep_px=0.0, char_px=0.0):
-        super().__init__(nbins=max(2, math.ceil(nbins)), steps=[1, 2, 2.5, 5, 10])
-        self.cuts, self.near, self.minor, self.base_nb = cuts, near_px, minor, max(2.0, nbins)
-        self.sep, self.char = sep_px, char_px              # sep: Luft zwischen zwei Zahlen über einen Bruch
-
-    def _w(self, txt):
-        """Breite einer Zahl in px (Arial: Ziffer 0.556 em, Punkt 0.278, Minus 0.584; char = Ziffernbreite)."""
-        return sum(0.278 if c == "." else 0.584 if c in "-−" else 0.556 for c in txt) * self.char / 0.556
-
-    def _px(self):
-        ax = self.axis.axes
-        return lambda v: ax.transData.transform((v, 0))[0]
-
-    def _fits(self, t):
-        """Zahlen zwischen benachbarten Strichen ohne Bruch dazwischen nicht breiter als ihr Abstand."""
-        st = abs(t[1] - t[0])
-        dec = next((d for d in range(7) if abs(round(st, d) - st) <= 1e-9 * max(1.0, st)), 6)
-        vmin, vmax = sorted(self.axis.get_view_interval())
-        vis = [v for v in t if vmin <= v <= vmax and not any(c["lo"] < v < c["hi"] for c in self.cuts)]
-        if len(vis) < 2:
-            return True
-        need = max(self._w(f"{v:.{dec}f}") for v in vis) + 0.5 * self.char   # halbe Ziffer Luft
-        px = self._px()
-        return all(abs(px(b) - px(a)) >= need for a, b in zip(vis, vis[1:])
-                   if not any(min(a, b) < c["lo"] < max(a, b) for c in self.cuts))
-
-    def __call__(self):
-        nb = self.base_nb
-        if self.cuts:                                      # Dichte nach der sichtbaren Breite, nicht über die Lücken
-            vmin, vmax = sorted(self.axis.get_view_interval())
-            cut = sum(max(0.0, min(c["hi"], vmax) - max(c["lo"], vmin)) for c in self.cuts)
-            nb = self.base_nb * (vmax - vmin) / max(vmax - vmin - cut, 1e-9)
-        for _ in range(12):
-            self.set_params(nbins=max(2, math.ceil(nb)))
-            t = list(super().__call__())
-            if not self.char or len(t) < 2 or nb <= 2 or self._fits(t):
-                break
-            nb /= 1.25
-        if self.minor and len(t) > 1:
-            st = t[1] - t[0]
-            t = [v + st / 2 for v in [t[0] - st] + t]
-        if not self.cuts:
-            return t
-        px = self._px()
-        gaps = [px((c["lo"] + c["hi"]) / 2) for c in self.cuts]
-        t = [v for v in t if not any(c["lo"] < v < c["hi"] for c in self.cuts)
-             and not any(abs(px(v) - g) < self.near for g in gaps)]
-        if self.sep and len(t) > 1:                        # Zahlen links und rechts eines Bruchs liefen ineinander
-            bb = self.axis.axes.bbox                       # („7.487.40“): die am Bruch auf der schmaleren Seite fällt weg
-            st = abs(t[1] - t[0])
-            dec = next((d for d in range(7) if abs(round(st, d) - st) <= 1e-9 * max(1.0, st)), 6)
-            wid = lambda v: self._w(f"{v:.{dec}f}")              # noqa: E731
-            edges = [bb.x0] + sorted(gaps) + [bb.x1]
-            for k, g in enumerate(edges[1:-1], 1):
-                left = [v for v in t if edges[k - 1] <= px(v) < g]
-                right = [v for v in t if g < px(v) <= edges[k + 1]]
-                if left and right:
-                    a, b = max(left, key=px), min(right, key=px)
-                    if px(b) - px(a) < (wid(a) + wid(b)) / 2 + self.sep:
-                        t.remove(a if g - edges[k - 1] < edges[k + 1] - g else b)
-        return t
 
 
 class _Host(TABS.CanvasHost):
@@ -1457,8 +1358,8 @@ class NMRView(QWidget):
     def _break(self, ax, mx, y0, col):
         """Achsenbruch wie Mnova: zwei Schrägstriche je 3 × 3 pt nebeneinander, mittig auf der Lücke der Achse."""
         d = self._pt(3.0)
-        for x0 in (mx - d, mx):
-            self._add(ax.add_line(Line2D([x0, x0 + d], [y0 - d / 2, y0 + d / 2], transform=IdentityTransform(),
+        for xs, ys in slashes(mx, y0, d):
+            self._add(ax.add_line(Line2D(xs, ys, transform=IdentityTransform(),
                                          lw=G["stroke"], color=col, clip_on=False, zorder=7)))
 
     def _cuts_ov(self):
