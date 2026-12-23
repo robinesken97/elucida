@@ -48,8 +48,8 @@ MULT = {1: "singlet", 2: "doublet", 3: "triplet", 4: "quartet", 5: "quintet", 6:
 
 
 def active_text(space):
-    """„CASSCF(4,4), state-averaged with 3 singlet and 2 triplet roots“; ohne Ausgabe nur, was die Besetzungen hergeben.
-    Gewichte der Zustände liest `formats.multireference` nicht: sie werden nie genannt."""
+    """„CASSCF(4,4), 3 singlet and 2 triplet roots“; ohne Ausgabe nur, was die Besetzungen hergeben. Gewichte der Zustände liest
+    `formats.multireference` nicht: sie werden nie genannt, und dass gemittelt wurde, auch nicht behauptet."""
     res, size = space["result"], f"({space['electrons']},{space['orbitals']})"
     if res is None:
         return f"{space['electrons']} electrons in {space['orbitals']} orbitals"
@@ -61,7 +61,7 @@ def active_text(space):
         return "CASSCF" + size
     names = [f"{k} {MULT.get(m, f'multiplicity-{m}')}" for m, k in sorted(roots.items())]
     names = names if len(names) < 3 else [", ".join(names[:-1]), names[-1]]
-    return f"CASSCF{size}, state-averaged with {' and '.join(names)} roots"
+    return f"CASSCF{size}, {' and '.join(names)} roots"
 
 
 def minus(text):

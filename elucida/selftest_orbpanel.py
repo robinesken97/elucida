@@ -289,7 +289,7 @@ def active(bench, report):
     keep = t.calc_of
     try:
         t.calc_of = lambda _e: dict(multireference=[res], keywords=[])
-        assert "(CASSCF(4,4), state-averaged with 3 singlet and 2 triplet roots)" in g.caption(e, "X"), g.caption(e, "X")
+        assert "(CASSCF(4,4), 3 singlet and 2 triplet roots)" in g.caption(e, "X"), g.caption(e, "X")
         assert t._active_note() == ""
         res["states"].pop()                                    # unvollständige Zustandstabelle: nichts behaupten
         assert "(CASSCF(4,4))" in g.caption(e, "X"), g.caption(e, "X")
@@ -329,6 +329,21 @@ def si(bench, report):
     figs = [x for x in w.si_part("dft", lambda: t.pages.si_figures(out, "X"), []) if x[0] == "figcap"]
     assert sum("isovalue ±0.03" in x[1] for x in figs) == 1
     w.dft_state.update(orb_iso_mode="frac")
+    # Datei verschoben oder unlesbar: nur die Tafel fehlt, der Export nennt sie; alles andere läuft weiter
+    p, bad = e["molden"], bench.out / "in" / "broken.molden"
+    bad.write_text("[Molden Format]\n[Atoms] AU\nX\n", encoding="utf-8")
+    n = len(t.pages.figures())
+    for q in (str(bench.out / "gone.molden"), str(bad)):
+        e["molden"] = q
+        assert w.dft_has_data() and w.si_available()["dft"] and len(t.pages.figures()) == n - 1
+        with w.collecting_skips():
+            its = ITEMS.items(w, want=("dft_figs",))
+            assert Path(q).name in w.skips_text(), w.skips_text()
+        assert all(i.ref != "dft:orbitals" for i in its)
+        t.sync_widgets()
+        pump(0.1)
+    e["molden"] = p
+    t.sync_widgets()
     t._drop_orbpanel()
     assert all(p[2] != "orbpanel" for p in EXPORT.parts(w, "dft"))
     report.append("Orbital overview in the SI: caption with isovalue and method, own item and export card: OK")
@@ -399,6 +414,16 @@ def si_page(bench, report):
                     assert all(len(ids) % cols[0] == 0 for ids, _, _ in seen[:-1]), "nur zwischen ganzen Zeilen geteilt"
                     if n == 1:
                         assert size[1][0] < 6
+        # ganzer Weg der Einzel-SI mit geteilter Tafel (Elemente, SI-Aufbau, Seiten)
+        from elucida.app import si_doc as SIDOC
+        g.put(lo=1, hi=38, off=one)
+        seen.clear()
+        whole, _ = SIDOC.single_blocks(w, SIDOC.current(w), parts=("figs",))
+        k = [i for i, b in enumerate(whole) if b[0] == "image" and "_dft_orbitals" in str(b[1])]
+        assert len(k) == len(seen) > 1 and [whole[i + 1][0] for i in k] == ["figcap"] + ["figcont"] * (len(k) - 1)
+        for i, (_, F, _) in zip(k, seen):
+            assert abs(whole[i][2] / 2.54 / F.fig.get_size_inches()[0] - 1) < 0.01 and whole[i][3] < SI.PAGE_BODY_CM
+        assert whole[k[1] - 1][0] == "pagebreak"
         assert (g.st(e)["cols"], g.st(e)["w"]) == (2, 18.0)                       # die Einstellung im Tab bleibt
         # im SI-Aufbau keine Breite, die die Schrift verkleinert; Vorschau zählt den zweiten Teil nicht als neue Abbildung
         from elucida.app import si_preview as SIP

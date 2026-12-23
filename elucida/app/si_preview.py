@@ -129,7 +129,7 @@ def stand_in(ctx, it, pics):
             else:
                 w, h = (path is not None and _png_cm(path)) or (16.0, 11.0)
             if ref == "dft:orbitals" and path is not None:     # geteilte Tafel: Folgeteile tragen dieselbe Nummer
-                out += [("image", str(path), w, h, None, None, True), ("figcont", BLANK * 30) if "_part" in Path(path).stem else cap]
+                out += [("image", str(path), w, h, None, None, True), ("figcont", BLANK * 30) if re.search(r"_part\d+$", Path(path).stem) else cap]
                 continue
             out += [("image", str(path or ""), w, h, None), cap]
         if ref.startswith("xray:structure/"):

@@ -1586,8 +1586,8 @@ Absorption and emission in one figure, as commonly shown in papers:
   and, if it does not fit on one page, split between two rows ("Figure S1 (continued)"); columns and width set in the tab apply to the image export only.
   **Active space** (multireference): shows all active orbitals with their occupation from the file. The ORCA output of the same geometry says
   which ones are active, otherwise the fractional occupations of the Molden file; active orbitals with exactly 2 or 0 electrons are then
-  missing. With state-averaged CASSCF, orbitals and occupations belong to the averaged density. The caption names the averaged
-  states only if the output lists them completely; Elucida does not read their weights, add them to the text by hand.
+  missing. With state-averaged CASSCF, orbitals and occupations belong to the averaged density. The caption names the calculated
+  states only if the output lists them completely; Elucida does not read averaging and weights, add them to the text by hand.
 - **Energy profile:** an energy profile compares several compounds and therefore belongs to a reaction path of the
   project (Computational Chemistry, see above); it can be edited only there, the page no longer exists in the DFT tab of a
   compound (profile data saved there earlier stay in the project file). Species = the opt/freq calculations, each with label, step

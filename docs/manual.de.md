@@ -1643,8 +1643,8 @@ Absorption und Emission in einer Abbildung, wie in Publikationen üblich:
   zwischen zwei Zeilen geteilt („Figure S1 (continued)“); Spalten und Breite aus dem Tab gelten nur für den Bildexport.
   **Aktiver Raum** (Multireferenz): zeigt alle aktiven Orbitale mit ihrer Besetzung aus der Datei. Welche aktiv sind, sagt die ORCA-Ausgabe
   derselben Geometrie, sonst die gebrochenen Besetzungen der Molden-Datei; dann fehlen aktive Orbitale mit genau 2 oder 0 Elektronen. Bei
-  State-Averaged CASSCF gehören Orbitale und Besetzungen zur gemittelten Dichte. Die Unterschrift nennt die gemittelten Zustände
-  nur, wenn die Ausgabe sie vollständig auflistet; Gewichte liest Elucida nicht, sie gehören von Hand in den Text.
+  State-Averaged CASSCF gehören Orbitale und Besetzungen zur gemittelten Dichte. Die Unterschrift nennt die berechneten Zustände
+  nur, wenn die Ausgabe sie vollständig auflistet; Mittelung und Gewichte liest Elucida nicht, sie gehören von Hand in den Text.
 - **Energieprofil:** Ein Energieprofil vergleicht mehrere Verbindungen und gehört deshalb in einen Reaktionspfad des
   Projekts (Computerchemie, siehe oben); nur dort lässt es sich bearbeiten, im DFT-Tab einer Verbindung gibt es den Reiter
   nicht mehr (früher dort gespeicherte Profildaten bleiben in der Projektdatei). Spezies = die Opt/Freq-Rechnungen, je mit Label, Schritt und

@@ -601,8 +601,18 @@ class OrbitalPanelPage:
         from elucida.tabs.dft import export_names
         es = [e for e in self.tab.entries() if self.tab.geometry(e) is not None]
         names = export_names([e.get("name") or Path(e["file"]).stem for e in es])
-        return [("orbitals" if len(es) == 1 else f"orbitals_{nm}", e) for e, nm in zip(es, names)
-                if self.on(e) and self.chosen(e)[0]]
+        return [("orbitals" if len(es) == 1 else f"orbitals_{nm}", e) for e, nm in zip(es, names) if self.on(e) and self._ready(e)]
+
+    def _ready(self, e):
+        """Gibt es etwas zu zeigen? Eine fehlende oder unlesbare Datei lässt nur diese Tafel aus, der Export nennt sie."""
+        p = e.get("molden")
+        try:
+            if p and not Path(p).exists():
+                raise FileNotFoundError(T("orp_none"))
+            return bool(self.chosen(e)[0])
+        except Exception as ex:
+            self.tab.main.skip_part(ex, path=p, part=T("orp_page"))
+            return False
 
     def key_of(self, e):
         return next((k for k, x in self.on_entries() if x is e), "orbitals")

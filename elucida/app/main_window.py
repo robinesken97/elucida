@@ -5120,7 +5120,8 @@ class MainWindow(QMainWindow):
         if not (ds.get("entries") or (ds.get("nbo") or {}).get("files")):
             return False                                # ohne Einträge den Tab nicht bauen
         dt = self.dft_tab
-        return any(dt.calc_of(e) is not None for e in dt.entries()) or dt.nbo.has_data() or bool(dt.orbpanel.on_entries())
+        return any(dt.calc_of(e) is not None for e in dt.entries()) or dt.nbo.has_data() \
+            or any((e.get("orbpanel") or {}).get("on") for e in dt.entries())
 
     def si_figure_choices(self):
         """[(Schlüssel, Titel)] der Tabs mit Abbildung für die Auswahl im SI-Dialog (Reihenfolge wie die SI)."""
