@@ -98,6 +98,15 @@ def choice(report):
     assert all(x["ev"] is None for x in zero)                                    # Datei ohne Energien: keine erfinden
     frac = {"": [(1, 2.0, -9.0), (2, 1.2, -5.0), (3, 0.8, -1.0)]}
     assert not OP.blocks(rows(frac), st) and len(ids(dict(mode="abs", lo=2, hi=3), rows(frac))) == 2
+    # aktiver Raum: nur ein eindeutiger Block, die Ausgabe geht vor
+    def space(occ, results=()):
+        a = OP.active_space(rows({"": [(k, o, -1.0) for k, o in enumerate(occ)]}), results)
+        return a and (a["lo"], a["hi"], a["electrons"])
+    res = dict(method="CASSCF", active_electrons=4, active_orbitals=4, active_start=1, states=[], expected_roots={})
+    assert space([2, 2, 1.9, 0.1, 0, 0]) == (2, 3, 2) and space([2, 2, 1.9, 0.1, 0, 0], [res]) == (1, 4, 4)
+    assert space([2, 2, 1.9, 0.1, 0, 0], [{**res, "active_electrons": 6}]) == (2, 3, 2)          # andere Rechnung: nicht verwenden
+    assert not space([2, 1, 0]) and not space([2, 2, 0]) and not space([1.99, 1.95, 0.05, 0.01])  # ROHF, HF, korrelierte Rechnung
+    assert not space([2, 1.9, 2, 0.1, 0]) and not space([2, 1.9, 0.3, 0])
     P = np.random.default_rng(1).normal(size=(4000, 3)) * (3.0, 1.0, 0.5)
     Q = OP.hull(P)
     for a in np.random.default_rng(2).normal(size=(30, 3)):
@@ -250,6 +259,43 @@ def open_shell(bench, report):
     report.append("Orbital overview: alpha and beta in separate blocks, cube files without a Molden file: OK")
 
 
+def active(bench, report):
+    """Multireferenz (erfunden, ungeprüft an echten Dateien): aktiver Raum mit einem Klick, Besetzung unter jedem Orbital."""
+    w, t, e = _open(bench, "cas.molden", occ={21: 1.95, 22: 1.88, 23: 0.13, 24: 0.04})
+    g = t.orbpanel
+    t.show_topic("orbitals")
+    pump(0.1)
+    t.b_orp.click()
+    pump(0.3)
+    ids = [r["id"] for _, b in g.chosen(e)[0] for r in b]
+    assert ids == ["21", "22", "23", "24"] and t._page == "orbpanel", ids
+    text = [x.get_text() for x in g.F.labels]
+    assert text == ["MO 21", "n = 1.95", "MO 22", "n = 1.88", "MO 23", "n = 0.13", "MO 24", "n = 0.04"], text
+    cap = g.caption(e, "X")
+    assert "Active orbitals of <b>X</b> (4 electrons in 4 orbitals): MO 21 to MO 24" in cap and "occupation numbers are given" in cap, cap
+    assert "averaged" not in cap and t._active_note() == T("orp_active_occ")
+    g.put(hi=22)
+    assert "Active orbitals" not in g.caption(e, "X")
+    t.sync_panel()
+    assert t.row_orp_active.isVisible()
+    t.orp_active.click()
+    pump(0.1)
+    assert (g.st(e)["lo"], g.st(e)["hi"]) == (21, 24)
+    # mit der Ausgabe derselben Geometrie: Zustände, soweit die Datei sie nennt; Gewichte nie
+    res = dict(method="CASSCF", active_electrons=4, active_orbitals=4, active_start=21, expected_roots={"1": 3, "2": 2},
+               states=[dict(multiplicity=m) for m in (1, 1, 1, 3, 3)])
+    keep = t.calc_of
+    try:
+        t.calc_of = lambda _e: dict(multireference=[res], keywords=[])
+        assert "(CASSCF(4,4), state-averaged with 3 singlet and 2 triplet roots)" in g.caption(e, "X"), g.caption(e, "X")
+        assert t._active_note() == ""
+        res["states"].pop()                                    # unvollständige Zustandstabelle: nichts behaupten
+        assert "(CASSCF(4,4))" in g.caption(e, "X"), g.caption(e, "X")
+    finally:
+        t.calc_of = keep
+    report.append("Orbital overview: active space with occupations from the file (invented data), states only if printed: OK")
+
+
 def background(bench, report):
     """Im Hintergrund mit Anzeige; „Abbrechen“ lässt das Bild stehen, „Neu berechnen“ holt es nach."""
     from elucida.app import jobs as JOBS
@@ -318,6 +364,9 @@ def run(section, report, out, pub=None):
         with section:
             # orbpanel: offenschalig, Cubes
             open_shell(bench(), report)
+        with section:
+            # orbpanel: aktiver Raum
+            active(bench(), report)
         with section:
             # orbpanel: Hintergrund und Abbrechen
             background(bench(), report)

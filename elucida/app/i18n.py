@@ -7112,6 +7112,14 @@ TEXTS.update({                                      # Vergleichsart „Zusammens
     "orp_again": ("Neu berechnen", "Calculate again"),
     "orp_drop": ("Übersicht entfernen", "Remove overview"),
     "orp_drop_tip": ("Nur die Übersicht, die Orbitale bleiben", "Only the overview, the orbitals stay"),
+    "orp_active": ("Aktiver Raum", "Active space"),
+    "orp_active_tip": ("Alle aktiven Orbitale mit ihrer Besetzung aus der Datei", "All active orbitals with their occupation from the file"),
+    "orp_active_occ": ("Aktiver Raum nach den gebrochenen Besetzungen der Datei. Aktive Orbitale mit genau 2 oder 0 Elektronen fehlen "
+                       "darin; mit der ORCA-Ausgabe derselben Geometrie steht er fest.",
+                       "Active space from the fractional occupations in the file. Active orbitals with exactly 2 or 0 electrons are "
+                       "missing; the ORCA output of the same geometry settles it."),
+    "orp_active_unsure": ("Gebrochene Besetzungen, aber kein eindeutiger aktiver Raum: den Bereich nach Nummer wählen.",
+                          "Fractional occupations, but no clear active space: choose the range by number."),
     "orp_cols": ("Spalten", "Columns"),
     "orp_cols_tip": ("Höchstens so viele Orbitale nebeneinander", "At most this many orbitals side by side"),
     "orp_order": ("Reihenfolge", "Order"),

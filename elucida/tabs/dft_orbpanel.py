@@ -105,7 +105,8 @@ class OrbitalPanelPage:
         self.tab.main.push_undo()
 
     def create(self):
-        """Knopf „Orbitalübersicht“: HOMO−3 bis LUMO+3; ohne HOMO (gebrochene Besetzung) die Nummern der geladenen Orbitale."""
+        """Knopf „Orbitalübersicht“: HOMO−3 bis LUMO+3; ohne HOMO (gebrochene Besetzung) der aktive Raum, sonst die Nummern der
+        geladenen Orbitale."""
         e = self.tab.entry()
         rows = self.rows(e)
         if not rows:
@@ -114,10 +115,28 @@ class OrbitalPanelPage:
         if "orbpanel" not in e and not any(r["front"] for r in rows):
             have = {self.tab.orb_owner(it) for it in e.get("orbitals") or []}
             nos = [r["no"] for r in rows if r["no"] is not None and self.tab.orb_owner(r["item"]) in have]
-            kw.update(mode="abs", lo=min(nos, default=0), hi=max(nos, default=0))
+            kw.update(self.active_state(e) or dict(mode="abs", lo=min(nos, default=0), hi=max(nos, default=0), occ=True))
         self.retry(e)
         self.put(**kw)
         return True
+
+    def active(self, e):
+        """Aktiver Raum der Geometrie (`OP.active_space`) oder None."""
+        try:
+            calc = self.tab.calc_of(e)
+        except Exception:                                 # keine lesbare Ausgabe: es bleiben die Besetzungen der Datei
+            calc = None
+        return OP.active_space(self.rows(e), (calc or {}).get("multireference") or ())
+
+    def active_state(self, e):
+        a = self.active(e)
+        return a and dict(mode="abs", lo=a["lo"], hi=a["hi"], off=[], occ=True, energy=False)
+
+    def show_active(self):
+        """Knopf „Aktiver Raum“: genau seine Orbitale mit ihrer Besetzung."""
+        kw = self.active_state(self.tab.entry())
+        if kw:
+            self.put(on=True, **kw)
 
     def discard(self):
         e = self.tab.entry()
@@ -571,9 +590,13 @@ class OrbitalPanelPage:
         iso = f"isovalue ±{x:g} a.u." if kind == "abs" else f"isosurfaces enclosing {x:g}% of the respective orbital density"
         lev = self.level(e)
         shown = [r for _, b in got for r in b]
+        a = self.active(e)
+        whole = a is not None and sorted(r["no"] for r in shown) == list(range(a["lo"], a["hi"] + 1))
+        what = "Active orbitals" if whole else f"Molecular orbital{'s' if n > 1 else ''}"
+        more = f" ({OP.active_text(a)})" if whole else ""
         given = [w for w, on in (("orbital energies", st["energy"] and any(r["ev"] is not None for r in shown)),
                                  ("occupation numbers", st["occ"] and any(r["occ"] is not None for r in shown))) if on]
-        return (f"Molecular orbital{'s' if n > 1 else ''} of <b>{html.escape(name)}</b>: {html.escape(self.range_text(got))}"
+        return (f"{what} of <b>{html.escape(name)}</b>{more}: {html.escape(self.range_text(got))}"
                 + (f", calculated at the {html.escape(lev)} level of theory" if lev else "")
                 + f"; {iso}" + (f"; {' and '.join(given)} are given below the orbitals" if given else "") + ".")
 

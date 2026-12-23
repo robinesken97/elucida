@@ -221,6 +221,10 @@ class DftPanel(MolPanel, DFT.DFTTab):
                         a.field("LUMO +", *self.at(P.Stepper(g.spins["above"])), tip=T("orp_rel_tip"))]
         self.orp_abs = [a.field(T("orp_from"), *self.at(P.Stepper(g.spins["lo"])), tip=T("orp_abs_tip")),
                         a.field(T("orp_to"), *self.at(P.Stepper(g.spins["hi"])), tip=T("orp_abs_tip"))]
+        self.orp_active = P.TextButton(T("orp_active"), "orbital", soft=True, tip=T("orp_active_tip"))
+        self.orp_active.clicked.connect(g.show_active)
+        self.row_orp_active = a.line(self.orp_active)
+        a.add(P.Note(self._active_note))
         self.orp_head = a.head(T("orp_which"))
         self.orp_rows = a.add(P.RowList(self._orp_row, 2))
         self.orp_again = P.TextButton(T("orp_again"), "cycle", soft=True)
@@ -238,6 +242,17 @@ class DftPanel(MolPanel, DFT.DFTTab):
         b.head(T("orp_export"))
         self.add_switch(b, T("orp_single"), g.checks["single"], T("orp_single_tip"))
         t.add(P.Note(lambda: T("orp_view_hint")))
+
+    def _active_note(self):
+        """Woher der aktive Raum stammt, bzw. warum es keinen Knopf dafür gibt."""
+        g, e = self.orbpanel, self.entry()
+        try:
+            rows = g.rows(e) if g.on(e) else []
+            frac = any(r["occ"] is not None and min(abs(r["occ"] - k) for k in (0, 1, 2)) > 1e-3 for r in rows)
+            a = g.active(e) if frac else None
+        except Exception:                                     # unlesbare Datei: der Hinweis steht auf der Seite
+            return ""
+        return "" if not frac or a and a["result"] else T("orp_active_occ" if a else "orp_active_unsure")
 
     def _drop_orbpanel(self):
         self.orbpanel.discard()
@@ -277,6 +292,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
             w.val.setText(html.escape(bits[1][-1] if len(bits) > 1 else ""))
             w.flip.role = "accent" if r["id"] in st["flip"] else "text2"
             w.flip.update()
+        self.row_orp_active.setVisible(bool(rows) and g.active(e) is not None)
         self.row_orp_again.setVisible(bool(g.on(e) and g.why_stopped(e)))
         known = g.rows(e) if rows else []
         self.orp_checks["energy"].setEnabled(any(r["ev"] is not None for r in known))

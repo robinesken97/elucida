@@ -16,6 +16,54 @@ MIN_PT = 6.0                                    # kleinste Schrift, wenn eine Be
 SPINS = {"a": "α", "b": "β"}
 
 
+def active_space(rows, results=()):
+    """Aktiver Raum -> dict(lo, hi, electrons, orbitals, result) oder None. Zuerst nennt ihn die Ausgabe (results: Ergebnisse aus
+    `formats.multireference`), wenn ihre Elektronenzahl zu den Besetzungen dieser Orbitale passt. Sonst die Besetzungen der
+    Datei: genau ein lückenloser Block gebrochen besetzter Orbitale zwischen lauter doppelt besetzten und lauter leeren mit
+    ganzzahliger Summe. Natürliche Orbitale einer korrelierten Rechnung (alle gebrochen) und ROHF (n = 1) sind keiner."""
+    rows = sorted((r for r in rows if r["no"] is not None and r["occ"] is not None), key=lambda r: r["no"])
+    if not rows or any(r["spin"] for r in rows):
+        return None
+    for res in reversed([r for r in results if r.get("method") == "CASSCF"]):
+        nel, norb, lo = (res.get(k) for k in ("active_electrons", "active_orbitals", "active_start"))
+        if None in (nel, norb, lo):
+            continue
+        got = [r for r in rows if lo <= r["no"] < lo + norb]
+        rest = [r for r in rows if not lo <= r["no"] < lo + norb]
+        if len(got) == norb and abs(sum(r["occ"] for r in got) - nel) < 1e-3 * norb and \
+                all(abs(r["occ"] - (2 if r["no"] < lo else 0)) < 1e-4 for r in rest):
+            return dict(lo=lo, hi=lo + norb - 1, electrons=nel, orbitals=norb, result=res)
+    part = [i for i, r in enumerate(rows) if min(abs(r["occ"]), abs(r["occ"] - 2)) > 1e-4]
+    if not part or all(abs(rows[i]["occ"] - 1) < 1e-4 for i in part):
+        return None
+    a, b = part[0], part[-1]
+    n = sum(rows[i]["occ"] for i in part)
+    if b - a + 1 != len(part) or b == len(rows) - 1 or abs(n - round(n)) > 1e-3 * len(part) or \
+            any(r["occ"] < 1 for r in rows[:a]) or any(r["occ"] > 1 for r in rows[b + 1:]):
+        return None
+    return dict(lo=rows[a]["no"], hi=rows[b]["no"], electrons=round(n), orbitals=len(part), result=None)
+
+
+MULT = {1: "singlet", 2: "doublet", 3: "triplet", 4: "quartet", 5: "quintet", 6: "sextet", 7: "septet"}
+
+
+def active_text(space):
+    """„CASSCF(4,4), state-averaged with 3 singlet and 2 triplet roots“; ohne Ausgabe nur, was die Besetzungen hergeben.
+    Gewichte der Zustände liest `formats.multireference` nicht: sie werden nie genannt."""
+    res, size = space["result"], f"({space['electrons']},{space['orbitals']})"
+    if res is None:
+        return f"{space['electrons']} electrons in {space['orbitals']} orbitals"
+    roots = {}
+    for s in res["states"]:
+        roots[s["multiplicity"]] = roots.get(s["multiplicity"], 0) + 1
+    n = sum(roots.values())
+    if n < 2 or n != sum(res["expected_roots"].values()):
+        return "CASSCF" + size
+    names = [f"{k} {MULT.get(m, f'multiplicity-{m}')}" for m, k in sorted(roots.items())]
+    names = names if len(names) < 3 else [", ".join(names[:-1]), names[-1]]
+    return f"CASSCF{size}, state-averaged with {' and '.join(names)} roots"
+
+
 def minus(text):
     return text.replace("-", "\u2212")
 
