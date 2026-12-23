@@ -678,6 +678,8 @@ class OrbitalPanelPage:
         self._loading = False
         self.card.setVisible(self.enabled)
         self.stack.setCurrentIndex(1 if self.on(e) else 0)
+        if not self.on(e):                                # entfernt: eine neue Übersicht zeigt nie das alte Bild
+            self.F = None
         if self.group.isVisible():
             self._draw()
 

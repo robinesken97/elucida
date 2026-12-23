@@ -121,7 +121,7 @@ def parts(r, st, spin=False):
     if st["energy"] and r["ev"] is not None:
         second.append(minus(f"{r['ev']:.2f} eV"))
     if st["occ"] and r["occ"] is not None:
-        second.append(f"n = {r['occ']:.2f}")
+        second.append(f"$n$ = {r['occ']:.2f}")
     return [p for p in (first, second) if p]
 
 

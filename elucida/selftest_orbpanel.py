@@ -91,8 +91,8 @@ def choice(report):
     assert [(s, [r["no"] for r in b]) for s, b in got] == [("a", [5, 6]), ("b", [4, 5])]
     r = got[0][1][0]
     assert OP.parts(r, st) == [["HOMO", "MO 5"], ["\u22124.00 eV"]] and OP.parts(r, {**st, "occ": True}, True)[0][0] == "HOMO α"
-    assert OP.lines(r, {**st, "occ": True}, len, 99) == ["HOMO (MO 5)", "\u22124.00 eV, n = 1.00"]
-    assert OP.lines(r, {**st, "occ": True}, len, 10) == ["HOMO", "MO 5", "\u22124.00 eV", "n = 1.00"]
+    assert OP.lines(r, {**st, "occ": True}, len, 99) == ["HOMO (MO 5)", "\u22124.00 eV, $n$ = 1.00"]
+    assert OP.lines(r, {**st, "occ": True}, len, 10) == ["HOMO", "MO 5", "\u22124.00 eV", "$n$ = 1.00"]
     assert OP.parts(r, {**st, "name": False, "number": False})[0] == ["MO 5"]      # nie ganz ohne Kennung
     zero = rows({"": [(1, 2.0, 0.0), (2, 0.0, 0.0)]})
     assert all(x["ev"] is None for x in zero)                                    # Datei ohne Energien: keine erfinden
@@ -130,7 +130,8 @@ def _open(bench, name, **kw):
     t = w.dft_tab
     e = t.load_molden(str(make_molden(bench.out / "in" / name, **kw)))
     assert e is not None and t.entry() is e, w.last_notice
-    e.pop("orbpanel", None)                                    # dieselbe Geometrie wie im Abschnitt davor
+    for x in t.entries():                                      # Übersichten der Abschnitte davor (auch derselben Geometrie)
+        x.pop("orbpanel", None)
     t.sync_widgets()
     pump(0.2)
     return w, t, e
@@ -270,7 +271,7 @@ def active(bench, report):
     ids = [r["id"] for _, b in g.chosen(e)[0] for r in b]
     assert ids == ["21", "22", "23", "24"] and t._page == "orbpanel", ids
     text = [x.get_text() for x in g.F.labels]
-    assert text == ["MO 21", "n = 1.95", "MO 22", "n = 1.88", "MO 23", "n = 0.13", "MO 24", "n = 0.04"], text
+    assert text == ["MO 21", "$n$ = 1.95", "MO 22", "$n$ = 1.88", "MO 23", "$n$ = 0.13", "MO 24", "$n$ = 0.04"], text
     cap = g.caption(e, "X")
     assert "Active orbitals of <b>X</b> (4 electrons in 4 orbitals): MO 21 to MO 24" in cap and "occupation numbers are given" in cap, cap
     assert "averaged" not in cap and t._active_note() == T("orp_active_occ")
