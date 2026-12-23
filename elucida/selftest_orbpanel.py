@@ -279,6 +279,7 @@ def active(bench, report):
     assert "Active orbitals" not in g.caption(e, "X")
     t.sync_panel()
     assert t.row_orp_active.isVisible()
+    assert "$" not in t.orp_rows.rows[0].val.text() and "1.95" in t.orp_rows.rows[0].val.text(), t.orp_rows.rows[0].val.text()
     t.orp_active.click()
     pump(0.1)
     assert (g.st(e)["lo"], g.st(e)["hi"]) == (21, 24)

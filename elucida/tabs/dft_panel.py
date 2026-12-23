@@ -289,7 +289,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
             w.rid = r["id"]
             w.on.setChecked(r["id"] not in st["off"])
             w.name.setText(html.escape(bits[0][0] if len(bits[0]) == 1 else f"{bits[0][0]} ({r['no']})"))
-            w.val.setText(html.escape(bits[1][-1] if len(bits) > 1 else ""))
+            w.val.setText(html.escape(bits[1][-1].replace("$n$", "n") if len(bits) > 1 else ""))      # P.label setzt n kursiv
             w.flip.role = "accent" if r["id"] in st["flip"] else "text2"
             w.flip.update()
         self.row_orp_active.setVisible(bool(rows) and g.active(e) is not None)
