@@ -2,6 +2,7 @@
 der H-Zelle, Updater. Erfundene Daten, eigenes Fenster mit der neuen Oberfläche. Meldungen nur mit cp1252-Zeichen."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from elucida.app.i18n import T
@@ -198,6 +199,230 @@ def fade_tab(bench, report):
     report.append("H-Cell tab: capacity loss the same in card, table, CSV and methods text, line and caption on request: OK")
 
 
+def _refused(fn, *a, **kw):
+    from elucida.app import updater as U
+    try:
+        fn(*a, **kw)
+    except U.Refused as e:
+        return e.key
+    raise AssertionError(f"nicht abgelehnt: {fn.__name__} {a}")
+
+
+def updater_download(report, out):
+    """Paketwahl, Adressen, Laden vom Testserver (Fortschritt, Abbruch, Prüfsumme), sicheres Entpacken."""
+    import hashlib
+    import io
+    import shutil
+    import tarfile
+    import threading
+    import urllib.request
+    import zipfile
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from elucida.app import update as UPD
+    from elucida.app import updater as U
+    base = f"https://github.com/{UPD.REPO}/releases/download/v9.0.0/"
+    digest = "sha256:" + "a" * 64
+
+    def asset(name, **kw):
+        return dict({"name": name, "digest": digest, "size": 10, "browser_download_url": base + name}, **kw)
+    al = [asset("Elucida-linux-x64.AppImage"), asset("Elucida-linux-x64.tar.gz"), asset("Elucida-windows-x64.zip")]
+    assert U.pick_asset(al, "appimage", "linux-x64")["name"].endswith(".AppImage") and U.pick_asset(al, "folder", "linux-x64")["name"].endswith(".tar.gz")
+    assert U.pick_asset(al, "windows", "windows-x64")["sha256"] == "a" * 64
+    assert _refused(U.pick_asset, al, "macos", "macos-arm64") == "no_asset"
+    for bad in (None, "", "md5:" + "a" * 32, "sha256:" + "a" * 63, "a" * 64):
+        assert _refused(U.pick_asset, [asset("Elucida-windows-x64.zip", digest=bad)], "windows", "windows-x64") == "no_digest", bad
+    for bad in (base.replace("https", "http"), base.replace("github.com", "github.com.example.org"), base.replace("github.com", "x@github.com"),
+                "https://github.com/other/elucida/releases/download/v9/", base + "../../../../other/", "file:///C:/"):
+        assert _refused(U.check_url, bad + "a.zip") == "url", bad
+
+    body = b"Elucida" * 100000
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/umleitung":
+                self.send_response(302)
+                self.send_header("Location", "/paket.zip")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(body[:1000] if self.path == "/kurz.zip" else body)
+
+        def log_message(self, *_a):
+            pass
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    d = Path(out) / "updater"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    try:
+        url = f"http://127.0.0.1:{srv.server_port}/"
+        a = {"name": "paket.zip", "url": url + "paket.zip", "size": len(body), "sha256": hashlib.sha256(body).hexdigest()}
+        test = dict(check=lambda u: u, opener=urllib.request.build_opener(urllib.request.ProxyHandler({})))
+        seen = []
+        assert _refused(U.download, a, d, "1") == "url"                          # http ohne Testschalter nie
+        p = U.download(a, d, "1", lambda n, m: seen.append((n, m)), **test)
+        assert p.read_bytes() == body and seen[-1] == (len(body), len(body)) and len(seen) > 1
+        p.unlink()
+        assert _refused(U.download, dict(a, sha256="0" * 64), d, "1", **test) == "checksum"
+        assert _refused(U.download, dict(a, url=url + "kurz.zip"), d, "1", **test) == "checksum"
+        assert _refused(U.download, dict(a, size=1000), d, "1", **test) == "checksum"
+        strict = urllib.request.build_opener(urllib.request.ProxyHandler({}), U._Redirects)
+        assert _refused(U.download, dict(a, url=url + "umleitung"), d, "1", check=lambda u: u, opener=strict) == "url"
+        try:
+            U.download(a, d, "1", cancelled=lambda: True, **test)
+            raise AssertionError("nicht abgebrochen")
+        except U.Cancelled:
+            pass
+        assert not list(d.iterdir()), list(d.iterdir())
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+    def zipped(name, entries, links=()):
+        with zipfile.ZipFile(d / name, "w") as z:
+            for n in entries:
+                z.writestr(n, "x")
+            for n, to in links:
+                i = zipfile.ZipInfo(n)
+                i.external_attr = 0o120777 << 16
+                z.writestr(i, to)
+        return d / name
+    good = ["Elucida/Elucida.exe", "Elucida/_internal/a/b.txt"]
+    (d / "gut").mkdir()
+    new = U.unpack(zipped("gut.zip", good), d / "gut", "windows")
+    assert new == d / "gut" / "Elucida" and (new / "_internal" / "a" / "b.txt").read_text() == "x"
+    for k, bad in enumerate((["../weg.txt"], ["Elucida/../../weg.txt"], ["/weg.txt"], ["C:/weg.txt"], ["Anderes/x.txt"], ["Elucida/a:b"])):
+        (d / f"b{k}").mkdir()
+        assert _refused(U.unpack, zipped(f"b{k}.zip", good + bad), d / f"b{k}", "windows") == "archive", bad
+        assert not list((d / f"b{k}").iterdir()), bad
+    assert _refused(U.unpack, zipped("ohne.zip", ["Elucida/x.txt"]), d / "b0", "windows") == "archive"
+    mac = ["Elucida.app/Contents/MacOS/Elucida"]
+
+    def ditto(cmd, check):                                       # nur Attrappe: `ditto` gibt es hier nicht
+        with zipfile.ZipFile(cmd[3]) as z:
+            z.extractall(cmd[4])
+    (d / "mac").mkdir()
+    ok = zipped("mac.zip", mac, [("Elucida.app/Contents/Frameworks/Q", "Versions/A/Q")])
+    assert U.unpack(ok, d / "mac", "macos", run=ditto).name == "Elucida.app"
+    for k, to in enumerate(("/etc/passwd", "../../../weg", "../../..")):
+        assert _refused(U.unpack, zipped(f"m{k}.zip", mac, [("Elucida.app/Contents/l", to)]), d / "mac", "macos", run=ditto) == "archive", to
+
+    def tarred(name, extra=None):
+        with tarfile.open(d / name, "w:gz") as t:
+            for n, mode in (("Elucida/Elucida", 0o755), ("Elucida/_internal/a.txt", 0o644)):
+                i = tarfile.TarInfo(n)
+                i.size, i.mode = 1, mode
+                t.addfile(i, io.BytesIO(b"x"))
+            if extra:
+                i = tarfile.TarInfo(extra[0])
+                i.type, i.linkname = (tarfile.SYMTYPE, extra[1]) if extra[1] else (tarfile.REGTYPE, "")
+                t.addfile(i)
+        return d / name
+    (d / "tar").mkdir()
+    new = U.unpack(tarred("gut.tar.gz"), d / "tar", "folder")
+    assert (new / "Elucida").is_file() and (sys.platform.startswith("win") or (new / "Elucida").stat().st_mode & 0o100)
+    for k, bad in enumerate((("../weg", ""), ("Elucida/l", "/etc"), ("Elucida/l", "../../weg"))):
+        assert _refused(U.unpack, tarred(f"t{k}.tar.gz", bad), d / "b1", "folder") == "archive", bad
+
+    app = d / "Programme" / "Elucida"                            # wo läuft die App, darf sie sich ersetzen?
+    (app / "_internal").mkdir(parents=True)
+    (app / "Elucida.exe").write_text("x")
+    find = dict(frozen=True, exe=app / "Elucida.exe", platform="win32", env={})
+    t = U.find_target(**find)
+    assert t == {"kind": "windows", "path": app} and _refused(U.find_target) == "source"
+    (app / "Messung.csv").write_text("x")
+    assert _refused(U.find_target, **find) == "foreign"
+    (app / "Messung.csv").unlink()
+    moved = d / "AppTranslocation" / "1" / "d" / "Elucida.app" / "Contents" / "MacOS" / "Elucida"
+    moved.parent.mkdir(parents=True)
+    moved.write_text("x")
+    assert _refused(U.find_target, frozen=True, exe=moved, platform="darwin", env={}) == "translocated"
+    ai = d / "Elucida.AppImage"
+    ai.write_text("x")
+    assert U.find_target(frozen=True, exe=app / "Elucida.exe", platform="linux", env={"APPIMAGE": str(ai)})["kind"] == "appimage"
+    s = U.new_stage(t)
+    other = app.parent / (U.STAGE_PREFIX + "fremd")
+    other.mkdir()
+    U.clean_stages(t, older=-1)
+    assert not s.exists() and other.exists()                     # ohne Merkdatei gehört der Ordner nicht uns
+    env = U.clean_env({"_PYI_ARCHIVE_FILE": "x", "QT_PLUGIN_PATH": str(app / "_internal"), "QT_QPA_PLATFORM": "offscreen", "PATH": "p"}, app)
+    assert env == {"QT_QPA_PLATFORM": "offscreen", "PATH": "p", "PYINSTALLER_RESET_ENVIRONMENT": "1"}, env
+    report.append("Updater: package choice, https and own repository only, checksum, cancel, safe unpacking, reasons to refuse: OK")
+
+
+def updater_swap(report, out):
+    """Echter Helfer dieses Systems mit Attrappen: Austausch mit Sicherung, Zurücktauschen, Abbruch, App endet nicht."""
+    import json
+    import shutil
+    import subprocess
+    import time
+
+    from elucida.app import updater as U
+    win = sys.platform.startswith("win")
+    d = Path(out) / "updater swap \u00e4"                         # Leerzeichen und Umlaut wie in Benutzerordnern
+    shutil.rmtree(d, ignore_errors=True)
+    kind, exe = ("windows", "Elucida.cmd") if win else ("folder", "Elucida")
+
+    def app(folder, name, healthy, pending):
+        """Attrappe: schreibt ihren Namen in started.txt, eine gesunde löscht die Merkdatei."""
+        folder.mkdir(parents=True)
+        (folder / "name.txt").write_text(name)
+        f = folder / exe
+        if win:
+            f.write_text(f'@echo off\r\necho {name}>>"%~dp0..\\started.txt"\r\n' + ('del "%ELU_PENDING%"\r\n' if healthy else ""), newline="")
+        else:
+            f.write_text(f'#!/bin/sh\necho {name} >> "$(dirname "$0")/../started.txt"\n' + ('rm -f "$ELU_PENDING"\n' if healthy else ""))
+            f.chmod(0o755)
+
+    def case(name, healthy=True, sleep=1.0, wait=30, cancel=False, want=()):
+        base = d / name
+        data = base / "data"
+        data.mkdir(parents=True)
+        pend = U.pending_file(data)
+        app(base / "Elucida", "alt", False, pend)
+        t = {"kind": kind, "path": base / "Elucida"}
+        stage = U.new_stage(t)
+        app(stage / "Elucida", "neu", healthy, pend)
+        old = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep({sleep})"])
+        try:
+            h = U.start_helper(t, stage / "Elucida", stage, "9.0.0", "2.0.0", data, pid=old.pid, wait=wait, exe=exe)
+            if cancel:
+                h.cancel()
+            old_done = old.poll()
+            assert old_done is None and (base / "Elucida" / "name.txt").read_text() == "alt", name
+            if cancel or sleep > wait:
+                h.proc.wait(60)
+            else:
+                old.wait()                                       # unter Unix sonst ein Zombie, `kill -0` träfe ihn noch
+                h.proc.wait(120)
+        finally:
+            old.kill()
+            old.wait()
+        t0 = time.monotonic()                                    # die zuletzt gestartete Attrappe schreibt erst nach dem Helfer
+        while (started := (base / "started.txt").read_text().split() if (base / "started.txt").exists() else []) != list(want) \
+                and time.monotonic() - t0 < 10:
+            time.sleep(0.1)
+        log = (data / "update.log").read_text(encoding="utf-8", errors="replace") if (data / "update.log").exists() else ""
+        return base, (base / "Elucida" / "name.txt").read_text(), started, stage, pend, log
+
+    base, now, started, stage, pend, log = case("gut", want=("neu",))
+    assert (now, started) == ("neu", ["neu"]) and not pend.exists() and not stage.exists(), (now, started, log)
+    assert (base / "Elucida-backup-2.0.0" / "name.txt").read_text() == "alt", log
+    base, now, started, stage, pend, log = case("kaputt", healthy=False, want=("neu", "alt"))
+    assert now == "alt" and started == ["neu", "alt"] and not (base / "Elucida-backup-2.0.0").exists() and not stage.exists(), (now, started, log)
+    got = U.confirm_started(pend.parent, "2.0.0")                # die alte Version erfährt, dass es nicht geklappt hat
+    assert got and not got["ok"] and got["version"] == "9.0.0" and U.confirm_started(pend.parent, "2.0.0") is None
+    base, now, started, stage, pend, log = case("offen", sleep=20, wait=2)
+    assert now == "alt" and not started and not pend.exists() and stage.exists(), (now, started, log)
+    base, now, started, stage, pend, log = case("abbruch", sleep=20, cancel=True)
+    assert now == "alt" and not started and not pend.exists() and stage.exists(), (now, started, log)
+    U.pending_file(d).write_text(json.dumps({"version": "9.0.0", "backup": "x"}), encoding="utf-8")
+    assert U.confirm_started(d, "9.0.0") == {"ok": True, "version": "9.0.0", "backup": "x"}
+    report.append(f"Updater: real helper ({'PowerShell' if win else 'sh'}) swaps dummies, keeps a backup, swaps back, waits and cancels: OK")
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -221,6 +446,12 @@ def run(section, report, out, pub=None):
         with section:
             # v201: Fade-Rate im Tab
             fade_tab(bench(), report)
+        with section:
+            # v201: Updater, Laden und Entpacken
+            updater_download(report, out)
+        with section:
+            # v201: Updater, Austausch
+            updater_swap(report, out)
     finally:
         if b is not None:
             b.close()
