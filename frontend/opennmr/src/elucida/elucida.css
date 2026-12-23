@@ -1,0 +1,48 @@
+/* Elucida's look over openNMR's: colours and typeface come from the app (Shell.svelte sets them on the root). */
+/* The application's own typeface: the web engine does not see fonts the application has loaded for itself
+   (served by drawing_editor._Assets). */
+@font-face {
+  font-family: Inter;
+  src: url('/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  --ok: #1a7f52;
+  --warn: #96590a;
+  --on-accent: #ffffff;
+  --link: var(--accent);
+  --text-label: 13px;
+  --text-caption: 12px;
+  --text-body: 13px;
+  --radius-control: 8px;
+  --font: Inter, 'Segoe UI', sans-serif;
+  font-size: 13px;
+}
+
+/* What is picked or switched on must be seen on the dark ground too. */
+:root[data-theme='dark'] {
+  --live-soft: color-mix(in srgb, var(--accent) 34%, transparent);
+  --link: color-mix(in srgb, var(--accent) 62%, white);
+}
+
+button.primary {
+  color: var(--on-accent);
+}
+
+/* The edge of a field is what shows that something can be typed there: 3:1 against its ground. */
+input[type='text'],
+input:not([type]),
+input[type='checkbox']:not(:checked),
+select {
+  border-color: color-mix(in srgb, var(--fg) 52%, var(--bg));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

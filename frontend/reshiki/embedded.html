@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Elucida Drawing</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' qrc:; script-src 'self' 'wasm-unsafe-eval' qrc:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden}
+/* The editor's own header (name, new/open/save, tabs) lies above the window: files belong to Elucida, whose tool row
+   offers the header's drawing commands. HEAD in drive.js is the same height. Its other bars lie under ours (tools.js). */
+#editor{position:absolute;top:-54px;left:0;width:100%;height:calc(100% + 54px)}
+#editor canvas{outline:none}
+/* Round like the cards of the app; its colours come from the host (window behind the corners, line). */
+#frame{position:absolute;inset:0;overflow:hidden;border-radius:var(--radius,0);background:var(--canvas)}
+#frame::after{content:"";position:absolute;inset:0;border:1px solid var(--line,transparent);border-radius:inherit;pointer-events:none}
+body{background:var(--page)}
+</style>
+<link rel="stylesheet" href="./tools.css">
+<script src="./smooth.js"></script></head>
+<body><div id="frame"><div id="editor"></div><div id="bars"></div></div><script type="module" src="./host.js"></script></body></html>

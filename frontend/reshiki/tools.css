@@ -1,0 +1,101 @@
+@font-face{font-family:Inter;src:url(/inter.woff2) format("woff2");font-weight:100 900}
+/* Our bars lie exactly over the editor's own ones (sizes: drive.js), in the colours of the app (--…, set by tools.js). */
+#bars{position:absolute;inset:0;pointer-events:none;font:13px/1.3 var(--font,Inter,"Segoe UI",system-ui,sans-serif);color:var(--text);-webkit-user-select:none;user-select:none}
+#bars>*{position:absolute;box-sizing:border-box}
+#bars svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+#bars button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:default;display:flex;align-items:center;justify-content:center}
+#bars button:focus{outline:none}
+#bars button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#bars button.on:focus-visible{outline-color:var(--on-accent);outline-offset:-4px}
+#bars kbd{font:inherit;color:var(--muted);margin-left:auto;padding-left:16px;white-space:nowrap}
+#bars .cover{left:0;top:-54px;width:100%;height:calc(100% + 54px);display:none}
+#bars.busy .cover{display:block;pointer-events:auto}
+
+#bars .tools{left:0;top:0;bottom:44px;width:104px;padding:8px 5px;background:var(--alt);border-right:1px solid var(--border);pointer-events:auto;overflow:hidden auto;scrollbar-width:none;scrollbar-color:var(--control) var(--alt)}
+#bars .group{display:grid;grid-template-columns:repeat(3,30px);gap:2px;justify-content:center;padding:7px 0;border-bottom:1px solid var(--border)}
+#bars .group:first-child{padding-top:0}
+#bars .group:last-child{border-bottom:0;padding-bottom:0}
+#bars .tool{width:30px;height:30px;border-radius:7px;position:relative}
+#bars .tool:hover{background:var(--hover)}
+#bars .tool.open{background:var(--sel)}
+#bars .tool.on{background:var(--accent);color:var(--on-accent)}
+#bars .tool.opens>span{transform:translateX(-3px)}
+#bars .tool.opens>svg{position:absolute;right:0;top:9.5px;stroke-width:2.6;opacity:.62}
+#bars .tool.opens.on>svg,#bars .tool.opens:hover>svg{opacity:1}
+
+#bars .options{left:104px;right:0;top:0;height:46px;padding:0 10px 0 16px;display:flex;align-items:center;gap:2px;background:var(--alt);border-bottom:1px solid var(--border);pointer-events:auto}
+#bars .options b{font-weight:600;white-space:nowrap;margin-right:12px}
+#bars .muted{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bars .gap{flex:1}
+#bars.native .options{display:none}
+#bars .tint{display:none}
+#bars.native .tint:not(.side){display:block;left:104px;right:0;top:0;height:46px}
+/* The editor's side panel keeps its own row of tabs; in a narrow window it starts below the option row */
+#bars.panel:not(.over) .options,#bars.panel:not(.over) .tint:not(.side){right:var(--panel)}
+#bars.panel .side{display:block;right:0;top:0;bottom:44px;width:var(--panel)}
+#bars.panel.over .side{top:46px}
+#bars .foot{left:0;right:0;bottom:0;height:44px;padding:0 10px 0 16px;display:flex;align-items:center;gap:2px;background:var(--alt);border-top:1px solid var(--border);pointer-events:auto}
+/* the editor's own English hint line sits here; our option row says the same in the chosen language */
+#bars .foot::before{content:"";position:absolute;left:104px;right:0;bottom:100%;height:36px;background:var(--canvas)}
+#bars .say{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bars .say.warn{color:var(--warn)}
+#bars .bar{width:1px;height:20px;background:var(--border);margin:0 6px}
+#bars .flat{min-width:32px;height:32px;border-radius:7px;color:var(--text2);white-space:nowrap}
+#bars .flat:hover{background:var(--hover);color:var(--text)}
+#bars .flat.open{background:var(--sel);color:var(--text)}
+#bars .drop{padding:0 6px 0 9px;gap:4px;font-weight:500}
+#bars .drop>svg:last-child,#bars .drop em svg{stroke-width:2.4;opacity:.7}
+
+#bars .fly,#bars .tip{background:var(--card);border:1px solid var(--border);box-shadow:0 8px 28px rgba(0,0,0,.18),0 1px 3px rgba(0,0,0,.1);visibility:hidden}
+#bars .fly{border-radius:11px;padding:10px;max-width:calc(100% - 12px);max-height:calc(100% - 12px);overflow:auto}
+#bars .fly.open,#bars .tip.open{visibility:visible}
+#bars .fly.open{pointer-events:auto}
+#bars .caption{display:flex;align-items:center;font-weight:600;padding:2px 4px 8px;min-height:18px;white-space:nowrap}
+#bars .caption kbd{font-weight:400}
+#bars .head{color:var(--muted);font-size:12px;padding:6px 4px 3px}
+#bars .grid{display:grid;gap:2px}
+#bars .grid+.grid{margin-top:2px;border-top:1px solid var(--border);padding-top:2px}
+#bars .tile{width:40px;height:38px;border-radius:8px}
+#bars .tile:hover,#bars .cell:hover,#bars .row:hover{background:var(--hover)}
+#bars .tile.on,#bars .cell.on{background:var(--accent);color:var(--on-accent)}
+#bars .pse{display:grid;grid-template-columns:repeat(18,28px);grid-template-rows:repeat(7,28px) 6px repeat(2,28px);gap:1px}
+#bars .cell{border-radius:6px;font-size:12.5px}
+#bars .menu{padding:5px;min-width:200px}
+#bars .menu .head{padding:6px 9px 4px}
+#bars .menu hr{border:0;border-top:1px solid var(--border);margin:5px 4px}
+#bars .row{width:100%;min-height:30px;border-radius:7px;padding:0 9px 0 5px;justify-content:flex-start;gap:8px;white-space:nowrap;display:flex;align-items:center;box-sizing:border-box}
+#bars .row i{width:20px;flex:none;color:var(--text2)}
+#bars .angle input{margin-left:auto;width:64px;height:26px;box-sizing:border-box;font:inherit;color:var(--text);background:var(--field);border:1px solid var(--control);border-radius:6px;padding:0 7px}
+#bars .angle input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+#bars .angle input::placeholder{color:var(--muted)}
+#bars .tip{z-index:5;border-radius:7px;padding:5px 9px;display:flex;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.14)}
+
+@media (min-height:660px){#bars .group{padding:11px 0;row-gap:6px}#bars .tools{padding-top:10px}}
+@media (max-height:520px){
+  #bars .tools{padding:4px 5px}
+  #bars .group{padding:3px 0;row-gap:0}
+  #bars .tool{height:28px}
+  #bars .tool.opens>svg{top:8.5px}
+}
+/* Low windows (reaction scheme above the text): four narrow columns, so that every tool fits without scrolling. If it still
+   does not, the edge fades out; a scroll bar would push the buttons aside. */
+@media (max-height:425px){
+  #bars .tools{padding:3px 3px}
+  #bars .group{grid-template-columns:repeat(4,24px);gap:0;padding:2px 0}
+  #bars .tool{width:24px;height:24px;border-radius:6px;font-size:12px}
+  #bars .tool>span svg{width:17px;height:17px}
+  #bars .tool.opens>span{transform:translateX(-2px)}
+  #bars .tool.opens>svg{top:8px;right:-1px;width:8px;height:8px}
+}
+@media (max-height:334px) and (max-width:899px){#bars .tools{-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}}
+/* low and wide (Synthesis: one equation): the groups stand in two columns, all tools stay in sight; host.js moves the drawing over */
+@media (max-height:334px) and (min-width:900px){
+  #bars .tools{width:208px;bottom:0;column-count:2;column-gap:0;column-rule:1px solid var(--border)}
+  #bars .group{break-inside:avoid}
+  #bars .options,#bars .foot{left:208px}
+  #bars.native .tint:not(.side){left:208px}
+  #bars .foot::before{left:0}
+}
+
+/* A window of the editor lies over everything: ours make room */
+#bars.covered .tools,#bars.covered .options,#bars.covered .foot,#bars.covered .tint{visibility:hidden}

@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: If you use Elucida for a publication, please cite it.
+title: Elucida
+type: software
+authors:
+  - family-names: Esken
+    given-names: Robin
+license: AGPL-3.0-only
+repository-code: https://github.com/robinesken97/elucida
