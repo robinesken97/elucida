@@ -673,7 +673,7 @@ to Word or as part of the SI section.
   NH3 as chosen. Then confirm it like any reference.
 - **Comparison: Single · Overlaid · Stacked** (bar above the figure, default Single, saved, every switch one undo step):
   only own 1D spectra (Bruker FID or FID from an MNova document) of the same nucleus and solvent; for MNova pictures
-  the bar is greyed out (a picture cannot be overlaid, the tooltip says so). The ticks in the table of spectra (column
+  the bar is greyed out (a picture cannot be overlaid, the tooltip says so). The switches in the card “Comparison” (list
   shown in Overlaid/Stacked) decide which spectra belong to it; the first switch adds the selected spectrum. The view
   shows the selected spectrum in front or on top, **Offset** (20–150 %) moves the stacked traces apart. Label per trace
   in the figure: own text (card **NMR Comparison**), otherwise the temperature if it differs, otherwise the file name.
@@ -1381,7 +1381,7 @@ Absorption and emission in one figure, as commonly shown in papers:
   peak-to-peak in a field window for every visible measurement (after dark spectrum and baseline), optionally
   × T (Curie), normalized; time counts from the earliest spectrum in the tab (e.g. the dark spectrum). "Use this
   dark spectrum for all measurements" sets the background for a whole series at once and hides the dark spectrum
-  itself in the figure (its check box in the list shows it again).
+  itself in the figure (its switch in the list shows it again).
 - **Thermal decay at constant heating rate** (port of the group's MATLAB script): intensity per spectrum as
   peak-to-peak, double integral or **Gaussian + line fitted to a feature** (e.g. the X feature at 487 mT), × T,
   field scaled to a reference frequency (e.g. 9.3 GHz) and a temperature correction (e.g. −1.5 K); then
@@ -1872,7 +1872,7 @@ CV, no frames in X-Ray). **Reset to defaults** restores the defaults:
 Topic **Text**, card **Figure Labels** (UV-Vis (ε) per series, TD-DFT, kinetics, fluorescence, HRMS, IR + EA,
 CV, SEC, H-Cell, EPR, own NMR spectra (1D and 2D: axis titles, spectrum title; trace names keep their own field), CV stack and spectra of a comparison, the energy profile with its y axis). Fixed texts of a figure (axis titles, secondary axes, legend, colour scale, inset heads and axes, table heads) are rows of the table, too. The table lists the labels of the figure shown:
 
-- **Tick** = label shown in the figure. Unticked, only the label is missing from the figure (and from every export);
+- **Switch** = label shown in the figure. Switched off, only the label is missing from the figure (and from every export);
   table, SI line, Excel and methods text keep the value. This differs from a deselected band in the ε tab or in IR,
   which also leaves the SI line.
 - **Own text:** select a row and change the text in the field below with the text editor (buttons bold, italic, subscript,

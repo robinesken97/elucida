@@ -2720,9 +2720,9 @@ TEXTS = {
                            "Time or temperature is not in the measurement files – names shown."),
     "epr_dark_all": ("Dunkelspektrum für alle Messungen übernehmen", "Use this dark spectrum for all measurements"),
     "epr_dark_all_tip": ("Setzt Dunkelspektrum und Faktor dieses Eintrags bei allen anderen Messungen (z. B. Kinetik-Serie).\n"
-                         "Das Dunkelspektrum selbst wird im Bild ausgeblendet; das Häkchen in der Liste zeigt es wieder.",
+                         "Das Dunkelspektrum selbst wird im Bild ausgeblendet; der Schalter in der Liste zeigt es wieder.",
                          "Sets dark spectrum and factor of this entry for all other measurements (e.g. a kinetic series).\n"
-                         "The dark spectrum itself is hidden in the figure; its check box in the list shows it again."),
+                         "The dark spectrum itself is hidden in the figure; its switch in the list shows it again."),
     "epr_int_window": ("Feldfenster", "Field window"),
     "epr_int_window_ph": ("Z. B. 445-500 (mT), leer = ganzer Sweep", "E.g. 445-500 (mT), empty = whole sweep"),
     "epr_int_window_tip": ("Bereich, über den integriert bzw. Peak-zu-Peak bestimmt wird (mT). Ausgeblendete Bereiche zählen mit;\n"
@@ -5083,8 +5083,8 @@ TEXTS = {
                           "the angle is given"),
     "xray_pack_heavy": ("Nur Nicht-H-Atome", "Non-H atoms only"),
     "xray_pack_heavy_tip": ("Atom-Atom-Kontakte ohne Wasserstoff vorschlagen", "Suggest atom–atom contacts without hydrogen"),
-    "xray_pack_tbl_tip": ("Häkchen = Abstand im Packungsbild, in der Unterschrift und der Tabelle",
-                          "Tick = distance in the packing figure, the caption and the table"),
+    "xray_pack_tbl_tip": ("Schalter = Abstand im Packungsbild, in der Unterschrift und der Tabelle",
+                          "Switch = distance in the packing figure, the caption and the table"),
     "xray_pack_none": ("Keine Kontakte unter der Summe der vdW-Radien + Toleranz",
                        "No contacts below the sum of the vdW radii + tolerance"),
     "xray_pack_col_kind": ("Art", "Type"),
@@ -5103,8 +5103,8 @@ TEXTS = {
                            "Both atoms belong to the same molecule (use Measure for that)."),
     "xray_pack_clear": ("Alle abwählen", "Untick all"),
     "xray_pack_page": ("Abstände", "Distances"),
-    "xray_pack_res_none": ("Keine Abstände gewählt: unter „Packung“ ankreuzen",
-                           "No distances chosen: tick them under “Packing”"),
+    "xray_pack_res_none": ("Keine Abstände gewählt: unter „Packung“ einschalten",
+                           "No distances chosen: switch them on under “Packing”"),
     # 1.2.0-Review (x-ray/SI)
     "fixx_pxrd_no_u": ("Atome ohne Auslenkungsparameter in der CIF: {n} ({atoms}); ohne Temperaturfaktor gerechnet (U "
                        "= 0, kein Wert angenommen) – Intensitäten bei hohen Winkeln zu hoch. Steht im Methodentext.",
@@ -6707,10 +6707,10 @@ TEXTS.update({                                            # NMR-Vergleiche und V
     "nmr_cmp_offset": ("Versatz", "Offset"),
     "nmr_cmp_offset_tip": ("Abstand der gestapelten Spuren in % ihrer Höhe.", "Spacing of the stacked traces in % of their height."),
     "nmr_cmp_mode_tip": ("Eigene 1D-Spektren desselben Kerns und Lösungsmittels einzeln, überlagert oder gestapelt zeigen; "
-                         "welche, wählt das Häkchen in der Liste „Spektren“. Überlagert und Gestapelt kommen als Abbildung "
+                         "welche, wählen die Schalter in der Karte „Vergleich“. Überlagert und Gestapelt kommen als Abbildung "
                          "in Export und SI.",
-                         "Show own 1D spectra of the same nucleus and solvent single, overlaid or stacked; the tick in the "
-                         "“Spectra” list chooses which. Overlaid and Stacked go into export and SI as a figure."),
+                         "Show own 1D spectra of the same nucleus and solvent single, overlaid or stacked; the switches in "
+                         "the card “Comparison” choose which. Overlaid and Stacked go into export and SI as a figure."),
     "nmr_cmp_need_own": ("Nur für eigene 1D-Spektren (Bruker-FID oder FID aus .mnova): ein MNova-Bild ist eine Grafik und "
                          "lässt sich nicht überlagern.",
                          "Only for own 1D spectra (Bruker FID or FID from .mnova): an MNova image is a picture and cannot "
@@ -6769,9 +6769,9 @@ TEXTS.update({                                            # NMR-Vergleiche und V
 TEXTS.update({
     "lab_card": ("Beschriftungen im Bild", "Figure Labels"),
     "lab_col_text": ("Beschriftung", "Label"),
-    "lab_table_tip": ("Häkchen = Label im Bild. Ausblenden betrifft nur die Abbildung: Tabelle, SI-Zeile und Excel "
+    "lab_table_tip": ("Schalter = Label im Bild. Ausblenden betrifft nur die Abbildung: Tabelle, SI-Zeile und Excel "
                       "behalten den Wert (anders als eine abgewählte Bande).",
-                      "Tick = label shown in the figure. Hiding affects only the figure: table, SI line and Excel keep "
+                      "Switch = label shown in the figure. Hiding affects only the figure: table, SI line and Excel keep "
                       "the value (unlike a deselected band)."),
     "lab_empty": ("Keine Labels im Bild", "No labels in the figure"),
     "lab_text": ("Eigener Text", "Own text"),

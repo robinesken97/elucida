@@ -566,6 +566,8 @@ def report(out, rows, bad, wall, done, fresh=()):
         try:
             t = (p.dir / "selftest_report.txt").read_text(encoding="utf-8")
             text += [f"-- {p.name} --"] + ["FAILED\n" + x for x in t.split("\nFAILED\n")[1:]]
+            for x in re.findall(r"^Traceback \(most recent.*?(?=\n\n|\Z)", t, re.M | re.S):    # auch ins Protokoll der CI
+                print(f"-- {p.name} --\n{x[-3000:]}".encode("ascii", "replace").decode())
         except OSError:
             pass
     text += [f"{r[4]}  {r[2]}" for r in rows] + ["OK" if not bad else f"FAILED: {len(bad)} problem(s), see above"]

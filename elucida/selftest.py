@@ -18361,7 +18361,7 @@ def _g_comparison(ctx):
                     cp_.build()                                                          # abgeschnitten, der Text bleibt
                     pump_c_(0.5)
                     t_ = cp_.tab
-                    long_u_ = "normalized intensity of all compounds [arbitrary units]"
+                    long_u_ = "normalized intensity of all compounds in this comparison figure [arbitrary units]"
                     t_._store_title(t_._title_row("y")["key"], long_u_)
                     for _ in range(2):
                         t_.render()

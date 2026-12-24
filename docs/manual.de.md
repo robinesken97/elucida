@@ -697,7 +697,7 @@ als eigene Word-Datei oder im SI-Abschnitt.
 - **Vergleich: Einzeln · Überlagert · Gestapelt** (Leiste über der Abbildung, Vorgabe Einzeln, gespeichert, jeder Wechsel
   ein Rückgängig-Schritt): nur eigene 1D-Spektren (Bruker-FID oder FID aus einem MNova-Dokument) desselben Kerns und
   Lösungsmittels; bei MNova-Bildern ist die Leiste ausgegraut (ein Bild lässt sich nicht überlagern, der Tooltip sagt
-  es). Welche Spektren dazugehören, bestimmen die Häkchen in der Spektrentabelle (Spalte erscheint in Überlagert/
+  es). Welche Spektren dazugehören, bestimmen die Schalter in der Karte „Vergleich“ (Liste erscheint in Überlagert/
   Gestapelt); beim ersten Umschalten kommt das gewählte Spektrum dazu. Die Ansicht zeigt das gewählte Spektrum vorn bzw.
   oben, **Versatz** (20–150 %) rückt die gestapelten Spuren auseinander. Beschriftung je Spur im Bild: eigener Text
   (Karte **NMR-Vergleich**), sonst die Temperatur, wenn sie sich unterscheidet, sonst der Dateiname.
@@ -1423,7 +1423,7 @@ Absorption und Emission in einer Abbildung, wie in Publikationen üblich:
   Peak-zu-Peak in einem Feldfenster für jede sichtbare Messung (nach Dunkelspektrum und Basislinie), optional × T
   (Curie), normiert; die Zeit zählt ab dem frühesten Spektrum im Tab (z. B. dem Dunkelspektrum). „Dunkelspektrum für
   alle Messungen übernehmen“ setzt den Hintergrund für eine ganze Serie auf einmal und blendet das Dunkelspektrum
-  selbst im Bild aus (das Häkchen in der Liste zeigt es wieder).
+  selbst im Bild aus (der Schalter in der Liste zeigt es wieder).
 - **Thermischer Zerfall bei konstanter Heizrate** (Nachbau des MATLAB-Skripts der Gruppe): Intensität je Spektrum als
   Peak-zu-Peak, Doppelintegral oder **Gauß + Gerade an ein Merkmal** (z. B. das X-Merkmal bei 487 mT), × T, Feld auf eine
   Referenzfrequenz skaliert (z. B. 9,3 GHz) und Temperaturkorrektur (z. B. −1,5 K); dann **E_a und A** aus
@@ -1934,7 +1934,7 @@ in der Verbindung gespeichert, jede Änderung lässt sich rückgängig machen; d
 Thema **Texte**, Karte **Beschriftungen im Bild** (UV-Vis (ε) je Serie, TD-DFT, Kinetik, Fluoreszenz, HRMS,
 IR + EA, CV, SEC, H-Cell, EPR, eigene NMR-Spektren (1D und 2D: Achsentitel, Titel des Spektrums; Spurnamen behalten ihr eigenes Feld), CV-Stapel und Spektren im Vergleich, das Energieprofil mit seiner y-Achse). Feste Texte einer Abbildung (Achsentitel, Zweitachsen, Legende, Farbskala, Inset-Köpfe und -Achsen, Tabellenköpfe) sind ebenfalls Zeilen der Tabelle. Die Tabelle zeigt die Labels der gezeigten Abbildung:
 
-- **Häkchen** = Label im Bild. Abgewählt fehlt nur das Label in der Abbildung (und in allen Exporten); Tabelle,
+- **Schalter** = Label im Bild. Ausgeschaltet fehlt nur das Label in der Abbildung (und in allen Exporten); Tabelle,
   SI-Zeile, Excel und Methodentext behalten den Wert. Das ist etwas anderes als eine abgewählte Bande im ε-Tab oder in
   IR, die auch aus der SI-Zeile fällt.
 - **Eigener Text:** Zeile wählen, Text im Feld darunter mit dem Texteditor ändern (Knöpfe fett, kursiv, tief, hoch, Ω für
