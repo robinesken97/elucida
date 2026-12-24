@@ -377,7 +377,7 @@ def updater_swap(report, out):
             f.write_text(f'#!/bin/sh\necho {name} >> "$(dirname "$0")/../started.txt"\n' + ('rm -f "$ELU_PENDING"\n' if healthy else ""))
             f.chmod(0o755)
 
-    def case(name, healthy=True, sleep=1.0, wait=30, cancel=False, want=()):
+    def case(name, healthy=True, sleep=25.0, wait=30, cancel=False, want=()):
         base = d / name
         data = base / "data"
         data.mkdir(parents=True)
@@ -386,7 +386,10 @@ def updater_swap(report, out):
         t = {"kind": kind, "path": base / "Elucida"}
         stage = U.new_stage(t)
         app(stage / "Elucida", "neu", healthy, pend)
-        old = subprocess.Popen([sys.executable, "-c", f"import time; time.sleep({sleep})"])
+        stop = base / "stop"                                     # „alte App“ läuft, bis der Test sie beendet: der Helfer braucht
+        old = subprocess.Popen([sys.executable, "-c", "import os, sys, time\nt = time.time()\n"      # auf langsamen Rechnern Sekunden
+                                "while time.time() - t < float(sys.argv[2]) and not os.path.exists(sys.argv[1]):\n    time.sleep(0.05)",
+                                str(stop), str(sleep)])
         try:
             h = U.start_helper(t, stage / "Elucida", stage, "9.0.0", "2.0.0", data, pid=old.pid, wait=wait, exe=exe)
             if cancel:
@@ -396,6 +399,7 @@ def updater_swap(report, out):
             if cancel or sleep > wait:
                 h.proc.wait(60)
             else:
+                stop.write_text("")
                 old.wait()                                       # unter Unix sonst ein Zombie, `kill -0` träfe ihn noch
                 h.proc.wait(120)
         finally:

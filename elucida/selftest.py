@@ -16954,7 +16954,7 @@ def _g_publication(ctx):
                 # Windows ohne Bildschirm (offscreen) hat keine echte Schrift: alles misst dort viel zu breit
                 for lb_ in root_.findChildren(LB31_) if sys.platform != "win32" else ():
                     if lb_.wordWrap() and lb_.maximumWidth() == STYLE.LABEL_W and lb_.text() and "<" not in lb_.text() and \
-                            max(lb_.fontMetrics().horizontalAdvance(t_) for t_ in lb_.text().split()) > STYLE.LABEL_W:
+                            max(lb_.fontMetrics().horizontalAdvance(t_) for t_ in re.findall(r"[^\s-]+-?|-", lb_.text())) > STYLE.LABEL_W:   # bricht auch am Bindestrich um
                         bad31_.append((where_, "word", lb_.text()))
                 # Großschreibung (Sichtung 1.3.0): Chips, Platzhalter, Köpfe, Hinweise, Auswahl- und Spezialwerte groß;
                 # klein bleiben nur Größen- und Einheitensymbole und feste Abkürzungen (m/z, qNMR, eq., rt, dd)
@@ -23869,15 +23869,14 @@ def _g_lanes(ctx):
             pump_s(0.2)
             assert list(dict.fromkeys(c_.key for c_ in et_s.shown())) == w.export_keys()
             et_s.select_all(False)
-            cv_s = next(c_ for c_ in et_s.cards if c_.key == "cv")
-            ir_s = next(c_ for c_ in et_s.cards if c_.key == "irms")
-            et_s.toggle(cv_s)
-            et_s.toggle(ir_s)
+            card_s = lambda k_: next(c_ for c_ in et_s.cards if c_.key == k_)   # noqa: E731  (neu gelesene Kacheln ersetzen die alten)
+            et_s.toggle(card_s("cv"))
+            et_s.toggle(card_s("irms"))
             i_ec = next(i_ for i_, (sid_, _) in enumerate(et_s.segments) if sid_ == "nav_grp_ec")
             et_s.right_tabs.setCurrentIndex(i_ec)                             # Elektrochemie: nur deren Kacheln
             pump_s(0.3)
-            assert all(c_.key in ("cv", "sec", "hcell", "epr") for c_ in et_s.shown()) and not ir_s.isVisible()
-            assert cv_s.selected and ir_s.selected and len(et_s.chosen()) == 2   # Filter ändert die Auswahl nicht
+            assert all(c_.key in ("cv", "sec", "hcell", "epr") for c_ in et_s.shown()) and not card_s("irms").isVisible()
+            assert card_s("cv").selected and card_s("irms").selected and len(et_s.chosen()) == 2   # Filter ändert die Auswahl nicht
             bar_s = et_s.right_tabs.tabBar()
             cnt_s = lambda i_: et_s.seg_counts[i_]                           # noqa: E731
             pump_s(0.2)
@@ -23893,7 +23892,8 @@ def _g_lanes(ctx):
             i_syn = next(i_ for i_, (sid_, _) in enumerate(et_s.segments) if sid_ == "nav_grp_syn")
             assert cnt_s(i_ec).text() == "1" and cnt_s(i_syn).text() == "1" and cnt_s(0).text() == "2"
             et_s.select_all(False)                                            # „Keine“: nur das offene Segment
-            assert not cv_s.selected and ir_s.selected and cnt_s(i_ec).isHidden()
+            assert not card_s("cv").selected and card_s("irms").selected and cnt_s(i_ec).isHidden(), \
+                ([(c_.key, c_.pid) for c_ in et_s.chosen()], cnt_s(i_ec).text(), et_s.segment()[0])
             assert et_s.lbl_count.text() == T("export_n_of", n=1, m=len(et_s.cards))   # unten: die ganze Auswahl
             assert w.settings.value("step/ExportSegment") == "nav_grp_ec"
             et_s.right_tabs.setCurrentIndex(0)
@@ -26064,6 +26064,14 @@ def _g_lanes(ctx):
                         pump_h2(0.2)
                     assert not w.__dict__.get("_ocr_busy"), "OCR still running"
                     pump_h2(0.5)
+
+                def ocr_row_h3():
+                    """Auf den Wert selbst warten: das Lesen beginnt erst beim Zeichnen, `_ocr_busy` ist davor noch leer."""
+                    def there():
+                        t_ = w.hrms_tab.tbl_cand
+                        return f"{v_h3:.4f}" in [t_.item(r_, 0).text() for r_ in range(t_.rowCount()) if t_.item(r_, 0)]
+                    _until(there, pump_h2, limit=120.0)
+                    ocr_wait_h3()
                 errs_h3, keep_err_h3, keep_lang_h3 = [], w.error, get_lang()
                 w.error = errs_h3.append
                 try:
@@ -26074,7 +26082,7 @@ def _g_lanes(ctx):
                     pump_h2(0.5)
                     t_h3 = w.hrms_tab
                     t_h3.load_ms(str(in_h3 / "ms_scan.png"))
-                    ocr_wait_h3()
+                    ocr_row_h3()
                     t_h3 = w.hrms_tab
                     tc_h3 = t_h3.tbl_cand
                     rows_h3 = [tc_h3.item(r_, 0).text() for r_ in range(tc_h3.rowCount())]
@@ -26101,7 +26109,7 @@ def _g_lanes(ctx):
                     assert tp_h3.rowCount() == 1 and "long tail of words" in tp_h3.item(0, 1).toolTip()
                     uncut_h3(tp_h3, "hrms pdf")
                     w.hrms_tab.load_ms(str(in_h3 / "ms_scan.png"))
-                    ocr_wait_h3()
+                    ocr_row_h3()
                     t_h3 = w.hrms_tab
                     tc_h3 = t_h3.tbl_cand
                     r_h3 = [tc_h3.item(r_, 0).text() for r_ in range(tc_h3.rowCount())].index(f"{v_h3:.4f}")
