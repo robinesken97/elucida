@@ -24,12 +24,14 @@ from __future__ import annotations
 
 import ast
 import builtins
+import faulthandler
 import json
 import marshal
 import os
 import re
 import sys
 import time
+import traceback
 from pathlib import Path
 
 ROOT = Path(os.environ.get("ELUCIDA_ROOT") or Path(__file__).resolve().parent.parent).resolve()   # --root: anderer Arbeitsbaum
@@ -532,6 +534,7 @@ def work(spec_file):
 
     def pick(line, section):
         (out / "now.txt").write_text(str(line), encoding="utf-8")
+        faulthandler.dump_traceback_later(840, file=sys.__stderr__)                 # hängt der Abschnitt, steht die Stelle im Log (STALL_S)
         w = sys._getframe(1).f_locals.get("w")                 # Hauptfenster sichtbar oder verborgen wie im vollen Lauf
         if isinstance(w, mod.MainWindow) and w.isVisible() != (line in shown):
             w.setVisible(line in shown)
@@ -601,13 +604,16 @@ def work(spec_file):
     release = mod.MW.release_widgets
     t_import = time.perf_counter() - t_start
     code = mod.selftest(str(out), spec["isnet"])
+    faulthandler.cancel_dump_traceback_later()
     # Jeder Prozess prüft am Ende, was der volle Lauf einmal am Ende prüft (Abschnitte „layout items“ und „Quit“)
     from PySide6.QtWidgets import QApplication, QWidget
     import shiboken6
     end = ""
     try:
         held = mod._held_qt_items("worker end")
-        assert not held, f"held Qt-owned wrappers: {held[:10]}"
+        last = getattr(sys, "last_exc", None)                  # Fehler in einem Slot oder beim Zeichnen hält seine Frames fest
+        assert not held, f"held Qt-owned wrappers: {held[:10]}" + (
+            "; last error in a slot: " + "".join(traceback.format_exception(last)[-6:]) if last else "")
         release(QApplication.instance())
         left = [type(o).__name__ for o in shiboken6.getAllValidWrappers() if isinstance(o, QWidget)]
         assert not QApplication.topLevelWidgets() and not left, f"widgets left: {left[:10]}"

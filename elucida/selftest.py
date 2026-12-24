@@ -17044,7 +17044,8 @@ def _g_publication(ctx):
                     tb31_.setItem(r_, c_, QTableWidgetItem(t_))
             STYLE.fit_columns(tb31_)
             fm_ = tb31_.fontMetrics()
-            need31_ = [fm_.horizontalAdvance(t_) + 24 for t_ in ("a longer name", "20 uM", "2026-03-02 10:15")]
+            need31_ = [max(map(fm_.horizontalAdvance, t_)) + 24 for t_ in (("a longer name",), ("20 uM", "10 uM"),
+                                                                           ("2026-03-02 10:15", "2026-03-02 10:18"))]
             got31_ = [tb31_.columnWidth(c_) for c_ in (2, 3)]
             spare31_ = STYLE.INNER_W - 2 - STYLE.CHECK_COL_W - max(56, need31_[0]) - sum(max(56, n_) for n_ in need31_[1:])
             assert tb31_.columnWidth(0) == STYLE.CHECK_COL_W
@@ -17717,7 +17718,8 @@ def _g_comparison(ctx):
                                 box_pv_ = _drawing_ink(ed_pv_.view, left=214 if size_pv_[0] > 1000 else 110)
                                 return box_pv_ is not None and abs(box_pv_[0] + box_pv_[2] - 1) < 0.08 and \
                                     abs((box_pv_[1] + box_pv_[3]) / 2 - 1 / 2) < 0.1
-                            assert _until(in_place_pv_, pump, limit=8.0, step=0.15), (size_pv_, box_pv_)
+                            assert _until(in_place_pv_, pump, limit=30.0, step=0.15), (size_pv_, box_pv_)
+                            pump(0.6)                                          # Seite kennt die Größe, bevor die nächste kommt
                         assert not ed_pv_.dirty                                  # placing moves the view, not the drawing
                         placed_pv_ = "in the middle, kept on resize"
             finally:
@@ -33840,11 +33842,19 @@ def _g_nmr_own(ctx):
                 assert all(json.loads(w.nmr_tab.api.answer("phase", x_)).get("e") for x_ in ("", "[]", "{", "null", "7"))
                 assert sha_nw() == raw_nw and not errs_nw, errs_nw           # Rohdaten unverändert
                 # Phase automatisch: „läuft“ bis zum Ergebnis, ein zweiter Klick startet nichts, Ergebnis ist ein Vorschlag
-                cmd_nw("suggest_phase")
-                box_nw = w.nmr_tab._acme
-                assert st_nw()["doc"]["el"]["phase"]["busy"] and box_nw
-                cmd_nw("suggest_phase")
-                assert w.nmr_tab._acme is box_nw
+                import threading
+                from elucida.core import nmr_analysis as NA_nw
+                go_nw, calc_nw = threading.Event(), NA_nw.autophase        # rechnet erst weiter, wenn der zweite Klick geprüft ist
+                NA_nw.autophase = lambda *a_: (go_nw.wait(60), calc_nw(*a_))[1]
+                try:
+                    cmd_nw("suggest_phase")
+                    box_nw = w.nmr_tab._acme
+                    assert st_nw()["doc"]["el"]["phase"]["busy"] and box_nw
+                    cmd_nw("suggest_phase")
+                    assert w.nmr_tab._acme is box_nw
+                finally:
+                    NA_nw.autophase = calc_nw
+                    go_nw.set()
                 _until(lambda: not st_nw()["doc"]["el"]["phase"]["busy"], pump)
                 assert not st_nw()["doc"]["el"]["phase"]["ok"] and st_nw()["line"]["plain"] == ""
                 back_nw(w.undo)

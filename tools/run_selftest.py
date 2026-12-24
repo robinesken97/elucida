@@ -572,6 +572,9 @@ def report(out, rows, bad, wall, done, fresh=()):
             pass
     text += [f"{r[4]}  {r[2]}" for r in rows] + ["OK" if not bad else f"FAILED: {len(bad)} problem(s), see above"]
     (out / "selftest_report.txt").write_text("\n".join(text), encoding="utf-8")
+    for p in (p for p in done if p.why):                        # beendet: die letzten Zeilen seines Logs nennen die Stelle
+        t = Path(p.log.name).read_text(encoding="utf-8", errors="replace").splitlines()[-60:]
+        print("\n".join([f"-- {p.name}, end of log --"] + t).encode("ascii", "replace").decode())
     for b in bad:
         print(b.encode("ascii", "replace").decode())
 

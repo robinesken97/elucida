@@ -749,6 +749,8 @@ class DrawingEditor(QWidget):
                     QTimer.singleShot(0, self, self._open_pending)
                 else:
                     self._pending = None
+        if not isValid(self):                              # beim Laden geschlossen: `_js` wartet in einer Ereignisschleife
+            return False
         self.path, self.expected = p, expected
         self.lossy = lost
         if lost:
