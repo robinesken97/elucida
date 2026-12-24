@@ -10,6 +10,7 @@ import re
 import time
 from pathlib import Path
 
+from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QAbstractButton, QApplication
 
 
@@ -17,6 +18,7 @@ def pump(sec=0.1):
     t0 = time.time()
     while time.time() - t0 < sec:
         QApplication.processEvents()
+        QApplication.sendPostedEvents(None, QEvent.DeferredDelete)   # ersetzte Tabs: sonst bis 150 000 Widgets, Design-Wechsel > 15 min
         time.sleep(0.005)
 
 

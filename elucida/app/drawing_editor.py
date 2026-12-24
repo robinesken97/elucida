@@ -44,6 +44,9 @@ _FILE_KEYS = {(Qt.ControlModifier, k) for k in (Qt.Key_N, Qt.Key_O, Qt.Key_W, Qt
 _KEYS = {'undo': (Qt.Key_Z, Qt.ControlModifier), 'redo': (Qt.Key_Z, Qt.ControlModifier | Qt.ShiftModifier),
          'clean_up': (Qt.Key_K, Qt.ControlModifier | Qt.ShiftModifier), 'name_to_structure': (Qt.Key_I, Qt.ControlModifier),
          'copy': (Qt.Key_C, Qt.ControlModifier), 'paste': (Qt.Key_V, Qt.ControlModifier)}
+# macOS: the page itself presses these keys. Of the key events from Qt the editor there understands Command alone, not with
+# Shift (tried on a Mac runner, 2.0.1). Copy and paste need real key events for the clipboard.
+_PAGE_KEYS = {'undo': 'C-z', 'redo': 'C-S-z', 'clean_up': 'C-S-k', 'name_to_structure': 'C-i'} if sys.platform == 'darwin' else {}
 
 
 def _contents(root):
@@ -653,16 +656,20 @@ class DrawingEditor(QWidget):
 
     def send_key(self, key, modifiers):
         proxy = self.view.focusProxy() or self.view
-        held = [(k, m) for k, m in ((Qt.Key_Control, Qt.ControlModifier), (Qt.Key_Shift, Qt.ShiftModifier)) if modifiers & m]
+        # macOS: ControlModifier is Command. The page expects the key "Meta" with the state after the key; with "Control" the
+        # editor ignores the shortcut, with the state before it the key stays down.
+        mac = sys.platform == 'darwin'
+        command = Qt.Key_Meta if mac else Qt.Key_Control
+        held = [(k, m) for k, m in ((command, Qt.ControlModifier), (Qt.Key_Shift, Qt.ShiftModifier)) if modifiers & m]
         steps, down = [], Qt.NoModifier
         # The editor follows the modifier keys themselves. Their events carry the state before the key (Qt adds the key
         # itself): otherwise Ctrl stays down and the next key is lost.
         for k, m in held:
-            steps.append((QEvent.KeyPress, k, down))
+            steps.append((QEvent.KeyPress, k, down | m if mac else down))
             down |= m
         steps += [(QEvent.KeyPress, key, down), (QEvent.KeyRelease, key, down)]
         for k, m in reversed(held):
-            steps.append((QEvent.KeyRelease, k, down))
+            steps.append((QEvent.KeyRelease, k, down & ~m if mac else down))
             down &= ~m
         self._sending = True
         try:
@@ -823,7 +830,9 @@ class DrawingEditor(QWidget):
         if not self.ready or not self.editable:
             return
         self.view.setFocus()
-        if name in _KEYS:
+        if name in _PAGE_KEYS:
+            self.page.runJavaScript(f'window.elucida.tools.press({json.dumps(_PAGE_KEYS[name])}), 0')
+        elif name in _KEYS:
             self.send_key(*_KEYS[name])
         else:
             self.page.runJavaScript(f'window.elucida.command({json.dumps(name)})')

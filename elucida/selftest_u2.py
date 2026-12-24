@@ -399,7 +399,11 @@ def _tab_with(w, d, errors):
     assert abs(x[1] - 0.1) < 1e-9 and not t._with_note()
     t.sw_norm.click()
     _pump(0.6)
-    assert len(t.F.curves) == 2 and T("lab_with_yunit") in t._with_note()
+    for _ in range(50):                                      # langsame Macs in CI
+        if t.F is not None and len(t.F.curves) == 2:
+            break
+        _pump(0.2)
+    assert len(t.F.curves) == 2 and T("lab_with_yunit") in t._with_note(), (len(t.F.curves), t.current_entry().get("norm"), t._with_note())
     skipped, real = [], type(w).skip_part
     type(w).skip_part = lambda self, ex, **k: skipped.append(str(ex))
     try:

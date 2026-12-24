@@ -31,6 +31,7 @@
 - **HPLC, peak names:** a name typed in for a peak was not saved.
 - **“Export” window:** no empty window flashes up on Windows when it opens.
 - **NMR, texts:** without labels in the figure the card was cut off on the right.
+- **Drawing editor on macOS:** the buttons for undo, redo, clean up and name to structure had no effect; copy and paste from our buttons used the wrong key.
 
 ## 2.0.0 – 2026-12-23
 

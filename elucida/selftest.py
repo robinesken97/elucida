@@ -27947,10 +27947,10 @@ def _panels_nmr(ctx):
             # Ausschnitt mit mehreren Bereichen: jeder Bereich eine Zeile, einzeln änderbar und entfernbar
             t_ = step_(lambda: w.nmr_tab.set_insets([dict(lo=2.0, hi=8.0, parts=[dict(lo=7.0, hi=8.0), dict(lo=2.0, hi=3.5)])]))
             t_.show_topic("insets")
-            assert [p_[2:] for p_ in t_.inset_parts()] == [(8.0, 7.0), (3.5, 2.0)], t_.inset_parts()
+            assert np.allclose([p_[2:] for p_ in t_.inset_parts()], [(8.0, 7.0), (3.5, 2.0)]), t_.inset_parts()   # ppm minus Referenz: Rundung
             assert _until(lambda: len(t_.list_inset.rows) == 2, pump, limit=15.0), len(t_.list_inset.rows)
             t_ = step_(lambda: w.nmr_tab.drop_inset(0))
-            assert len(t_.insets()) == 1 and (t_.insets()[0]["hi"], t_.insets()[0]["lo"]) == (3.5, 2.0) and "parts" not in t_.insets()[0]
+            assert len(t_.insets()) == 1 and np.allclose((t_.insets()[0]["hi"], t_.insets()[0]["lo"]), (3.5, 2.0)) and "parts" not in t_.insets()[0]
             t_ = step_(lambda: w.nmr_tab.drop_inset(0))
             assert not t_.insets()
             # Struktur ziehen, Klick ins Bild
@@ -32776,11 +32776,7 @@ def _g_nmr_own(ctx):
                         assert _until(lambda: f"{full_dr} atoms" in state_dr(), pump, limit=5.0), state_dr()
                         ed_dr.send_key(Qt.Key_Delete, Qt.NoModifier)
                         assert _until(lambda: atoms_dr() == 0, pump, limit=5.0), atoms_dr()
-                        pump(0.6)                                          # Löschen steht erst danach sicher im Verlauf (langsame Macs)
                         ed_dr.command("undo")
-                        if not _until(lambda: atoms_dr() == full_dr, pump, limit=10.0):
-                            report.append("note: drawing editor, first undo right after deleting had no effect")
-                            ed_dr.command("undo")
                         assert _until(lambda: atoms_dr() == full_dr, pump, limit=20.0), (atoms_dr(), full_dr, state_dr())
                         ed_dr.command("redo")
                         assert _until(lambda: atoms_dr() == 0, pump, limit=5.0), atoms_dr()

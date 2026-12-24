@@ -31,6 +31,7 @@
 - **HPLC, Peaknamen:** ein eingetippter Name eines Peaks wurde nicht gespeichert.
 - **Fenster „Exportieren“:** beim Öffnen blitzt unter Windows kein leeres Fenster mehr auf.
 - **NMR, Texte:** ohne Beschriftungen im Bild war die Karte rechts abgeschnitten.
+- **Zeicheneditor unter macOS:** Die Knöpfe für Rückgängig, Wiederholen, Aufräumen und Name zu Struktur hatten keine Wirkung; Kopieren und Einfügen über unsere Knöpfe nutzten die falsche Taste.
 
 ## 2.0.0 – 2026-12-23
 
