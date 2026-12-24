@@ -1,7 +1,7 @@
 # Characterization → Elucida: Daten selbst umwandeln
 
 Für ein Skript (z. B. von Claude Code geschrieben), das eine Characterization-Datenbank in Elucida-Ordner umwandelt.
-Elucida hat dafür **keinen** Import-Knopf. Stand: Elucida 2.4.
+Elucida hat dafür **keinen** Import-Knopf. Stand: Elucida 2.0.1.
 
 ## Grundsatz: Elucida selbst laden lassen, `project.elucida` nie von Hand schreiben
 
@@ -109,9 +109,9 @@ Elucida von Hand laden.
 
 ## Prüfen
 
-Geprüft (Elucida 2.4, künstliche Daten): zwei Verbindungen mit Struktur, NMR, IR, EA, HRMS, UV-Vis, CV, X-Ray, DFT,
-Vorschrift und Gruppe; nach dem Löschen der Quelldateien öffnen beide vollständig, alle Pfade liegen im Projekt.
-
+Geprüft (Elucida 2.0.1, künstliche Daten): eine Verbindung mit Struktur, NMR (SVG und Rohdaten), IR, EA, HRMS, UV-Vis, CV,
+X-Ray, DFT, Schema, Vorschrift, fremder Abbildung und Gruppe; nach dem Löschen der Quelldateien öffnet sie vollständig,
+alle Pfade liegen im Projekt.
 
 1. Je Verbindung die Zeilen in `log` mit „Fehler“/„Error“ ausgeben; Dateien, die nicht geladen wurden, im Bericht nennen.
 2. In Elucida das Projekt öffnen: Checkliste auf der Projektseite, je Verbindung die Tabs ansehen.

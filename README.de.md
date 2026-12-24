@@ -113,7 +113,10 @@ Welche Varianten gelesen werden und wo die Grenzen liegen, steht im
 
 ## Dokumentation und Rückmeldung
 
-Das [Handbuch](docs/manual.de.md) beschreibt alle Tabs und Einstellungen. Fehler und fehlende Formate bitte als
+Das [Handbuch](docs/manual.de.md) beschreibt alle Tabs und Einstellungen. Formeln, Schwellen und Literatur stehen in
+[Wie Elucida rechnet](docs/methods.de.md), kurze Abläufe in den [Anleitungen](docs/manual.de.md#anleitungen).
+
+Fehler und fehlende Formate bitte als
 [Issue](https://github.com/robinesken97/elucida/issues) melden, mit Gerät und Softwareversion. Keine unveröffentlichten
 Messdaten anhängen.
 

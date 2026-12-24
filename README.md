@@ -113,7 +113,10 @@ variants instead of guessing.
 
 ## Documentation and feedback
 
-The [manual](docs/manual.en.md) describes all tabs and settings. Please report bugs and missing formats as an
+The [manual](docs/manual.en.md) describes all tabs and settings. Formulas, thresholds and literature are in
+[How Elucida calculates](docs/methods.en.md), short workflows in the [guides](docs/manual.en.md#guides).
+
+Please report bugs and missing formats as an
 [issue](https://github.com/robinesken97/elucida/issues), naming instrument and software version. Do not attach
 unpublished data.
 
