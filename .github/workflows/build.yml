@@ -9,12 +9,18 @@ on:
         description: "Release ohne lokales Tag, z. B. v1.22.0 (nur auf main; muss zu APP_VERSION passen). Leer = nur bauen."
         required: false
         default: ""
+      from_run:
+        description: "Nur mit release: Nummer des grünen Prüflaufs desselben Commits; dessen Pakete werden veröffentlicht. Leer = neu bauen."
+        required: false
+        default: ""
 
 permissions:
   contents: write
+  actions: read           # Pakete und Ergebnis des Prüflaufs lesen
 
 jobs:
   build:
+    if: inputs.release == '' || inputs.from_run == ''     # sonst kommen die Pakete aus dem Prüflauf
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -162,7 +168,7 @@ jobs:
           name: Elucida-${{ matrix.label }}
           path: Elucida-${{ matrix.label }}.*
           if-no-files-found: error
-          retention-days: 3   # only the release job of the same run needs them
+          retention-days: 14  # der Release-Job übernimmt sie, auch Tage später (from_run)
 
       - uses: actions/upload-artifact@v6
         if: always()
@@ -231,7 +237,10 @@ jobs:
             selftest_src/logs/*.log
   release:
     # Tag-Push (git push --tags) oder manueller Start auf main mit Eingabe „release“ (legt das Tag selbst an)
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release != '' && github.ref == 'refs/heads/main')
+    # Mit „from_run“ ist „build“ übersprungen, dann zählt der Prüflauf (tools/check_run.py)
+    if: >-
+      !cancelled() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.from_run != ''))
+      && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release != '' && github.ref == 'refs/heads/main'))
     needs: build
     runs-on: ubuntu-latest
     env:
@@ -246,10 +255,18 @@ jobs:
           grep -q "^APP_VERSION = \"${TAG#v}\"" elucida/__init__.py || { echo "APP_VERSION passt nicht zu $TAG"; exit 1; }
           python3 tools/release_notes.py "$TAG" > release_notes.md
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: Prüflauf kontrollieren
+        if: inputs.from_run != ''
+        env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ inputs.from_run }}" }
+        run: python3 tools/check_run.py "$RUN" "$GITHUB_SHA"
       - uses: actions/download-artifact@v7
         with:
           pattern: Elucida-*
           merge-multiple: true
+          run-id: ${{ inputs.from_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Pakete vollständig
+        run: ls -l Elucida-windows-x64.zip Elucida-macos-arm64.zip Elucida-macos-x64.zip Elucida-linux-x64.tar.gz Elucida-linux-x64.AppImage
       - uses: softprops/action-gh-release@v3
         with:
           name: Elucida ${{ steps.notes.outputs.version }}

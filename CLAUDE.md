@@ -55,8 +55,10 @@ Installierte Vorversionen erkennen 1.0.x nicht als Update (Versionsvergleich), d
 1. `APP_VERSION` in `elucida/__init__.py` erhöhen.
 2. `CHANGELOG.md` **und** `CHANGELOG.de.md` ergänzen (Titel und Notes erzeugt `tools/release_notes.py` daraus; bei langen Abschnitten oben `### Highlights`, dann stehen im Release nur diese mit Link); bei sichtbaren
    Änderungen `docs/manual.en.md` **und** `docs/manual.de.md` (README nur für Neues von Gewicht).
-3. Selbsttest, commit, push, dann **ein** Lauf: `gh workflow run build.yml --ref main -f release=vX.Y.Z`. Der Release-Job legt Tag und
-   Release nur an, wenn alle vier Builds grün sind, und bricht ab, wenn das Tag nicht zu `APP_VERSION` passt. Zufällige Fehler
+3. Selbsttest, commit, push auf `main`, dann zwei Läufe: `gh workflow run build.yml --ref main` prüft (vier Builds, voller Selbsttest). Ist er grün:
+   `gh workflow run build.yml --ref main -f release=vX.Y.Z -f from_run=<Nummer des Prüflaufs>` veröffentlicht genau dessen Pakete, ohne neu zu bauen.
+   `tools/check_run.py` bricht ab, wenn etwas rot ist, `main` inzwischen weiter ist oder die Pakete abgelaufen sind (14 Tage), der Release-Job auch, wenn
+   das Tag nicht zu `APP_VERSION` passt. Ohne `from_run` baut der Release-Lauf neu (ohne vollen Selbsttest). Zufällige Fehler
    (PySide-Event-Filter unter Windows, ETIMEDOUT beim Artefakt-Upload) mit `gh run rerun <id> --failed` wiederholen.
    Alternativ `git tag vX.Y.Z && git push --tags`. Ohne lokales Tag (z. B. Cloud-Sitzung): nach dem Merge auf `main` Actions → „Build Elucida“ →
    Run workflow mit `release` = `vX.Y.Z`. CI rot: Plattform- und Runner-Details in `.claude/rules/build.md` lesen.
