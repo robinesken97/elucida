@@ -25,6 +25,7 @@ from __future__ import annotations
 import ast
 import builtins
 import faulthandler
+import gc
 import json
 import marshal
 import os
@@ -611,6 +612,9 @@ def work(spec_file):
     end = ""
     try:
         held = mod._held_qt_items("worker end")
+        if set(held) == {"QPainter"}:                          # liegt bei Qt auf dem Stapel (nie Adresse eines neuen Objekts):
+            gc.collect()                                       # nur melden, was nach dem Aufräumen bleibt (abgefangene Fehler
+            held = mod._held_qt_items("after gc")              # beim Zeichnen halten die Aufrufkette bis dahin fest)
         last = getattr(sys, "last_exc", None)                  # Fehler in einem Slot oder beim Zeichnen hält seine Frames fest
         assert not held, f"held Qt-owned wrappers: {held[:10]}" + (
             "; last error in a slot: " + "".join(traceback.format_exception(last)[-6:]) if last else "")

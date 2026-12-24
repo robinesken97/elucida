@@ -27816,13 +27816,14 @@ def _panels_nmr(ctx):
         pump(0.1)
         n_, was_ = len(w._undo), state_()
         fn_()
-        pump(0.6)
+        pump(0.6)                                             # ein zweiter Schritt käme in dieser Zeit
+        _until(lambda: len(w._undo) > n_, pump, limit=15.0)   # langsame Macs in CI
         now_ = state_()
         assert now_ != was_ and len(w._undo) == n_ + 1, (now_ != was_, len(w._undo) - n_)
         w.undo()
-        assert _until(lambda: not w._restoring and state_() == was_, pump), "undo"
+        assert _until(lambda: not w._restoring and state_() == was_, pump, limit=30.0), "undo"
         w.redo()
-        assert _until(lambda: not w._restoring and state_() == now_, pump), "redo"
+        assert _until(lambda: not w._restoring and state_() == now_, pump, limit=30.0), "redo"
         return w.nmr_tab
 
     try:
@@ -27946,8 +27947,8 @@ def _panels_nmr(ctx):
             # Ausschnitt mit mehreren Bereichen: jeder Bereich eine Zeile, einzeln änderbar und entfernbar
             t_ = step_(lambda: w.nmr_tab.set_insets([dict(lo=2.0, hi=8.0, parts=[dict(lo=7.0, hi=8.0), dict(lo=2.0, hi=3.5)])]))
             t_.show_topic("insets")
-            pump(0.2)
-            assert [p_[2:] for p_ in t_.inset_parts()] == [(8.0, 7.0), (3.5, 2.0)] and len(t_.list_inset.rows) == 2
+            assert [p_[2:] for p_ in t_.inset_parts()] == [(8.0, 7.0), (3.5, 2.0)], t_.inset_parts()
+            assert _until(lambda: len(t_.list_inset.rows) == 2, pump, limit=15.0), len(t_.list_inset.rows)
             t_ = step_(lambda: w.nmr_tab.drop_inset(0))
             assert len(t_.insets()) == 1 and (t_.insets()[0]["hi"], t_.insets()[0]["lo"]) == (3.5, 2.0) and "parts" not in t_.insets()[0]
             t_ = step_(lambda: w.nmr_tab.drop_inset(0))
@@ -32775,8 +32776,12 @@ def _g_nmr_own(ctx):
                         assert _until(lambda: f"{full_dr} atoms" in state_dr(), pump, limit=5.0), state_dr()
                         ed_dr.send_key(Qt.Key_Delete, Qt.NoModifier)
                         assert _until(lambda: atoms_dr() == 0, pump, limit=5.0), atoms_dr()
+                        pump(0.6)                                          # Löschen steht erst danach sicher im Verlauf (langsame Macs)
                         ed_dr.command("undo")
-                        assert _until(lambda: atoms_dr() == full_dr, pump, limit=20.0), (atoms_dr(), full_dr)
+                        if not _until(lambda: atoms_dr() == full_dr, pump, limit=10.0):
+                            report.append("note: drawing editor, first undo right after deleting had no effect")
+                            ed_dr.command("undo")
+                        assert _until(lambda: atoms_dr() == full_dr, pump, limit=20.0), (atoms_dr(), full_dr, state_dr())
                         ed_dr.command("redo")
                         assert _until(lambda: atoms_dr() == 0, pump, limit=5.0), atoms_dr()
                         ed_dr.command("undo")

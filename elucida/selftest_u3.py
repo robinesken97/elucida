@@ -142,7 +142,12 @@ def binding(bench, report):
     n = len(w._undo)
     t.put_volume(3, t.volume_shown(3, es) + 5.0)               # eine Zugabe größer: alle späteren verschieben sich
     pump(0.6)
-    assert [round(e["v_ul"] - v, 6) for e, v in zip(f.entries(), v0)] == [0.0] * 3 + [5.0] * (len(v0) - 3) and len(w._undo) == n + 1
+    for _ in range(50):                                        # langsame Macs in CI: der Schritt kommt über einen Timer
+        if len(w._undo) > n:
+            break
+        pump(0.2)
+    assert [round(e["v_ul"] - v, 6) for e, v in zip(f.entries(), v0)] == [0.0] * 3 + [5.0] * (len(v0) - 3), (v0, f.entries())
+    assert len(w._undo) == n + 1, len(w._undo) - n
     assert T("uvb_eq_differs", name="", a="", b="")[:12] in " ".join(t._notes), t._notes      # Volumen passt nicht mehr zu den Äq.
     t.fill_from_eq()
     pump(0.6)
