@@ -17,6 +17,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import yaml
+
+from elucida.core import yamlio as YAMLIO
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from elucida.app.canvas_theme import register as register_canvas
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
@@ -3637,7 +3639,7 @@ class FigureTab(OwnRanges, QWidget):
             data = {k: v for k, v in self.st.items() if not self._is_data_key(k)}
             data.update({k: {s: v for s, v in self.st[k].items() if s in subs}
                          for k, subs in self.DISPLAY_PARTS.items() if isinstance(self.st.get(k), dict)})
-            Path(p).write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+            Path(p).write_text(YAMLIO.dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
     def load_setup(self):
         p, _ = QFileDialog.getOpenFileName(self, T("tab_load"), "", "YAML (*.yaml)")

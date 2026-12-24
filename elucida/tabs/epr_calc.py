@@ -423,7 +423,7 @@ class _Mouse:
         self.p.changed()
 
     def zoom_changed(self, z):
-        self.p.calc["zoom"] = round(float(z) / getattr(self.p.F.get(self.kind), "_auto_zoom", 1.0), 4)
+        self.p.calc["zoom"] = round(float(z / getattr(self.p.F.get(self.kind), "_auto_zoom", 1.0)), 4)
         self.p.zoom_timer.start()
 
     def labels_moved(self, layout):

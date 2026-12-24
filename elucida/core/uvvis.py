@@ -27,6 +27,8 @@ import matplotlib.patches
 import matplotlib.transforms
 import numpy as np
 import yaml
+
+from elucida.core import yamlio as YAMLIO
 from PIL import Image
 
 from elucida.core import energy_draw  # noqa: E402
@@ -2785,7 +2787,7 @@ class Dragger:
     def key(self, ev):
         if ev.key == "w" and self.layout_path:
             lay = self.F.current_layout()
-            self.layout_path.write_text(yaml.safe_dump(lay, sort_keys=True), encoding="utf-8")
+            self.layout_path.write_text(YAMLIO.dump(lay, sort_keys=True), encoding="utf-8")
             log("  " + T("saved", p=self.layout_path))
             self.F.export()
 
@@ -2846,7 +2848,7 @@ def make_demo(d: Path):
             {"file": "kuevette.png", "width": 0.09, "prefer": "right"},
         ],
     }
-    (d / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True),
+    (d / "config.yaml").write_text(YAMLIO.dump(cfg, sort_keys=False, allow_unicode=True),
                                    encoding="utf-8")
     log(f"Demo: {d}/config.yaml")
 

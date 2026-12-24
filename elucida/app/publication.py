@@ -20,8 +20,7 @@ import os
 import re
 from pathlib import Path
 
-import yaml
-
+from elucida.core import yamlio as YAMLIO
 from elucida.app import project as PRJ
 from elucida import replace_file
 
@@ -149,7 +148,7 @@ def save(pdir, data):
     if texts:                              # Gesamt-SI: Materials and Methods, Einleitung je Kapitel
         out["si_texts"] = texts
     tmp = pdir / (PUB_FILE + ".tmp")
-    tmp.write_text(yaml.safe_dump(out, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    tmp.write_text(YAMLIO.dump(out, allow_unicode=True, sort_keys=False), encoding="utf-8")
     replace_file(tmp, pdir / PUB_FILE)
 
 
@@ -461,7 +460,7 @@ def rename_procedures(pdir, mapping, skip=None) -> list[Path]:
             continue
         if rename_gp_in(st.get("syn"), mapping):
             tmp = pf.with_name(pf.name + ".tmp")
-            tmp.write_text(yaml.safe_dump(st, allow_unicode=True, sort_keys=False), encoding="utf-8")
+            tmp.write_text(YAMLIO.dump(st, allow_unicode=True, sort_keys=False), encoding="utf-8")
             replace_file(tmp, pf)
             out.append(Path(cdir))
     return out

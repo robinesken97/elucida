@@ -29,6 +29,8 @@ import time
 from pathlib import Path
 
 import yaml
+
+from elucida.core import yamlio as YAMLIO
 from elucida import replace_file
 
 PROJECT_FILE = "project.elucida"
@@ -270,7 +272,7 @@ def save(project_dir, state, side=None) -> dict:
         if v and Path(v).is_absolute() and pdir in Path(v).parents:
             cont[key] = Path(v).relative_to(pdir).as_posix()
     rel_state["format_version"] = FORMAT_VERSION
-    text = yaml.safe_dump(rel_state, allow_unicode=True, sort_keys=False)
+    text = YAMLIO.dump(rel_state, allow_unicode=True, sort_keys=False)
     if side is not None:
         Path(side).write_text(text, encoding="utf-8")
         return abs_state

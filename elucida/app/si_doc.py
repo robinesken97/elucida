@@ -20,6 +20,7 @@ from pathlib import Path
 
 import yaml
 
+from elucida.core import yamlio as YAMLIO
 from elucida import replace_file
 from elucida.app import project as PRJ
 from elucida.app.i18n import T
@@ -358,7 +359,7 @@ def save(pdir, doc):
         p.unlink(missing_ok=True)
         return
     tmp = p.with_name(p.name + ".tmp")
-    tmp.write_text(yaml.safe_dump(D.check(doc), allow_unicode=True, sort_keys=False), encoding="utf-8")
+    tmp.write_text(YAMLIO.dump(D.check(doc), allow_unicode=True, sort_keys=False), encoding="utf-8")
     replace_file(tmp, p)
 
 

@@ -235,8 +235,8 @@ class OrbitalViewDialog(QDialog):
             self.buttons.button(QDialogButtonBox.Ok).setEnabled(False)
 
     def view_changed(self, matrix): self.data["view"] = matrix.reshape(-1).tolist()
-    def pan_changed(self, pan): self.data["pan"] = list(pan)
-    def zoom_changed(self, zoom): self.data["zoom"] = zoom
+    def pan_changed(self, pan): self.data["pan"] = [float(v) for v in pan]
+    def zoom_changed(self, zoom): self.data["zoom"] = float(zoom)
     def labels_moved(self, layout): self.data["layout"] = layout
     def hover_atom(self, *_): pass
     def atom_clicked(self, *_): pass
