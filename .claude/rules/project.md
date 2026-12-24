@@ -41,8 +41,8 @@ paths:
   `CompChem.zip` (`CompChem/<Name>/…`), README.txt nach der Vorlage des Datensatzes der Gruppe (`readme_text`; Felder
   TITLE … LICENSE), Lizenztext aus `assets/licenses` (CC-Texte selbst CC0); Kürzel → Verbindung über Dateinamen
   (`assign_codes`), Einzelauswahl aus QSettings (`saved_selection`) gilt weiter. Gesamt-SI (`si/publication_si.py`)
-  **in der Kapitelfolge der SI der Gruppe** (Methods, Synthesis/Characterization, NMR, [IR/MS nur auf Wunsch], UV-Vis inkl.
-  Overlay/Fluoreszenz, EPR, CV, SEC, X-Ray, Computational), leere Kapitel weg, Nummern rücken nach; Titelseite +
+  **in der Kapitelfolge der SI der Gruppe** (`SECTIONS`: Methods, Synthesis/Characterization, NMR, [IR/MS nur auf Wunsch],
+  HPLC/TGA, UV-Vis inkl. Overlay/Fluoreszenz, EPR, CV, SEC, H-Zelle, X-Ray, Computational), leere Kapitel weg, Nummern rücken nach; Titelseite +
   Inhaltsverzeichnis (TOC-Feld, `updateFields`), Kapitel = Überschrift 1 mit Seitenumbruch; je Kapitel erst Text aus
   `si_texts`, dann die Verbindungen in Reihenfolge (Auswertungstexte je Verbindung vor ihren Abbildungen); Kristalldaten
   aller Strukturen gemeinsam (`merge_crystal`, ≤ 3 je Tabelle). Erzeugt durch kurzes Öffnen jeder Verbindung
@@ -84,10 +84,20 @@ paths:
   Selbsttests (`make_selftest_inputs`, `make_test_cif`, `make_test_orca`) wiederverwenden und nie echte Messwerte. Die
   README-Bilder (`tools/make_screenshots.py`) zeigen S3 mit diesen Daten.
 - Laborbuchnummer (`compound.labbook`): nur intern (Übersicht, Suche), nie in SI/Word/Datenpaket.
-- Vergleich (Projektseite, Nutzerauftrag 2026-11-12; `app/comparison.py`, Reiter vor „Angaben“): benannte Vergleiche in
-  `publication.elucida` unter `comparisons` (uid, name, kind cv/spectra/table, st = Zustand des `FigureTab` samt
+- Projektseite: Reiter Verbindungen · Computerchemie · Vergleich · Angaben · Export (seit 2.0.0). „Export“ hat die Seiten „Dateien“
+  (Gesamt-SI, Datensätze) und „SI-Aufbau“; die früheren Dialoge dafür sind entfallen.
+- SI-Aufbau (2.0.0, `si/document.py`, `app/si_doc.py`; Nutzerwunsch „Projekt in eine SI“): dieselbe Seite für die Verbindung
+  (`export_state["si_doc"]`) und das ganze Projekt (eigene Datei `si.elucida` neben `publication.elucida`, weil ältere Versionen
+  dort unbekannte Schlüssel verwerfen). Es entsteht erst mit der ersten Änderung, Lesen legt nie etwas an; ohne Änderung kommen genau
+  die bisherigen Blöcke heraus (Selbsttest). An/Aus eines Elements steht nur in seinem bisherigen Schalter. Vorgaben der Verlage
+  (`si/presets.py`: Bildstil, SI-Form, Datenregeln) nur mit gelesener Quelle; ein fehlender Wert heißt „keine Angabe gefunden“,
+  nie ein geschätzter. Ins Dokument kommt immer eine Kopie der Werte; Bildstil wirkt nur beim Zeichnen für SI und Export.
+- Daten entfernen (`app/removal.py`, ein Weg für alle Tabs): Dateien nach `.elucida/removed`, Rückgängig holt sie zurück, beim Schließen
+  in den Papierkorb, nie endgültig. Nur Dateien im Ordner der Verbindung, die kein anderer Eintrag mehr nennt.
+- Vergleich (Projektseite, Nutzerauftrag 2026-11-12; `app/comparison.py`): benannte Vergleiche in
+  `publication.elucida` unter `comparisons` (uid, name, kind aus `KINDS`: cv, spectra, nmr, hcell, uvkin, table, panels; st = Zustand des `FigureTab` samt
   `members`/`table`), Bedienung als `FigureTab` im Gastgeber `CompareHost` (Schritte, Karten, Export unten rechts, keine
-  Popups). **Nichts wird neu ausgewertet:** `autosave` → `write_snapshot` schreibt `.elucida/compare.json` (Version 1;
+  Popups). **Nichts wird neu ausgewertet** (Ausnahme „NMR gestapelt“, nächster Punkt): `autosave` → `write_snapshot` schreibt `.elucida/compare.json` (Version 1;
   Kurven ≤ `MAX_POINTS`; Werte als Text genau wie im Tab: `fmt_lam`/`fmt_ve` mit dem Filter von `uvvis_line`,
   `CV._fmt_e`, ΔE_p in mV, `g_text`, `hfc_texts`, D und |E/D| wie `zfs_summary`). Neu ausgelesen wird nur ein gebauter
   Tab mit geändertem Fingerabdruck (`fingerprint`: Zustand mit relativen Pfaden); ein Fehler darin stört das Speichern
@@ -130,6 +140,11 @@ paths:
   (`ComparePage.history`, wie `PathHost`), `MainWindow.undo/redo` leiten über `active_comparison` dorthin; nie die Daten
   der Verbindungen. Listen des Tabs (Vergleiche, Verbindungen, Größen): Spalten gleich breit, nur die Häkchenspalte
   schmal (Nutzerwunsch 2026-11-13).
+- Vergleich „NMR gestapelt“ (2.0.1, `app/nmr_stack.py`): liest keine Stände, sondern Projektdatei und Rohdaten der Verbindung mit derselben
+  Rechnung wie der NMR-Tab (`nmr_compare.spectrum_curve`), ist daher nie veraltet. Nur Spektren mit Messpunkten und bestätigter Phase und
+  Referenz; alles andere nennt ein Hinweis mit Grund (MNova-Bilder haben keine Messpunkte). Nichts wird verschoben oder geglättet; einzige
+  Umrechnung ist ein Faktor je Spektrum, er steht in Unterschrift, Methodentext und CSV. Unterbrochene ppm-Achse über `core/broken_axis.py`,
+  Unterschrift und Methodentext nennen die gezeigten Bereiche.
 - Projektseite, Raster (Nutzerwunsch 2026-11-12): Kopf, Reiter und alle Seiten rücken selbst um `IN` (= `COL_PAD`) ein,
   die Reiterseite ist um `IN` breiter (`PAGE_MARGINS`) – so stehen die Karten des eingebetteten Vergleichs auf der Kante
   des Titels. Keine Linie über den Reitern (`projectTabs`); `center_corner` erst nach den Reitern (sonst Höhe 0, Knöpfe

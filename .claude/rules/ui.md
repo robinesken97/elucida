@@ -6,6 +6,38 @@ paths:
 
 # Oberfläche und Navigation: fachliche Regeln (nicht ändern ohne Rückfrage)
 
+## Heutige Oberfläche (seit 2.0.0, Karten im Stil von 2.0.1): geht allem darunter vor
+
+Nutzer sehen nur diese Oberfläche. Die Punkte unter „Frühere Oberfläche und Gemeinsames“ über linke Spalte, Schritte, Chips für
+Optionen, Fußleiste, Breite 538 und „Rechenweg“ beschreiben die alte: ihr Code trägt weiter den Zustand, ist aber verborgen und entfällt
+mit 2.1 (`ELUCIDA_PANEL=0` zeigt sie beim Entwickeln). Schreibweise, Abbildungen, Tabellen, Standardwerte, Undo und Navigation gelten dort weiter.
+Auch in `new-views.md` heißt „linke Spalte/Schritt“ heute „Karte/Thema“.
+
+- Aufbau jedes Tabs gleich (Muster `tabs/cv_panel.py`, Bausteine `app/panel.py`, Regeln je Tab über `tabs/panel_tab.py`): oben die Messungen als
+  Chips (Farbpunkt + Name), in der Mitte die Abbildung auf einer großen Fläche, unten eine Leiste mit Themen (`Dock`), rechts eine schwebende
+  Karte (`Card`, `CARD_W` 372) mit dem gewählten Thema (`Topic`). „Exportieren“ oben rechts öffnet überall dasselbe Popover.
+- Nichts springt: der Platz der Karte bleibt neben der Abbildung frei, Ergebnisseiten nutzen ihn mit. Leiste und Karte zeigen nur, was zur
+  gezeigten Seite gehört (`TOPIC_PAGES`, `own_pages`); Seltenes unter „⋯“ (`MORE`). Seiten mit nur einem Thema haben keine Leiste.
+- Felder sind Spiegel (`src`) der vorhandenen Bedienelemente: Zustandsschlüssel, Rückgängig, Rechnung und Export nie doppelt bauen.
+- Kartenraster (Nutzerwünsche 2026-12-23/24), nur zentral in `panel.py`, nie je Tab: Felder `FIELD_H` 32, `ROW_GAP` 6, zwischen Blöcken `BLOCK_GAP`
+  16; Linie unter dem Kartentitel; Gruppen mit Zwischenüberschrift zwischen zwei Linien (`Head`, `Topic.group`), sobald eine Karte sonst nur
+  viele Zeilen untereinander zeigt; Haarlinien zwischen den Zeilen einer Gruppe (`ruled`), nie unter der Überschrift oder nach der letzten Zeile.
+- Wertespalte `WIDE_W` 200: Zahl, Auswahl, Text und „von – bis“ gleich breit an einer gemeinsamen Kante (`share_column`). An/aus ist ein
+  Schalter (`Toggle`) ganz rechts, kein Kästchen; Kästchen nur für Mehrfachwahl (`Checks`). Listen haben Spaltenköpfe (`Heads`) über ihren Spalten,
+  Formelzeichen und Werte mittig unter ihrem Kopf.
+- Lange Texte brechen um und bekommen Zeilen dazu (`LongLine`, `NameLabel`), lange Auswahlen rücken unter ihre Beschriftung (`Select.room`): nichts
+  klippt, auch nicht das, was der Nutzer selbst einträgt. Hinweise mit mehreren Aussagen stehen in Absätzen (`Note`).
+- Fertige SI-Zeilen (IR, Raman, EA, HRMS) sehen überall gleich aus; Tooltips sind gestaltet wie die Karten.
+- Tastatur und Bildschirmleser: jedes Bedienelement mit Zugangsname (`name_fields`, `name_rows`) und Fokusring (`STYLE.FocusRing`);
+  Selbsttest-Gruppe „access“.
+- Farben aus `STYLE.colors()` beim Zeichnen: hell/dunkel ohne Neuaufbau. Schrift der Oberfläche ist Inter, Abbildungen bleiben bei Arial.
+- Achsenschrift in automatischer Größe: 16 pt Titel, 14 pt Zahlen bei Standardgröße (Nutzerwunsch 2026-12-23), auch in vorhandenen Projekten; eigene
+  Größen bleiben.
+- Abnahme: eine Änderung an einer Karte heißt alle Tabs samt Vergleichen ansehen, hell und dunkel, mit langen Texten (Robin 2026-12-23: „Geh jedes
+  Element einzeln durch“).
+
+## Frühere Oberfläche und Gemeinsames
+
 - Textformat (Menü Format): global `text_fmt`, je Tab optional eigenes (`tab_fmt[STATE_KEY]`, ε = `epsilon`, gespeichert als
   `text_tabs`); `main.text_format(key)` mischt. Die Karte (`TABS.TextFormatCard`) zeigt nur `TEXT_OPTS` des Tabs. Geschlossener Rahmen
   (`axes_frame`) Standard seit 1.24.

@@ -22,6 +22,12 @@ paths:
   RDKit (ACS1996-Modus, keine eigene Bindungslänge) nur, wenn der Zeichner etwas nicht darstellen kann (Hinweise) –
   im Syntheseschema nie (Pfeil/Bedingungen gingen verloren), dort Warnung. Bilder behalten immer ihr Seitenverhältnis
   (gespeichert wird nur die Breite).
+- Eigene Leisten über dem Editor (`frontend/reshiki/tools.js`, Texte und Farben aus `app/drawing_tools.py`) liegen genau auf den Leisten von ReShiki;
+  `drive.js` bedient sie über Tasten und die Befehlssuche und prüft an ReShikis Werkzeugspalte, welches Werkzeug an ist.
+- Tasten unter macOS (2.0.1, an einem Mac-Runner geprüft): Qt-`ControlModifier` ist Command. Rückgängig, Wiederholen, Aufräumen und Name zu Struktur
+  drückt dort die Seite selbst (`_PAGE_KEYS`), weil der Editor von Qt-Tasten nur Command allein versteht, nicht mit Umschalt. Kopieren und Einfügen
+  brauchen echte Tastenereignisse (`send_key`): Taste `Meta` mit dem Zustand **nach** dem Druck; unter Windows/Linux `Control` mit dem Zustand davor,
+  sonst bleibt die Taste hängen. Option schreibt am Mac Zeichen und öffnet nie ein Menü (`_menu_key`).
 - Zeicheneditor ist ReShiki (Gastseite `frontend/reshiki`, `tools/build_drawing.py`). Kein Anwendungs-Eventfilter (nativer Absturz mit
   WebEngine, PySide 6.12/macOS): Mausrad-Schutz je Feld über `STYLE.guard_fields`. Canvas dunkel = `canvas_theme.dark_pixels`
   (HSL-Helligkeit spiegeln, Farbton bleibt, Weiß = #000000, Nutzerwunsch „im Dunkeln alles erkennen“); nur Anzeige.
