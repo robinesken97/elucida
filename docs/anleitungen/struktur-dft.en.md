@@ -1,50 +1,48 @@
-**English** | [Deutsch](struktur-dft.de.md) · [back to the overview](../../README.md#workflows)
+**English** | [Deutsch](struktur-dft.de.md) · [back to the manual](../manual.en.md)
 
 # Crystal structure and DFT
 
-**What you get:** an ORTEP figure in Mercury style (or ball and stick), selected bond lengths and angles with standard
-deviations exactly from the CIF, the crystal data table for the SI and, for DFT calculations, an SI block with
-coordinates, energies and convergence.
+**What you get:** an ORTEP figure, bond lengths and angles, the crystal data table, orbital pictures and an SI block with coordinates and energies in Word.
 
-**What you need:** the CIF (e.g. from Olex2 or the CCDC); for DFT xyz files or outputs of ORCA 6 (.out) or Gaussian
-(.log).
+**What you need:** the CIF, outputs of ORCA 6 or 7.0 (`.out`) or Gaussian (`.log`), and a Molden or cube file for orbitals.
 
 ![X-ray tab](../screenshots/xray_dark_en.png)
 
-## 1. Load the CIF
+## 1. Load the crystal structure
 
-Drag the CIF into the window or use **Add CIF …** in the **X-Ray** tab. Every `data_` block with atoms becomes an entry.
-The molecule is completed by symmetry; with disorder the default shows the main part.
+1. Create a compound (**New → New compound**).
+2. Drop the CIF into the window. Elucida completes the molecule by symmetry.
+3. Drag to rotate, use the wheel to zoom. Hide solvent or counterions under **Atoms**.
 
-## 2. View
+With disorder you first see the major part only.
 
-**Dragging rotates**, the right button pans, the wheel zooms. Under **Display** choose style, ellipsoids (50 %), labels
-and background. Solvents and counter-ions can be hidden, single atoms under **Atoms and fragments**, bulky groups shown
-as wireframe. **Orientation** turns a bond downwards or a plane to the front.
+## 2. Values and tables
 
-## 3. Bonds and angles
+1. Under **Measure**, click 2, 3 or 4 atoms, then **Add to Table**.
+2. Check the pages **Tables** and **Caption**. Enter the CCDC number and internal reference.
 
-Click atoms: 2 = distance, 3 = angle, 4 = torsion. Values with standard deviation come **exactly from the CIF** (e.g.
-1.392(3)); if a value is missing it is calculated and marked without a standard deviation. Chosen values go into the
-caption or – more than eight – into a table.
+Standard uncertainties come from the CIF only. A value missing there is calculated and marked as having none.
 
-## 4. Tables and caption
+## 3. Load the calculation
 
-The **Caption** and **Tables** tabs next to the figure show the suggested caption and the crystal data table. Enter the
-internal reference and the CCDC number in the structure list. **Copy** keeps italics and super-/subscripts in Word.
+1. In the **DFT** tab, load the output.
+2. For CIF numbering, choose the crystal structure under **Like a Template**, then **Take over numbers**.
+3. Read the **SI Text** page including its warnings, for example about imaginary frequencies.
 
-## 5. DFT
+## 4. Orbitals and comparison
 
-In the **DFT** tab add the xyz or output file. Rotate and measure as in the X-ray tab. To renumber press **Number
-atoms** and click the atoms in order, then **Apply** – or take the numbering **like template** from another geometry or
-the CIF. **Save xyz** writes a new file (lines unchanged, only reordered).
+1. Under **Orbitals**, choose the file with **Load orbitals …** and switch orbitals on.
+2. For calculated against measured, open **⋯** → **Comparison with Calculation** in the **X-Ray** tab. Check the **Assignment**.
 
-**Orbitals:** in the **Orbitals** card add a Molden file (ORCA: `orca_2mkl name -molden`) or a cube (ORCA:
-`orca_plot`). If it matches the selected geometry it is attached there. HOMO and LUMO are added, further MOs via
-**From Molden** and **+**. Drawn as in IboView (isosurface enclosing 80% of the orbital density); the export writes
-one figure per orbital.
+## 5. SI
 
-## 6. SI
+1. Pick the figures in the **Export** tab.
+2. Switch on crystal structure and DFT on the right, then click **SI (Word)**.
 
-The **Calculation for the SI** tab shows the block with charge, multiplicity, point group, coordinates and E_el/H/G.
-**SI (Word)** puts the crystal structure and the DFT calculations (two columns) into the SI section.
+## Read on
+
+- [X-Ray tab](../manual.en.md#x-ray-tab)
+- [DFT tab](../manual.en.md#dft-tab)
+- [How Elucida calculates: DFT](../methods.en.md#dft-tab)
+
+Several compounds of one project go into the complete SI together: project page → **Export** → **SI Structure**.

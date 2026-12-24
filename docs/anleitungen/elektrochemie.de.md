@@ -1,59 +1,50 @@
-[English](elektrochemie.en.md) | **Deutsch** · [zurück zur Übersicht](../../README.de.md#abläufe)
+[English](elektrochemie.en.md) | **Deutsch** · [zurück zum Handbuch](../manual.de.md)
 
 # Elektrochemie: CV, SEC und H-Zelle
 
-**Was herauskommt:** Cyclovoltammogramme mit E½, ΔEₚ und Peakstromverhältnis (Nicholson), Auswertung über die
-Scanrate (Randles-Ševčík mit Konfidenzintervall), die Referenzierung gegen Fc⁰/⁺ und daraus die Abbildungen mit
-SI-Unterschrift und ein Methodenabsatz. Im SEC-Tab die Spektrenserie während des Potentialscans.
+**Was herauskommt:** E½, ΔE_p und Peakströme gegen Fc⁰/⁺, die Spektrenserie beim Potentialscan, die Kapazität je Zyklus und alles zusammen in der Word-SI.
 
-**Was du brauchst:** Gamry-.DTA-Dateien (z. B. eine Scanraten-Serie), am besten eine Messung mit internem Standard
-(Fc oder Ac₂Fc). Für SEC die Spektrenserie aus B&W-Tek BWSpec (Textexport) und die .DTA des Potentialscans.
+**Was du brauchst:** CV-Messungen (z. B. Gamry-.DTA, eine Scanraten-Serie) mit internem Standard, für SEC BWSpec-Textexporte und die .DTA des Scans, für die H-Zelle „Cyclic Charge Discharge“.
 
 ![CV-Tab](../screenshots/cv_dark_de.png)
 
-## 1. Messungen laden (CV)
+## 1. CV laden und referenzieren
 
-Im Tab **CV** über **Messung…** eine oder mehrere .DTA-Dateien hinzufügen. Scanrate und Elektrodenfläche kommen aus
-der Datei. Die **Gruppe** je Messung (z. B. das Lösungsmittel) trennt die Datenreihen in den Auftragungen gegen die
-Scanrate.
+1. Im Tab **CV** alle Scanraten ins Fenster ziehen.
+2. In der Karte **Referenz** unter **Standard in** die Messung mit Fc oder Ac₂Fc wählen.
+3. **Standard, E°** prüfen. Die Vorgabe +0.49 V für Ac₂Fc gilt nur für CH₂Cl₂.
 
-## 2. Redoxpaare
+## 2. Auswerten
 
-**Vorschlagen** sucht die Paare; du kannst die Fenster (von–bis, in der Skala der x-Achse) anpassen. Rot markierte
-Werte in den Ergebnissen bedeuten: Peak am Fensterrand – Fenster vergrößern. Die **Basislinie** (Standard an) zieht den
-Ladestrom vor dem Peak ab; die Peakpotentiale bleiben unverändert.
+1. Karte **Redoxpaare**: **Automatisch finden**, Fenster kontrollieren.
+2. Unter **Ergebnisse** die Werte und Hinweise lesen. Liegt ein Peak am Fensterrand, das Fenster vergrößern.
+3. In der Karte **Achsen** unter **Auftragung** die Scanraten auswerten. ΔE_p enthält auch den iR-Abfall.
 
-## 3. Referenzierung
+## 3. SEC
 
-Unter **Referenzierung** wählst du: wie gemessen, intern (Fc- oder Ac₂Fc-Paar in einer der Messungen; Vorgabe
-Ac₂Fc +0,49 V vs. Fc⁰/⁺, bitte mit eurer Literatur abgleichen) oder eine feste Verschiebung. Beim Vergleich mehrerer
-Lösungsmittel bekommt jede Messung ihren eigenen Standard (Messung anklicken → Referenz der ausgewählten Messung).
+1. Im Tab **SEC** Spektren und Potential-Datei laden.
+2. Weicht die Geräteuhr ab, den **Zeitversatz** eintragen.
+3. **Spektren**, **A gegen E** oder **Heatmap** wählen.
 
-## 4. Ergebnisse und Auftragungen
+Der Nernst-Fit liefert nur ein scheinbares E½. CV-Werte haben Vorrang.
 
-Der Reiter **Ergebnisse** neben der Abbildung zeigt E_pa, E_pc, E½, ΔEₚ, i_pa, i_pc und i_r/i_f je Messung und
-Paar. Unter **Auftragung** wählst du außer dem CV auch ΔEₚ gegen v, Randles-Ševčík, log i gegen log v, chemische
-Reversibilität oder den Trumpet-Plot. Hinweis: ΔEₚ enthält auch den iR-Abfall (v. a. in THF).
+## 4. H-Zelle
 
-## 5. Spektroelektrochemie (SEC)
+1. Im Tab **H-Cell** die Hauptdatei laden. Der Ordner `CHARGE_DISCHARGE` muss daneben liegen.
+2. In der Karte **Zyklen** die theoretische Kapazität prüfen.
+3. **Ersten Zyklus auslassen** ist für neue Messungen an. Prüf, ob das zu deiner Zelle passt.
+4. Unter **Ergebnisse** Erhalt und Coulomb-Effizienz ablesen.
 
-Im Tab **SEC** die Spektrenserie und die Potentialdatei wählen. Jedes Spektrum bekommt sein Potential über die
-Uhrzeit (ggf. **Zeitversatz** einstellen). **Ansicht:** Spektrenserie, Differenzspektren oder A bei λ gegen E mit
-scheinbarem Nernst-Fit – bei kontinuierlichem Scan hinkt die Dünnschichtzelle nach, die CV-Werte haben Vorrang.
-Zwischenspezies hebst du über ihr Potential hervor.
-Die Ansicht **Heatmap** zeigt die ganze Serie in einem Bild: Wellenlänge gegen Spektrenfolge, Absorbanz (oder ΔA zum
-ersten Spektrum) als Farbe.
+## 5. SI
 
-## 6. H-Zelle: Laden und Entladen
+1. Auf den Seiten **SI-Text** Angaben wie Konzentration, Lösungsmittel und Leitsalz ergänzen und Methodentexte prüfen.
+2. Im Tab **Export** die Abbildungen wählen, **SI (Word)** klicken.
 
-Im Tab **H-Cell** die Gamry-Hauptdatei „Cyclic Charge Discharge“ hinzufügen; die Schrittdateien
-`CHARGE_#n`/`DISCHARGE_#n.DTA` aus dem Ordner `CHARGE_DISCHARGE` daneben kommen mit (andere Dateien dort bleiben weg).
-**Ansicht:** Kapazität gegen Zyklus (Laden, Entladen, Coulomb-Effizienz rechts; mehrere Messungen in einem Bild, Farbe je
-Messung) oder Potential gegen Zeit für gewählte Zyklen, z. B. `1, 2, 20, 40` (leer = automatisch). Die theoretische
-Kapazität kommt aus der Datei; ein eigener Wert gilt nur für die gewählte Messung.
+## Weiterlesen
 
-## 7. Export und SI
+- [CV-Tab](../manual.de.md#cv-tab-cyclovoltammetrie)
+- [SEC-Tab](../manual.de.md#sec-tab-spektroelektrochemie)
+- [H-Cell-Tab](../manual.de.md#h-cell-tab-laden-und-entladen)
+- [Wie Elucida rechnet: CV](../methods.de.md#cv-tab-cyclovoltammetrie)
 
-**Exportieren** schreibt Abbildung, Ergebnisse (CSV) und den Methodenabsatz. Die Felder der **Bildunterschrift**
-(Konzentration, Lösungsmittel, Leitsalz) ausfüllen – dann entsteht die Unterschrift wie in der SI der Gruppe.
-**Kopieren** in der Karte „Methodentext“ liefert den englischen Absatz zur Auswertung.
+Mehrere Verbindungen eines Projekts kommen zusammen in die Gesamt-SI: Projektseite → **Export** → **SI-Aufbau**.

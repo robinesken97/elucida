@@ -1,55 +1,50 @@
-**English** | [Deutsch](synthese-bis-si.de.md) · [back to the overview](../../README.md#workflows)
+**English** | [Deutsch](synthese-bis-si.de.md) · [back to the manual](../manual.en.md)
 
 # Synthesis and characterization to the SI
 
-**What you get:** the SI section of one compound as a Word file – "Synthesis of **X**" with an editable ChemDraw scheme
-and the procedure, the characterization paragraph (m.p.; NMR; IR; HR-MS; UV-Vis; elemental analysis) and the spectra
-two per page.
+**What you get:** the SI section of one compound as a Word file with "Synthesis of **3a**", reaction scheme, procedure, characterization paragraph and NMR spectra.
 
-**What you need:** the reaction scheme as CDXML (plus a `.cdx` with the same name from ChemDraw so it stays editable
-in Word), the NMR spectra as SVG from MestReNova, the IR file from OPUS (or the OPUS PDF printout), the HRMS report of
-the mass spectrometry service (.docx) and the elemental analysis values.
+**What you need:** the reaction scheme (CDXML or drawn in the app), NMR spectra as SVG from MestReNova, the IR file from OPUS (ideally with the OPUS PDF), the HRMS report of the mass spectrometry department and, if you have them, the elemental analysis values.
 
 ![Synthesis tab](../screenshots/synthesis_dark_en.png)
 
 ## 1. Create the compound
 
-**File → New compound…** (or **New compound** on the page of a project), it opens in the **Compound** tab: number (the one used in the SI, e.g. 3a) and the compound's CDXML.
-Formula and molar mass for all tabs come from it. Enter the melting point there as well.
+1. **New → New compound**, e.g. 3a.
+2. In the **Compound** tab, draw the structure or load it with **Structure file …**.
+3. Under **For the SI**, enter the **Melting point** or switch on **Oil**.
 
-## 2. Synthesis
+## 2. Describe the synthesis
 
-In the **Synthesis** tab: choose the scheme (CDXML), then write the procedure. Amounts like
-"(1.03 g, 5.00 mmol, 1.0 eq.)" are checked against the reagent table – **From scheme** fills it with starting
-materials, reagents and product, **Insert amounts** puts the calculated bracket at the cursor. Deviations beyond the
-rounding of the given digits are marked.
+1. In the **Synthesis** tab, draw the scheme or use **Choose scheme …** (**⋯** above the procedure).
+2. Write the procedure with the amounts in brackets.
+3. In the **Amounts** card, click **From the scheme** and add the values.
+4. Fix any mismatch listed under **Amounts in the Text**.
 
-## 3. NMR
+For a scheme you can edit in Word, put a `.cdx` next to the CDXML.
 
-In the **NMR** tab add the SVG exports from MestReNova or drag them into the window. Nucleus and order (¹H, ¹³C, …,
-2D) are recognized. The structure comes from the Compound tab and is placed at a free spot; you can drag it in
-the preview. Paste the MNova multiplet report under **NMR line** (all nuclei in one field); the ¹³C line can also be
-built with **Line from peak labels**.
+## 3. NMR, IR and EA
 
-## 4. IR and elemental analysis
+1. Drop the SVG files into the window. In the **NMR** tab, paste the multiplet report under **SI Text** → **MNova Text**.
+2. In the **IR + EA** tab, load the OPUS file and the PDF. In the **Bands** card, check what belongs in the list.
+3. In the **EA** card, enter the found values, only for measured elements. Add a **Solvate** (`0.5 CH2Cl2`) if needed.
 
-In the **IR + EA** tab choose the OPUS file or the OPUS PDF printout. With the PDF the OPUS peaks are used exactly,
-otherwise bands are searched (peak threshold). Untick bands that should not be listed. For the elemental analysis enter
-the found C/H/N/S values, a solvate if needed (`0.5 CH2Cl2`); deviations above 0.4 % are marked.
+## 4. HRMS
 
-## 5. HRMS
+1. Drop the report into the window.
+2. In the **HRMS** tab, check the **Ion** card.
+3. Choose the value in the **Found** card and look at its deviation in ppm.
 
-In the **HRMS** tab choose the report of the mass spectrometry service or drag it into the window. Check formula and
-ion; found is the value from the report. With the Bruker raw data (.d) you also get the chromatogram, the averaged
-spectrum and the calculated isotope pattern, and you can click a peak.
+## 5. Write the SI
 
-## 6. UV-Vis and further figures
+1. Open the **Export** tab and pick the figures on the tiles, e.g. also those from [UV-Vis](uvvis-epsilon.en.md).
+2. Choose the parts on the right and click **SI (Word)**.
+3. Read the message: it lists what is still missing. The file is in `SI/`.
 
-The UV-Vis line comes from the **UV-Vis (ε)** tab (see [UV-Vis guide](uvvis-epsilon.en.md)). Figures of the overlay,
-fluorescence, CV, SEC and EPR tabs go into the SI automatically as soon as those tabs have data.
+## Read on
 
-## 7. Create the SI
+- [Synthesis tab](../manual.en.md#synthesis-tab)
+- [NMR tab](../manual.en.md#nmr-tab), also for your own Bruker raw data
+- [SI section (Word)](../manual.en.md#si-section-word)
 
-**SI (Word)** in the toolbar: choose the parts and export. The file is in `SI/`. Afterwards the program lists
-what is still missing (e.g. no melting point). The Word file follows the style of the group's SI (Arial 11, justified,
-figure numbers as fields).
+Several compounds of one project go into the complete SI together: project page → **Export** → **SI Structure**.

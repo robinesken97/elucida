@@ -1,59 +1,50 @@
-**English** | [Deutsch](epr.de.md) · [back to the overview](../../README.md#workflows)
+**English** | [Deutsch](epr.de.md) · [back to the manual](../manual.en.md)
 
 # EPR: spectra, simulation and fit
 
-**What you get:** CW EPR figures (overlaid or stacked) with simulations, g values and couplings from an own S = ½ fit,
-shares of several species and – if needed – intensity versus time or temperature.
+**What you get:** a CW EPR figure with simulation, g value and couplings from an S = ½ fit, decay kinetics if you want them, and the Word SI.
 
-**What you need:** Bruker BES3T files (.dsc + .DTA) or two-column text (e.g. MS400); optionally a dark spectrum (before
-irradiation) and simulations from EasySpin as text.
+**What you need:** Bruker BES3T files (.dsc + .DTA) or two-column text; optionally a dark spectrum, a reference such as TEMPO and EasySpin simulations as text.
 
 ![EPR tab](../screenshots/epr_dark_en.png)
 
-## 1. Load the measurements
+## 1. Load the spectra
 
-In the **EPR** tab add the files with **Measurement…**. Frequency, temperature, modulation and power are shown per
-spectrum.
+1. Create a compound (**New → New compound**).
+2. In the **EPR** tab, drop the files into the window.
+3. Check frequency, temperature, modulation and power of each run. If the field unit was only assumed, confirm it under **Field unit of the file**.
 
-## 2. Process
+## 2. Correct
 
-Click a measurement: field **Dark spectrum** (light − k·dark). Under **Processing**: choose a baseline, mask ranges,
-smooth. The order is fixed: dark spectrum → baseline → masking → smoothing → normalization.
+1. In the measurement card, choose the run before irradiation under **Dark spectrum**, if you have one.
+2. Otherwise choose a **Baseline** in the **Correction** card. With **Smooth**, the **Width** must exceed the broadest real line.
 
-Which baseline?
-- **Polynomial** (from the edges or from signal-free ranges): the normal case for narrow sweeps.
-- **Smooth:** for wide sweeps with a broad resonator background, e.g. triplet spectra. Choose the **width** larger
-  than the broadest real line; a dark spectrum is then not needed.
-- **Spline:** if you want to set the anchors yourself (at least two short signal-free ranges).
-- **Dark spectrum** instead of a baseline when the background is about as narrow as the signal. "Use this dark
-  spectrum for all measurements" sets it for the whole series and hides it in the figure.
+## 3. Simulate and fit
 
-## 3. Simulation
+1. Click **Simulate S = ½**.
+2. Enter the nucleus groups with **Add nucleus**.
+3. Set g, **ΔB_pp** and **Lorentzian fraction** roughly, then **Fit to measurement**.
 
-- **Simulation…** loads a finished simulation from EasySpin (two columns, B in mT). It is scaled to the chosen
-  measurement; several simulations per measurement are scaled together (shares of the species).
-- **S = ½ simulation** creates an own isotropic simulation: g, nuclei (e.g. `2 14N 0.65; 4 1H 0.32`, a in mT),
-  linewidth. **Fit to measurement (g, a, ΔB_pp)** refines the values. For two overlapping species: create one
-  simulation each, set them roughly, then **Fit together**.
+The fit reports no uncertainties. Do not quote estimated ones either.
 
-## 4. Field calibration (optional)
+For absolute g values, also fit the reference and choose it under **Field calibration** via **⋯** → **Field and Temperature**.
 
-With a reference such as TEMPO: fit the reference with an S = ½ simulation and choose it under **Field calibration**
-with its literature g. The shift is subtracted from all other measurements, whose fits then give calibrated g values.
+## 4. Evaluate a decay (optional)
 
-## 5. Intensity and kinetics (optional)
+1. **View** card: **Course**, under **Intensity against** choose **Time**.
+2. Choose the **Quantity** in the **Evaluation** card.
+3. Turn on **Fit decay**. You need at least three spectra per temperature.
 
-**Intensity and kinetics** (step **Evaluation**) evaluates the double integral or peak-to-peak per spectrum – versus time or
-temperature, optionally × T (Curie) and with a decay fit.
+## 5. Export and SI
 
-Everything is in this one card; the field **View** chooses what the figure shows.
+1. On the **SI Text** page, add species, solvent and concentration, and check the **Methods Text**.
+2. **Export** writes the figure and the spectra for EasySpin.
+3. In the **Export** tab, pick the figure and click **SI (Word)**.
 
-- **Ramp** (temperature rises): view "Intensity against temperature" and **Fit decay** → E_a and A from one series.
-- **Isothermal** (several series at fixed temperatures): load all spectra, view "Intensity against time" and **Fit
-  decay** → k per temperature. Then the view "Arrhenius" → E_a and ln A. The temperature is read from the
-  measurement file.
+## Read on
 
-## 6. Export and SI
+- [EPR tab](../manual.en.md#epr-tab-cw-epr)
+- [How Elucida calculates: EPR](../methods.en.md#epr-tab-cw-epr)
+- [SI section (Word)](../manual.en.md#si-section-word)
 
-**Export** writes the figure and every measurement as text for EasySpin. The caption takes g, ΔB_pp and couplings from
-your S = ½ fits; enter species, solvent and concentration under **Figure caption**.
+Several compounds of one project go into the complete SI together: project page → **Export** → **SI Structure**.

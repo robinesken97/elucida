@@ -1,61 +1,50 @@
-[English](epr.en.md) | **Deutsch** · [zurück zur Übersicht](../../README.de.md#abläufe)
+[English](epr.en.md) | **Deutsch** · [zurück zum Handbuch](../manual.de.md)
 
 # EPR: Spektren, Simulation und Fit
 
-**Was herauskommt:** CW-EPR-Abbildungen (überlagert oder gestapelt) mit Simulationen, g-Werte und Kopplungen aus einem
-eigenen S = ½-Fit, Anteile mehrerer Spezies und – wenn nötig – Intensität gegen Zeit oder Temperatur.
+**Was herauskommt:** eine CW-EPR-Abbildung mit Simulation, g-Wert und Kopplungen aus einem S = ½-Fit, auf Wunsch eine Zerfallskinetik, und die Word-SI.
 
-**Was du brauchst:** Bruker-BES3T-Dateien (.dsc + .DTA) oder zweispaltigen Text (z. B. MS400); optional ein
-Dunkelspektrum (vor dem Bestrahlen) und Simulationen aus EasySpin als Text.
+**Was du brauchst:** Bruker-BES3T-Dateien (.dsc + .DTA) oder zweispaltigen Text; optional ein Dunkelspektrum, eine Referenz wie TEMPO und EasySpin-Simulationen als Text.
 
 ![EPR-Tab](../screenshots/epr_dark_de.png)
 
-## 1. Messungen laden
+## 1. Spektren laden
 
-Im Tab **EPR** über **Messung…** die Dateien hinzufügen. Frequenz, Temperatur, Modulation und Leistung stehen je
-Spektrum dabei.
+1. Verbindung anlegen (**Neu → Neue Verbindung**).
+2. Im Tab **EPR** die Dateien ins Fenster ziehen.
+3. Je Messung Frequenz, Temperatur, Modulation und Leistung prüfen. Eine nur angenommene Feldeinheit unter **Feldeinheit der Datei** bestätigen.
 
-## 2. Verarbeiten
+## 2. Korrigieren
 
-Messung anklicken: Feld **Dunkelspektrum** (hell − k·dunkel). Unter **Verarbeitung**: Basislinie wählen, Bereiche
-ausblenden, glätten. Die Reihenfolge ist fest: Dunkelspektrum → Basislinie → Ausblenden → Glätten → Normieren.
+1. In der Karte der Messung unter **Dunkelspektrum** die Messung vor dem Bestrahlen wählen, falls vorhanden.
+2. Sonst in der Karte **Korrektur** eine **Basislinie** wählen. Bei **Glatt** muss die **Breite** größer sein als die breiteste echte Linie.
 
-Welche Basislinie?
-- **Polynom** (aus den Rändern oder aus signalfreien Bereichen): der Normalfall bei schmalen Sweeps.
-- **Glatt:** bei weiten Sweeps mit breitem Untergrund des Resonators, z. B. Triplett-Spektren. Die **Breite** größer
-  wählen als die breiteste echte Linie; ein Dunkelspektrum ist dann nicht nötig.
-- **Spline:** wenn du die Stützstellen selbst setzen willst (mindestens zwei kurze signalfreie Bereiche).
-- **Dunkelspektrum** statt Basislinie, wenn der Untergrund ähnlich schmal ist wie das Signal. „Dunkelspektrum für alle
-  Messungen übernehmen“ setzt es für die ganze Serie und blendet es selbst im Bild aus.
+## 3. Simulieren und fitten
 
-## 3. Simulation
+1. **S = ½ simulieren** klicken.
+2. Mit **Kern hinzufügen** die Kerngruppen eintragen.
+3. g, **ΔB_pp** und **Lorentz-Anteil** grob einstellen, dann **An Messung fitten**.
 
-- **Simulation…** lädt eine fertige Simulation aus EasySpin (zweispaltig, B in mT). Sie wird an die gewählte Messung
-  angepasst; mehrere Simulationen je Messung werden gemeinsam skaliert (Anteile der Spezies).
-- **S = ½-Simulation** legt eine eigene isotrope Simulation an: g, Kerne (z. B. `2 14N 0.65; 4 1H 0.32`, a in mT),
-  Linienbreite. **An Messung fitten (g, a, ΔB_pp)** verfeinert die Werte. Bei zwei überlagerten Spezies: für jede
-  eine Simulation anlegen, grob einstellen, dann **Gemeinsam fitten**.
+Der Fit gibt keine Unsicherheiten aus. Gib auch keine geschätzten an.
 
-## 4. Feldkalibrierung (optional)
+Für absolute g-Werte fittest du zusätzlich die Referenz und wählst sie über **⋯** → **Feld und Temperatur** unter **Feldkalibrierung**.
 
-Mit einer Referenz wie TEMPO: Referenz mit einer S = ½-Simulation fitten und unter **Feldkalibrierung** mit ihrem
-Literatur-g wählen. Die Verschiebung wird von allen anderen Messungen abgezogen, deren Fits dann kalibrierte g-Werte
-liefern.
+## 4. Zerfall auswerten (optional)
 
-## 5. Intensität und Kinetik (optional)
+1. Karte **Ansicht**: **Verlauf**, unter **Intensität gegen** **Zeit**.
+2. In der Karte **Auswertung** die **Größe** wählen.
+3. **Zerfall fitten** einschalten. Je Temperatur brauchst du mindestens drei Spektren.
 
-**Intensität und Kinetik** (Schritt **Auswertung**) wertet Doppelintegral oder Peak-zu-Peak je Spektrum aus – gegen Zeit oder
-Temperatur, optional × T (Curie) und mit Zerfallsfit.
+## 5. Export und SI
 
-Alles steht in dieser einen Karte; das Feld **Ansicht** wählt, was die Abbildung zeigt.
+1. Auf der Seite **SI-Text** Spezies, Lösungsmittel und Konzentration ergänzen, **Methodentext** prüfen.
+2. **Exportieren** schreibt die Abbildung und die Spektren für EasySpin.
+3. Im Tab **Export** die Abbildung wählen, **SI (Word)** klicken.
 
-- **Rampe** (Temperatur steigt): Ansicht „Intensität gegen Temperatur“ und **Zerfall fitten** → E_a und A aus einer
-  Messreihe.
-- **Isotherm** (mehrere Serien bei festen Temperaturen): alle Spektren laden, Ansicht „Intensität gegen Zeit“ und
-  **Zerfall fitten** → k je Temperatur. Danach Ansicht „Arrhenius“ → E_a und ln A. Die Temperatur kommt aus der
-  Messdatei.
+## Weiterlesen
 
-## 6. Export und SI
+- [EPR-Tab](../manual.de.md#epr-tab-cw-epr)
+- [Wie Elucida rechnet: EPR](../methods.de.md#epr-tab-cw-epr)
+- [SI-Abschnitt (Word)](../manual.de.md#si-abschnitt-word)
 
-**Exportieren** schreibt die Abbildung und jede Messung als Text für EasySpin. Die Unterschrift nimmt g, ΔB_pp und
-Kopplungen aus deinen S = ½-Fits; Spezies, Lösungsmittel und Konzentration trägst du unter **Bildunterschrift** ein.
+Mehrere Verbindungen eines Projekts kommen zusammen in die Gesamt-SI: Projektseite → **Export** → **SI-Aufbau**.
