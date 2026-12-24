@@ -134,7 +134,9 @@ def _range_kinds(w, report):
         w.push_undo()
         tab.set(ctl, b)
         w.undo()
-        pump(0.3)
+        t0 = time.time()
+        while time.time() - t0 < 0.3 or w._restoring and time.time() - t0 < 30:   # CI: Löschen der alten Tabs dauert länger als 0,3 s
+            pump(0.05)
         tab.draw()
         assert tab.lim(k) == own, (tag, "Rückgängig", tab.lim(k))
         tab.t.set_range(k, None)
