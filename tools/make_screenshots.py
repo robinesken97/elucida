@@ -79,6 +79,7 @@ def shoot_welcome(w, outdir, lang, theme, work):
         w.grab().save(str(p))
         print(p.name)
         shoot_comparison(w, outdir, lang, theme)
+        shoot_project_si(w, outdir, lang, theme)
         from elucida.app import publication as PUB         # Reaktionspfad des Beispielprojekts: Rechnungen + Profil
         w.pub_page.open_path(PUB.load(work / "Beispielprojekt")["reaction_paths"][0])
         pump(3.0)
@@ -105,6 +106,29 @@ def shoot_comparison(w, outdir, lang, theme):
     clear_toast(w)
     w.grab().save(str(p))
     print(p.name)
+    page.project_tabs.setCurrentIndex(0)
+
+
+def shoot_project_si(w, outdir, lang, theme):
+    """Projektseite → Export → SI-Aufbau: Gesamt-SI aller Verbindungen mit Seitenvorschau (CV der gezeigten Verbindung gewählt)."""
+    page = w.pub_page
+    page.compare_page.close()                             # sonst nennt der Pfad oben noch den Vergleich
+    page.project_tabs.setCurrentWidget(page.export_page)
+    pump(0.5)
+    page.export_page.show_page(1)
+    pump(1.0)
+    page.export_page.export_si()                          # erst danach zeigt die Vorschau alle Texte und Abbildungen
+    pump(2.0)
+    si = page.export_page.si_page
+    parts = ((r.id, *si.src._parts(r.id)) for ch in si.chapters for r in ch.rows if r.item is not None)
+    si.select(next(i for i, entry, ref in parts if entry and ref.startswith("cv")))      # Abbildung, nicht der Kapiteltext
+    pump(4.0)
+    w._notice_done()                                      # Meldung nach dem Export
+    clear_toast(w)
+    p = Path(outdir) / f"project_si_{theme}_{lang}.png"
+    w.grab().save(str(p))
+    print(p.name)
+    page.export_page.show_page(0)
     page.project_tabs.setCurrentIndex(0)
 
 

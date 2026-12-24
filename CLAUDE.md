@@ -44,7 +44,7 @@ python tools/build.py                                 # PyInstaller-Build (brauc
 python tools/compare_figures.py vorher nachher        # Abbildungen zweier Selbsttest-Läufe pixelgenau (UI-Änderungen)
 python tools/make_screenshots.py                       # README-Screenshots (docs/screenshots): Cover = Startbildschirm mit Beispielprojekt, jeder Tab mit den Daten von S3 (Beispielprojekt); alles nur dunkel (Nutzerwunsch)
 ```
-- README kurz halten (Überblick, Abläufe, Download); alle Tab-Details in `docs/manual.de.md`/`docs/manual.en.md` (App-Links, Überschriften prüft der Selbsttest).
+- README kurz halten (Überblick, Abläufe, Download); Bedienung in `docs/manual.de.md`/`docs/manual.en.md` (App-Links, `##`-Überschriften prüft der Selbsttest: nie ändern), Formeln, Schwellen, Literatur und Leseregeln in `docs/methods.de.md`/`docs/methods.en.md`; Texte zu neuen Funktionen erst mit dem Release auf `main` (die App öffnet das Handbuch von dort).
 - Neue Funktion → eigener Abschnitt `with section:` im `selftest()` (`elucida/selftest.py`, Muster: `report.append("…: OK")` am Ende). Ein Fehler stoppt nur den Abschnitt, spätere können als Folge scheitern: den ersten FAILED zuerst lesen.
 - In CI läuft der volle Selbsttest aus dem Quelltext (Linux, Windows, macOS arm64); die **fertig gebaute** App und das AppImage laufen als Rauchtest (`--selftest-group smoke`: Start, alle Importe der gebauten App, jeder Tab, ein Export, Word-SI). macOS Intel prüft nur die gebaute App: Rauchtest plus plattformnahe Abschnitte (Entscheidung 185).
 
@@ -54,7 +54,7 @@ Installierte Vorversionen erkennen 1.0.x nicht als Update (Versionsvergleich), d
 „seit 2.3“ oder „bis 2.7.1“ meinen die alte Zählung (vor 1.0.0); „1.2.0“ meint den nie veröffentlichten Zwischenstand, der in 1.3.0 aufging. Seit 2026-12 gibt es 2.0.0 der neuen Zählung; ältere Kommentare mit 
 1. `APP_VERSION` in `elucida/__init__.py` erhöhen.
 2. `CHANGELOG.md` **und** `CHANGELOG.de.md` ergänzen (Titel und Notes erzeugt `tools/release_notes.py` daraus; bei langen Abschnitten oben `### Highlights`, dann stehen im Release nur diese mit Link); bei sichtbaren
-   Änderungen `docs/manual.en.md` **und** `docs/manual.de.md` (README nur für Neues von Gewicht).
+   Änderungen `docs/manual.*.md` bzw. `docs/methods.*.md` in beiden Sprachen (README nur für Neues von Gewicht).
 3. Selbsttest, commit, push auf `main`, dann zwei Läufe: `gh workflow run build.yml --ref main` prüft (vier Builds, voller Selbsttest). Ist er grün:
    `gh workflow run build.yml --ref main -f release=vX.Y.Z -f from_run=<Nummer des Prüflaufs>` veröffentlicht genau dessen Pakete, ohne neu zu bauen.
    `tools/check_run.py` bricht ab, wenn etwas rot ist, `main` inzwischen weiter ist oder die Pakete abgelaufen sind (14 Tage), der Release-Job auch, wenn
