@@ -10,11 +10,14 @@ paths:
   X-Ray, DFT; Auswahl in QSettings `si_parts`); DFT zweispaltig über fortlaufenden Abschnittswechsel (`("columns", 2)`
   in `write_docx`). Ohne Charakterisierung nur der Name als Überschrift. `settings.xml` mit compatibilityMode 15
   (sonst Kompatibilitätsmodus).
-- SI-Abbildungen (Nutzerwunsch): **immer zwei je Seite** (`SI.two_per_page`: Text vor Abbildungen beginnt eine Seite und
-  zählt mit; Bilder im Seitenverhältnis verkleinern, bis Bild + Unterschrift passen – 16 × 11 cm mit zweizeiliger
-  Unterschrift sind zu zweit zu hoch; keine Abbildung mit Unterschrift über die halbe Seite). Nach Text (`_fig_capacity`,
-  Nutzerwunsch 2026-11-12): so viele (höchstens zwei), wie mit ≥ `MIN_FIG_CM` je Bild Platz haben – also auch **eine** allein,
-  wo zwei zu klein würden (vorher blieb der Rest der Seite leer); sonst beginnen die Abbildungen die nächste Seite.
+- SI-Abbildungen (seit 2.0.2, Nutzerwunsch; vorher immer zwei je Seite): **so viele je Seite, wie lesbar daraufpassen**
+  (`flow.layout`, `_figures`): Bilder im Seitenverhältnis verkleinern, bis sie mit Unterschrift passen, aber nie unter
+  `MIN_FIG_CM` (7 cm Höhe; von sich aus kleinere behalten ihre Größe), sonst beginnt die nächste Seite. Meist sind das zwei,
+  auch **eine** allein ist richtig. Text, Tabellen und Abbildungen teilen sich eine Seite. „Je Seite“ im SI-Aufbau
+  (`per_page`) begrenzt die Zahl für die ganze Seite, auch über Text und Tabellen hinweg. Jedes Kapitel beginnt eine neue
+  Seite; ein Methodentext ab `METHODS_CM` (3 cm) steht allein davor (nicht bei NMR und Charakterisierung), ein kürzerer
+  direkt über den Daten. `SI.two_per_page` verkleinert nur noch die NMR-Abbildungen der Gesamt-SI vorab
+  (`items.items`, `whole`); in der Einzel-SI ist es abgeschaltet (`SI.unpaged`).
   Ein Energieprofil mit nur einer Stufe kommt nicht in die SI (`dft_pages.si_figures`). Reihenfolge `figure_tabs` (IR, HRMS, ε je Serie, Overlay, Fluoreszenz, CV, SEC,
   EPR). Unterschriften je Tab (`si_caption`): ε „UV-Vis spectra of **X** in THF, measured in 0.1 cm quartz cuvettes.“
   (Lösungsmittel je Serie im Abschnitt Auswertung); CV/SEC/EPR wie die SI der Gruppe aus den Daten (Vorschub,
