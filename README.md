@@ -124,7 +124,7 @@ unpublished data.
 
 If you use Elucida for a publication, you can cite it like this (the version is shown under **Help → About**):
 
-> R. Esken, *Elucida*, version 2.0.1, Zenodo, 2026, https://doi.org/10.5281/zenodo.25594672
+> R. Esken, *Elucida*, version 2.0.2, Zenodo, 2026, https://doi.org/10.5281/zenodo.25627649
 
 This DOI belongs to exactly this version. Every version has its own; all of them are listed under
 [10.5281/zenodo.25569725](https://doi.org/10.5281/zenodo.25569725).

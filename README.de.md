@@ -124,7 +124,7 @@ Messdaten anhängen.
 
 Wer Elucida für eine Veröffentlichung nutzt, kann es so zitieren (die Version steht unter **Hilfe → Über**):
 
-> R. Esken, *Elucida*, Version 2.0.1, Zenodo, 2026, https://doi.org/10.5281/zenodo.25594672
+> R. Esken, *Elucida*, Version 2.0.2, Zenodo, 2026, https://doi.org/10.5281/zenodo.25627649
 
 Diese DOI gehört zu genau dieser Version. Jede Version hat ihre eigene; alle zusammen stehen unter
 [10.5281/zenodo.25569725](https://doi.org/10.5281/zenodo.25569725).
