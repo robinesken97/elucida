@@ -15481,7 +15481,7 @@ def _g_project_si(ctx):
             ref_ = [t_ for _, t_, _ in PSI.SECTIONS]
             assert order_ == sorted(order_, key=ref_.index) and {"NMR Spectra", "Cyclic Voltammetry",
                                                                  "X-Ray Characterization Data"} <= set(order_), order_
-            assert doc_.index("CV intro") > doc_.index("Cyclic Voltammetry") and "TOC \\o" in doc_
+            assert doc_.index("CV intro") > doc_.index("Cyclic Voltammetry") and "TOC \\o" not in doc_
             assert "Supplementary Materials for" in doc_ and "Synthesis of " in doc_
             subs_ = re.findall(r'w:val="Heading2".*?<w:t[^>]*>([^<]+)</w:t>', doc_)        # Unterkapitel je Gruppe
             # 2a hat weder Synthese noch Daten: keine leere „Synthesis of 2a“ und keine leere Gruppe „Precursor“ (1.2.0)
@@ -18859,7 +18859,7 @@ def _g_comparison(ctx):
             PUB_k.save(dk_, dk_data_)
             assert PUB_k.load(dk_)["si_naming"] == "supplementary"
             doc_k_ = w.export_publication_si(dk_, PUB_k.sync(dk_)[0], ["char", "figs", "xray"], template="group")
-            xml_k_ = re.sub(r"<[^>]+>", "", _zf_k.ZipFile(doc_k_).read("word/document.xml").decode("utf-8"))
+            xml_k_ = re.sub(r"<w:instrText.*?</w:instrText>|<[^>]+>", "", _zf_k.ZipFile(doc_k_).read("word/document.xml").decode("utf-8"))
             assert "Supplementary Figure 1" in xml_k_ and "Figure S" not in xml_k_ and "Supplementary Table" in xml_k_
             assert SI.labels() == ("Figure S", "Table S")                     # danach wieder die Vorgabe
             # Ladungen: ORCA (Mulliken mit Spin, Löwdin), Gaussian (Mulliken + Spindichte); nur vorhandene Spalten

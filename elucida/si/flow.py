@@ -311,6 +311,7 @@ def layout(blocks):
         blocks = project(blocks)
     out, entries, i = [], [], 0
     y, page = 0.0, 1
+    held = {"page": 0, "n": 0, "most": 9}                  # Abbildungen auf der laufenden Seite und wie viele dort stehen dürfen
     numbered = any(b[0] == "part" for b in blocks)
 
     def new(mark=True):
@@ -395,7 +396,7 @@ def layout(blocks):
             if y > 0 and out and out[-1][0] in TABLES + ("note", "char", "text"):
                 out.append(("gap",))                       # Abbildung nicht direkt an Tabelle oder Text darüber
                 add(0.3)
-            i = _figures(blocks, i, pre, h_pre, out, heads, new, add, lambda: BODY - y)
+            i = _figures(blocks, i, pre, h_pre, out, heads, new, add, lambda: BODY - y, lambda: page, held)
             continue
         if b[0] == "tabcap" or b[0] in TABLES:
             j = i + 1
@@ -423,8 +424,9 @@ def layout(blocks):
     return out
 
 
-def _figures(blocks, i, pre, h_pre, out, heads, new, add, room):
-    """Folge von Abbildungen ab i: so viele auf die Seite, wie lesbar bleiben (`MIN_FIG_CM`) -> Stelle danach."""
+def _figures(blocks, i, pre, h_pre, out, heads, new, add, room, page, held):
+    """Folge von Abbildungen ab i: so viele auf die Seite, wie lesbar bleiben (`MIN_FIG_CM`) -> Stelle danach. held: was auf der
+    Seite schon steht (die gewünschte Zahl je Seite gilt auch, wenn Text oder Tabellen dazwischen stehen)."""
     run, j, h0 = [], i, h_pre
     while j < len(blocks) and len(run) < 6:
         p = list(pre) if not run else []
@@ -444,11 +446,16 @@ def _figures(blocks, i, pre, h_pre, out, heads, new, add, room):
                         fixed=SI.is_fixed(blocks[j]), most=most or 9))
         j = run[-1]["end"]
 
+    if held["page"] == page() and held["n"] >= min(held["most"], run[0]["most"]):
+        new()
+    if held["page"] != page():
+        held.update(page=page(), n=0, most=9)
+
     def fit(space):
         best = None
         for n in range(1, len(run) + 1):
             part = run[:n]
-            if n > min(f["most"] for f in part):
+            if held["n"] + n > min([held["most"]] + [f["most"] for f in part]):
                 break
             free = space - sum(f["over"] for f in part)
             keep = sum(f["h"] for f in part if f["fixed"])
@@ -461,9 +468,11 @@ def _figures(blocks, i, pre, h_pre, out, heads, new, add, room):
     got = fit(room())
     if got is None:
         new()
+        held.update(page=page(), n=0, most=9)
         got = fit(room())
         if got is None:                                    # allein zu hoch: so groß, wie die Seite erlaubt
             got = [max(3.0, min(run[0]["h"], room() - run[0]["over"]))]
+    held.update(n=held["n"] + len(got), most=min([held["most"]] + [f["most"] for f in run[:len(got)]]))
     for h, f in zip(got, run):
         heads(f["pre"])
         img = f["img"]

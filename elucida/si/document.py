@@ -350,7 +350,8 @@ def _pieces(ch, rep, single):
             heads.add(it.head)
             bl = [("heading", it.head)] + bl
         flows = ch.key == "xray" and ITEMS.tab_of(it.ref.split(SEP, 1)[-1]) in ("other", "cmp")   # dort ohne Seitenaufteilung
-        tab, text = ITEMS.tab_of(it.ref.split(SEP)[-1]), it.ref.split(SEP)[-1].startswith("methods:")
+        ref = it.ref.split(SEP)[-1]
+        tab, text = ref[6:] if ref.startswith("setup:") else ITEMS.tab_of(ref), ref.startswith("methods:")     # Aufbau-Text: Kapitel seines Tabs
         part = "+" + it.place if text else FLOW.PART_OF.get(tab, "") if tab != "other" else it.place[4:] if it.place.startswith("new:") else it.place
         out.append(_Piece(it.ref, marked(bl, it.ref, not it.weak and ITEMS.tab_of(it.ref.split(SEP)[-1]) == "text",
                                          ch.title or ("+" if ch.key == "calc" else "") + part

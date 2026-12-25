@@ -23,6 +23,7 @@ from elucida.app import style as STYLE
 from elucida.app.i18n import T
 from elucida.selftest_removal import differs, pump, state_of
 from elucida.si import document as D
+from elucida.si import flow as FLOW
 from elucida.si import items as ITEMS
 from elucida.si import lines as SI
 from elucida.si import publication_si as PSI
@@ -173,7 +174,11 @@ def check_document():
     new = D.set_node(doc, its, "cv:main", per_page=1)
     got, rep = D.compile_single(new, its, "X")
     i = got.index(("figcap", "Caption cv:main"))
-    assert got[i + 1] == ("pagebreak",) and rep.sizes["cv:main"][0][0] == 16.0 > rep.sizes["sec:main"][0][0], (got, rep.sizes)
+    assert got[i + 1] == ("pagebreak",) and got[i + 2][0] == "image", got
+    three = [_item("cv:" + n) for n in ("main", "two", "three")]                   # gesetzt: eine allein, die beiden anderen auf einer Seite
+    lone = D.set_node(D.default_single(three, {"figs"}), three, "cv:main", per_page=1)
+    laid = [b[0] for b in FLOW.layout(FLOW.single(D.compile_single(lone, three, "X")[0], own_order=True))]
+    assert laid[laid.index("image"):] == ["image", "figcap", "pagebreak", "image", "figcap", "image", "figcap"], laid
     back = D.set_node(D.set_node(new, its, "cv:main", per_page=None), its, "cv:main", name="Title cv:main")
     assert D.compile_single(back, its, "X")[0] == base
     new, tid = D.add_text(doc, its, "figs", 1, "One H<sub>2</sub>O.<br><br>Two.")
@@ -183,7 +188,8 @@ def check_document():
     long, _ = D.add_text(doc, its, "figs", 1, "Long invented text. " * 220)
     got, _ = D.compile_single(long, its, "X")
     i = got.index(("figcap", "Caption cv:main"))
-    assert [x[0] for x in got[i + 1:i + 3]] == ["pagebreak", "char"], got        # zu lang: eigene Seite, Bilder nie zu klein
+    assert got[i + 1][0] == "char", got
+    assert all(b[3] >= SI.MIN_FIG_CM - 0.01 for b in FLOW.layout(FLOW.single(got, own_order=True)) if b[0] == "image")     # langer Text: Bilder nie zu klein
     got, _ = D.compile_single(new, its, "X")
     assert D.compile_single(D.remove(new, tid), its, "X")[0] == base
     new, tid = D.add_text(doc, its, "dft", 0, "Own <b>head</b> &amp; more", "heading")
@@ -538,6 +544,15 @@ def switches(w, pub):
     assert SIDOC.KEY not in w.export_state
 
 
+def kept(refs, shown):
+    """Folge in der Datei: Kapitel nach Methode, darin die Folge der Liste (Röntgen und Rechnungen: nach Unterkapiteln)."""
+    kind = lambda r: r.split("|")[-1].split(":")[0]        # noqa: E731
+    assert set(refs) <= set(shown), set(refs) - set(shown)
+    for k in {kind(r) for r in refs} - {"dft", "xray", "other"}:
+        mine = [r for r in refs if kind(r) == k]
+        assert mine == [x for x in shown if x in mine], (k, mine, shown)
+
+
 def page(w, pub, out):
     """Seite „SI-Aufbau“ mit Maus und Tastatur bedienen; die Word-Datei enthält genau das."""
     from PySide6.QtCore import QPoint, Qt
@@ -707,7 +722,9 @@ def page(w, pub, out):
         w.set_canvas_mode(mode or "system")
         assert len(got) == 1 and any(T("si_doc_missing") in x for x in w.last_skips), (len(got), w.last_skips)
         refs = list(dict.fromkeys(b[1].ref for b in seen[0] if len(b) > 1 and getattr(b[1], "ref", "")))
-        assert refs == [x for x in shown if x in refs] and {"sec:main", "cv:main", text, "epr:spectra"} <= set(refs), (shown, refs)
+        kept(refs, shown)
+        assert {"sec:main", "cv:main", text, "epr:spectra"} <= set(refs) and refs[refs.index(text) - 1] == "cv:main", (shown, refs)
+        assert refs.index("sec:main") < refs.index("irms:main") and shown.index("sec:main") < shown.index("irms:main"), (shown, refs)
         assert "hcell:main" not in refs and not any(x.startswith("methods:") for x in refs)
         from zipfile import ZipFile
         with ZipFile(max((pub / "S3" / PRJ.SI_DIR).glob("*_SI.docx"), key=lambda p_: p_.stat().st_mtime)) as z:
@@ -877,7 +894,8 @@ def project_page(w, pub, out):
         pump(0.5)
         blocks = seen[0][1]
         refs = list(dict.fromkeys(b[1].ref for b in blocks if len(b) > 1 and getattr(b[1], "ref", "")))
-        assert refs == [x for x in want if x in refs] and {"S3|cv:main", text, "S3|uvkin:main"} <= set(refs), (want, refs)
+        kept(refs, want)
+        assert {"S3|cv:main", text, "S3|uvkin:main"} <= set(refs) and refs[refs.index(text) - 1] == "S3|cv:main", (want, refs)
         from zipfile import ZipFile
         with ZipFile(seen[0][0]) as z:
             xml = z.read("word/document.xml").decode("utf-8")
