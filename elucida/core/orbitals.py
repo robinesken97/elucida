@@ -1320,7 +1320,7 @@ class OrbitalImage(AxesImage):
         # Zielpixel (Agg: Bildschirm/PNG; PDF/SVG: Punkte × Vergrößerung = dpi des Exports) -> wirksame dpi begrenzen
         w_in = ax.get_position().width * ax.figure.get_figwidth()
         dpi = bb.width * magnification / max(w_in, 1e-9)
-        f = min(1.0, ORB_MAX_DPI / max(dpi, 1e-9))
+        f = min(1.0, (self.max_dpi or ORB_MAX_DPI) / max(dpi, 1e-9))
         if self.drag:                                             # so fein, wie es flüssig geht (core/pace.py)
             f *= self.drag_scale(bb.width * bb.height * (magnification * f) ** 2)
         W = max(2, int(round(bb.width * magnification * f)))
@@ -1344,6 +1344,7 @@ class OrbitalImage(AxesImage):
         return max(p.scale, self.min_scale)
 
     min_scale = 0.0
+    max_dpi = None                                                # feiner als ORB_MAX_DPI (NTO: klein gezeichnet, größer gedruckt)
 
     _placeholder = renewed = False
     _seen = None                                                  # Schlüssel des gezeigten Bilds, auch wenn es überholt ist

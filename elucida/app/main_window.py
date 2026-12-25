@@ -26,6 +26,7 @@ from elucida import APP_NAME, APP_VERSION, ROOT  # noqa: F401  (Versionsnummer n
 OLD_APP_NAMES = ("Spectravolt", "UVVisTool")   # 1.16–1.25 bzw. bis 1.15: Einstellungen beim ersten Start übernehmen
 SI_PARTS = ("char", "nmr", "figs", "methods", "xray", "dft")   # Teile des SI-Exports (Auswahl im Dialog)
 WELCOME_FILTERS = ("all", "recent", "incomplete", "sample")   # Verbindungsliste des Startbildschirms (FB-2)
+SI_FILES = "both"         # SI als Word-Datei („docx“), „pdf“ oder beides, solange der Nutzer nichts gewählt hat
 SETTINGS_FILE = None      # Selbsttest: eigene INI-Datei statt der echten Benutzereinstellungen
 
 if "--selftest" in sys.argv:
@@ -83,6 +84,7 @@ from elucida.tabs import other as OTHER  # noqa: E402
 from elucida.tabs import nmr as NMR  # noqa: E402
 from elucida.tabs import synthesis as SYN  # noqa: E402
 from elucida.tabs import uvkin as UVKIN  # noqa: E402
+from elucida.si import flow as FLOW  # noqa: E402
 from elucida.si import lines as SI  # noqa: E402
 from elucida.si import presets as PRE  # noqa: E402
 from elucida.app import si_doc as SIDOC  # noqa: E402
@@ -4251,15 +4253,24 @@ class MainWindow(QMainWindow):
             comps, sections = col.comps, col.sections()
         name = core.safe_name(Path(pdir).name)
         path = Path(path) if path else Path(pdir) / PUB.SI_DIR / f"{name}_SI.docx"
-        SI.set_template(template, page_numbers=form.get("pages", True),    # nur für diese Datei (Einzel-SI bleibt wie die Gruppe)
+        SI.set_template(template, page_numbers=form.get("pages", True),    # nur für diese Datei
                         naming=form.get("naming") or meta.get("si_naming", ""))   # Bezeichner des Projekts (Nature: „Supplementary Figure 1“)
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        self._si_progress = True
         try:
-            SI.write_docx(path, blocks)
-        except PermissionError:
-            self.error(T("report_locked", p=str(path)))
+            files = self.write_si(path, FLOW.layout(blocks))
+        except PermissionError as ex:
+            self.error(T("report_locked", p=str(ex.filename or path)))
+            return None
+        except Exception as ex:                          # nur PDF gewählt und nicht druckbar
+            self.log_signal.emit(traceback.format_exc())
+            self.error(str(ex))
             return None
         finally:
             SI.set_template("group")
+            self.__dict__.pop("_si_progress", None)
+            self.statusBar().clearMessage()
+            QApplication.restoreOverrideCursor()
         used = [T("pub_si_used", n=len(comps), parts=", ".join(t_ for k_, t_, _ in PSI.SECTIONS if k_ in sections))]
         if col is not None and rep.new:
             used.append(T("si_doc_new", items=", ".join(rep.new)))
@@ -4269,8 +4280,8 @@ class MainWindow(QMainWindow):
         if off:
             used.append(T("pub_si_figs_off", items="; ".join(f"{n}: {', '.join(t)}" for n, t in off if t)))
         links = [(T("pub_si_change"), self.pub_page.show_export)] if self.publication_dir and self.pub_page.pdir else []
-        self.exported([path.parent], [path], used, links)
-        return path
+        self.exported([path.parent], files, used, links)
+        return files[0]
 
     def recent(self):
         from elucida.app import demo as DEMO
@@ -5287,13 +5298,15 @@ class MainWindow(QMainWindow):
                 self.si_step("Word")
                 pdir = Path(self.project_dir)
                 name = core.safe_name(self.export_name())
-                form = SIDOC.chosen(self, "form") or {}      # Seitenzahlen und Bezeichner nur, wenn gewählt
-                SI.set_template("group", page_numbers=form.get("pages", False), naming=form.get("naming", ""))
+                form = SIDOC.chosen(self, "form") or {}
+                SI.set_template("group", page_numbers=form.get("pages", True), naming=form.get("naming", ""))
+                blocks = FLOW.layout(FLOW.single(blocks, form.get("toc", True), bool(SIDOC.own_structure(self))))
                 try:
-                    p = SI.write_docx(PRJ.export_dir(pdir, PRJ.SI_DIR) / f"{name}_SI.docx", blocks)
+                    files = self.write_si(PRJ.export_dir(pdir, PRJ.SI_DIR) / f"{name}_SI.docx", blocks)
                 finally:
                     SI.set_template("group")
-                p = (self.place_exports([p]) or [p])[0] if self.is_quick() else p     # Schnellauswertung: Zielordner
+                files = self.place_exports(files) or files if self.is_quick() else files     # Schnellauswertung: Zielordner
+                p = Path(files[0])
             except PermissionError as e:
                 return self.error(T("report_locked", p=getattr(e, "filename", "")))
             except Exception as e:
@@ -5308,7 +5321,36 @@ class MainWindow(QMainWindow):
             links = [(T("si_card_link"), self.show_si_card)] + \
                 [(T(self._tab_spec(k)[3]), lambda k=k: self.show_tab(k)) for k in dict.fromkeys(k for k, _ in self._si_tables)]
             rel = p.relative_to(pdir) if p.is_relative_to(pdir) else p      # Einblendung: kurz, ohne Benutzerpfad
-            self.exported([p.parent], [p], used, links, head=T("si_written", p=str(rel)))
+            self.exported([p.parent], files, used, links, head=T("si_written", p=str(rel)))
+
+    def si_files(self):
+        """Dateien der SI: „docx“, „pdf“ oder „both“ (gilt für Verbindung und Projekt, auf diesem Rechner)."""
+        v = str(self.settings.value("si_files", SI_FILES) or "")
+        return v if v in ("docx", "pdf", "both") else SI_FILES
+
+    def set_si_files(self, v):
+        self.settings.setValue("si_files", v)
+        from elucida.app import si_cards as SC
+        SC.sync_files(self)
+
+    def write_si(self, path, blocks):
+        """Fertig gesetzte SI schreiben -> [Dateien]. Geht nur das PDF nicht, bleibt die Word-Datei und die Meldung nennt den Grund."""
+        want, out = self.si_files(), []
+        if want != "pdf":
+            out.append(SI.write_docx(path, blocks))
+        if want != "docx":
+            from elucida.si import pdf as PDF
+            self.si_step("PDF")
+            missed = []
+            try:
+                out.append(PDF.write_pdf(Path(path).with_suffix(".pdf"), blocks, missed=missed))
+            except Exception as ex:
+                if not out:
+                    raise
+                self.skip_part(ex, part="PDF")
+            for name in missed:
+                self.skip_part(T("si_pdf_emf"), part=name)
+        return out
 
     def si_step(self, part):
         """SI (Word) läuft (≈ 30–60 s): Teil in der Fußleiste nennen und neu zeichnen, damit das Fenster nicht als „Keine
@@ -5356,14 +5398,14 @@ class MainWindow(QMainWindow):
             self.si_step(T("si_chip_char"))
             blocks, missing, plain = self.si_part("syn", lambda: self.si_char_blocks(comp, title),
                                                   ([("synthesis", title)], [], ""))
-            blocks = self.si_part("syn", self.syn_tab.gp_blocks, []) + blocks     # Einzel-SI: allgemeine Vorschrift davor
+            blocks = FLOW.tag(self.si_part("syn", self.syn_tab.gp_blocks, []) + blocks, "syn")     # Einzel-SI: allgemeine Vorschrift davor
         elif title:
             blocks = [("heading", title)]
         self._si_plain = plain
         if "nmr" in parts and self.nmr_tab.spectra() and self.project_dir:
             self.si_step(T("tab_nmr"))
-            blocks += [("pagebreak",)] + self.si_part(
-                "nmr", lambda: self.nmr_tab.docx_blocks(PRJ.work_dir(self.project_dir, "si")))
+            blocks += [("pagebreak",)] + FLOW.tag(self.si_part(
+                "nmr", self.si_nmr_blocks), "nmr")
         if "figs" in parts and self.project_dir:
             figs = self.si_figure_blocks(PRJ.work_dir(self.project_dir, "si"), title, skip_figs)
             if figs:
@@ -5375,7 +5417,7 @@ class MainWindow(QMainWindow):
                 blocks += [("gap",)] + mb
         if "xray" in parts:
             self.si_step(T("tab_xray"))
-            blocks += self.si_part("xray", self.si_xray_part, [])
+            blocks += FLOW.tag(self.si_part("xray", self.si_xray_part, []), "xray")
         if "dft" in parts and self.project_dir and self.dft_has_data():
             self.si_step(T("tab_dft"))
             db = self.si_part("dft", lambda: self.dft_tab.docx_blocks(PRJ.work_dir(self.project_dir, "si")), [])
@@ -5383,7 +5425,7 @@ class MainWindow(QMainWindow):
                 db = self.drop_captioned_images(db)
             db = EXPORTTAB.si_keep(self, "dft", db)    # abgewählte Karten (Orbitale, Bericht): ihre Bilder weg
             if any(b[0] != "columns" for b in db):      # nur NICS/ACID: deren Abbildungen stehen bei den Abbildungen
-                blocks += [("gap",), ("columns", 2)] + db
+                blocks += [("gap",), ("columns", 2)] + FLOW.tag(db, "dft")
         return blocks, missing
 
     @staticmethod
@@ -5440,16 +5482,22 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _methods_paras(title, txt):
-        paras = [p.strip() for p in (txt or "").split("\n\n") if p.strip()]
-        return [("char", (f"<b>{title}.</b> " if k == 0 else "") + SI.methods_html(p)) for k, p in enumerate(paras)]
+        paras = []
+        for p in (p.strip() for p in (txt or "").split("\n\n")):
+            if p and paras and len(p) < 320 and not p.endswith(":"):       # Ergebniszeile: gehört zum Absatz davor
+                paras[-1] += " " + p
+            elif p:
+                paras.append(p)
+        return FLOW.tag([("char", (f"<b>{title}.</b> " if k == 0 else "") + SI.methods_html(p)) for k, p in enumerate(paras)],
+                        role="methods")
 
     def si_methods_blocks(self):
         """Abschnitt „Data processing and fitting“: dieselben Methodentexte wie „SI-Text kopieren“ (nur benutzte
         Schritte, aktuelle Parameter, dann Ergebnisse) für alle Tabs, die fitten; je Technik ein Absatz mit fettem
-        Titel. Leer, wenn nirgends gefittet wurde."""
+        Titel. Leer, wenn nirgends gefittet wurde. In der Datei steht jeder am Anfang seines Kapitels (`flow.chapter`)."""
         blocks = []
-        for _, title, txt in self.si_methods_items():
-            blocks += self._methods_paras(title, txt)
+        for key, title, txt in self.si_methods_items():
+            blocks += FLOW.tag(self._methods_paras(title, txt), part="+" + key)
         return [("heading", "Data processing and fitting")] + blocks if blocks else []
 
     def si_compound_parts(self, sections, methods=True):
@@ -5549,13 +5597,13 @@ class MainWindow(QMainWindow):
             got = self.si_part(key, lambda key=key: getattr(self, self._tab_spec(key)[0]).si_table_blocks(title))
             if got:
                 self.__dict__.setdefault("_si_tables", []).append((key, T("ir_calc_page" if key == "irms" else "tddft_tab_page")))
-            out += got
+            out += FLOW.tag(got, key, topic=FLOW.SPECTRA)
         if self.ov_state.get("nto", {}).get("items") and self.project_dir:
             got = self.si_part("overlay", lambda: self.ov_tab.nto.si_blocks(   # NTO-Bilder (Paket B 1.2.0, „In die SI“)
                 PRJ.work_dir(self.project_dir, "si"), title))
             if got:
                 self.__dict__.setdefault("_si_tables", []).append(("overlay", T("nto_page")))
-            out += got
+            out += FLOW.tag(got, "overlay", topic=FLOW.SPECTRA)
         return out
 
     def figure_tabs(self):
@@ -5563,12 +5611,17 @@ class MainWindow(QMainWindow):
         return [self.irms_tab, self.hrms_tab, self.hplc_tab, self.ov_tab, self.uvkin_tab, self.fl_tab, self.cv_tab, self.sec_tab, self.hcell_tab,
                 self.epr_tab, self.other_tab]
 
+    def si_nmr_blocks(self):
+        """NMR-Teil der SI, Abbildungen in voller Größe (`flow.layout` setzt sie auf Seiten)."""
+        with SI.unpaged():
+            return self.nmr_tab.docx_blocks(PRJ.work_dir(self.project_dir, "si"))
+
     def si_figure_blocks(self, out_dir, name, skip=()):
-        """Abbildungen aller Tabs mit Daten (ε je Serie, IR, HR-MS, Overlay, Fluoreszenz, CV, SEC, EPR), immer zwei je
-        Seite (SI.two_per_page verkleinert, wo nötig), jede mit „Figure Sn: …“."""
+        """Abbildungen aller Tabs mit Daten (ε je Serie, IR, HR-MS, Overlay, Fluoreszenz, CV, SEC, EPR) in voller Größe,
+        jede mit „Figure Sn: …“; Seiten und Größen macht `flow.layout`."""
         figs, eps_done = [], False
         eps = lambda: EXPORTTAB.si_keep(self, "eps", self.si_part(                                              # noqa: E731
-            "eps", lambda: self.si_eps_figures(out_dir, name))) if "eps" not in skip else []
+            "eps", lambda: FLOW.tag(self.si_eps_figures(out_dir, name), "eps"))) if "eps" not in skip else []
         for t in self.figure_tabs():                      # Reihenfolge der Tabs (Entscheidung 99): IR + EA, HRMS vor ε
             if self.tab_key_of(t) not in ("irms", "hrms", "hplc") and not eps_done:
                 self.si_step(T("tab_eps"))
@@ -5580,15 +5633,15 @@ class MainWindow(QMainWindow):
                 fb = EXPORTTAB.si_keep(self, self.tab_key_of(t), t.si_figure(out_dir, name))   # Auswahl je Karte
                 if fb and t.si_setup_text():                 # Aufbau-Absatz der Methode (lokal hinterlegt)
                     fb = [("char", SI.chem_html(t.si_setup_text()))] + fb
-                figs += fb
+                figs += FLOW.tag(fb, self.tab_key_of(t))
             except Exception as ex:
                 self.skip_part(ex, part=T(self._tab_spec(self.tab_key_of(t))[3]))
         if not eps_done:
             figs += eps()
         if "dft" not in skip and self.dft_has_data():         # Energieprofil, IRC, Orbitalübersicht, NICS, ACID (NBO/Orbitale: si_blocks)
             self.si_step(T("tab_dft"))
-            figs += EXPORTTAB.si_keep(self, "dft", self.si_part("dft", lambda: self.dft_tab.pages.si_figures(out_dir, name)))
-        return SI.two_per_page(figs)
+            figs += FLOW.tag(EXPORTTAB.si_keep(self, "dft", self.si_part("dft", lambda: self.dft_tab.pages.si_figures(out_dir, name))), "dft")
+        return figs
 
     def si_eps_figures(self, out_dir, name):
         """ε-Abbildung je Serie wie beim Export (Größe aus dem Tab) + Unterschrift."""

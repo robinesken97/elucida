@@ -153,6 +153,9 @@ class ProjectExport(PublicationExportPage):
         self.o_dp.b.setToolTip(T("pub_datapack_tip"))
         for o in (self.o_si, self.o_dp):
             v.addWidget(o)
+        from elucida.app.si_cards import file_select
+        self.sel_files = file_select(self.main)
+        self._field(self.o_si, T("si_files_label"), self.sel_files)
         self._field(self.o_si, T("pub_si_template"), P.Select(si.cmb_tpl, P.WIDE_W))
         self._sub(self.o_si, T("pub_si_sections"))
         self.o_si.v.addWidget(P.Checks(si.cbs.values()))

@@ -2133,9 +2133,9 @@ class IRMSTab(TABS.FigureTab):
         if all(r[-1] is None for r in rows):              # Warnung ausgeschaltet: größte Abweichung ohne Urteil
             bad = rows
         if not bad:
-            return [(T("ea_chk_kpi"), f"≤ {PRE.ea_text(self.si_rules())}")] + out
+            return [(T("ea_chk_kpi"), f"≤ {PRE.ea_text(self.si_rules())}", False, T("ea_kpi_tip"))] + out
         el, *_, d, ok = max(bad, key=lambda r: abs(r[5]))
-        return [(T("ea_chk_kpi"), f"{el} {d:+.2f} %".replace("-", "−"), ok is False)] + out
+        return [(T("ea_chk_kpi"), f"{el} {d:+.2f} %".replace("-", "−"), ok is False, T("ea_kpi_tip"))] + out
 
     def si_parts(self):
         """Fertige Zeilen für den SI-Export: [(Klartext, HTML)] für IR und EA (leere fehlen)."""

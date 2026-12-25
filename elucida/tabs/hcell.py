@@ -1053,8 +1053,8 @@ class HCellTab(TABS.FigureTab):
         if foc is None or getattr(self, "_page", "") == "el":
             return self.el.kpis()
         s = foc[3]
-        return [(T("hcell_kpi_ret"), f"{s['retention']:.1f} %" if s["retention"] is not None else "–"),
-                (T("hcell_kpi_ce"), f"{s['ce_mean']:.1f} %" if s["ce_mean"] is not None else "–")]
+        return [(T("hcell_kpi_ret"), f"{s['retention']:.1f} %" if s["retention"] is not None else "–", False, T("hcell_kpi_ret_tip")),
+                (T("hcell_kpi_ce"), f"{s['ce_mean']:.1f} %" if s["ce_mean"] is not None else "–", False, T("hcell_kpi_ce_tip"))]
 
     def export_to(self, base: Path):
         """Abbildung wie die anderen Tabs, dazu die Tabelle je Zyklus als CSV (die Kurven-CSV entfällt: Effizienz auf

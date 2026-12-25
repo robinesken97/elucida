@@ -1380,6 +1380,7 @@ def kpi_corner(tabs):
                 c = STYLE.WARN_COLOR if len(items[i]) > 2 and items[i][2] else col
                 lb.setText(f"{STYLE.sci(a)} <span style='color:{c}; font-weight:600'>{STYLE.sci(b)}</span>"
                            if b not in ("", None) else STYLE.sci(a))
+                lb.setToolTip(items[i][3] if len(items[i]) > 3 else "")     # viertes Element: was die Zahl bedeutet
             lb.setVisible(i < len(items))
 
 

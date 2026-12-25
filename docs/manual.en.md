@@ -64,7 +64,7 @@ Just want to look around? Click **Example project** at the bottom left. The firs
 3. **Load data.** Drag your data files into the window. Elucida puts them into the right tab and asks if a file is ambiguous. An empty tab shows what it needs and can load files itself.
 4. **Evaluate.** Open the tab. The figure is in the middle, the topics below it, the settings on the right. You can drag labels with the mouse.
 5. **Export.** **Export** at the top right, tick the formats, **Save**.
-6. **Create the SI.** **File → Export SI section (Word) …**. Afterwards Elucida lists what is still missing.
+6. **Create the SI.** **File → Export SI section …** writes it as a Word file and a PDF. Afterwards Elucida lists what is still missing.
 
 Everything is saved automatically. **Ctrl+Z** (**⌘Z** on macOS) undoes changes.
 
@@ -73,7 +73,7 @@ Everything is saved automatically. **Ctrl+Z** (**⌘Z** on macOS) undoes changes
 1. **Create a project.** **New → New project …** and choose a folder. Compounds already inside it are added.
 2. **Fill in the details.** Tab **Details**: title, authors, affiliation, DOI, license. They appear on the SI title page and in the dataset's README.
 3. **Fill the compounds.** In the tab **Compounds**, click **New compound**. Work as above. The path at the top left takes you back.
-4. **Write the complete SI.** **Complete SI (Word)** at the top right. The file goes into the project's `SI/` folder.
+4. **Write the complete SI.** **Complete SI** at the top right. Word file and PDF go into the project's `SI/` folder.
 5. **Write the dataset.** **Data packages (zip)** at the top right. You get one zip per compound for a repository.
 
 Set template, chapters and package contents beforehand in the tab **Export**.
@@ -147,7 +147,7 @@ In the tab **Computational Chemistry** you build energy profiles and IRCs across
 
 The files go into `figures/`, `tables/` and `SI/` of the compound. Files of the same name are overwritten. To paste a figure into PowerPoint, use **Edit → Copy Figure (SVG)** (**Ctrl+Shift+C**).
 
-In the **Export** tab you pick figures from several tabs at once. The selection applies to images, tables, slides and SI. **SI Structure** arranges the Word file.
+In the **Export** tab you pick figures from several tabs at once. The selection applies to images, tables, slides and SI. **SI Structure** arranges the SI.
 
 ### Tables: files, Excel and Copy
 
@@ -443,16 +443,27 @@ Tick the methods under **Purity Shown By**. The SI then gets the matching senten
 
 ## SI section (Word)
 
-Elucida writes the SI as a Word file. For a publication, use the **complete SI** of the project: one document with all compounds. You can also export a single compound on its own.
+Elucida writes the SI as a Word file and as a PDF. For a publication, use the **complete SI** of the project: one document with all compounds. You can also export a single compound on its own.
 
 <p align="center"><img src="screenshots/project_si_dark_en.png" width="800" alt="SI structure of a project with chapters, compounds and page preview"></p>
+
+### Word or PDF
+
+| File | Use it to | Pictures |
+|---|---|---|
+| **Word** | keep writing and edit with others | plots as vector graphics, 3D pictures and photos at 300 dpi |
+| **PDF** | submit and pass on | plots as vector graphics, 3D pictures and photos with up to 600 dpi |
+
+The default is both. Choose it under **File**: in the **Export** tab at **SI**, in the project's **Export** tab at **Complete SI**, or in the card **SI Format**. The choice applies everywhere on this computer.
+
+Both files have the same content and the same numbers. In the PDF, a click in the table of contents leads to the chapter. Text you change later in Word is not in the PDF; save it again from Word in that case.
 
 ### Complete SI of the project
 
 1. **Open the project page** (Ctrl+Shift+P) and its tab **Export**.
 2. **Switch to SI Structure** (top right). The chapters with all compounds are on the left, the page preview is in the middle, the settings are on the right.
 3. **Sort and leave out.** Drag rows, compounds or chapters into place. The check mark takes them out. Without changes, the usual structure applies.
-4. Click **Complete SI (Word)** at the top right. The file is in the folder `SI/` of the project.
+4. Click **Complete SI** at the top right. The files are in the folder `SI/` of the project.
 
 - Each compound is folded under its name. You can move and deselect it as a whole, unfolded also single elements.
 - A grey check mark means deselected in the compound. **Open …** takes you there.
@@ -478,11 +489,17 @@ Keyboard: arrows select, Space sets the check mark, Enter goes to the settings, 
 
 1. **Open the Export tab.** You are on the page **Files**.
 2. **Choose figures.** Click the tiles. The selection applies to images, tables, slides and SI.
-3. **Choose parts.** On the right under **SI (Word)**: characterization, NMR spectra, figures, methods, crystal structure, DFT.
-4. **Choose the font.** Default Arial, 11 pt.
-5. Click **SI (Word)**, or **File → Export SI section (Word) …**.
+3. **Choose parts.** On the right under **SI**: characterization, NMR spectra, figures, methods, crystal structure, DFT.
+4. **Choose file and font.** Default Word and PDF, Arial, 11 pt.
+5. At **SI**, click **Export**, or **File → Export SI section …**.
 
-The file is `SI/<compound>_SI.docx`. It starts with a characterization paragraph (m.p.; IR; HR-MS; UV-Vis; elemental analysis), followed by crystal data, parameters and DFT calculations. The melting point comes from the **Compound** tab, the UV-Vis line from the **SI line** page of the UV-Vis tab.
+The files are `SI/<compound>_SI.docx` and `SI/<compound>_SI.pdf`. This is their structure:
+
+- **Beginning:** table of contents, then synthesis and characterization paragraph (m.p.; IR; HR-MS; UV-Vis; elemental analysis).
+- **One chapter per method** on a new page: first the methods text, then figures and tables. NMR, crystal structure and calculations have subchapters such as 2.1 and 2.2.
+- **Page numbers** S1, S2 … Turn them and the **table of contents** off in the card **SI Format**.
+
+The melting point comes from the **Compound** tab, the UV-Vis line from the **SI line** page of the UV-Vis tab.
 
 Parts without data are left out, and the message after the export lists what is still missing.
 
@@ -502,7 +519,7 @@ With no row selected, the cards **Figure Style**, **SI Format** and **Data Rules
 - **Methods text:** UV-Vis (ε), CV, SEC and EPR have it in the **Methods Text** card (page **SI Text**). Append it to the setup paragraph of your SI section.
 - **Setup text (SI) …:** your paragraph on instrument and setup. It stays on this computer only and is placed before the figures of the tab.
 
-**SI (Word)** can add all methods texts as a section "Data processing and fitting" after the figures.
+In the SI, the methods text is at the beginning of its chapter if the part **Methods** is selected under **SI**.
 
 ### Slides (PPTX)
 
@@ -514,7 +531,7 @@ With no row selected, the cards **Figure Style**, **SI Format** and **Data Rules
 |---|---|---|
 | "new" | added after your first change, placed where it usually goes | move it if needed |
 | "no longer available" | the element no longer exists, the export names it | remove the row with the bin |
-| "Position estimated" | Word decides where a page breaks | check in Word |
+| "Position estimated" | only the finished file decides where a page breaks | check in the PDF or in Word |
 | empty frame in the preview | the figure has not been created yet | **Complete preview** |
 | "Check: n not met" | a preset rule is violated | **Show** |
 
@@ -1437,7 +1454,7 @@ Leave out the first cycle if both half-cells were filled with the neutral compou
 
 ### Capacity against cycle
 
-Under **Unit**, choose **% of theory** or mAh. **Coulombic efficiency** switches the right axis; set its upper limit with **Efficiency up to** in the **Axes** card. Your own y maximum applies per quantity (%, mAh, V).
+Under **Unit**, choose **% of theory** or mAh. The 100 % are the theoretical capacity *Q*(theo) of each measurement; it comes from the file, and you can overwrite it in the **Cycles** card. **Coulombic efficiency** switches the right axis; set its upper limit with **Efficiency up to** in the **Axes** card. Your own y maximum applies per quantity (%, mAh, V).
 
 Several visible measurements share one figure, one colour each. In % you can also compare cells of different capacity.
 
@@ -1799,7 +1816,7 @@ The page **Charges** shows Mulliken and Löwdin charges (Gaussian: Mulliken) and
 
 The page **Energy Table** collects, per calculation, the data required by ACS, Org. Lett. and Angew. Chem.: N_imag, E_el, E_nuc, H, G and the corrections. A value the output does not print stays a dash.
 
-**All as xyz …** writes all structures into one xyz file. ACS requires machine-readable coordinates; a table in the SI is not enough. The page names missing input files, and **Input** at the top counts those present.
+**All as xyz …** writes all structures into one xyz file. ACS requires machine-readable coordinates; a table in the SI is not enough. The page names missing input files, and **Input files** at the top counts those present; a click on it shows the table.
 
 ### Showing orbitals
 

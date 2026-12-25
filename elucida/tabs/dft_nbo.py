@@ -1131,12 +1131,13 @@ class NboPage:
         items = self.items()
         if not items:
             return []
+        from elucida.si import flow as FLOW
         name = self.compound_name()
         blocks = [("columns", 1)]
         for f, d, structs, part in items:
             nm = f"{name} ({part.replace('_', ' ')})" if part else name     # zwei Rechnungen: Unterschriften unterscheidbar
-            blocks += [("heading", "NBO analysis" + (f" ({part})" if part else "")),
-                       ("text", html.escape(self.methods(d)).replace("E(2)", "<i>E</i>(2)"))]
+            blocks += [("heading", "NBO analysis" + (f" ({part})" if part else ""))] + FLOW.tag(
+                [("text", "<b>NBO analysis.</b> " + html.escape(self.methods(d)).replace("E(2)", "<i>E</i>(2)").replace("mol-1", "mol<sup>-1</sup>"))], role="methods")
             svg = Path(img_dir) / f"{TABS.core.safe_name(name)}_nbo{('_' + TABS.core.safe_name(part)) if part else ''}.svg"
             if d.get("geometry"):                        # ohne Geometrieblock keine Abbildung, Tabellen bleiben
                 fig = MplFigure(figsize=(8, 6), dpi=TABS.PREVIEW_DPI)

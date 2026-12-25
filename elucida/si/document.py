@@ -28,6 +28,7 @@ import uuid
 from dataclasses import dataclass, field, replace
 
 from elucida.app.i18n import T
+from elucida.si import flow as FLOW
 from elucida.si import items as ITEMS
 from elucida.si import lines as SI
 from elucida.si import presets as PRE
@@ -258,6 +259,7 @@ class Report:
     plates: list = field(default_factory=list)             # Tafeln, die noch einzeln gesetzt sind
     sizes: dict = field(default_factory=dict)              # Verweis -> [(Breite, Höhe in cm, Faktor der Seitenaufteilung)]
     facts: dict = field(default_factory=dict)              # Verweis -> [Maße (`presets.facts`) samt „caption“]
+    placed: list = field(default_factory=list)             # Abbildungen, deren gedruckte Größe noch fehlt (`_printed`)
     count: tuple = (0, 0)                                  # Abbildungen und Tabellen mit Nummer in der Ausgabe
     of: str = ""                                           # Ordner der Verbindung bzw. des Projekts
     style: dict | None = None                              # Bildstil, mit dem gezeichnet wurde
@@ -283,15 +285,19 @@ class _Piece:
 class Mark(str):
     """Text eines Blocks mit dem Verweis der Zeile, aus der er stammt (Vorschau, Nummern); sonst ein gewöhnlicher Text."""
     ref, after = "", False                                 # after: eigener Text, bleibt unter der Abbildung davor
+    part, per_page = "", None                              # Kapitel der Datei und gewünschte Bilder je Seite (`si/flow.py`)
+    role, topic, moved = "", "", False                     # Methodentext, Unterkapitel, umgeordnet (`flow.Tag`)
 
 
-def marked(blocks, ref, after=False):
-    """Blöcke, deren erster Text weiß, zu welcher Zeile er gehört. Übersteht die Seitenaufteilung."""
+def marked(blocks, ref, after=False, part="", per_page=None, moved=False, plain=False):
+    """Blöcke, deren erster Text weiß, zu welcher Zeile er gehört. Übersteht die Seitenaufteilung. plain: Methodentext, den der
+    Nutzer in ein eigenes Kapitel gestellt hat – bleibt an seinem Platz."""
     out = []
     for b in blocks:
         if len(b) > 1 and isinstance(b[1], str):
             m = Mark(b[1])
-            m.ref, m.after = ref, after
+            m.ref, m.after, m.part, m.per_page, m.moved = ref, after, part, per_page, moved
+            m.role, m.topic = "" if plain else getattr(b[1], "role", ""), getattr(b[1], "topic", "")
             b = (b[0], m) + tuple(b[2:])
         out.append(b)
     return out
@@ -326,6 +332,9 @@ def _resized(blocks, width):
 def _pieces(ch, rep, single):
     """Gewählte Zeilen eines Kapitels als Stücke; meldet Fehlendes und Leeres."""
     out, heads = [], set()
+    pos = [r.item.pos if r.item.chapter == ch.key else -1 for r in ch.rows if r.kind == "item" and r.on and r.item is not None
+           and r.item.pos is not None]
+    moved = pos != sorted(pos) or -1 in pos
 
     def item_piece(it, node):
         bl = list(it.blocks)
@@ -341,7 +350,11 @@ def _pieces(ch, rep, single):
             heads.add(it.head)
             bl = [("heading", it.head)] + bl
         flows = ch.key == "xray" and ITEMS.tab_of(it.ref.split(SEP, 1)[-1]) in ("other", "cmp")   # dort ohne Seitenaufteilung
-        out.append(_Piece(it.ref, marked(bl, it.ref, not it.weak and ITEMS.tab_of(it.ref.split(SEP)[-1]) == "text"),
+        tab, text = ITEMS.tab_of(it.ref.split(SEP)[-1]), it.ref.split(SEP)[-1].startswith("methods:")
+        part = "+" + it.place if text else FLOW.PART_OF.get(tab, "") if tab != "other" else it.place[4:] if it.place.startswith("new:") else it.place
+        out.append(_Piece(it.ref, marked(bl, it.ref, not it.weak and ITEMS.tab_of(it.ref.split(SEP)[-1]) == "text",
+                                         ch.title or ("+" if ch.key == "calc" else "") + part
+                                         if single else "", node.get("per_page"), moved, bool(ch.title)),
                           list(it.lead), it.paged and not flows, it.cols, it.pos if it.chapter == ch.key else None,
                           node.get("per_page"), it.sub, it.weak))
     rows = []
@@ -419,13 +432,25 @@ def _flow(pieces, cur, rep):
                 parts[-1][1].append(q)
             else:
                 parts.append((n, [q]))
-        for j, (n, qs) in enumerate(parts):
+        for j, (_n, qs) in enumerate(parts):               # Größe und Seite je Bild setzt `flow.layout`
             raw = [b for q in qs for b in q.blocks]
-            done = SI.two_per_page(raw, per_page=n)
-            _sizes(rep, qs, raw, done)
-            out += ([("pagebreak",)] if j else []) + done
+            rep.placed += qs
+            out += ([("pagebreak",)] if j else []) + raw
         prev, k = run[-1], k + len(run)
     return out, cur
+
+
+def _printed(rep, laid):
+    """Maße der Abbildungen, wie sie nach der Seitenaufteilung in der Datei stehen (`flow.layout`)."""
+    at = {}
+    for b in laid:
+        if b[0] == "image":
+            at.setdefault(str(b[1]), []).append(b)
+    for p in rep.placed:
+        raw = [b for b in p.blocks if b[0] == "image"]
+        done = [at[str(b[1])].pop(0) if at.get(str(b[1])) else b for b in raw]
+        _sizes(rep, [p], raw, done)
+    rep.placed = []
 
 
 def _sizes(rep, pieces, raw, done):
@@ -485,13 +510,14 @@ def compile_single(doc, avail, title="", parts=None):
         if ch.key not in SINGLE_LEAD and ch.key not in SINGLE and pieces[0].paged:
             lead = [("pagebreak",)]
         if ch.title:
-            lead = [b for b in lead if b[0] != "heading"] + [("heading", ch.title)]
+            lead = [b for b in lead if b[0] != "heading"] + marked([("heading", ch.title)], "", part=ch.title)
         if not out:
             lead = [b for b in lead if b[0] == "heading"]
         if cur != 1 and pieces[0].cols == 1:               # nach zweispaltigem Teil: erst zurück, dann Überschrift
             lead, body = [("columns", 1)] + lead, body[1:] if body[:1] == [("columns", 1)] else body
         out += lead + body
         cur = end
+    _printed(rep, FLOW.layout(FLOW.single(out, own_order=True)))
     rep.close(out)
     return out, rep
 
@@ -528,6 +554,7 @@ def compile_project(doc, avail, meta, toc=True, removed=()):
                 k += 1
                 body[i] = ("subsection", f"{n}.{k} {b[1]}")
         out += [("section", f"{n}. {ch.title or chapter_title(ch.key)}")] + body
+    _printed(rep, FLOW.layout(out))
     rep.close(out)
     return out, rep
 
@@ -624,8 +651,8 @@ def project_items(meta, compounds, setup=(), methods=True, comparisons=(), paths
     def intro(key, paged):
         if key == "cv" and meta.get("cv_setup"):           # Messaufbau des Projekts: einmal, als erster Absatz des Kapitels
             from elucida.tabs.cv import setup_text
-            own("cv_setup", T("si_item_cv_setup"), PSI.text_blocks(setup_text(meta["cv_setup"])), key, weak=True, paged=paged)
-        bl = PSI.text_blocks(texts.get(key, ""))
+            own("cv_setup", T("si_item_cv_setup"), FLOW.tag(PSI.text_blocks(setup_text(meta["cv_setup"])), role="methods"), key, weak=True, paged=paged)
+        bl = FLOW.tag(PSI.text_blocks(texts.get(key, "")), role="methods")
         if bl:
             own("text:" + key, T("si_item_intro"), bl, key, weak=True, paged=paged)
 
@@ -683,7 +710,7 @@ def project_items(meta, compounds, setup=(), methods=True, comparisons=(), paths
                 own("crystal", T("si_item_crystal"), bl[1:], key, kind="table", lead=bl[:1])
             compared(key, key, paged=False)
         elif key == "dft":
-            route = None if paths is None else [("heading", "Reaction pathways")] + list(paths)
+            route = None if paths is None else FLOW.tag([("heading", "Reaction pathways")] + list(paths), topic=FLOW.PATHWAYS)
             where = (meta.get("reaction_paths_si") or {})
             show = bool(meta.get("reaction_paths") if paths is None else paths) and where.get("include") is not False
             add_paths = lambda: own("paths", T("si_item_paths"), route, key, kind="mixed", lead=[("columns", 1)])      # noqa: E731

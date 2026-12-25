@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 APP_NAME = "Elucida"
-APP_VERSION = "2.0.1"
+APP_VERSION = "2.0.2"
 def drawing_enabled():
     """Integrierter Zeichner, Standard an; ELUCIDA_DRAWING=0 schaltet ihn ab (Fehlersuche)."""
     return os.environ.get("ELUCIDA_DRAWING", "1") != "0"

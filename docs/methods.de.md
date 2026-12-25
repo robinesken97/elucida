@@ -285,13 +285,15 @@ Aufgenommene Vergleiche stehen nach den Verbindungen im gewählten Kapitel, mit 
 
 Aufbau: **m.p. …; IR …; HR-MS …; UV-Vis …; Elemental analysis …**. UV-Vis-Zeile: *λ*_max: 350 nm (*ε* = 12000 cm⁻¹ M⁻¹), … mit den Banden wie im Bild, aufsteigend, ε ganzzahlig. Zahl und Einheit verbinden geschützte Leerzeichen, Word trennt also nie „298 nm“ oder „ε = 8440“.
 
-Danach folgen Kristalldaten-Tabelle, ausgewählte Parameter und Bildunterschriften aus dem X-Ray-Tab sowie die DFT-Rechnungen (zweispaltig).
+Danach folgen Kristalldaten-Tabelle, ausgewählte Parameter und Bildunterschriften aus dem X-Ray-Tab sowie die DFT-Rechnungen, jeweils in ihrem Kapitel.
 
 ### Abbildungen auf der Seite
 
+Jedes Kapitel beginnt auf einer neuen Seite mit seinem Methodentext, die Daten folgen auf der nächsten. Ist der Text kürzer als 3 cm, stehen sie direkt darunter.
+
 Die Abbildungen aller Tabs mit Daten (UV-Vis (ε) je Serie, IR, HR-MS, TD-DFT, UV-Vis-Kinetik, Fluoreszenz, CV, SEC, EPR) und die NMR-Spektren stehen zu zweit auf einer Seite. Passen Bild und Unterschrift nicht, werden beide verkleinert, das Seitenverhältnis bleibt. Unter einem längeren Text folgt noch eine Abbildung auf derselben Seite, solange sie mindestens 7 cm hoch bleibt.
 
-In Word sind Abbildungen höchstens 16 cm breit.
+Abbildungen sind höchstens 16 cm breit. Word-Datei und PDF entstehen aus demselben fertig gesetzten Inhalt; die Seiten im Inhaltsverzeichnis des PDFs sind die gedruckten.
 
 ### Unterschriften
 
@@ -305,7 +307,7 @@ Der Aufbau-Text wird weder in der Verbindung noch im Repository gespeichert.
 
 ### Schrift
 
-Die Schriftart gilt für alle Word-Exporte, Vorgabe Arial wie die SI der Gruppe. Die Größe bleibt 11 pt, weil „zwei Abbildungen je Seite“ mit dieser Zeilenhöhe rechnet. Word öffnet die Dateien im normalen Modus (Word 2013+).
+Die Schriftart gilt für die SI und alle Word-Exporte, Vorgabe Arial wie die SI der Gruppe. Die Größe bleibt 11 pt, weil „zwei Abbildungen je Seite“ mit dieser Zeilenhöhe rechnet. Word öffnet die Dateien im normalen Modus (Word 2013+).
 
 ### Was wo gespeichert wird
 
@@ -317,13 +319,13 @@ Die Schriftart gilt für alle Word-Exporte, Vorgabe Arial wie die SI der Gruppe.
 
 ### Gesamt-SI
 
-Sie liest nur gespeicherte Dateien. Die Meldung nach **Datenpakete** nennt die Zahl der Dateien und, was je Verbindung abgewählt ist. Abgewählte Abbildungen fehlen dort wie in der Einzel-SI; beide Meldungen nennen sie, die Gesamt-SI je Verbindung. Zusätzlich nennt die Meldung nach SI (Word) die Tabellen mit eigenem „In die SI“ (IR-Rechnung, Anregungen, NTO).
+Sie liest nur gespeicherte Dateien. Die Meldung nach **Datenpakete** nennt die Zahl der Dateien und, was je Verbindung abgewählt ist. Abgewählte Abbildungen fehlen dort wie in der Einzel-SI; beide Meldungen nennen sie, die Gesamt-SI je Verbindung. Zusätzlich nennt die Meldung nach dem Export der SI die Tabellen mit eigenem „In die SI“ (IR-Rechnung, Anregungen, NTO).
 
 ### Vorgaben der Verlage
 
 Zu jeder Vorgabe steht, wann die Quelle gelesen wurde. Die Maße gelten nach den Quellen für Abbildungen im Haupttext. Der Bildstil ändert nur die Dateien von SI und Export. Die Datenregeln legen fest, ab wann HRMS und Elementaranalyse als Warnung erscheinen; Messwerte ändern sich nie.
 
-Ein Projekt behält seine Werte, auch wenn die Vorgabe später geändert oder gelöscht wird. Größen und Schrift prüft die Karte erst nach **SI (Word)** oder **Abbildungen jetzt prüfen**.
+Ein Projekt behält seine Werte, auch wenn die Vorgabe später geändert oder gelöscht wird. Größen und Schrift prüft die Karte erst nach dem Export der SI oder mit **Abbildungen jetzt prüfen**.
 
 ## Synthese-Tab
 

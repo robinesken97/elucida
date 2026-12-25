@@ -919,27 +919,27 @@ TEXTS = {
     "guide_nmr_files": ('Dateien: SVG-Export aus MestReNova (Datei → Speichern unter → SVG; EMF geht unverändert nach Word), auch per Ziehen ins Fenster; optional MNova-Dokumente (links oben) und TopSpin-Daten (Reiter Rohdaten)', 'Files: SVG export from MestReNova (File → Save as → SVG; EMF goes into Word unchanged), also by dragging into the window; optionally MNova documents (top left) and TopSpin data (Raw data tab)'),
     "guide_nmr_steps": ("SVG hinzufügen – Kern und Reihenfolge erkennt das Programm\nStruktur kommt aus dem Tab "
                         "Verbindung; Lage automatisch oder in der Vorschau ziehen\nMultiplettbericht aus MNova unter "
-                        "„NMR-Zeile“ einfügen (¹³C auch „Zeile aus Peaklabels“)\nSI (Word) im Tab „Export“ (zwei Spektren je Seite)",
+                        "„NMR-Zeile“ einfügen (¹³C auch „Zeile aus Peaklabels“)\nSI im Tab „Export“ (zwei Spektren je Seite)",
                         "Add the SVG – nucleus and order are recognized\nThe structure comes from the Compound tab; placed "
                         "automatically or dragged in the preview\nPaste the MNova multiplet report under “NMR line” (¹³C also "
-                        "“line from peak labels”)\nSI (Word) in the Export tab (two spectra per page)"),
+                        "“line from peak labels”)\nSI in the Export tab (two spectra per page)"),
     "guide_irms_title": ('IR + EA: IR-Peakliste und Elementaranalyse als SI-Zeilen', 'IR + EA: IR peak list and elemental analysis as SI lines'),
     "guide_irms_files": ("Dateien: IR-Spektrum (OPUS *.0, JCAMP-DX, Text) und/oder OPUS-PDF mit Peakbeschriftung, auch per Ziehen ins "
                          "Fenster; für die EA die Summenformel der Verbindung (Tab Verbindung)",
                          "Files: IR spectrum (OPUS *.0, JCAMP-DX, text) and/or OPUS PDF with peak labels, also by dragging into the window; "
                          "for the EA the formula of the compound (Compound tab)"),
-    "guide_irms_steps": ('IR-Daten wählen – mit PDF gelten genau die OPUS-Peaks, sonst sucht das Programm die Banden (Peakschwelle)\nBanden, die nicht in die Liste sollen, abhaken; Intensitäten w/m/s/br optional\nEA: gefundene C/H/N/S-Werte eintragen, ggf. Solvat; Abweichungen über 0,4 % werden markiert\nZeilen kopieren (Formatierung bleibt in Word) oder SI (Word) im Tab „Export“', 'Choose the IR data – with the PDF the OPUS peaks are used exactly, otherwise bands are searched (peak threshold)\nUntick bands that should not be listed; intensities w/m/s/br optional\nEA: enter the found C/H/N/S values, a solvate if needed; deviations above 0.4 % are marked\nCopy the lines (formatting is kept in Word) or SI (Word) in the Export tab'),
+    "guide_irms_steps": ('IR-Daten wählen – mit PDF gelten genau die OPUS-Peaks, sonst sucht das Programm die Banden (Peakschwelle)\nBanden, die nicht in die Liste sollen, abhaken; Intensitäten w/m/s/br optional\nEA: gefundene C/H/N/S-Werte eintragen, ggf. Solvat; Abweichungen über 0,4 % werden markiert\nZeilen kopieren (Formatierung bleibt in Word) oder SI im Tab „Export“', 'Choose the IR data – with the PDF the OPUS peaks are used exactly, otherwise bands are searched (peak threshold)\nUntick bands that should not be listed; intensities w/m/s/br optional\nEA: enter the found C/H/N/S values, a solvate if needed; deviations above 0.4 % are marked\nCopy the lines (formatting is kept in Word) or SI in the Export tab'),
     "guide_hrms_title": ('HRMS: HR-MS-Zeile (calc./found) mit Spektrum und Isotopenmuster', 'HRMS: HR-MS line (calc./found) with spectrum and isotope pattern'),
     "guide_hrms_files": ('Dateien: Bericht der Massenabteilung (.docx oder PDF) und/oder Rohdaten (Bruker-Messordner .d, mzML), auch per Ziehen ins Fenster', 'Files: report of the mass spectrometry service (.docx or PDF) and/or raw data (Bruker folder .d, mzML), also by dragging'),
     "guide_hrms_steps": ("Bericht und/oder Rohdaten wählen\nSummenformel prüfen (aus der Verbindung oder „Verbindung aus dem "
                          "MS-Bericht übernehmen“)\nIon wählen; found aus einem bekannten Bericht ist vorgewählt, aus einem "
                          "anderen PDF einen Kandidaten anklicken, sonst von Hand eintragen – mit Rohdaten den LC-Bereich im "
-                         "Chromatogramm ziehen oder einen Peak anklicken\nHRMS-Zeile kopieren; Abbildung und SI (Word) "
+                         "Chromatogramm ziehen oder einen Peak anklicken\nHRMS-Zeile kopieren; Abbildung und SI "
                          "im Tab „Export“ (Strg+E exportiert den Tab)",
                          "Choose the report and/or raw data\nCheck the formula (from the compound or “Take compound from the "
                          "MS report”)\nChoose the ion; found from a known report is preselected, from another PDF click a "
                          "candidate, otherwise enter it manually – with raw data drag the LC range in the "
-                         "chromatogram or click a peak\nCopy the HRMS line; figure and SI (Word) in the Export tab (Ctrl+E exports the tab)"),
+                         "chromatogram or click a peak\nCopy the HRMS line; figure and SI in the Export tab (Ctrl+E exports the tab)"),
     "guide_eps_title": ('UV-Vis (ε): Absorptionskoeffizienten aus einer Verdünnungsreihe, Abbildung im Origin-Stil', 'UV-Vis (ε): absorption coefficients from a dilution series, figure in Origin style'),
     "guide_eps_files": ('Dateien: Cary-CSV/TXT, DSW/BSW oder Eclipse-CSV, auch per Ziehen ins Fenster. Konzentration aus dem Probennamen, z. B. ABC-1-0p5mgml_THF = 0.5 mg mL⁻¹ – sonst Tabelle zum Eintragen', 'Files: Cary CSV/TXT, DSW/BSW or Eclipse CSV, also by dragging into the window. Concentration from the sample name, e.g. ABC-1-0p5mgml_THF = 0.5 mg mL⁻¹ – otherwise a table to fill in'),
     "guide_eps_steps": ('Messdaten öffnen, Konzentrationen und Einheit prüfen\nVerbindung: Struktur (CDXML) und bei mg mL⁻¹ die Molmasse, optional Küvettenfoto\nSchichtdicke und Cutoff prüfen; Banden in der Ergebnistabelle an- oder abwählen\nExportieren (Strg+E oder Tab „Export“); die UV-Vis-Zeile für die SI steht unter „SI-Text“', 'Open the measurement data, check concentrations and unit\nCompound: structure (CDXML) and, for mg mL⁻¹, the molar mass; optionally a cuvette photo\nCheck path length and cutoff; tick or untick bands in the results table\nExport (Ctrl+E or the Export tab); the UV-Vis line for the SI is under “SI Text”'),
@@ -976,10 +976,10 @@ TEXTS = {
     "guide_epr_steps": ('Messung hinzufügen; optional ein Dunkelspektrum abziehen\nBasislinie, Ausblenden und Glätten unter „Verarbeitung“\nSimulation laden oder eine S = ½-Simulation anlegen und fitten; Feldkalibrierung mit TEMPO möglich\nExportieren mit Strg+E oder im Tab „Export“ (Abbildung und Textdateien für EasySpin)', 'Add a measurement; optionally subtract a dark spectrum\nBaseline, masking and smoothing under “Processing”\nLoad a simulation or create and fit an S = ½ simulation; field calibration with TEMPO possible\nExport with Ctrl+E or in the Export tab (figure and text files for EasySpin)'),
     "guide_xray_title": ('X-Ray: ORTEP-Abbildung und Kristalldatentabellen aus der CIF', 'X-ray: ORTEP figure and crystal data tables from the CIF'),
     "guide_xray_files": ('Dateien: CIF, auch per Ziehen ins Fenster; jeder data_-Block mit Atomen wird ein Eintrag', 'Files: CIF, also by dragging into the window; every data_ block with atoms becomes an entry'),
-    "guide_xray_steps": ('CIF hinzufügen\nZiehen dreht, rechte Taste verschiebt, Mausrad zoomt; Stil, Labels und ausgeblendete Atome links\nAtome anklicken: 2 = Abstand, 3 = Winkel, 4 = Diederwinkel – Werte mit esd aus der CIF\nTabellen kopieren; Exportieren und SI (Word) im Tab „Export“ (Strg+E exportiert den Tab)', 'Add a CIF\nDrag rotates, right button pans, wheel zooms; style, labels and hidden atoms on the left\nClick atoms: 2 = distance, 3 = angle, 4 = torsion – values with esd from the CIF\nCopy the tables; Export and SI (Word) in the Export tab (Ctrl+E exports the tab)'),
+    "guide_xray_steps": ('CIF hinzufügen\nZiehen dreht, rechte Taste verschiebt, Mausrad zoomt; Stil, Labels und ausgeblendete Atome links\nAtome anklicken: 2 = Abstand, 3 = Winkel, 4 = Diederwinkel – Werte mit esd aus der CIF\nTabellen kopieren; Exportieren und SI im Tab „Export“ (Strg+E exportiert den Tab)', 'Add a CIF\nDrag rotates, right button pans, wheel zooms; style, labels and hidden atoms on the left\nClick atoms: 2 = distance, 3 = angle, 4 = torsion – values with esd from the CIF\nCopy the tables; Export and SI in the Export tab (Ctrl+E exports the tab)'),
     "guide_dft_title": ('DFT: Geometrien darstellen, umnummerieren und den SI-Block (Koordinaten, Energien) erzeugen', 'DFT: show geometries, renumber them and create the SI block (coordinates, energies)'),
     "guide_dft_files": ('Dateien: xyz (auch Trajektorien), ORCA-6-Ausgabe (.out) oder Gaussian-Ausgabe (.log), auch per Ziehen ins Fenster', 'Files: xyz (also trajectories), ORCA 6 output (.out) or Gaussian output (.log), also by dragging into the window'),
-    "guide_dft_steps": ('Datei hinzufügen\nDrehen und messen wie im X-Ray-Tab\nOptional umnummerieren: „Nummerieren“ und die Atome der Reihe nach anklicken, oder „Wie Vorlage“\nSI-Text kopieren, „Word speichern …“ in der Karte oder SI (Word) im Tab „Export“', 'Add a file\nRotate and measure as in the X-ray tab\nOptionally renumber: “Number atoms” and click the atoms in order, or “Like template”\nCopy the SI text, “Save Word …” in the card or SI (Word) in the Export tab'),
+    "guide_dft_steps": ('Datei hinzufügen\nDrehen und messen wie im X-Ray-Tab\nOptional umnummerieren: „Nummerieren“ und die Atome der Reihe nach anklicken, oder „Wie Vorlage“\nSI-Text kopieren, „Word speichern …“ in der Karte oder SI im Tab „Export“', 'Add a file\nRotate and measure as in the X-ray tab\nOptionally renumber: “Number atoms” and click the atoms in order, or “Like template”\nCopy the SI text, “Save Word …” in the card or SI in the Export tab'),
     "guide_more": ("Ausführliche Anleitung öffnen", "Open the detailed guide"),
     "guide_add": ("Dateien hinzufügen …", "Add files …"),
     "note_error": ("Fehler beim Zeichnen: {e} – Details unter Hilfe → Protokoll", "Error while drawing: {e} – details under Help → Log"),
@@ -1153,7 +1153,7 @@ TEXTS = {
                    "ascending; ε rounded to the precision of the standard error, without ±."),
     "si_uv_none": ("Noch keine Banden mit Fit.", "No fitted bands yet."),
     "si_uv_title": ("UV-Vis-Zeile", "UV-Vis Line"),
-    "act_export_si": ("SI-Abschnitt exportieren (Word) …", "Export SI section (Word) …"),
+    "act_export_si": ("SI-Abschnitt exportieren …", "Export SI section …"),
     "act_datapack": ("Datenpaket (Zip) exportieren …", "Export data package (zip) …"),
     "dp_title": ("Datenpaket (Zip) exportieren", "Export data package (zip)"),
     "dp_hint": ("Rohdaten dieser Verbindung als Zip für ein Datenrepositorium, je Analytik ein Ordner (z. B. "
@@ -1198,10 +1198,18 @@ TEXTS = {
     "dp_grp_epr": ("EPR", "EPR"),
     "dp_grp_dft": ("DFT (Rechnungen)", "DFT (calculations)"),
     "dp_grp_elucida": ("Ergebnisse aus Elucida (Abbildungen, SI)", "Results from Elucida (figures, SI)"),
+    "si_files_label": ("Datei", "File"),
+    "si_files_both": ("Word und PDF", "Word and PDF"),
+    "si_files_docx": ("Word", "Word"),
+    "si_files_pdf": ("PDF", "PDF"),
+    "si_files_tip": ("Word zum Weiterschreiben, PDF zum Einreichen: gleicher Inhalt, Diagramme als Vektorgrafik, 3D-Bilder mit bis zu 600 dpi",
+                     "Word for further editing, PDF for submission: same content, plots as vector graphics, 3D pictures with up to 600 dpi"),
+    "si_pdf_emf": ("EMF-Bild fehlt im PDF, die Word-Datei enthält es (PDF mit EMF nur unter Windows)",
+                   "EMF picture missing in the PDF, the Word file contains it (PDF with EMF only on Windows)"),
     "si_written": ("SI-Abschnitt gespeichert: {p}", "SI section saved: {p}"),
-    "act_si_short": ("SI (Word)", "SI (Word)"),
-    "act_si_tip": ("SI-Abschnitt der Verbindung als Word-Datei; Teile auswählbar (Charakterisierung, X-Ray, DFT)",
-                   "SI section of the compound as a Word file; parts selectable (characterization, X-ray, DFT)"),
+    "act_si_short": ("SI exportieren", "Export SI"),
+    "act_si_tip": ("SI der Verbindung als Word- und PDF-Datei; Teile auswählbar (Charakterisierung, X-Ray, DFT)",
+                   "SI of the compound as Word and PDF file; parts selectable (characterization, X-ray, DFT)"),
     "si_parts_head": ("In die SI übernehmen:", "Include in the SI:"),
     "si_part_char": ("Charakterisierung (m.p., NMR, IR, HR-MS, UV-Vis, Elementaranalyse)",
                      "Characterization (m.p., NMR, IR, HR-MS, UV-Vis, elemental analysis)"),
@@ -1280,10 +1288,10 @@ TEXTS = {
                        "{n} signals ({nuc}) taken from the peak labels – please check."),
     "si_part_methods": ("Methodik der Auswertung und Fits (Text aus „SI-Text kopieren“ aller Tabs)",
                         "Data processing and fitting (text of “Copy SI text” from all tabs)"),
-    "si_font": ("Schriftart (Word)", "Font (Word)"),
-    "si_font_tip": ("Gilt für alle Word-Exporte (SI, DFT, Synthese, NMR) und wird gemerkt. Standard Arial wie die SI\n"
+    "si_font": ("Schriftart", "Font"),
+    "si_font_tip": ("Gilt für die SI und alle Word-Exporte (DFT, Synthese, NMR) und wird gemerkt. Standard Arial wie die SI\n"
                     "der Gruppe. Die Größe bleibt 11 pt: „zwei Abbildungen je Seite“ rechnet mit dieser Zeilenhöhe.",
-                    "Applies to all Word exports (SI, DFT, synthesis, NMR) and is remembered. Default Arial as in the\n"
+                    "Applies to the SI and all Word exports (DFT, synthesis, NMR) and is remembered. Default Arial as in the\n"
                     "group's SI. The size stays 11 pt: “two figures per page” is calculated with this line height."),
     "si_part_xray": ("Kristallstruktur(en) aus dem Tab X-Ray", "Crystal structure(s) from the X-Ray tab"),
     "si_part_dft": ("DFT-Rechnungen aus dem Tab DFT (zweispaltig)", "DFT calculations from the DFT tab (two columns)"),
@@ -1692,7 +1700,7 @@ TEXTS = {
                     "points are kept). Single spectra: each marked one on its own. SEC is never shown as ε (path "
                     "length and converted concentration in the thin-layer cell are not known exactly)."),
     "ov_sec_series": ("SEC-Serie", "SEC series"),
-    "ov_sec_series_label": ("SEC {rng} ({n} Spektren)", "SEC {rng} ({n} spectra)"),
+    "ov_sec_series_label": ("SEC {rng} ({n} spectra)", "SEC {rng} ({n} spectra)"),
     "ov_sec_mode_all": ("Serie: alle Spektren (gemeinsam normiert)", "Series: all spectra (normalized together)"),
     "ov_sec_mode_ends": ("Serie: nur Anfang und Ende (gemeinsam normiert)",
                          "Series: start and end only (normalized together)"),
@@ -2751,9 +2759,6 @@ TEXTS = {
     "epr_spin_di": ("Doppelintegral", "Double integral"),
     "epr_spin_known": ("c (bekannt)", "c (known)"),
     "epr_spin_found": ("c (Kalibrierung)", "c (calibration)"),
-    "epr_spin_refs": ("Referenz", "reference"),
-    "epr_spin_samples": ("Probe", "sample"),
-    "epr_spin_line": ("Kalibrierung", "calibration"),
     "epr_spin_none": ("Spinzählung: mindestens eine Messung braucht eine bekannte Konzentration (Feld „c bekannt“ in "
                       "„Ausgewähltes Spektrum“).", "Spin counting: at least one measurement needs a known concentration "
                       "(field “Known c” under the selected spectrum)."),
@@ -2937,8 +2942,6 @@ TEXTS = {
                           "Stacked: each simulation on a level of its own directly below its measurement instead of on it."),
     "epr_sim_gap_tip": ("Abstand zwischen Messung und Simulation als Vielfaches des Stapelabstands.",
                         "Distance between measurement and simulation as a multiple of the stack gap."),
-    "epr_sum": ("Summe", "sum"),
-    "epr_residual": ("Rest", "residual"),
     "epr_negative_weight": ("{name}: eine Komponente hat ein negatives Gewicht – keine Anteile angegeben (Komponenten "
                             "prüfen).", "{name}: a component has a negative weight – no fractions given (check the "
                             "components)."),
@@ -3014,8 +3017,6 @@ TEXTS = {
                          "'Least squares': measured intensities without min–max, initial intensity fitted, integral over\n"
                          "the measured time (also holds); covariance s²·(JᵀJ)⁻¹ with t quantile – reliable interval.\n"
                          "E_a and ln A are almost completely correlated (compensation effect)."),
-    "epr_kin_data": ("Messung", "data"),
-    "epr_kin_fitcurve": ("Fit", "fit"),
     "epr_kin_band": ("95-%-Grenzen", "95 % limits"),
     "epr_kin_result": ("E_a = {Ea} kJ mol⁻¹ = {kcal} kcal mol⁻¹ (95 %: {lo}–{hi}), A = {A} s⁻¹, β = {beta} K min⁻¹, "
                        "Korrelation E_a/ln A = {corr} [{how}]",
@@ -3755,10 +3756,10 @@ TEXTS = {
     "guide_other_files": ("Dateien: PDF, SVG oder PNG (z. B. aus Origin, MNova, ChemDraw, Gerätesoftware)",
                           "Files: PDF, SVG or PNG (e.g. from Origin, MNova, ChemDraw, instrument software)"),
     "guide_other_steps": ("Abbildung hinzufügen\nUnterschrift eintragen\nKapitel wählen: ein vorhandenes SI-Kapitel oder eine "
-                          "eigene Überschrift (Gesamt-SI: eigenes Kapitel am Ende)\nSI (Word): zwei Abbildungen je Seite wie alle "
+                          "eigene Überschrift (Gesamt-SI: eigenes Kapitel am Ende)\nSI: zwei Abbildungen je Seite wie alle "
                           "anderen",
                           "Add a figure\nEnter the caption\nChoose the chapter: an existing SI chapter or a heading of your own "
-                          "(full SI: own chapter at the end)\nSI (Word): two figures per page like all others"),
+                          "(full SI: own chapter at the end)\nSI: two figures per page like all others"),
     "other_group": ("Abbildungen", "Figures"),
     "cv_couple_add": ("Paar", "Pair"),
     "other_add": ("Abbildung hinzufügen …", "Add figure …"),
@@ -4194,7 +4195,20 @@ TEXTS = {
     "dft_si_col_prog": ("Programm", "Program"),
     "dft_si_col_input": ("Eingabe", "Input"),
     "dft_si_inp_yes": ("Vorhanden", "Present"),
-    "dft_si_kpi_input": ("Eingabe", "Input"),
+    "dft_si_kpi_input": ("Eingabedateien", "Input files"),
+    "dft_si_kpi_tip": ("Bei {have} von {n} Rechnungen liegt die Eingabedatei (.inp, .gjf, .com; gleicher Name) neben der Ausgabe. ACS verlangt "
+                       "sie im Datenpaket.\nKlick: Tabelle der Rechnungen.",
+                       "For {have} of {n} calculations the input file (.inp, .gjf, .com; same name) is next to the output. ACS requires it in "
+                       "the data package.\nClick: table of the calculations."),
+    "dft_si_kpi_miss": ("Es fehlt: {names}", "Missing: {names}"),
+    "ms_kpi_tip": ("Abweichung der gefundenen von der berechneten Masse; Warnfarbe über der Grenze der SI-Regeln.",
+                   "Deviation of the found from the calculated mass; warning color above the limit of the SI rules."),
+    "ea_kpi_tip": ("Größte Abweichung der gefundenen von den berechneten Werten der Elementaranalyse; Warnfarbe über der Grenze der SI-Regeln.",
+                   "Largest deviation of the found from the calculated values of the elemental analysis; warning color above the limit of the SI rules."),
+    "hcell_kpi_ret_tip": ("Kapazitätserhalt: Entladekapazität des letzten Zyklus, bezogen auf den ersten ausgewerteten Zyklus.",
+                          "Capacity retention: discharge capacity of the last cycle relative to the first evaluated cycle."),
+    "hcell_kpi_ce_tip": ("Mittlere Coulomb-Effizienz: Entlade- durch Ladekapazität, gemittelt über die ausgewerteten Zyklen.",
+                         "Mean Coulombic efficiency: discharge divided by charge capacity, averaged over the evaluated cycles."),
     "dft_si_units": ("Alle Energien in Eₕ.", "All energies in Eₕ."),
     "dft_si_prog": ("Programm: {p}.", "Program: {p}."),
     "dft_si_inp_tip": ("Gesucht wird eine Eingabedatei mit gleichem Namen neben der Ausgabe (.inp, .gjf, .com).",
@@ -4470,9 +4484,9 @@ TEXTS = {
                          "CompChem.zip, README.txt und Lizenz",
                          "Raw data of all compounds like the group's dataset: one zip per compound, CompChem.zip, "
                          "README.txt and license"),
-    "pub_si": ("Gesamt-SI (Word)", "Complete SI (Word)"),
-    "pub_si_tip": ("Eine Word-Datei für alle Verbindungen, Kapitel wie die SI der Gruppe",
-                   "One Word file for all compounds, chapters as in the group's SI"),
+    "pub_si": ("Gesamt-SI", "Complete SI"),
+    "pub_si_tip": ("Eine SI für alle Verbindungen (Word und PDF), Kapitel wie die SI der Gruppe",
+                   "One SI for all compounds (Word and PDF), chapters as in the group's SI"),
     "pub_compounds": ("Verbindungen", "Compounds"),
     "pub_empty": ("Noch keine Verbindungen. „Neue Verbindung“ legt einen Unterordner an; vorhandene Verbindungsordner "
                   "hierher verschieben oder über „Verbindung hinzufügen“ aufnehmen.",
@@ -4968,7 +4982,7 @@ TEXTS = {
     "tddft_tab_range": ("Nur λ-Bereich des Bildes", "Only λ range of the figure"),
     "tddft_tab_range_tip": ("Nur Zustände, deren Strich im gezeigten Bereich der Abbildung liegt (mit Verschiebung)",
                             "Only states whose stick lies in the shown range of the figure (with shift)"),
-    "tddft_tab_si": ("In die SI (Word)", "In the SI (Word)"),
+    "tddft_tab_si": ("In die SI", "In the SI"),
     "tddft_tab_si_tip": ("Tabelle der Anregungen im SI-Export nach den Abbildungen bzw. im Kapitel Rechnungen",
                          "Table of excitations in the SI export after the figures or in the computational chapter"),
     "tddft_tab_none": ("Keine TD-DFT-Rechnung geladen. Eine ORCA- oder Gaussian-Ausgabe (.out, .log) hinzufügen.",
@@ -5014,7 +5028,7 @@ TEXTS = {
     "ir_calc_mode_item": ("{w} cm⁻¹ · {i} km mol⁻¹", "{w} cm⁻¹ · {i} km mol⁻¹"),
     "ir_calc_pair": ("Zuordnen", "Assign"),
     "ir_calc_unpair": ("Lösen", "Unassign"),
-    "ir_calc_si": ("In die SI (Word)", "In the SI (Word)"),
+    "ir_calc_si": ("In die SI", "In the SI"),
     "ir_calc_si_tip": ("Tabelle der zugeordneten Banden im SI-Export", "Table of the assigned bands in the SI export"),
     "ir_calc_col_meas": ("ṽ gemessen [cm⁻¹]", "ṽ measured [cm⁻¹]"),
     "ir_calc_col_calc": ("ṽ berechnet [cm⁻¹]", "ṽ calculated [cm⁻¹]"),
@@ -5062,7 +5076,7 @@ TEXTS = {
     "xray_pack_rule_touch": ("Berühren die Zelle", "Touching the cell"),
     "xray_pack_color": ("Farbe Abstände", "Distance colour"),
     "xray_pack_h": ("H-Atome", "H atoms"),
-    "xray_pack_si": ("In die SI (Word)", "In the SI (Word)"),
+    "xray_pack_si": ("In die SI", "In the SI"),
     "xray_pack_si_tip": ("Packungsbild mit Unterschrift nach dem Molekülbild in der SI und im Export",
                          "Packing figure with caption after the molecule figure in the SI and the export"),
     "xray_pack_contacts": ("Abstände in der Packung", "Distances in the Packing"),
@@ -5216,7 +5230,7 @@ TEXTS = {
     "pxrd_c_meas": ("Farbe gemessen", "Colour measured"),
     "pxrd_c_calc": ("Farbe berechnet", "Colour calculated"),
     "pxrd_ticks": ("Reflexmarken", "Reflection ticks"),
-    "pxrd_si": ("In die SI (Word)", "In the SI (Word)"),
+    "pxrd_si": ("In die SI", "In the SI"),
     "pxrd_si_tip": ("Pulverdiffraktogramm mit Unterschrift und Methodensatz in der SI und im Export",
                     "Powder pattern with caption and methods sentence in the SI and the export"),
     "pxrd_page": ("PXRD", "PXRD"),
@@ -5243,8 +5257,8 @@ TEXTS = {
     "homa_fig_tip": ("HOMA in der Ringmitte; mit der Maus verschiebbar wie die Atomlabels",
                      "HOMA at the ring centre; can be dragged like the atom labels"),
     "homa_si": ("In die SI", "Into the SI"),
-    "homa_si_tip": ("Tabelle der Ringe in die SI (Word) und als CSV in den Export",
-                    "Table of the rings into the SI (Word) and as CSV into the export"),
+    "homa_si_tip": ("Tabelle der Ringe in die SI und als CSV in den Export",
+                    "Table of the rings into the SI and as CSV into the export"),
     "homa_hint": ("{n} Ringe, davon {ok} mit HOMA", "{n} rings, {ok} of them with HOMA"),
     "homa_page": ("HOMA", "HOMA"),
     "homa_col_ring": ("Ring", "Ring"),
@@ -5299,8 +5313,8 @@ TEXTS = {
                     "Fixed isovalue in a.u. for hole and particle; empty = surface encloses 80% of the orbital "
                     "density (as in the DFT tab)"),
     "nto_si": ("In die SI", "Into the SI"),
-    "nto_si_tip": ("Bild und Unterschrift je Zustand mit NTO-Datei in die SI (Word) und in den Export",
-                   "Figure and caption per state with an NTO file into the SI (Word) and the export"),
+    "nto_si_tip": ("Bild und Unterschrift je Zustand mit NTO-Datei in die SI und in den Export",
+                   "Figure and caption per state with an NTO file into the SI and the export"),
     "nto_page": ("NTO", "NTO"),
     "nto_none": ("Keine NTO-Datei zum gewählten Zustand. Eine Molden-Datei oder zwei Cubes laden.",
                  "No NTO file for the selected state. Load a Molden file or two cubes."),
@@ -5968,7 +5982,7 @@ TEXTS.update({                                      # Spur A2, Punkt 3b: SI-Ausw
     "export_col_si": ("SI", "SI"),
     "export_si_tip": ("Abbildung in die SI (SI-Abschnitt und Gesamt-SI); gespeichert mit der Verbindung",
                       "Figure in the SI (SI section and complete SI); saved with the compound"),
-    "export_si_btn": ("SI (Word)", "SI (Word)"),
+    "export_si_btn": ("SI", "SI"),
     "export_dp_btn": ("Datenpaket", "Data Package"),
     "export_dp_tip": ("Rohdaten dieser Verbindung als Zip mit der gespeicherten Auswahl (Auswahl ändern: Projektseite → Export)",
                       "Raw data of this compound as a zip with the saved selection (change the selection: project page → Export)"),
@@ -5976,7 +5990,7 @@ TEXTS.update({                                      # Spur A2, Punkt 3b: SI-Ausw
 TEXTS.update({"dp_nothing": ("Datenpaket: keine Dateien gewählt", "Data package: no files selected")})
 TEXTS.update({                                      # Spur A2, Punkt 3c: Reiter „Export“ der Projektseite (Entscheidung 69)
     "pub_export_tab": ("Export", "Export"),
-    "pub_exp_si_grp": ("Gesamt-SI (Word)", "Complete SI (Word)"),
+    "pub_exp_si_grp": ("Gesamt-SI", "Complete SI"),
     "pub_exp_dp_grp": ("Datensätze (Zip)", "Datasets (Zip)"),
     "pub_exp_toc": ("Verzeichnis", "Contents"),
     "pub_exp_methods": ("Auswertungstexte", "Analysis texts"),
@@ -6004,7 +6018,7 @@ TEXTS.update({                                      # Spur A2, Punkt 3 (Rest): Z
 TEXTS.update({                                      # Spur A2, Export-Tab Entwurf v2 (Reiter je Ziel)
     "export_page_img": ("Bilder", "Images"),
     "export_page_slides": ("Folien", "Slides"),
-    "export_page_si": ("SI (Word)", "SI (Word)"),
+    "export_page_si": ("SI", "SI"),
     "export_hint_img": ("Zeilen auswählen (Strg/Umschalt für mehrere, Tabname = ganzer Tab) und unten exportieren; ohne "
                         "Auswahl wird alles exportiert. Ziel: figures/, tables/ und SI/ der Verbindung (überschreibt).",
                         "Select rows (Ctrl/Shift for several, tab name = whole tab) and export below; without a selection "
@@ -6018,7 +6032,7 @@ TEXTS.update({                                      # Spur A2, Export-Tab Entwur
                        "Tick at a tab: its figures go into the SI section and the complete SI (saved with the compound). "
                        "Synthesis, NMR and X-ray are controlled by the parts on the left."),
     "export_no_slides": ("Dieser Tab hat keine Folie", "This tab has no slide"),
-    "export_no_si": ("Über die Teile links (SI (Word): Teile und Schrift)", "Via the parts on the left (SI (Word): Parts and Font)"),
+    "export_no_si": ("Über die Teile links (SI: Teile und Schrift)", "Via the parts on the left (SI: Parts and Font)"),
     "export_item_figure": ("Abbildung", "Figure"),
     "export_item_report": ("Bericht (Word)", "Report (Word)"),
     "export_n": ("{n} exportieren", "Export {n}"),
@@ -6036,11 +6050,11 @@ TEXTS.update({                                      # Spur A2, Export-Tab v3 (Ka
     "export_slides_sel_tip": ("figures/<Verbindung>_slides.pptx mit einer Folie je Abbildung der gewählten Tabs (ohne "
                               "Auswahl: alle)", "figures/<compound>_slides.pptx with one slide per figure of the selected "
                               "tabs (without a selection: all)"),
-    "export_si_parts_tip": ("In die SI über die Teile links (SI (Word) dieser Verbindung)",
-                            "Into the SI via the parts on the left (SI (Word) of this compound)"),
+    "export_si_parts_tip": ("In die SI über die Teile links (SI dieser Verbindung)",
+                            "Into the SI via the parts on the left (SI of this compound)"),
     "export_item_series": ("Serie {s}", "Series {s}"),
     "export_grp_formats": ("Formate (Bilder)", "Formats (Images)"),
-    "export_grp_si": ("SI (Word) dieser Verbindung", "SI (Word) of This Compound"),
+    "export_grp_si": ("SI dieser Verbindung", "SI of This Compound"),
     "export_formats_hint": ("Gilt für „exportieren“ und Strg+E in den Tabs.", "Applies to “Export” and Ctrl+E in the tabs."),
     "export_si_hint": ("Abbildungen = ausgewählte Karten. Die Gesamt-SI wählt ihre Kapitel auf der Projektseite.",
                        "Figures = selected cards. The complete SI picks its chapters on the project page."),
@@ -6055,7 +6069,7 @@ TEXTS.update({                                      # Spur A2: ein Ort für die 
     "export_btn_img": ("Bilder", "Images"),
     "export_btn_tab": ("Tabellen", "Tables"),
     "export_btn_pptx": ("PPTX", "PPTX"),
-    "export_btn_si": ("SI (Word)", "SI (Word)"),
+    "export_btn_si": ("SI", "SI"),
     "export_btn_img_tip": ("Dateien der gewählten Karten ({n}): Abbildungen nach figures/ (Formate links), "
                            "Methodentexte, Bildunterschriften und Berichte nach SI/; ohne Tabellen (Strg+E)",
                            "Files of the selected cards ({n}): figures to figures/ (formats on the left), methods "
@@ -7590,7 +7604,7 @@ TEXTS.update({
 TEXTS.update({
     "draw_paste_formats": ("Zeichenfläche: nichts Lesbares in der Zwischenablage. Formate: {f}",
                            "Drawing: nothing readable on the clipboard. Formats: {f}"),
-    "si_progress": ("SI (Word) wird geschrieben … {part}", "Writing SI (Word) … {part}"),
+    "si_progress": ("SI wird geschrieben … {part}", "Writing SI … {part}"),
 })
 
 # Neue Oberfläche (app/panel.py, tabs/panel_tab.py, tabs/cv_panel.py; Muster-Tab CV)
@@ -8527,8 +8541,8 @@ TEXTS.update({
     "sic_all_ok": ("nichts offen", "nothing open"),
     "sic_show": ("Zeigen", "Show"),
     "sic_measure": ("Abbildungen jetzt prüfen", "Check figures now"),
-    "sic_measure_tip": ("Zeichnet alle Abbildungen der SI einmal, ohne eine Datei abzulegen. Dauert so lange wie „SI (Word)“.",
-                        "Draws all figures of the SI once without saving a file. Takes as long as “SI (Word)”."),
+    "sic_measure_tip": ("Zeichnet alle Abbildungen der SI einmal, ohne eine Datei abzulegen. Dauert so lange wie „SI exportieren“.",
+                        "Draws all figures of the SI once without saving a file. Takes as long as “Export SI”."),
     "sic_missing": ("Element fehlt", "Element missing"),
     "sic_missing_ok": ("Alle Elemente vorhanden", "All elements present"),
     "sic_empty": ("Element ohne Inhalt", "Element without content"),
@@ -8537,7 +8551,7 @@ TEXTS.update({
     "sic_refs": ("Verweise in eigenen Texten", "References in own texts"),
     "sic_refs_bad": ("{ref} gibt es nicht", "{ref} does not exist"),
     "sic_refs_n": ("Die SI hat davon {n}. Steht in: {where}", "The SI has {n} of them. Found in: {where}"),
-    "sic_after_export": ("erst nach „SI (Word)“", "only after “SI (Word)”"),
+    "sic_after_export": ("erst nach dem Export der SI", "only after exporting the SI"),
     "sic_width": ("Breite", "Width"),
     "sic_height": ("Höhe", "Height"),
     "sic_font": ("Schriftgröße", "Font size"),

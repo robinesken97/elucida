@@ -168,7 +168,7 @@ def chem_html(text):
     """Freitext -> HTML wie in der SI: „mL-1“/„s-1“ hochgestellt, Zahlen in Formeln (CH2Cl2, n-Bu4NPF6, AgNO3)
     tiefgestellt; Zahlen nach Leerzeichen (0.1 M, 200 mV) und in Namen (B3LYP, Figure S12) bleiben."""
     h = _html.escape(text or "", quote=False)
-    h = re.sub(r"(?<=[A-Za-z])(-\d+)\b", r"<sup>\1</sup>", h)
+    h = re.sub(r"(?<=[A-Za-z])(-\d)\b", r"<sup>\1</sup>", h)      # eine Ziffer: „P-100“ und „SP-50“ sind Geräte
     return re.sub(r"(?<![A-Za-z0-9])[A-Z(][A-Za-z0-9()]*", _formula_sub, h)
 
 
@@ -199,7 +199,7 @@ def methods_html(text):
     Zehnerpotenzen „10^-2“ hochgestellt, Indizes mit Unterstrich (A_red, τ_1, χ²_red) tiefgestellt. Keine Formel-Regel
     wie chem_html (E1/2 ≠ E₁/2)."""
     h = _html.escape(text or "", quote=False)
-    h = re.sub(r"(?<=[A-Za-z])(-\d+)\b", r"<sup>\1</sup>", h)
+    h = re.sub(r"(?<=[A-Za-z])(-\d)\b", r"<sup>\1</sup>", h)      # wie `chem_html`: Gerätenamen bleiben
     h = re.sub(r"10\^(-?\d+)", r"10<sup>\1</sup>", h)   # 3.90 × 10^-2 (core.sci_text)
     h = re.sub(r"10\^\(([-−]?)([A-Z])\)", r"10<sup>\1<i>\2</i></sup>", h)   # 1 − 10^(−A) (Quantenausbeute)
     h = re.sub(r"\b([Et])1/2(,app)?", r"<i>\1</i><sub>1/2\2</sub>", h)   # E1/2,app (SEC) ganz tief
@@ -466,7 +466,7 @@ _MONO = '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New
 # kaum etwas vor; „group“ = SI der Gruppe, Angewandte/Wiley). colon: Trennzeichen nach der Nummer.
 TEMPLATES = {
     # Gruppe: wie die eigene Angewandte-SI (gemessen)
-    "group": dict(header="Supplementary Materials for", fig="Figure S", tab="Table S", colon=":", page=""),
+    "group": dict(header="Supplementary Materials for", fig="Figure S", tab="Table S", colon=":", page="S"),
     # Wiley: „Supporting Information“, muss mit einem Inhaltsverzeichnis beginnen (Notice to Authors Angewandte)
     "wiley": dict(header="Supporting Information for", fig="Figure S", tab="Table S", colon=".", page=""),
     # ACS: Inhaltsverzeichnis mit Seitenzahlen verlangt (JOC); Seiten wie üblich S1, S2 …
@@ -580,8 +580,10 @@ def _seq_xml(kind, num, size=22, again=False):
     SEQ-Feldern zählt Word beim Aktualisieren (F9) einfach weiter. again: dieselbe Nummer noch einmal (\\c)."""
     props = _FONT + f'<w:b/><w:bCs/><w:sz w:val="{size}"/><w:szCs w:val="{size}"/>'
     same = "\\c " if again else ""
-    return (f'<w:fldSimple w:instr=" SEQ {kind} {same}\\* ARABIC "><w:r><w:rPr>{props}</w:rPr><w:t>{num}</w:t></w:r>'
-            '</w:fldSimple>')
+    # Feld aus einzelnen Läufen, jeder fett: „fldSimple“ verliert die Schrift, sobald Word die Nummer aktualisiert
+    return "".join(f'<w:r><w:rPr>{props}</w:rPr>{x}</w:r>' for x in (
+        '<w:fldChar w:fldCharType="begin"/>', f'<w:instrText xml:space="preserve"> SEQ {kind} {same}\\* ARABIC </w:instrText>',
+        '<w:fldChar w:fldCharType="separate"/>', f'<w:t>{num}</w:t>', '<w:fldChar w:fldCharType="end"/>'))
 
 
 # Seitenfüllung: Textfläche A4 (oben 2.5 cm, unten 2.0 cm) mit Reserve; Arial 11 pt, 1.5-zeilig ≈ 0.67 cm je Zeile,
@@ -815,12 +817,90 @@ def col_widths(n):
     return [int(x * TEXT_W / tot) for x in w] if tot > TEXT_W else w
 
 
+def table_widths(header, rows):
+    """Spaltenbreiten und Schriftgröße (halbe Punkte) einer Tabelle: jede Spalte so breit wie ihr längster Text; passt das nicht,
+    werden die breitesten schmaler (nie unter ihr längstes Wort), erst danach die Schrift kleiner."""
+    def n(t, f):
+        return max((f(x) for x in re.sub("([→−–≥≤%MW])", r"\1.", re.sub(r"[*_^{}]", "", str(t or ""))).split("\n")), default=0)
+    word = lambda x: max((len(w) for w in x.split()), default=0)                             # noqa: E731
+    cols = range(len(header))
+    long_, least = ([max([int(n(header[j], f) * 1.2) + 1] + [n(r[j], f) for r in rows if j < len(r)] + [4]) for j in cols]
+                    for f in (len, word))
+    for size in (20, 18, 16, 14):
+        ideal, low = ([int(x * 5.6 * size) + 12 * size for x in w] for w in (long_, least))
+        if sum(ideal) <= TEXT_W:
+            return ideal, size
+        if sum(low) <= TEXT_W:
+            a, b = 0, max(ideal)
+            while b - a > 1:                               # Obergrenze, bei der alle Spalten zusammen passen
+                m = (a + b) // 2
+                a, b = (m, b) if sum(max(lo, min(i, m)) for i, lo in zip(ideal, low)) <= TEXT_W else (a, m)
+            return [max(lo, min(i, a)) for i, lo in zip(ideal, low)], size
+    return [int(x * TEXT_W / sum(low)) for x in low], 14
+
+
+FOLD_ROWS = 16              # ab so vielen Zeilen stehen schmale Tabellen in zwei oder drei Blöcken nebeneinander
+KEEP_ROWS = 12              # bis zu so vielen Zeilen bleibt eine Tabelle auf einer Seite
+
+
+def params_shape(header, rows, opts=()):
+    """Tabelle „params“ -> (Kopf, Zeilen, Breiten, Schriftgröße, Zeilenabstand, leere Trennspalten)."""
+    plain = not set(opts) - {"fit"}
+    w, size = table_widths(header, rows)
+    if not dict(opts).get("fit") and len(rows) <= KEEP_ROWS:      # wenige Zeilen: Breiten der Gruppe, solange alles hineinpasst
+        w0 = col_widths(len(header))
+        w = w0 if all(a >= b for a, b in zip(w0, w)) else w
+    k = min(3, (TEXT_W + 300) // (sum(w) + 300), -(-len(rows) // 8)) if plain and len(rows) >= FOLD_ROWS else 1
+    if k < 2:
+        return header, rows, w, size, 120 if len(rows) <= KEEP_ROWS else 40, ()
+    m, n = -(-len(rows) // k), len(header)
+    out = []
+    for i in range(m):
+        r = []
+        for j in range(k):
+            r += ([""] if j else []) + list(rows[j * m + i] if j * m + i < len(rows) else [""] * n)
+        out.append(r)
+    head, wide, gaps = [], [], []
+    for j in range(k):
+        if j:
+            gaps.append(len(head))
+            head, wide = head + [""], wide + [300]
+        head, wide = head + list(header), wide + list(w)
+    return head, out, wide, size, 40, tuple(gaps)
+
+
+def table_cm(b, cols=1):
+    """Geschätzte Höhe einer Tabelle (cm), wie `write_docx` sie setzt."""
+    def h(rows, w, size, after):
+        tot = 0.0
+        for r in rows:
+            n = max((sum(max(1, math.ceil(len(re.sub(r"[*_^{}]", "", x)) * 5.0 * size / max(1, wj - 120))) for x in str(c or "").split("\n"))
+                     for c, wj in zip(r, w)), default=1)
+            tot += n * 0.0203 * size + after / 567
+        return tot
+    header, rows = b[1], b[2]
+    if b[0] == "params":
+        head, rows, w, size, after, _g = params_shape(header, rows, dict(b[3]) if len(b) > 3 else {})
+        return h([head], w, size, 0) + h(rows, w, size, after) + 0.1
+    if b[0] == "crystal":
+        w, size = table_widths(header, rows)
+        return h([header], w, size, 0) + h(rows, w, size, 30) + 0.1
+    size = (14 if b[0] == "coords" else 16) if cols > 1 else 18
+    return (len(rows) + 1) * 0.0203 * size + 0.3
+
+
+def _spacer(pt=6):
+    """Abstand ohne Leerzeile (trennt zugleich zwei Tabellen)."""
+    return f'<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="{int(pt * 20)}" w:lineRule="exact"/></w:pPr></w:p>'
+
+
 def _table(header, rows, widths, row_after=0, line=240, bold_rows=(), span_equal=(), width=None, size=20,
-           bold_cols=(), top=None):
+           bold_cols=(), top=None, gaps=()):
     """Dreilinien-Tabelle, alles zentriert. widths: Spaltenbreiten (twips). span_equal: Zeilenindizes, deren gleiche
     Werte über alle Spalten zusammengefasst werden (z. B. Refinement method). bold_rows: Zeilen mit fetten Werten.
     bold_cols: Spalten mit fetten Werten (Namen der Verbindungen). top: Gruppenkopf über dem Kopf [(Markup, Spalten)]
-    (Linie darüber, kurze Linie unter beschrifteten Gruppen)."""
+    (Linie darüber, kurze Linie unter beschrifteten Gruppen). gaps: leere Spalten zwischen Blöcken nebeneinander.
+    Bis `KEEP_ROWS` Zeilen bleibt sie auf einer Seite, sonst wenigstens der Kopf mit drei Zeilen und die letzten drei."""
     tw = width or sum(widths)
     grid = "".join(f'<w:gridCol w:w="{w}"/>' for w in widths)
     x = (f'<w:tbl><w:tblPr><w:tblW w:w="{tw}" w:type="dxa"/><w:jc w:val="center"/>'
@@ -828,11 +908,11 @@ def _table(header, rows, widths, row_after=0, line=240, bold_rows=(), span_equal
          '<w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr>'
          f'<w:tblGrid>{grid}</w:tblGrid>')
 
-    def cell(runs, w, sides, span=1, head=False):
+    def cell(runs, w, sides, span=1, head=False, keep=False):
         tcpr = f'<w:tcW w:w="{w}" w:type="dxa"/>' + (f'<w:gridSpan w:val="{span}"/>' if span > 1 else "") + \
             _border(sides) + '<w:vAlign w:val="center"/>'
         sp = dict(line=240, after=0) if head else dict(line=line, before=row_after // 2, after=row_after // 2)
-        return f"<w:tc><w:tcPr>{tcpr}</w:tcPr>" + _para(runs, size=size, align="center", **sp) + "</w:tc>"
+        return f"<w:tc><w:tcPr>{tcpr}</w:tcPr>" + _para(runs, size=size, align="center", keep_next=head or keep, **sp) + "</w:tc>"
     if top:
         x += '<w:tr><w:trPr><w:tblHeader/></w:trPr>'
         j = 0
@@ -841,18 +921,20 @@ def _table(header, rows, widths, row_after=0, line=240, bold_rows=(), span_equal
             j += span
         x += "</w:tr>"
     x += '<w:tr><w:trPr><w:tblHeader/></w:trPr>' + "".join(
-        cell(_head_runs(h), widths[j], ("bottom",) if top else ("top", "bottom"), head=True)
+        cell(_head_runs(h), widths[j], () if j in gaps else ("bottom",) if top else ("top", "bottom"), head=True)
         for j, h in enumerate(header)) + "</w:tr>"
     n = len(rows)
     for i, r in enumerate(rows):
         sides = ("bottom",) if i == n - 1 else ()
         x += "<w:tr><w:trPr><w:cantSplit/></w:trPr>"
         vals = r[1:]
+        keep = i < n - 1 and (n <= KEEP_ROWS or i < 2 or i >= n - 3)
         if i in span_equal and len(vals) > 1 and len(set(vals)) == 1:
-            x += cell(markup_runs(r[0]), widths[0], sides) + cell(markup_runs(vals[0]), sum(widths[1:]), sides,
-                                                                    span=len(vals))
+            x += cell(markup_runs(r[0]), widths[0], sides, keep=keep) + cell(markup_runs(vals[0]), sum(widths[1:]), sides,
+                                                                              span=len(vals), keep=keep)
         else:
-            x += "".join(cell(markup_runs(c or "", bold=(j > 0 and i in bold_rows) or j in bold_cols), widths[j], sides)
+            x += "".join(cell(markup_runs(c or "", bold=(j > 0 and i in bold_rows) or j in bold_cols), widths[j],
+                              () if j in gaps else sides, keep=keep)
                          for j, c in enumerate(r))
         x += "</w:tr>"
     return x + "</w:tbl>"
@@ -1010,14 +1092,19 @@ def write_docx(path, blocks, columns=1):
     ("energies", Köpfe, Zeilen)           Energietabelle über die Spaltenbreite
     ("columns", n)                        ab hier n Spalten (fortlaufender Abschnittswechsel, z. B. DFT zweispaltig)
     ("pagebreak",)                        Seitenumbruch (NMR: zwei Spektren je Seite)
-    ("ole", CDX, Vorschau, Breite cm, Höhe cm)  bearbeitbares ChemDraw-Objekt (CDX), Vorschau EMF (Vektor) oder PNG
+    ("ole", CDX, Vorschau, Breite cm, Höhe cm[, PNG])  bearbeitbares ChemDraw-Objekt (CDX), Vorschau EMF (Vektor) oder PNG;
+                                          PNG: Bild für die PDF-Datei, wenn die Vorschau ein EMF ist
     ("gap",)                              Leerzeile
     ("title", Titel, Autoren, Adresse)    Titelseite der Gesamt-SI („Supplementary Materials for“)
-    ("toc",)                              „Table of Contents“ + Verzeichnisfeld (Word aktualisiert beim Öffnen)
+    ("toc"[, Einträge])                   „Table of Contents“ + Verzeichnis (Word aktualisiert die Seiten beim Öffnen); Einträge
+                                          [(Titel, Seite, Ebene)] aus `si/flow.py`, sonst grob geschätzt
+    ("part", Text)                        Kapitel der SI einer Verbindung („2. NMR Spectra“, Überschrift 1, neue Seite)
+    ("grid", n) … ("next",) … ("endgrid",)  n Zellen nebeneinander, dazwischen beliebige Blöcke (Rechnungen, `flow.uncolumn`)
     ("section", Text)                     Kapitel („1. Materials and Methods“, Überschrift 1, neue Seite)
     ("subsection", Text)                  Unterkapitel („2.1 Precursor“, Überschrift 2; Gruppen im Projekt)
     columns = Spalten am Anfang (2: ganzes Dokument zweispaltig wie die DFT-SI der Gruppe)"""
     body, media, svgs, oles, editable = [], [], [], [], []
+    sizes = []                                   # gedruckte Breite je Bild (cm)
     if _NAMING:                                  # Verweise im Text wie die Unterschriften (Projekteinstellung)
         blocks = [(b[0],) + tuple(rename_refs(x) for x in b[1:]) if b[0] in _REF_KINDS else b for b in blocks]
     n_fig = n_tab = 0
@@ -1029,25 +1116,60 @@ def write_docx(path, blocks, columns=1):
     n_sec = 0
     # Überschriften für Navigation und Bildschirmleser; Aussehen bleibt (Abstände und Fett stehen am Absatz). In der Gesamt-SI
     # Ebene 3: ihr Inhaltsverzeichnis nimmt nur 1 und 2 auf
-    alone = not any(b[0] in ("section", "toc") for b in blocks)
+    alone = not any(b[0] in ("section", "toc", "part") for b in blocks)
+    parts = any(b[0] == "part" for b in blocks)
     head = "Heading1" if alone else "Heading3"
+    outer, cell_at = None, 0                     # Gitter: Spalten davor, Anfang der Zelle in `body`
+
+    def end_cell():
+        if len(body) == cell_at or not body[-1].endswith("</w:p>"):       # eine Zelle endet immer mit einem Absatz
+            body.append(_spacer(2))
+        body.append("</w:tc>")
+
+    def marked(xml):
+        """Überschrift mit Sprungmarke für das Verzeichnis."""
+        nonlocal n_sec
+        n_sec += 1
+        return xml.replace("</w:pPr>", f'</w:pPr><w:bookmarkStart w:id="{n_sec}" w:name="_Toc{n_sec}"/>'
+                                       f'<w:bookmarkEnd w:id="{n_sec}"/>', 1)
     for i_b, b in enumerate(blocks):
         k = b[0]
         force_break = pending_break and k != "image"   # kein Bild danach: Umbruch am nächsten Absatz
         if force_break:
             pending_break = False
         n_before = len(body)
-        if k == "columns":
+        if k in ("grid", "next"):                # Zellen ohne Rahmen nebeneinander (`flow._grid`)
+            if k == "grid":
+                outer, columns = columns, b[1]
+                w_ = TEXT_W // columns
+                col_w = w_ - 160
+                body.append('<w:tbl><w:tblPr><w:tblW w:w="%d" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/>'
+                            '<w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+                            '<w:tblGrid>%s</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>' %
+                            (w_ * columns, f'<w:gridCol w:w="{w_}"/>' * columns))
+            else:
+                end_cell()
+            body.append(f'<w:tc><w:tcPr><w:tcW w:w="{TEXT_W // columns}" w:type="dxa"/></w:tcPr>')
+            cell_at = len(body)
+        elif k == "endgrid":
+            end_cell()
+            body.append("</w:tr></w:tbl>" + _spacer(6))
+            columns, outer = outer, None
+            col_w = col_width(columns)
+        elif k == "columns":
             if b[1] != columns:                  # Abschnitt mit der bisherigen Spaltenzahl beenden
-                body.append(f"<w:p><w:pPr>{_sect(columns)}</w:pPr></w:p>")
+                body.append('<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>'
+                            f"{_sect(columns)}</w:pPr></w:p>")
                 columns = b[1]
                 col_w = col_width(columns)
         elif k == "synthesis":
-            body.append(_para([("Synthesis of ", set()), (b[1], {"b"})], keep_next=True, style=head))
+            x_ = _para([("Synthesis of ", set()), (b[1], {"b"})], keep_next=True, style=head)
+            body.append(marked(x_) if parts else x_)
         elif k == "char":
             body.append(_para(html_runs(nbsp(b[1])), before=200))
         elif k == "image":
             media.append(Path(b[1]))
+            sizes.append(min(b[2], col_w / 567.0))
             if len(b) > 5 and b[5]:
                 source = Path(b[5])
                 formats = {'cdx': source.read_bytes()}
@@ -1071,24 +1193,29 @@ def write_docx(path, blocks, columns=1):
             n_tab += 1
             name = [(" ", set()), (b[2] + ".", {"b"})] if b[2] else [(".", set())]   # ohne Namen: nur der Punkt
             body.append(_label_para("Table", n_tab, markup_runs(b[1]) + name,
-                                    before=120, after=120, keep_next=True))
+                                    before=240, after=120, keep_next=True))
         elif k == "crystal":
             header, rows = b[1], b[2]
-            widths = col_widths(len(header))
+            widths, size = table_widths(header, rows)
             ref_row = [i for i, r in enumerate(rows) if r[0] == "Internal reference"]
             meth = [i for i, r in enumerate(rows) if r[0] == "Refinement method"]
-            body.append(_table(header, rows, widths, row_after=64, bold_rows=ref_row, span_equal=meth))
+            body.append(_table(header, rows, widths, row_after=30, bold_rows=ref_row, span_equal=meth, size=size))
         elif k == "params":
             header, rows = b[1], b[2]                      # optional b[3]: dict(bold_cols, top) (Vergleichstabelle)
             opts = dict(b[3]) if len(b) > 3 else {}        # fit: Breiten nach Inhalt statt des festen Musters
-            w = fit_widths(header, rows) if opts.pop("fit", False) else col_widths(len(header))
-            body.append(_table(header, rows, w, row_after=260, **opts))
+            header, rows, w, size, after, gaps = params_shape(header, rows, opts)
+            opts.pop("fit", None)
+            body.append(_table(header, rows, w, row_after=after, size=size, gaps=gaps, **opts))
         elif k == "note":
-            body.append(_para(markup_runs(b[1]), size=18, line=240, after=0))
+            body.append(_para(markup_runs(b[1]), size=18, line=240, before=40, after=120))
         elif k == "heading":
             body.append(_para([(b[1], {"b"})], align="left", before=240, after=120, keep_next=True, style=head))
+        elif k == "part":
+            body.append(marked(_para([(b[1], {"b"})], size=24, align="left", after=160, keep_next=True, page_before=len(body) > 0,
+                                     style="Heading1")))
         elif k == "text":
-            body.append(_para(html_runs(nbsp(b[1])), align="left", line=240 if columns > 1 else 276, after=60,
+            body.append(_para(html_runs(nbsp(b[1])), line=240 if columns > 1 else 276, after=60,
+                              align="left" if outer is not None else "both",      # schmale Zelle: Blocksatz risse Löcher
                               size=18 if columns > 1 else 22))
         elif k == "coords":
             header, rows = b[1], b[2]
@@ -1096,7 +1223,7 @@ def write_docx(path, blocks, columns=1):
             w = [int(col_w * 0.27)] + [int(col_w * 0.6 / (n - 2))] * (n - 2) + [int(col_w * 0.13)] if n > 2 else \
                 [col_w // n] * n
             body.append(_table(header, rows, w, line=240, size=14 if columns > 1 else 18))
-            body.append(_para([("", set())], line=240))
+            body.append(_spacer())
         elif k == "fields":
             n = max(1, len(b[1]))
             tabs = "".join(f'<w:tab w:val="left" w:pos="{int(col_w * i / n)}"/>' for i in range(1, n))
@@ -1117,7 +1244,7 @@ def write_docx(path, blocks, columns=1):
             header, rows = b[1], b[2]
             n = len(header)
             body.append(_table(header, rows, [col_w // n] * n, line=240, size=16 if columns > 1 else 18))
-            body.append(_para([("", set())], line=240))
+            body.append(_spacer())
         elif k == "ole":
             from elucida.formats import ole as OLE
             source = Path(b[1])
@@ -1134,7 +1261,7 @@ def write_docx(path, blocks, columns=1):
         elif k == "pagebreak":
             pending_break = True                 # am nächsten Bild als „Seitenumbruch oberhalb“
         elif k == "gap":
-            body.append(_para([("", set())]))
+            body.append(_spacer(8))
         elif k == "title":                       # Titelblatt wie die SI der Gruppe (gemessen: 18 pt, Rest 11 pt)
             body.append(_para([(TEMPLATES[_TEMPLATE]["header"], set())], size=36, align="center", before=1200,
                               after=720))
@@ -1146,20 +1273,23 @@ def write_docx(path, blocks, columns=1):
         elif k == "toc":                         # Einträge schon eingetragen (OnlyOffice/Vorschau aktualisieren
             toc_used = True                      # Felder nicht selbst), Seiten geschätzt; Word setzt sie beim Öffnen
             body.append(_para([("Table of Contents", {"b"})], size=24, align="left", after=240, page_before=True))
-            entries = toc_entries(blocks)
-            fld_b = ('<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText '
+            entries = b[1] if len(b) > 1 else toc_entries(blocks)
+            # Seiten mit „S“: das Verzeichnisfeld von Word schriebe die Zahlen ohne den Buchstaben neu; dort aktualisiert Word
+            # nur die Seitenzahl je Eintrag
+            fld_b = fld_e = "" if TEMPLATES[_TEMPLATE]["page"] and entries else None
+            fld_b = fld_b if fld_b is not None else ('<w:r><w:fldChar w:fldCharType="begin" w:dirty="true"/></w:r><w:r><w:instrText '
                      'xml:space="preserve"> TOC \\o "1-2" \\h \\z \\u </w:instrText></w:r>'
                      '<w:r><w:fldChar w:fldCharType="separate"/></w:r>')
-            fld_e = '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+            fld_e = fld_e if fld_e is not None else '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
             if not entries:
                 body.append("<w:p>" + fld_b + fld_e + "</w:p>")
             for j, (title, page, lvl) in enumerate(entries):
-                num = TEMPLATES[_TEMPLATE]["page"] + str(page)
+                num = str(page)
                 body.append(f'<w:p><w:pPr><w:pStyle w:val="TOC{lvl}"/><w:tabs><w:tab w:val="right" w:leader="dot" '
-                            f'w:pos="{TEXT_W}"/></w:tabs><w:spacing w:after="60" w:line="360" w:lineRule="auto"/>'
+                            f'w:pos="{TEXT_W}"/></w:tabs><w:spacing w:after="{40 if parts else 60}" w:line="{276 if parts else 360}" w:lineRule="auto"/>'
                             '</w:pPr>' + (fld_b if j == 0 else "") +
                             f'<w:hyperlink w:anchor="_Toc{j + 1}" w:history="1">' + _run_xml(title, set()) +
-                            _run_xml("\t", set()) +
+                            _run_xml("\t" + TEMPLATES[_TEMPLATE]["page"], set()) +
                             '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> '
                             f'PAGEREF _Toc{j + 1} \\h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/>'
                             '</w:r>' + _run_xml(num, set()) + '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
@@ -1167,7 +1297,7 @@ def write_docx(path, blocks, columns=1):
         elif k == "subsection":                      # Unterkapitel (Gruppe im Projekt), Überschrift 2
             n_sec += 1
             body.append(_para([(b[1], {"b"})], align="left", style="Heading2", before=240, after=200,
-                              keep_next=True, ind=357).replace(
+                              keep_next=True, ind=0 if parts else 357).replace(
                 "</w:pPr>", f'</w:pPr><w:bookmarkStart w:id="{n_sec}" w:name="_Toc{n_sec}"/>'
                             f'<w:bookmarkEnd w:id="{n_sec}"/>', 1))
         elif k == "section":
@@ -1214,6 +1344,7 @@ def write_docx(path, blocks, columns=1):
               '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
               '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
               '<Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'
+              '<Default Extension="jpg" ContentType="image/jpeg"/>'
               '<Default Extension="svg" ContentType="image/svg+xml"/><Default Extension="emf" ContentType="image/x-emf"/>'
               '<Default Extension="bin" ContentType="application/vnd.openxmlformats-officedocument.oleObject"/>'
               '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.'
@@ -1232,15 +1363,27 @@ def write_docx(path, blocks, columns=1):
              '<dc:language>en-GB</dc:language></cp:coreProperties>')
     # Word 2013+ (sonst öffnet Word das Dokument im Kompatibilitätsmodus)
     settings = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+                '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+                'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+                'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="w14">' +
                 ('<w:updateFields w:val="true"/>' if toc_used else '') +       # Schema: updateFields vor compat
                 '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/'
-                'word" w:val="15"/></w:compat></w:settings>')
+                'word" w:val="15"/></w:compat><w:doNotAutoCompressPictures/>'        # Word rechnet die Bilder beim Speichern nicht herunter
+                '<w14:defaultImageDpi w14:val="32767"/></w:settings>')
     rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
             'officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/'
             'package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>')
+    # Bilder klein packen, bevor die Verweise entstehen (Endung und ob das Vektorbild bleibt)
+    from elucida.si import pack as PACK
+    vec, packed = dict(svgs), []
+    for i, (m, w_) in enumerate(zip(media, sizes), 1):      # fehlt ein Bild: Fehler, bevor die alte Datei weg ist
+        sv = vec[i].read_bytes() if i in vec else None
+        packed.append((m.read_bytes(), ".emf", sv) if _media_ext(m) == ".emf" else PACK.picture(m.read_bytes(), sv, w_))
+    for i, (_d, _e, sv) in enumerate(packed, 1):
+        if i in vec and sv is None:
+            doc = re.sub(r'<a:extLst><a:ext uri="\{96DAC541[^>]*><asvg:svgBlip [^>]*r:embed="rIdSvg%d"/></a:ext></a:extLst>' % i, "", doc)
     drels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
              '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
              '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
@@ -1249,9 +1392,9 @@ def write_docx(path, blocks, columns=1):
              ('<Relationship Id="rIdFooter1" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
               'relationships/footer" Target="footer1.xml"/>' if _PAGE_NUMBERS else '') +
              "".join(f'<Relationship Id="rIdImg{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
-                     f'relationships/image" Target="media/image{i}{_media_ext(m)}"/>' for i, m in enumerate(media, 1)) +
+                     f'relationships/image" Target="media/image{i}{e}"/>' for i, (_d, e, _s) in enumerate(packed, 1)) +
              "".join(f'<Relationship Id="rIdSvg{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
-                     f'relationships/image" Target="media/image{i}.svg"/>' for i, _ in svgs) +
+                     f'relationships/image" Target="media/image{i}.svg"/>' for i, (_d, _e, s) in enumerate(packed, 1) if s) +
              "".join(f'<Relationship Id="rIdOle{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
                      f'relationships/oleObject" Target="embeddings/oleObject{i}.bin"/>'
                      f'<Relationship Id="rIdOlePrev{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
@@ -1260,11 +1403,9 @@ def write_docx(path, blocks, columns=1):
              '</Relationships>')
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    media_b = [m.read_bytes() for m in media]          # fehlt ein Bild: Fehler, bevor die alte Datei weg ist
-    svgs_b = [(i, sv.read_bytes()) for i, sv in svgs]
     oles_b = [(bin_, pv.suffix.lower(), pv.read_bytes()) for bin_, pv in oles]
     tmp = path.with_name(path.name + ".tmp")
-    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         z.writestr("[Content_Types].xml", ctypes)
         z.writestr("_rels/.rels", rels)
         z.writestr("docProps/core.xml", props)
@@ -1277,13 +1418,15 @@ def write_docx(path, blocks, columns=1):
                        '<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
                        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
                        '<w:p><w:pPr><w:jc w:val="center"/></w:pPr>' + pre +
-                       '<w:fldSimple w:instr=" PAGE "><w:r><w:rPr>' + _FONT + '<w:sz w:val="18"/></w:rPr>'
-                       '<w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>')
+                       "".join(f'<w:r><w:rPr>{_FONT}<w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>{x}</w:r>' for x in (
+                           '<w:fldChar w:fldCharType="begin"/>', '<w:instrText xml:space="preserve"> PAGE </w:instrText>',
+                           '<w:fldChar w:fldCharType="separate"/>', '<w:t>1</w:t>', '<w:fldChar w:fldCharType="end"/>')) +
+                       '</w:p></w:ftr>')
         z.writestr("word/_rels/document.xml.rels", drels)
-        for i, (m, b) in enumerate(zip(media, media_b), 1):
-            z.writestr(f"word/media/image{i}{_media_ext(m)}", b)
-        for i, b in svgs_b:
-            z.writestr(f"word/media/image{i}.svg", b)
+        for i, (b, ext, sv) in enumerate(packed, 1):
+            z.writestr(f"word/media/image{i}{ext}", b)
+            if sv:
+                z.writestr(f"word/media/image{i}.svg", sv)
         for i, (bin_, ext, b) in enumerate(oles_b, 1):
             z.writestr(f"word/embeddings/oleObject{i}.bin", bin_)
             z.writestr(f"word/media/ole{i}{ext}", b)

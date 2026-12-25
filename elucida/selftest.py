@@ -2239,7 +2239,7 @@ def _g_uvvis(ctx):
                 assert "view" not in v_r_.item() and not v_r_.btn_view.isEnabled()
                 pr_r_ = v_r_.pairs()[0]
                 r0_ = v_r_.rendered(pr_r_)
-                im0_ = [i_.copy() for i_ in r0_["imgs"]]
+                im0_ = [i_.copy() for i_ in v_r_.images(pr_r_)]
                 assert r0_["R"].shape == (3, 3) and len(im0_) == 2
                 png0_ = v_r_.export_figure(out / "nto_rot_a")[0].read_bytes()
                 # eigene Drehung: Bild und Export aendern sich, Ansicht steht im Eintrag (9 Zahlen)
@@ -3527,7 +3527,10 @@ def _g_electrochem(ctx):
             assert any(c_.startswith("UV-Vis spectra of <b>TEST-1</b>") and "cm quartz cuvettes." in c_ for c_ in caps_), caps_
             assert any(c_.startswith("Cyclic voltammograms of <b>TEST-1</b>") for c_ in caps_) and len(imgs_) == len(caps_), caps_
             assert all(Path(b_[1]).exists() and Path(b_[4]).exists() and 0 < b_[2] <= 16.0 for b_ in imgs_), imgs_
-            assert fb_.count(("pagebreak",)) == (len(imgs_) - 1) // 2 and w.si_available()["figs"]
+            from elucida.si import flow as FLOW_si_
+            laid_ = FLOW_si_.layout(FLOW_si_.single(fb_))               # Seiten macht der Satz der SI: jede Abbildung lesbar
+            assert sum(b_[0] == "image" for b_ in laid_) == len(imgs_) and w.si_available()["figs"]
+            assert all(b_[3] >= min(SI.MIN_FIG_CM, a_[3]) - 0.01 for b_ in laid_ if b_[0] == "image" for a_ in imgs_ if a_[1] == b_[1])
             # Methodik der Fits im Word-Export: Texte wie „SI-Text kopieren“, je Technik ein Absatz mit fettem Titel
             mb_ = w.si_methods_blocks()
             assert mb_[0] == ("heading", "Data processing and fitting") and w.si_available()["methods"], mb_[:1]
@@ -9646,8 +9649,9 @@ def _g_xray(ctx):
                 cap_x_ = t_x_.pxrd_caption(e_x_)[0]
                 assert "shifted by +0.050°" in cap_x_ and "(top)" not in cap_x_ and "Kα1, λ = 1.54056" in cap_x_
                 si_x_ = t_x_.pxrd_si_blocks(e_x_, dir_x_)
-                assert [b_[0] for b_ in si_x_] == ["image", "figcap", "note", "gap"], [b_[0] for b_ in si_x_]
-                assert "International Tables" in si_x_[2][1] and "Elucida" not in si_x_[2][1]
+                assert [b_[0] for b_ in si_x_] == ["char", "image", "figcap", "gap"], [b_[0] for b_ in si_x_]
+                assert si_x_[0][1].role == "methods" and "|<i>F</i>|²·<i>Lp</i>" in si_x_[0][1]     # Methodentext wie die anderen
+                assert "International Tables" in si_x_[0][1] and "Elucida" not in si_x_[0][1]
                 bl_x_ = w.si_xray_blocks([e_x_])                     # Word-SI: nach dem Molekülbild, mit Methodensatz
                 assert any(b_[0] == "figcap" and b_[1].startswith("Powder X-ray") for b_ in bl_x_), [b_[0] for b_ in bl_x_]
                 fx_ = t_x_.pxrd_export(e_x_, dir_x_ / "exp_pxrd")
@@ -9711,8 +9715,8 @@ def _g_xray(ctx):
                 t_h_.F.set_view(XRAY.rot("y", 0.5) @ t_h_.F.R)
                 assert abs(ann_h_.xy[0] - np.mean([it_["x"] for it_ in t_h_.F.scene["atoms"]])) < 1e-6
                 si_h_ = t_h_.homa.si_blocks(e_h_, "homatest")
-                assert [b_[0] for b_ in si_h_][:2] == ["tabcap", "params"] and si_h_[1][2][0][2] == "0.999", si_h_
-                assert "Krygowski" in si_h_[2][1] and "Elucida" not in str(si_h_)
+                assert [b_[0] for b_ in si_h_][:3] == ["char", "tabcap", "params"] and si_h_[2][2][0][2] == "0.999", si_h_
+                assert "Krygowski" in si_h_[0][1] and si_h_[0][1].role == "methods" and "Elucida" not in str(si_h_)
                 csv_h_ = t_h_.homa.export_csv(out / "input" / "homa.csv", [("homatest", e_h_)])
                 assert "0.999" in csv_h_[0].read_text(encoding="utf-8-sig")
                 w.xray_state["homa_fig"] = False
@@ -11868,7 +11872,7 @@ def _g_dft(ctx):
                 assert t2_.item(0, 5).toolTip() == "pf_orca.inp" and t_d.tbl_si.item(0, 0).toolTip() == "A"
                 assert t2_.item(1, 4).text() == "Gaussian 16 Rev. C.01" and not t_d.lbl_si_inp.isHidden()
                 assert not any(t2_.isColumnHidden(c_) for c_ in range(6))   # zwei Programme, eine Eingabe fehlt
-                assert t_d.kpis() == [(T("dft_si_kpi_input"), "1/2", True)], t_d.kpis()
+                assert [k[:3] for k in t_d.kpis()] == [(T("dft_si_kpi_input"), "1/2", True)] and t_d.kpis()[0][3], t_d.kpis()
                 assert T("dft_si_units") not in t_d.lbl_si_tbl.text()      # Einheit steht seit 1.2.0 im Kopf
                 assert all("[Eₕ]" in t_d.tbl_si.horizontalHeaderItem(c_).text() for c_ in (2, 3, 4))
                 assert DFT_pf_.empty_columns([r_o_]) == [6] and DFT_pf_.empty_columns([r_g_]) == [7]
@@ -13840,10 +13844,10 @@ def _g_project_si(ctx):
             w.export_si(["char", "dft"])
             with _zf.ZipFile(docx_) as z_:
                 xml_ = z_.read("word/document.xml").decode("utf-8")
-            # drei Abschnitte: einspaltig, DFT zweispaltig, Energietabelle wieder einspaltig
-            assert "Elemental analysis" in xml_ and "Courier New" in xml_ and xml_.count("<w:sectPr>") == 3
+            # ein Abschnitt: Rechnungen stehen in Zellen nebeneinander statt in zwei Spalten
+            assert "Elemental analysis" in xml_ and "Courier New" in xml_ and xml_.count("<w:sectPr>") == 1
             assert "nuclear repulsion energies" in xml_
-            assert xml_.index("Elemental analysis") < xml_.index('w:cols w:num="2"')   # einspaltig, dann zweispaltig
+            assert xml_.index("Elemental analysis") < xml_.index("Courier New") and 'w:cols w:num="2"' not in xml_
             w.dft_state.update(entries=[], current=None)
             w.dft_tab.sync_widgets()
             w.irms_state.update(ea_found={}, ea_solvate="")
@@ -25495,7 +25499,7 @@ def _g_lanes(ctx):
             et_ft = w.export_tab
             # Knöpfe: gleichrangig (kein Blau), ohne Auswahl grau mit Grund im Tooltip
             assert list(et_ft.out_buttons) == ["img", "tab", "pptx", "si"]
-            assert [b_.text() for b_ in et_ft.out_buttons.values()] == ["Bilder", "Tabellen", "PPTX", "SI (Word)"]
+            assert [b_.text() for b_ in et_ft.out_buttons.values()] == ["Bilder", "Tabellen", "PPTX", "SI"]
             assert not any(b_.property("accent") for b_ in et_ft.findChildren(QPushButton))
             assert all(not b_.isEnabled() and b_.toolTip() == T("export_btn_none_tip") for b_ in et_ft.out_buttons.values())
             assert et_ft.lbl_count.text() == T("export_n_of", n=0, m=len(et_ft.cards))
@@ -34166,6 +34170,7 @@ def selftest(outdir, with_isnet=False, group=None):
     out.mkdir(parents=True, exist_ok=True)
     MW.SETTINGS_FILE = out / "selftest_settings.ini"  # zuletzt geöffnet, Sprache usw. nicht beim Nutzer ändern
     MW.SETTINGS_FILE.unlink(missing_ok=True)
+    MW.SI_FILES = "docx"                             # das PDF prüfen eigene Abschnitte (v202, Rauchtest)
     report = [f"{APP_NAME} {APP_VERSION} selftest", f"python {sys.version.split()[0]}, {sys.platform}"]
     ok = True
     section = _Section(report, out=out)

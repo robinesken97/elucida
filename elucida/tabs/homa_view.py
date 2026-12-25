@@ -253,11 +253,13 @@ class HomaView:
         head, rows, rr = self.table(e)
         if not rows:
             return []
-        notes = [self.method_sentence(markup=True)]
+        from elucida.si import flow as FLOW
+        notes = []
         miss = sorted({t for r in rr for t in r["res"]["missing"]})
         if miss:
             notes.append("Bond types without parameters: " + ", ".join(H.bond_name(t) for t in miss) + ".")
-        return [("tabcap", "HOMA values of the rings of", name),
+        text = "<b>HOMA.</b> " + XRAY.to_html(self.method_sentence(markup=True))
+        return FLOW.tag([("char", text)], role="methods") + [("tabcap", "HOMA values of the rings of", name),
                 ("params", head, rows, {"fit": True})] + [("note", n) for n in notes]
 
     def export_csv(self, path, items):

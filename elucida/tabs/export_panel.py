@@ -230,6 +230,12 @@ class ExportPanel(ExportTab):
         self.cmb_si_font.setAccessibleName(T("si_font"))
         self.cmb_si_font.setFixedSize(P.WIDE_W, P.FIELD_H)
         h.addWidget(self.cmb_si_font)
+        from elucida.app.si_cards import file_select
+        self.cmb_si_files = file_select(main)
+        hf = QHBoxLayout()
+        hf.addWidget(P.label(T("si_files_label"), "text"), 1)
+        hf.addWidget(self.cmb_si_files)
+        si.addLayout(hf)
         si.addLayout(h)
         self.out["zip"].what.setText(T("ex_zip_what"))
         self.out["zip"].b.setToolTip(T("export_dp_tip"))

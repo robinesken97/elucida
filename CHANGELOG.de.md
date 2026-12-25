@@ -2,6 +2,34 @@
 
 # Änderungen
 
+## 2.0.2 – 2026-12-25
+
+### Highlights
+- **SI als PDF:** Die SI einer Verbindung und die Gesamt-SI des Projekts kommen als Word-Datei, als PDF oder beides.
+- **SI neu gesetzt:** Inhaltsverzeichnis, Seitenzahlen S1, S2 …, nummerierte Unterkapitel, und jedes Kapitel beginnt mit seinem Methodentext auf einer neuen Seite.
+- **Kleinere Word-Datei:** Die SI der Beispielverbindung schrumpft von 45 auf unter 4 MB, und die Diagramme bleiben Vektorgrafiken.
+- **Speichern repariert:** Nach dem Zoomen der 3D-Ansichten im EPR-Tab ließ sich die Verbindung nicht mehr speichern.
+
+### Neu
+- **SI als PDF:** Unter **Datei** im Tab **Export** und im Reiter **Export** des Projekts wählst du **Word und PDF** (Vorgabe), **Word** oder **PDF**. Beide Dateien haben denselben Inhalt und dieselben Nummern. Im PDF sind Diagramme Vektorgrafiken, 3D-Bilder und Fotos haben bis zu 600 dpi, das Inhaltsverzeichnis lässt sich anklicken und die Kapitel stehen als Lesezeichen darin. Lässt sich das PDF nicht schreiben, bleibt die Word-Datei, und die Meldung nennt den Grund.
+
+### Geändert
+- **SI einer Verbindung:** mit Inhaltsverzeichnis auf eigener Seite, Seitenzahlen S1, S2 … und nummerierten Kapiteln wie in der SI des Projekts. Verzeichnis und Seitenzahlen lassen sich unter **SI-Form** ausschalten.
+- **Kapitel der SI:** Jedes Kapitel beginnt auf einer neuen Seite mit seinem Methodentext, danach folgen auf der nächsten Seite Abbildungen und Tabellen; ein Text aus wenigen Zeilen steht direkt über ihnen. NMR, Kristallstruktur und Rechnungen haben nummerierte Unterkapitel.
+- **Rechnungen in der SI:** Struktur, Angaben, Koordinaten und Orbitale jeder Rechnung stehen in einem festen Raster.
+- **Seiten besser gefüllt:** Text, Abbildungen und Tabellen teilen sich eine Seite. Der Text ist überall im Blocksatz, leere Absätze sind weg, und der Text zum Pulverdiffraktogramm hat dasselbe Format wie die anderen.
+- **Tabellen in der SI:** Spalten sind so breit wie ihr Inhalt, lange schmale Tabellen stehen in Blöcken nebeneinander, und kurze Tabellen werden nicht mehr über zwei Seiten geteilt.
+- **Word-Datei der SI, viel kleiner:** Bilder werden für die Größe gespeichert, in der sie gedruckt werden, 3D-Bilder und Fotos mit 300 dpi. Die Abbildungen im Ordner `figures/` bleiben unverändert groß.
+- **Orbitale und Packungsbilder** sind in SI, Folien und Export schärfer.
+- **H-Zelle:** Die Spalte der theoretischen Kapazität heißt *Q*(theo) (= 100 %) statt nur *Q*, steht über ihren Feldern und erklärt sich beim Überfahren.
+- **Kennzahlen oben rechts** erklären sich beim Überfahren. „Eingabe“ im DFT-Tab heißt jetzt **Eingabedateien**, nennt die Rechnungen ohne Eingabedatei und führt beim Klick zu ihrer Tabelle.
+
+### Behoben
+- **Speichern nach dem Zoomen im EPR-Tab:** Nach dem Zoomen der Spindichte oder der Kopplungen meldete die App „Nicht gespeichert: cannot represent an object“, und die Verbindung ließ sich nicht mehr speichern.
+- **Bild- und Tabellennummern** in der Word-Datei sind so fett wie das Wort davor.
+- **EPR, Legenden** von Spinzählung, Kinetik und Simulation sind immer englisch wie alle Beschriftungen in Abbildungen.
+- **Methodentexte:** Zahlen in Gerätenamen wie „P-100“ werden nicht mehr hochgestellt, und die Einheit im NBO-Text hat ihren Exponenten.
+
 ## 2.0.1 – 2026-12-24
 
 ### Highlights

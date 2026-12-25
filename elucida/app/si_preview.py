@@ -23,6 +23,7 @@ from elucida.app import project as PRJ
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
 from elucida.core import uvvis as core
+from elucida.si import flow as FLOW
 from elucida.si import items as ITEMS
 from elucida.si import lines as SI
 
@@ -218,6 +219,8 @@ def _height(b, cols):
     k, x = b[0], b[1] if len(b) > 1 else ""
     if k == "gap":
         return SI.LINE_CM
+    if k in FLOW.HEADS + FLOW.TABLES + SI.CAPS + ("char", "text", "tabcap", "note", "mono") and not (k == "tabcap" and len(b) < 2):
+        return FLOW.height(b, cols)
     if k in ("heading", "synthesis", "section", "subsection"):
         return SI.HEADING_CM * (0.7 if cols > 1 else 1.0)
     if k in ("params", "crystal", "coords", "energies"):
@@ -232,7 +235,7 @@ def _height(b, cols):
     return -(-(len(plain) + (12 if k in ("figcap", "figcont", "tabcap") else 0)) // per) * SI.LINE_CM * size + (0.63 if k in SI.CAPS else 0.35)
 
 
-KIND = {"figcap": "cap", "figcont": "cap", "tabcap": "cap", "heading": "head", "synthesis": "head", "section": "head", "subsection": "head", "params": "table", "crystal": "table",
+KIND = {"figcap": "cap", "figcont": "cap", "tabcap": "cap", "heading": "head", "synthesis": "head", "part": "head", "section": "head", "subsection": "head", "params": "table", "crystal": "table",
         "coords": "table", "energies": "table", "mono": "text", "fields": "text"}
 
 
@@ -260,7 +263,7 @@ def pages(blocks):
                     cur = blocks[i][1]
             continue
         if k == "pagebreak":
-            y = new() if out[-1] else y
+            y = new() if y else y
             i += 1
             continue
         if k == "image":
@@ -276,6 +279,13 @@ def pages(blocks):
             continue
         if k == "gap":
             y += SI.LINE_CM if y else 0.0
+            i += 1
+            continue
+        if k == "toc" and any(x[0] == "part" for x in blocks):       # SI einer Verbindung: der Text folgt auf derselben Seite
+            es = b[1] if len(b) > 1 else []
+            out[-1].append(Box("head", LEFT, TOP, BODY_W, 1.0, "", "Table of Contents"))
+            out[-1] += [Box("text", LEFT, TOP + 1.4 + 0.63 * j, BODY_W, 0.6, "", f"{t} … S{p}") for j, (t, p, _l) in enumerate(es)]
+            y = 1.4 + 0.63 * len(es)
             i += 1
             continue
         if k in ("title", "toc"):                          # Titelseite, Inhaltsverzeichnis: je eine Seite
@@ -301,9 +311,9 @@ def pages(blocks):
         elif k == "tabcap":
             nt += 1
             num = nt
-        if k in ("section", "subsection"):
+        if k in ("part", "section", "subsection"):
             ref = ""                                       # Überschrift gehört keiner Zeile
-        keep = h + (1.5 if k in ("heading", "synthesis", "tabcap") else 0.0)       # Überschrift nie allein am Seitenende
+        keep = h + (1.5 if k in ("part", "heading", "synthesis", "tabcap") else 0.0)       # Überschrift nie allein am Seitenende
         if y and y + min(keep, 2.0) > BODY_H:
             y = new()
         text = b[1] if isinstance(b[1] if len(b) > 1 else None, str) else ""

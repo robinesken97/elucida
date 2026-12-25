@@ -47,7 +47,7 @@ EXPORT_LABEL = {"eps": "UV-Vis", "overlay": "Overlay", "uvkin": "UV-Vis-kinetics
                 "hcell": "H-Cell", "epr": "EPR", "irms": "IR", "hrms": "HRMS", "nmr": "NMR", "xray": "X-ray", "dft": "DFT",
                 "syn": "Synthesis", "other": "Figure", "hplc": "Analysis"}
 FIGURE_EXT = {".pdf", ".svg", ".png", ".tif", ".tiff", ".jpg", ".jpeg", ".emf", ".eps"}
-SI_SUFFIXES = ("_SI.txt", "_methods.txt", "_captions.txt", "_NMR.txt")
+SI_SUFFIXES = ("_SI.pdf", "_SI.txt", "_methods.txt", "_captions.txt", "_NMR.txt")
 
 
 def data_sub(key) -> str:
@@ -603,7 +603,7 @@ def with_ext(path, ext) -> Path:
 def export_kind(path) -> str:
     """Zielordner einer Exportdatei nach Art: Abbildung, SI-Text/Word oder Tabelle/Daten."""
     p = Path(path)
-    if p.suffix.lower() in FIGURE_EXT:
+    if p.suffix.lower() in FIGURE_EXT and not p.name.endswith(SI_SUFFIXES):
         return FIGURES
     if p.suffix.lower() == ".docx" or p.name.endswith(SI_SUFFIXES):
         return SI_DIR

@@ -3649,7 +3649,7 @@ def save_tight(F, svg):
     bb = Bbox.from_extents(max(0, bb.x0), max(0, bb.y0), min(W, bb.x1), min(H, bb.y1))
     with matplotlib.rc_context({"svg.fonttype": "path"}):
         kw = dict(bbox_inches=bb, facecolor=F.bg_face, transparent=F.bg_transparent)
-        F.fig.savefig(svg, **kw)
+        F.fig.savefig(svg, dpi=ORB.ORB_MAX_DPI, **kw)      # Orbitalbild im SVG so fein wie im PNG (sonst 90 dpi)
         F.fig.savefig(svg.with_suffix(".png"), dpi=600, pil_kwargs={"compress_level": 1}, **kw)   # docx packt nochmal
     IMG.svg_defs_first(svg)
     PRE.remember(svg.with_suffix(".png"), F, bb.width * 2.54, bb.height * 2.54, bonds=True)     # Schrift für die Prüfung der SI
@@ -6623,7 +6623,9 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
                 "overestimated.")
 
     def pxrd_si_blocks(self, e, out_dir):
-        """SI (Haken „In die SI“): Abbildung, Unterschrift, Methodensatz als Notiz."""
+        """SI (Haken „In die SI“): Methodentext (steht am Anfang des Kapitels), Abbildung, Unterschrift."""
+        import html as _html
+        from elucida.si import flow as FLOW
         if not self.pxrd(e).get("si") or self.structure(e) is None:
             return []
         fig = MplFigure(figsize=(8, 6), dpi=TABS.PREVIEW_DPI)
@@ -6635,8 +6637,9 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         if out_dir is not None:
             fname = e.get("name") or e["block"]
             out.append(TABS.si_image(F, Path(out_dir) / f"{core.safe_name(fname)}_pxrd.svg"))
-        out += [("figcap", self.pxrd_caption(e)[1]), ("note", self.pxrd_methods(e)), ("gap",)]
-        return out
+        out += [("figcap", self.pxrd_caption(e)[1]), ("gap",)]
+        text = re.sub(r"\b(?:hkl|Lp|[IFU])\b(?!\.)|[θη]", r"<i>\g<0></i>", _html.escape(self.pxrd_methods(e), quote=False))
+        return FLOW.tag([("char", "<b>Powder X-ray diffraction.</b> " + text)], role="methods") + FLOW.tag(out, topic=FLOW.POWDER)
 
     def pxrd_export(self, e, stem):
         """Export (Haken „In die SI“): Abbildung in den Formaten des Tabs und eine CSV mit Rechnung und Reflexliste."""

@@ -21,6 +21,7 @@ from elucida.app.i18n import T
 from elucida.app.si_list import Line, SiList
 from elucida.app.si_preview import Ctx, Preview, fill, labels_of, numbers, pictures
 from elucida.si import document as D
+from elucida.si import flow as FLOW
 from elucida.si import items as ITEMS
 from elucida.tabs import base as TABS
 
@@ -377,7 +378,9 @@ class CompoundSource:
 
     def blocks(self, doc):
         """Blöcke der Vorschau zu einem Dokument, Verweise mit echten Blöcken."""
-        return D.compile_single(doc, self.its, self.ctx.title)[0], self.known
+        form = doc.get("form") or {}
+        bl = FLOW.single(D.compile_single(doc, self.its, self.ctx.title)[0], form.get("toc", True), bool(SIDOC.own_structure(self.main)))
+        return FLOW.layout(bl), self.known
 
     def stored(self):
         return SIDOC.stored(self.main)

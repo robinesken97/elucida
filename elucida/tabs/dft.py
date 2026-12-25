@@ -2270,8 +2270,18 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         n = len(self.calc_items())
         if not n:
             return []
-        have = n - len(self.missing_inputs())
-        return [(T("dft_si_kpi_input"), f"{have}/{n}", have < n)]
+        miss = self.missing_inputs()
+        have = n - len(miss)
+        tip = T("dft_si_kpi_tip", n=n, have=have) + ("\n" + T("dft_si_kpi_miss", names=", ".join(miss)) if miss else "")
+        return [(T("dft_si_kpi_input"), f"{have}/{n}", have < n, tip)]
+
+    def kpi_clicked(self, _i=0):
+        """Klick auf die Kachel: die Seite mit der Tabelle der Rechnungen (Spalte „Eingabe“) zeigen."""
+        rt = self.right_tabs
+        j = next((k for k in range(rt.count()) if rt.widget(k).isAncestorOf(self.tbl_si)), -1)
+        if j >= 0:
+            rt.setTabVisible(j, True)
+            rt.setCurrentIndex(j)
 
     def copy_si_table(self):
         rows, prog = self.si_table()
@@ -2684,15 +2694,16 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
 
     def docx_blocks(self, img_dir):
         """Blöcke für SI.write_docx: je Rechnung Name, Abbildung (eng beschnitten), Text, Konvergenz, Koordinaten; am
-        Ende die Energietabelle einspaltig. Beginnt zweispaltig (in der Gesamt-SI folgt die nächste Verbindung)."""
+        Ende die Energietabelle einspaltig. Beginnt zweispaltig (in der Gesamt-SI folgt die nächste Verbindung). In der SI
+        ordnet `flow.chapter` die Teile nach ihren Themen."""
+        from elucida.si import flow as FLOW
         blocks = [("columns", 2)]
         if method_mode(self.st.get("si_method")) == "top":
             items = [(e.get("name") or Path(e["file"]).stem, self.calc_of(e)) for e in self.entries()
                      if self.calc_of(e) is not None]
             det = computational_details(items)
             if det:
-                blocks.append(("heading", "Computational details"))
-                blocks += [("text", h) for _, h in det]
+                blocks += FLOW.tag([("heading", "Computational details")] + [("text", h) for _, h in det], role="methods")
         for n, e in enumerate(self.entries()):
             p = self.si_of(e) if self.geometry(e) is not None else None
             if p is None:
@@ -2716,24 +2727,25 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             if p["energies"]:
                 blocks.append(("energies", p["energies"][0], [p["energies"][2]]))
             blocks += self.orbital_blocks(e, p["name"], img_dir, n)
+        blocks = FLOW.tag(blocks, topic=FLOW.STRUCTURES)
         rows, prog = self.si_table()
         if rows:                                         # Energietabelle über die ganze Breite (einspaltig)
             keep = [j for j in range(len(SI_TABLE_HEAD)) if j not in empty_columns(rows)]
-            blocks += [("columns", 1), ("tabcap", SI_TABLE_CAPTION, ""),
-                       ("params", [SI_TABLE_HEAD[j][0] for j in keep],
-                        [[XRAY.esc_markup(r[j]) for j in keep] for r in rows], {"fit": True}),
-                       ("note", si_table_note(rows, prog) + " " + XRAY.esc_markup(prog))]
-        comp = self.composite.si_blocks("")
+            blocks += FLOW.tag([("columns", 1), ("tabcap", SI_TABLE_CAPTION, ""),
+                                ("params", [SI_TABLE_HEAD[j][0] for j in keep],
+                                 [[XRAY.esc_markup(r[j]) for j in keep] for r in rows], {"fit": True}),
+                                ("note", si_table_note(rows, prog) + " " + XRAY.esc_markup(prog))], topic=FLOW.ENERGIES)
+        comp = FLOW.tag(self.composite.si_blocks(""), topic=FLOW.ENERGIES)
         blocks += ([] if rows or not comp else [("columns", 1)]) + comp
         from elucida.tabs import dft_pop as POP          # Ladungstabellen der Rechnungen mit „In die SI“
-        blocks += POP.si_blocks(self)
+        blocks += FLOW.tag(POP.si_blocks(self), topic=FLOW.CHARGES)
         homa = []
         for e in self.entries():                         # HOMA je Geometrie (Haken „In die SI“), einspaltig
             if self.geometry(e) is not None:
                 homa += self.homa.si_blocks(e, e.get("name") or Path(e["file"]).stem)
         if homa:
-            blocks += ([] if rows else [("columns", 1)]) + homa
-        return blocks + self.nbo.docx_blocks(img_dir)
+            blocks += ([] if rows else [("columns", 1)]) + FLOW.tag(homa, topic=FLOW.AROMATICITY)
+        return blocks + FLOW.tag(self.nbo.docx_blocks(img_dir), topic=FLOW.NBO)
 
     def orbital_caption(self, e, item, name):
         """Unterschrift (HTML, englisch): „HOMO (−5.43 eV) of <b>X</b>, isosurface enclosing 80% of the orbital

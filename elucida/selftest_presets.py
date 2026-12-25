@@ -457,7 +457,7 @@ def check_cards(w, out):
         assert t["style"].own() is not None and t["style"].own().name == "Group style"
         # Form und Regeln
         t["form"]._picked("nature")
-        assert SIDOC.chosen(w, "form")["naming"] == "supplementary" and not t["form"].tog["toc"].isVisibleTo(st)
+        assert SIDOC.chosen(w, "form")["naming"] == "supplementary" and t["form"].tog["toc"].isVisibleTo(st)
         t["form"].tog["pages"].setChecked(True)
         assert SIDOC.chosen(w, "form")["pages"] is True
         t["rules"]._picked("ol")

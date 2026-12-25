@@ -128,10 +128,11 @@ def assemble(meta, compounds, sections, setup_texts=(), toc=True, methods=True, 
     for key, title, _ in SECTIONS:
         if key not in sections:
             continue
-        intro = text_blocks((meta.get("si_texts") or {}).get(key, ""))   # Text der Publikation unter dem Kapitel
+        from elucida.si import flow as FLOW
+        intro = FLOW.tag(text_blocks((meta.get("si_texts") or {}).get(key, "")), role="methods")   # Text der Publikation unter dem Kapitel
         if key == "cv" and meta.get("cv_setup"):      # Messaufbau des Projekts: einmal, als erster Absatz des Kapitels
             from elucida.tabs.cv import setup_text
-            intro = text_blocks(setup_text(meta["cv_setup"])) + intro
+            intro = FLOW.tag(text_blocks(setup_text(meta["cv_setup"])), role="methods") + intro
         body = []
         if key == "methods":
             body, intro = methods_blocks(meta, setup_texts), []
@@ -153,7 +154,7 @@ def assemble(meta, compounds, sections, setup_texts=(), toc=True, methods=True, 
             else:
                 figs = [b for _, parts in compounds for b in fig_blocks(parts)]
             figs += cmp_blocks(key)                  # Vergleiche nach den Verbindungen, ohne Unterkapitel
-            body = SI.two_per_page(intro + figs) if figs else []     # Einleitung zählt bei der Seitenaufteilung mit
+            body = intro + figs if figs else []     # Einleitung zählt bei der Seitenaufteilung mit
             intro = []
         elif key == "xray":
             tables = []
@@ -172,13 +173,13 @@ def assemble(meta, compounds, sections, setup_texts=(), toc=True, methods=True, 
                 body += parts.get("dft") or []
             body = [("columns", 2)] + body if body else []
             figs = [b for _, parts in compounds for b in parts.get("dft_figs") or []] + cmp_blocks("dft_figs")
-            body = SI.two_per_page(figs) + body if figs else body
+            body = figs + body if figs else body
             tabs_ = [b for _, parts in compounds for b in parts.get("calc_tables") or []]   # IR/TD-DFT, einspaltig
             if tabs_:
                 k_ = next((i for i, b in enumerate(body) if b[0] == "columns"), len(body))
                 body = body[:k_] + tabs_ + body[k_:]
             if reaction_paths and (meta.get("reaction_paths_si") or {}).get("include") is not False:
-                paths = [("columns", 1), ("heading", "Reaction pathways")] + list(reaction_paths)
+                paths = [("columns", 1)] + FLOW.tag([("heading", "Reaction pathways")] + list(reaction_paths), topic=FLOW.PATHWAYS)
                 body = body + paths if (meta.get("reaction_paths_si") or {}).get("position") == "after" else paths + body
         if not body:
             continue
@@ -199,5 +200,5 @@ def assemble(meta, compounds, sections, setup_texts=(), toc=True, methods=True, 
     for k in extra:
         figs = [b for _, parts in compounds for b in parts.get(k) or []] + cmp_blocks(k)
         n += 1
-        blocks += [("section", f"{n}. {k[4:]}")] + SI.two_per_page(figs)
+        blocks += [("section", f"{n}. {k[4:]}")] + figs
     return blocks

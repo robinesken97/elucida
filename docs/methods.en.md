@@ -285,13 +285,15 @@ Included comparisons come after the compounds in the chosen chapter, numbered on
 
 Structure: **m.p. …; IR …; HR-MS …; UV-Vis …; Elemental analysis …**. UV-Vis line: *λ*_max: 350 nm (*ε* = 12000 cm⁻¹ M⁻¹), … with the bands as in the figure, ascending, ε as an integer. Non-breaking spaces join numbers and units, so Word never separates "298 nm" or "ε = 8440".
 
-It is followed by the crystal-data table, selected parameters and captions of the X-Ray tab, and the DFT calculations (two columns).
+It is followed by the crystal-data table, selected parameters and captions of the X-Ray tab, and the DFT calculations, each in its chapter.
 
 ### Figures on the page
 
+Every chapter starts on a new page with its methods text, and the data follow on the next page. If the text is shorter than 3 cm, they are placed directly below it.
+
 The figures of all tabs with data (UV-Vis (ε) per series, IR, HR-MS, TD-DFT, UV-Vis kinetics, fluorescence, CV, SEC, EPR) and the NMR spectra come two per page. If figure and caption do not fit, both are scaled down, keeping the aspect ratio. Below a longer text one more figure follows on the same page as long as it stays at least 7 cm high.
 
-In Word, figures are at most 16 cm wide.
+Figures are at most 16 cm wide. Word file and PDF are made from the same finished layout; the page numbers in the table of contents of the PDF are the printed ones.
 
 ### Captions
 
@@ -305,7 +307,7 @@ The setup text is stored neither in the compound nor in the repository.
 
 ### Font
 
-The font applies to all Word exports, default Arial as in the group's SI. The size stays 11 pt because "two figures per page" is calculated with this line height. Word files open in normal mode (Word 2013+).
+The font applies to the SI and all Word exports, default Arial as in the group's SI. The size stays 11 pt because "two figures per page" is calculated with this line height. Word files open in normal mode (Word 2013+).
 
 ### What is stored where
 
@@ -317,13 +319,13 @@ The font applies to all Word exports, default Arial as in the group's SI. The si
 
 ### Complete SI
 
-It reads saved files only. The message after **Data packages** states the number of files and what is deselected per compound. Deselected figures are missing there as in the compound SI; both messages name them, the complete SI per compound. The message after SI (Word) also names tables with their own "In the SI" (IR calculation, excitations, NTO).
+It reads saved files only. The message after **Data packages** states the number of files and what is deselected per compound. Deselected figures are missing there as in the compound SI; both messages name them, the complete SI per compound. The message after the SI export also names tables with their own "In the SI" (IR calculation, excitations, NTO).
 
 ### Publisher presets
 
 Each preset states when its source was read. According to the sources, the dimensions apply to figures in the main text. The figure style changes only the files of the SI and of exports. The data rules set when HRMS and elemental analysis are shown as a warning; measured values never change.
 
-A project keeps its values even if the preset is changed or deleted later. Sizes and fonts are checked only after **SI (Word)** or **Check figures now**.
+A project keeps its values even if the preset is changed or deleted later. Sizes and fonts are checked only after exporting the SI or with **Check figures now**.
 
 ## Synthesis tab
 

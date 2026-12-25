@@ -2199,7 +2199,15 @@ class _Insert(QWidget):
 
 
 class Kpis(QWidget):
-    """Bis zu zwei Ergebnisse als Text rechts oben; `show_items` wie `kpi_corner`."""
+    """Bis zu zwei Ergebnisse als Text rechts oben; `show_items` wie `kpi_corner`. Ein Klick meldet `clicked(Nummer)`, wenn das
+    Ergebnis eine Erklärung hat (viertes Element) und der Tab dazu eine Seite nennt (`link`)."""
+    clicked = Signal(int)
+    link = False
+
+    def mouseReleaseEvent(self, ev):
+        i = next((k for k, lb in enumerate(self.labels) if lb.isVisible() and lb.geometry().contains(ev.position().toPoint())), -1)
+        if self.link and ev.button() == Qt.LeftButton and i >= 0 and len(self.items[i]) > 3:
+            self.clicked.emit(i)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2228,6 +2236,9 @@ class Kpis(QWidget):
                 col, b = c["warn" if bad else "text"], ("⚠ " if bad and "⚠" not in str(b) else "") + str(b or "")
                 QLabel.setText(lb, f"<span style='color:{c['text2']}'>{STYLE.sci(a)}</span>&nbsp; "
                                    f"<span style='color:{col}; font-weight:600'>{STYLE.sci(b)}</span>")
+                tip = items[i][3] if len(items[i]) > 3 else ""
+                lb.setToolTip(tip)
+                lb.setCursor(Qt.PointingHandCursor if tip and self.link else Qt.ArrowCursor)
             lb.setVisible(i < len(items))
 
 

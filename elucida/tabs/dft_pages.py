@@ -2965,12 +2965,13 @@ class DftPages:
         """SI: [("image", …), ("figcap", …)] je Abbildung (Energieprofil, IRC, NICS-Scan). page=False (Folien): die
         Orbitalübersicht wie im Tab statt für die Word-Seite angeordnet."""
         from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from elucida.si import flow as FLOW
         out = []
         for key, build, cap in self.figures():
             if key == "profile" and len(self.levels_spec()[0]) < 2:
                 continue                                  # eine einzige Stufe ist kein Profil (ein Strich bei 0): nicht in die SI
             if page and key.startswith("orbitals"):
-                out += self.tab.orbpanel.si_blocks(key, out_dir, name)
+                out += FLOW.tag(self.tab.orbpanel.si_blocks(key, out_dir, name), topic=FLOW.ORBITALS)
                 continue
             fig = MplFigure(figsize=(8, 6), dpi=TABS.PREVIEW_DPI)
             FigureCanvasAgg(fig)
@@ -2978,5 +2979,7 @@ class DftPages:
             if F is not None:
                 svg = Path(out_dir) / f"{TABS.core.safe_name(name)}_dft_{key}.svg"
                 shown = own and key == ("profile" if self.prof["mode"] == "levels" else "IRC")   # eigene Unterschrift gilt dem gezeigten
-                out += [TABS.si_image(F, svg, bonds=not getattr(F, "curves", None)), ("figcap", self.caption(name) if shown else cap(name))]     # NICS 3D, ACID: Molekül
+                topic = FLOW.PROFILES if key in ("profile", "IRC") else FLOW.ORBITALS if key.startswith("orbitals") else FLOW.AROMATICITY
+                out += FLOW.tag([TABS.si_image(F, svg, bonds=not getattr(F, "curves", None)),                   # NICS 3D, ACID: Molekül
+                                 ("figcap", self.caption(name) if shown else cap(name))], topic=topic)
         return out

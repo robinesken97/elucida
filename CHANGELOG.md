@@ -2,6 +2,34 @@
 
 # Changelog
 
+## 2.0.2 – 2026-12-25
+
+### Highlights
+- **SI as PDF:** the SI of a compound and the complete SI of a project are written as a Word file, a PDF or both.
+- **SI with a new layout:** table of contents, page numbers S1, S2 …, numbered subchapters, and every chapter starts on a new page with its methods text.
+- **Smaller Word file:** the SI of the example compound shrinks from 45 to less than 4 MB, and plots stay vector graphics.
+- **Saving repaired:** after zooming the 3D views in the EPR tab, the compound could no longer be saved.
+
+### New
+- **SI as PDF:** under **File** in the **Export** tab and in the project's **Export** tab, choose **Word and PDF** (default), **Word** or **PDF**. Both files have the same content and the same numbers. In the PDF, plots are vector graphics, 3D pictures and photos have up to 600 dpi, the table of contents is clickable, and the chapters are bookmarks. If the PDF cannot be written, the Word file is kept and the message names the reason.
+
+### Changed
+- **SI of a compound:** with a table of contents on its own page, page numbers S1, S2 … and numbered chapters as in the SI of the project. Contents and page numbers can be turned off under **SI Format**.
+- **Chapters of the SI:** every chapter starts on a new page with its methods text, and figures and tables follow on the next page; a text of a few lines is placed directly above them. NMR, crystal structure and calculations have numbered subchapters.
+- **Calculations in the SI:** structure, details, coordinates and orbitals of each calculation are set in a fixed grid.
+- **Pages filled better:** text, figures and tables share a page. Text is justified throughout, empty paragraphs are gone, and the text on powder diffraction has the same format as the others.
+- **Tables in the SI:** columns are as wide as their content, long narrow tables are set in blocks side by side, and short tables are no longer split over two pages.
+- **Word file of the SI, much smaller:** pictures are stored for the size at which they are printed, 3D pictures and photos at 300 dpi. The figures in the folder `figures/` keep their full size.
+- **Orbitals and packing pictures** are sharper in SI, slides and export.
+- **H-cell:** the column of the theoretical capacity is called *Q*(theo) (= 100 %) instead of just *Q*, is placed above its fields and explains itself on hover.
+- **Key figures at the top right** explain themselves on hover. “Input” in the DFT tab is now called **Input files**, names the calculations without an input file and leads to their table on click.
+
+### Fixed
+- **Saving after zooming in the EPR tab:** after zooming the spin density or the couplings, the app reported “Not saved: cannot represent an object”, and the compound could no longer be saved.
+- **Figure and table numbers** in the Word file are as bold as the word before them.
+- **EPR, legends** of spin counting, kinetics and simulation are always in English like all labels in figures.
+- **Methods texts:** numbers in instrument names such as “P-100” are no longer superscripts, and the unit in the NBO text has its exponent.
+
 ## 2.0.1 – 2026-12-24
 
 ### Highlights

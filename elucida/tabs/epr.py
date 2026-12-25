@@ -2159,7 +2159,7 @@ class EPRTab(TABS.FigureTab):
             for kind, (Bx, Ix) in extra.get(e["uid"], {}).items():  # Summe/Rest der Komponenten dieser Messung
                 Bd, Id = decimate(Bx * fac, Ix * norm[e["uid"]])
                 curves.append({"x": Bd, "y": Id + off, "val": Id, "color": "#7f7f7f" if kind == "res" else "#e08a00",
-                               "label": T("epr_sum") if kind == "sum" else T("epr_residual"),
+                               "label": "sum" if kind == "sum" else "residual",
                                "ls": ":" if kind == "res" else "-.", "lw": 1.0})
             if e["kind"] == "exp" and e.get("dark"):
                 m1, m2 = self.spectrum(e)["meta"], self.spectrum(
@@ -2350,7 +2350,7 @@ class EPRTab(TABS.FigureTab):
         from matplotlib import colormaps
         from matplotlib.colors import to_hex
         cols = [to_hex(colormaps["viridis"](0.85 * i / max(1, len(res) - 1))) for i in range(len(res))]
-        name_T = lambda r: f"{r['T']:.0f} K" if r["T"] is not None else T("epr_kin_data")
+        name_T = lambda r: f"{r['T']:.0f} K" if r["T"] is not None else "data"
         info = [T("epr_int_info", n=len(x), method=T("epr_int_" + st["int_method"]))]
         rows = []
         for r in res:
@@ -2384,11 +2384,11 @@ class EPRTab(TABS.FigureTab):
                                    "label": None, "ls": "-", "lw": 0.8})
             pad = 0.08 * (np.ptp(xa) or 0.1 * xa[0])
             xl = np.array([xa.min() - pad, xa.max() + pad])
-            curves.append({"x": xa, "y": ya, "color": "#000000", "label": T("epr_kin_data"), "ls": "none", "lw": 0.8,
+            curves.append({"x": xa, "y": ya, "color": "#000000", "label": "data", "ls": "none", "lw": 0.8,
                            "marker": "o"})
             self.roles_idle = {}
             curves.append({"x": xl, "y": a["lnA"] - a["Ea"] / R_GAS * xl / 1000.0, "color": TABS.role_color(self.st, "col_fit", FIT_COLOR),
-                           "label": T("epr_kin_fitcurve"), "ls": "-", "lw": 1.6})
+                           "label": "fit", "ls": "-", "lw": 1.6})
             ally = np.concatenate([c["y"] for c in curves])
             cfg["xlim"] = [float(xl[0]), float(xl[1])] if st["x_auto"] else [st["x_min"], st["x_max"]]
             ypad = 0.08 * (np.ptp(ally) or 1.0)
@@ -2413,7 +2413,7 @@ class EPRTab(TABS.FigureTab):
                         self.roles_idle = {}
                     tf = np.linspace(0.0, x[ii][f["n"] - 1] * 60.0 - f["t0"], 100)
                     curves.append({"x": (tf + f["t0"]) / 60.0, "y": f["I0"] * np.exp(-f["k"] * tf),
-                                   "color": col if many else TABS.role_color(st, "col_fit", FIT_COLOR), "label": None if many else T("epr_kin_fitcurve"),
+                                   "color": col if many else TABS.role_color(st, "col_fit", FIT_COLOR), "label": None if many else "fit",
                                    "ls": "-", "lw": 1.6})
             pad = 0.05 * (np.ptp(x) or 1.0)
             cfg["xlim"] = [float(x.min() - pad), float(x.max() + pad)] if st["x_auto"] else [st["x_min"], st["x_max"]]
@@ -2465,12 +2465,12 @@ class EPRTab(TABS.FigureTab):
         cmax = max([c for _, c, _ in refs] + [c for _, _, c in samples if np.isfinite(c)] + [0.0])
         xs = np.array([0.0, 1.05 * cmax])
         curves = [{"x": np.array([c for _, c, _ in refs]), "y": np.array([v for _, _, v in refs]), "color": "#000000",
-                   "label": T("epr_spin_refs"), "ls": "none", "lw": 0.8, "marker": "o"},
-                  {"x": xs, "y": cal["m"] * xs + cal["b"], "color": TABS.role_color(self.st, "col_fit", FIT_COLOR), "label": T("epr_spin_line"), "ls": "-",
+                   "label": "reference", "ls": "none", "lw": 0.8, "marker": "o"},
+                  {"x": xs, "y": cal["m"] * xs + cal["b"], "color": TABS.role_color(self.st, "col_fit", FIT_COLOR), "label": "calibration", "ls": "-",
                    "lw": 1.4}]
         if samples:
             curves.append({"x": np.array([c for _, _, c in samples]), "y": np.array([v for _, v, _ in samples]),
-                           "color": "#c0392b", "label": T("epr_spin_samples"), "ls": "none", "lw": 0.8, "marker": "s"})
+                           "color": "#c0392b", "label": "sample", "ls": "none", "lw": 0.8, "marker": "s"})
         top = max([v for _, _, v in refs] + [v for _, v, _ in samples])
         cfg["xlim"] = [0.0, float(xs[1])] if st["x_auto"] else [st["x_min"], st["x_max"]]
         cfg["ylim"] = [min(0.0, float(cal["b"])), st["ymax"] if st["ymax"] > 0 else 1.1 * float(top)]
@@ -2536,13 +2536,13 @@ class EPRTab(TABS.FigureTab):
                     # an den Messpunkten: das Integral des Modells läuft über genau diese Punkte (wie im Fit)
                     self.roles_idle = {}
                     fits.append({"x": xs_, "y": decay_model(xs_, r["A"], r["Ea"], beta, tm), "color": TABS.role_color(self.st, "col_fit", FIT_COLOR),
-                                 "label": T("epr_kin_fitcurve"), "ls": "-", "lw": 1.6})
+                                 "label": "fit", "ls": "-", "lw": 1.6})
                     if np.isfinite(r["cov"]).all():
                         for yb, lab in zip(decay_band(xs_, r, beta, tm), (T("epr_kin_band"), None)):
                             fits.append({"x": xs_, "y": yb, "color": TABS.role_color(self.st, "col_fit", FIT_COLOR), "label": lab, "ls": ":",
                                          "lw": 0.9})
                     self.kin_result = dict(r, beta=beta)
-        curves = [{"x": x[o], "y": y[o], "color": "#000000", "label": T("epr_kin_data") if kin else None,
+        curves = [{"x": x[o], "y": y[o], "color": "#000000", "label": "data" if kin else None,
                    "ls": "-" if not kin else "none", "lw": 0.8, "marker": "o"}] + fits
         if kin:
             cfg["legend"] = True

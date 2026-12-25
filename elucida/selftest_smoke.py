@@ -273,18 +273,22 @@ def run(section, report, out: Path, with_isnet: bool):
             _pump(0.3)
             new = set((Path(ws.project_dir) / "figures").glob("*")) - before
             assert any(p.suffix == ".pdf" for p in new) and any(p.suffix == ".svg" for p in new), sorted(new)
+            ws.set_si_files("both")
             ws.export_si()
             si = list((Path(ws.project_dir) / "SI").glob("*_SI.docx"))
             assert si, "keine Word-SI"
             with zipfile.ZipFile(si[0]) as z:
                 assert "word/document.xml" in z.namelist() and len(z.read("word/document.xml")) > 1000
+            import pymupdf
+            with pymupdf.open(si[0].with_suffix(".pdf")) as pdf:      # gedruckt von Qt WebEngine der gebauten App
+                assert len(pdf) >= 2 and "Table of Contents" in pdf[0].get_text() and pdf.get_toc(), len(pdf)
             from elucida.si import pptx as PPTX
             png = next(p for p in new if p.suffix == ".png")
             svg = next(p for p in new if p.suffix == ".svg")
             pp = PPTX.write_pptx(sm / "smoke.pptx", [(str(png), 16.0, 11.0, str(svg), "Smoke <b>1</b>.")])
             with zipfile.ZipFile(pp) as z:
                 assert any(n.startswith("ppt/slides/slide") for n in z.namelist()), z.namelist()
-            report.append("smoke: one export (CV: PDF/SVG/PNG), one Word SI, one PPTX: OK")
+            report.append("smoke: one export (CV: PDF/SVG/PNG), one SI (Word and PDF), one PPTX: OK")
     finally:
         if ws is not None:
             try:

@@ -714,8 +714,10 @@ class CompositePage:
             if rel:
                 c.append(signed(rel[r["uid"]]))
             body.append(c)
-        out = [("text", self.methods_html(rows)), ("text", XRAY.to_html(C.equation_markup(self.eq))),
-               ("tabcap", f"Composite {KIND_NAME[self.eq['kind']]} and their terms" + (" of" if name else ""), name)]
+        from elucida.si import flow as FLOW
+        out = FLOW.tag([("text", "<b>Composite energies.</b> " + self.methods_html(rows)),
+                        ("text", XRAY.to_html(C.equation_markup(self.eq)))], role="methods")
+        out += [("tabcap", f"Composite {KIND_NAME[self.eq['kind']]} and their terms" + (" of" if name else ""), name)]
         # Zahlen mit allen gedruckten Stellen brechen nie um: passt die Tabelle nicht, stehen die Summanden in Zeilen; bei
         # zu vielen Spezies folgt darunter eine weitere Tabelle
         if not cells_fit(head, body):

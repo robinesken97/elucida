@@ -17,6 +17,7 @@ from elucida.app import project as PRJ, style as STYLE
 from elucida.app import removal as RM
 from elucida.app.i18n import T
 from elucida.app.style import make_form
+from elucida.si import flow as FLOW
 from elucida.tabs import base as TABS
 
 EXTS = (".pdf", ".svg", ".png")
@@ -325,6 +326,6 @@ class OtherTab(TABS.FigureTab):
         for key, bl in self.chapter_blocks(out_dir, name):
             if key.startswith("new:") and key not in seen:
                 seen.add(key)
-                out.append(("heading", key[4:]))           # reiner Text: `write_docx` maskiert selbst
-            out += bl
+                bl = [("heading", key[4:])] + bl           # reiner Text: `write_docx` maskiert selbst
+            out += FLOW.tag(bl, "other", key[4:] if key.startswith("new:") else key)
         return out

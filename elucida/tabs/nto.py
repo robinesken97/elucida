@@ -41,7 +41,8 @@ from elucida.tabs import xray as XRAY
 
 DEFAULTS = dict(items={}, sel=None, wmin=10.0, iso=0.0, si=True)
 MAX_PAIRS = 4                                    # mehr Paare über der Schwelle sind praktisch nie sinnvoll lesbar
-IMG_DPI = 200                                    # Export, SI und Anordnung; die Vorschau nimmt mehr, wenn der Bildschirm es zeigt
+IMG_DPI = 200                                    # Anordnung; die Vorschau nimmt mehr, wenn der Bildschirm es zeigt
+OUT_DPI, FILE_DPI = 500, 400                     # Export und SI: Orbitalbilder (4 Zoll, gedruckt bis 15 cm) und fertige Abbildung
 SCREEN_DPI = (300, 400)                          # … in diesen Stufen
 
 
@@ -553,8 +554,10 @@ class NtoView:
         return XRAY.XrayFigure(cfg, mol, R, o, {}, fig, ext=ext), R
 
     def images(self, pairs, s=None):
-        """RGBA-Bilder aller Orbitale (Loch, Teilchen je Paar): gleiche Ansicht, gleicher Maßstab, gleicher Ausschnitt."""
-        return self.rendered(pairs, s)["imgs"]
+        """RGBA-Bilder aller Orbitale (Loch, Teilchen je Paar) in der Auflösung des Exports: gleiche Ansicht, gleicher Maßstab,
+        gleicher Ausschnitt."""
+        key, srcs, view = self._img_key(pairs, s, dpi=OUT_DPI)
+        return self.tab.cache(key, lambda: self._finish(self._prepare(srcs, view), OUT_DPI))["imgs"]
 
     @property
     def dark(self):
@@ -692,6 +695,10 @@ class NtoView:
     @staticmethod
     def _png(fig, dpi=IMG_DPI):
         buf = io.BytesIO()
+        for ax in fig.axes:
+            for im in ax.images:
+                if isinstance(im, ORB.OrbitalImage):
+                    im.max_dpi = max(ORB.ORB_MAX_DPI, dpi)     # klein gezeichnet, größer gedruckt
         fig.savefig(buf, format="png", transparent=True, dpi=dpi)
         return buf
 
@@ -944,7 +951,7 @@ class NtoView:
         for ext in exts:
             p = Path(f"{path_stem}.{ext}")
             p.parent.mkdir(parents=True, exist_ok=True)
-            save_paths(fig, p, dpi=300, facecolor="white")
+            save_paths(fig, p, dpi=FILE_DPI, facecolor="white")
             PRE.remember(p, fig, bonds=True)                           # Schrift für die Prüfung der SI
             out.append(p)
         return out

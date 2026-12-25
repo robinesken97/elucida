@@ -1192,7 +1192,7 @@ class SynthTab(QWidget):
                 prev = sp["emf"] or png
                 if sp["emf"]:
                     w_cm, h_cm = emf_size_cm(sp["emf"])
-                blocks.append(("ole", str(sp["cdx"]), str(prev), w_cm or 12.0, h_cm or 4.0))
+                blocks.append(("ole", str(sp["cdx"]), str(prev), w_cm or 12.0, h_cm or 4.0) + ((str(png),) if png and prev != png else ()))
             elif png is not None:
                 svg = None
                 if st.get("pdf"):                                   # Vektor für Word: Seite der Exportdatei als SVG

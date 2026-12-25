@@ -222,6 +222,8 @@ class PanelTab:
         self.head_buttons(h)
         h.addStretch(1)
         self.kpi_box = P.Kpis()                              # statt der Kacheln in der (verborgenen) Reiterzeile
+        self.kpi_box.link = hasattr(self, "kpi_clicked")     # Klick führt zur Seite mit der Zahl (DFT: Tabelle der Rechnungen)
+        self.kpi_box.clicked.connect(lambda i: self.kpi_clicked(i))
         h.addWidget(self.kpi_box)
         self.btn_card = P.IconButton("dots", T("pan_card_open", t=""), role="accent")   # Karte zu und keine Leiste: der Weg zurück
         self.btn_card.clicked.connect(lambda: self.show_topic(self.lone))

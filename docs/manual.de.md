@@ -64,7 +64,7 @@ Erst nur anschauen? Klick unten links auf **Beispielprojekt**. Beim ersten Mal w
 3. **Daten laden.** Zieh deine Messdateien ins Fenster. Elucida legt sie in den passenden Tab und fragt, wenn eine Datei nicht eindeutig ist. Ein leerer Tab zeigt, was er braucht, und lädt Dateien auch selbst.
 4. **Auswerten.** Öffne den Tab. Die Abbildung steht in der Mitte, die Themen darunter, die Einstellungen rechts. Beschriftungen kannst du mit der Maus verschieben.
 5. **Exportieren.** Oben rechts **Exportieren**, Formate ankreuzen, **Speichern**.
-6. **SI erstellen.** **Datei → SI-Abschnitt exportieren (Word) …**. Danach nennt Elucida, was noch fehlt.
+6. **SI erstellen.** **Datei → SI-Abschnitt exportieren …** schreibt sie als Word-Datei und PDF. Danach nennt Elucida, was noch fehlt.
 
 Gespeichert wird automatisch. **Strg+Z** (macOS **⌘Z**) macht Änderungen rückgängig.
 
@@ -73,7 +73,7 @@ Gespeichert wird automatisch. **Strg+Z** (macOS **⌘Z**) macht Änderungen rüc
 1. **Projekt anlegen.** **Neu → Neues Projekt …** und einen Ordner wählen. Verbindungen, die schon darin liegen, werden aufgenommen.
 2. **Angaben ausfüllen.** Reiter **Angaben**: Titel, Autoren, Adresse, DOI, Lizenz. Sie erscheinen auf dem Titelblatt der SI und in der README des Datensatzes.
 3. **Verbindungen füllen.** Im Reiter **Verbindungen** auf **Neue Verbindung**. Gearbeitet wird wie oben. Zurück kommst du über den Pfad oben links.
-4. **Gesamt-SI schreiben.** **Gesamt-SI (Word)** oben rechts. Die Datei liegt im Ordner `SI/` des Projekts.
+4. **Gesamt-SI schreiben.** **Gesamt-SI** oben rechts. Word-Datei und PDF liegen im Ordner `SI/` des Projekts.
 5. **Datensatz schreiben.** **Datenpakete (Zip)** oben rechts. Du bekommst je Verbindung ein Zip für ein Repositorium.
 
 Vorlage, Kapitel und Inhalt der Pakete stellst du vorher im Reiter **Export** ein.
@@ -147,7 +147,7 @@ Im Reiter **Computerchemie** baust du Energieprofile und IRCs über mehrere Verb
 
 Die Dateien landen in `figures/`, `tables/` und `SI/` der Verbindung. Gleichnamige Dateien werden überschrieben. Eine Abbildung für PowerPoint kopierst du mit **Bearbeiten → Abbildung kopieren (SVG)** (**Strg+Umschalt+C**).
 
-Im Tab **Export** wählst du Abbildungen aus mehreren Tabs auf einmal. Die Auswahl gilt für Bilder, Tabellen, Folien und SI. **SI-Aufbau** ordnet die Word-Datei.
+Im Tab **Export** wählst du Abbildungen aus mehreren Tabs auf einmal. Die Auswahl gilt für Bilder, Tabellen, Folien und SI. **SI-Aufbau** ordnet die SI.
 
 ### Tabellen: Dateien, Excel und Kopieren
 
@@ -443,16 +443,27 @@ Kreuze unter **Reinheit belegt durch** die Methoden an. Die SI bekommt dann den 
 
 ## SI-Abschnitt (Word)
 
-Elucida schreibt die SI als Word-Datei. Für eine Veröffentlichung nimmst du die **Gesamt-SI** des Projekts: ein Dokument mit allen Verbindungen. Eine einzelne Verbindung kannst du auch für sich exportieren.
+Elucida schreibt die SI als Word-Datei und als PDF. Für eine Veröffentlichung nimmst du die **Gesamt-SI** des Projekts: ein Dokument mit allen Verbindungen. Eine einzelne Verbindung kannst du auch für sich exportieren.
 
 <p align="center"><img src="screenshots/project_si_dark_de.png" width="800" alt="SI-Aufbau eines Projekts mit Kapiteln, Verbindungen und Seitenvorschau"></p>
+
+### Word oder PDF
+
+| Datei | Wofür | Bilder |
+|---|---|---|
+| **Word** | weiterschreiben und mit anderen bearbeiten | Diagramme als Vektorgrafik, 3D-Bilder und Fotos mit 300 dpi |
+| **PDF** | einreichen und weitergeben | Diagramme als Vektorgrafik, 3D-Bilder und Fotos mit bis zu 600 dpi |
+
+Vorgabe ist beides. Du wählst es unter **Datei**: im Tab **Export** bei **SI**, im Reiter **Export** des Projekts bei **Gesamt-SI** oder in der Karte **SI-Form**. Die Wahl gilt überall auf diesem Rechner.
+
+Beide Dateien haben denselben Inhalt und dieselben Nummern. Im PDF springt ein Klick ins Inhaltsverzeichnis zum Kapitel. Text, den du später in Word änderst, steht nicht im PDF; speichere es dann aus Word neu.
 
 ### Gesamt-SI des Projekts
 
 1. **Projektseite öffnen** (Strg+Umschalt+P) und dort den Reiter **Export**.
 2. **Auf SI-Aufbau umschalten** (oben rechts). Links stehen die Kapitel mit allen Verbindungen, in der Mitte die Seitenvorschau, rechts die Einstellungen.
 3. **Ordnen und abwählen.** Zieh Zeilen, Verbindungen oder Kapitel an ihren Platz. Das Häkchen nimmt sie heraus. Ohne Änderung gilt der übliche Aufbau.
-4. **Gesamt-SI (Word)** oben rechts klicken. Die Datei liegt im Ordner `SI/` des Projekts.
+4. **Gesamt-SI** oben rechts klicken. Die Dateien liegen im Ordner `SI/` des Projekts.
 
 - Jede Verbindung steht zugeklappt unter ihrem Namen. Du kannst sie ganz verschieben und abwählen, aufgeklappt auch einzelne Elemente.
 - Ein graues Häkchen heißt: in der Verbindung abgewählt. **… öffnen** führt dorthin.
@@ -478,11 +489,17 @@ Tastatur: Pfeile wählen, Leertaste setzt das Häkchen, Eingabe geht in die Eins
 
 1. **Tab Export öffnen.** Du bist auf der Seite **Dateien**.
 2. **Abbildungen wählen.** Klick auf die Kacheln. Die Auswahl gilt für Bilder, Tabellen, Folien und SI.
-3. **Teile wählen.** Rechts unter **SI (Word)**: Charakterisierung, NMR-Spektren, Abbildungen, Methodik, Kristallstruktur, DFT.
-4. **Schrift wählen.** Vorgabe Arial, 11 pt.
-5. **SI (Word)** klicken, oder **Datei → SI-Abschnitt exportieren (Word) …**.
+3. **Teile wählen.** Rechts unter **SI**: Charakterisierung, NMR-Spektren, Abbildungen, Methodik, Kristallstruktur, DFT.
+4. **Datei und Schrift wählen.** Vorgabe Word und PDF, Arial, 11 pt.
+5. Bei **SI** auf **Exportieren** klicken, oder **Datei → SI-Abschnitt exportieren …**.
 
-Die Datei heißt `SI/<Verbindung>_SI.docx`. Sie enthält zuerst einen Charakterisierungsabsatz (m.p.; IR; HR-MS; UV-Vis; Elemental analysis), dann Kristalldaten, Parameter und DFT-Rechnungen. Der Schmelzpunkt kommt aus dem Tab **Verbindung**, die UV-Vis-Zeile von der Seite **SI-Zeile** im UV-Vis-Tab.
+Die Dateien heißen `SI/<Verbindung>_SI.docx` und `SI/<Verbindung>_SI.pdf`. So sind sie aufgebaut:
+
+- **Anfang:** Inhaltsverzeichnis, dann Synthese und Charakterisierungsabsatz (m.p.; IR; HR-MS; UV-Vis; Elemental analysis).
+- **Je Methode ein Kapitel** auf einer neuen Seite: erst der Methodentext, danach Abbildungen und Tabellen. NMR, Kristallstruktur und Rechnungen haben Unterkapitel wie 2.1 und 2.2.
+- **Seitenzahlen** S1, S2 … Sie und das **Inhaltsverzeichnis** schaltest du in der Karte **SI-Form** aus.
+
+Der Schmelzpunkt kommt aus dem Tab **Verbindung**, die UV-Vis-Zeile von der Seite **SI-Zeile** im UV-Vis-Tab.
 
 Teile ohne Daten fallen weg, fehlende Angaben nennt die Meldung nach dem Export.
 
@@ -502,7 +519,7 @@ Ist keine Zeile gewählt, stehen rechts die Karten **Bildstil**, **SI-Form** und
 - **Methodentext:** UV-Vis (ε), CV, SEC und EPR haben ihn in der Karte **Methodentext** (Seite **SI-Text**). Häng ihn an den Aufbau-Absatz deines SI-Abschnitts an.
 - **Aufbau-Text (SI) …:** dein Absatz zu Gerät und Aufbau. Er bleibt nur auf diesem Rechner und steht vor den Abbildungen des Tabs.
 
-**SI (Word)** kann alle Methodentexte als Abschnitt „Data processing and fitting“ hinter die Abbildungen setzen.
+In der SI steht der Methodentext am Anfang seines Kapitels, wenn unter **SI** der Teil **Methodik** gewählt ist.
 
 ### Folien (PPTX)
 
@@ -514,7 +531,7 @@ Ist keine Zeile gewählt, stehen rechts die Karten **Bildstil**, **SI-Form** und
 |---|---|---|
 | „neu“ | nach deiner ersten Änderung dazugekommen, steht am üblichen Platz | verschieben, falls nötig |
 | „nicht mehr vorhanden“ | das Element gibt es nicht mehr, der Export nennt es | Zeile mit dem Papierkorb entfernen |
-| „Lage geschätzt“ | wo eine Seite umbricht, entscheidet Word | in Word prüfen |
+| „Lage geschätzt“ | wo eine Seite umbricht, entscheidet erst die fertige Datei | im PDF oder in Word prüfen |
 | leerer Rahmen in der Vorschau | Abbildung noch nicht erzeugt | **Vorschau vervollständigen** |
 | „Prüfung: n nicht erfüllt“ | eine Vorgabe ist verletzt | **Zeigen** |
 
@@ -1437,7 +1454,7 @@ Den ersten Zyklus lässt man weg, wenn beide Halbzellen mit der neutralen Verbin
 
 ### Kapazität gegen Zyklus
 
-Unter **Einheit** wählst du **% der Theorie** oder mAh. **Coulomb-Effizienz** schaltet die rechte Achse; ihre Obergrenze setzt du in der Karte **Achsen** mit **Effizienz bis**. Ein eigenes Maximum der y-Achse gilt je Größe (%, mAh, V).
+Unter **Einheit** wählst du **% der Theorie** oder mAh. Die 100 % sind die theoretische Kapazität *Q*(theo) jeder Messung; sie kommt aus der Datei, und du kannst sie in der Karte **Zyklen** überschreiben. **Coulomb-Effizienz** schaltet die rechte Achse; ihre Obergrenze setzt du in der Karte **Achsen** mit **Effizienz bis**. Ein eigenes Maximum der y-Achse gilt je Größe (%, mAh, V).
 
 Mehrere sichtbare Messungen liegen in einem Bild, je Messung eine Farbe. So vergleichst du auch Zellen mit verschiedener Kapazität in %.
 
@@ -1799,7 +1816,7 @@ Die Seite **Ladungen** zeigt Mulliken- und Löwdin-Ladungen (Gaussian: Mulliken)
 
 Die Seite **Energietabelle** sammelt je Rechnung die Pflichtangaben von ACS, Org. Lett. und Angew. Chem.: N_imag, E_el, E_nuc, H, G und die Korrekturen. Was die Ausgabe nicht druckt, bleibt ein Strich.
 
-**Alle als xyz …** schreibt alle Strukturen in eine xyz-Datei. ACS verlangt Koordinaten maschinenlesbar, eine Tabelle in der SI genügt nicht. Fehlende Eingabedateien nennt die Seite, oben zählt **Eingabe** die vorhandenen.
+**Alle als xyz …** schreibt alle Strukturen in eine xyz-Datei. ACS verlangt Koordinaten maschinenlesbar, eine Tabelle in der SI genügt nicht. Fehlende Eingabedateien nennt die Seite, oben zählt **Eingabedateien** die vorhandenen; ein Klick darauf zeigt die Tabelle.
 
 ### Orbitale zeigen
 

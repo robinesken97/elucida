@@ -16,6 +16,7 @@ from elucida.app import project as PRJ
 from elucida.app import publication as PUB
 from elucida.app import si_doc as SIDOC
 from elucida.app.i18n import T
+from elucida.si import flow as FLOW
 from elucida.app.si_preview import BLANK, Ctx, fill, pictures
 from elucida.si import document as D
 from elucida.si import items as ITEMS
@@ -109,7 +110,7 @@ class WholeSource:
 
     def blocks(self, doc):
         form = doc.get("form") or {}
-        return D.compile_project(doc, self.avail, self.meta, form.get("toc", self.host.si_card.toc()), self.removed)[0], self.known
+        return FLOW.layout(D.compile_project(doc, self.avail, self.meta, form.get("toc", self.host.si_card.toc()), self.removed)[0]), self.known
 
     def _own(self, doc):
         """Weicht der Aufbau vom üblichen ab? (Eine gewählte Vorgabe allein zählt nicht.)"""

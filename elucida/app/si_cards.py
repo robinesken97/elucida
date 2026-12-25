@@ -6,6 +6,7 @@ Rückgängig-Schritt) oder `ProjectAccess` (Projekt mit eigenem Verlauf). Die Ka
 einer Eingabe; sie erzeugen nie von selbst Abbildungen.
 """
 import html
+import weakref
 
 from PySide6.QtCore import QRect, Qt, Signal
 from PySide6.QtWidgets import QApplication, QCheckBox, QDoubleSpinBox, QHBoxLayout, QVBoxLayout, QWidget
@@ -97,6 +98,31 @@ def _report(main, folder, style):
 def cards(access):
     """Die vier Themen in der Reihenfolge der Leiste."""
     return {"style": StyleCard(access), "form": FormCard(access), "rules": RulesCard(access), "check": CheckCard(access)}
+
+
+_FILES = weakref.WeakSet()
+
+
+def file_select(main):
+    """Auswahl „Word und PDF · Word · PDF“ für die SI; alle Felder zeigen dieselbe Einstellung (`MainWindow.si_files`)."""
+    w = P.Select(None, P.WIDE_W)
+    w.set_items([(T("si_files_" + k), k) for k in ("both", "docx", "pdf")])
+    w.setToolTip(T("si_files_tip"))
+    w.setAccessibleName(T("si_files_label"))
+    w.main = main
+    w.show_data(main.si_files())
+    w.picked.connect(main.set_si_files)
+    _FILES.add(w)
+    return w
+
+
+def sync_files(main):
+    for w in list(_FILES):
+        try:
+            if w.main is main:
+                w.show_data(main.si_files())
+        except RuntimeError:                               # mit seiner Seite gelöscht
+            _FILES.discard(w)
 
 
 # -- gemeinsamer Aufbau --------------------------------------------------------------------------------------------------------------------------
@@ -437,6 +463,8 @@ class FormCard(ChoiceCard):
     PART = "form"
 
     def build(self):
+        self.files = file_select(self.acc.main)
+        self.field(T("si_files_label"), self.files)
         self.naming = P.Select(None, P.WIDE_W)
         self.naming.picked.connect(lambda k: self.set(naming=k or None))
         self.field(T("pre_v_naming"), self.naming)
@@ -444,16 +472,16 @@ class FormCard(ChoiceCard):
         self.template.picked.connect(lambda k: self.set(template=k or None))
         self.r_template = self.field(T("pre_v_template"), self.template)
         self.tog = {}
-        for k in ("pages", "toc", "title_page"):           # in der Einzel-SI gibt es weder Verzeichnis noch Titelseite
+        for k in ("pages", "toc", "title_page"):           # in der Einzel-SI gibt es keine Titelseite
             t = self.tog[k] = self.add(_check(T("pre_v_" + k)))
             t.toggled.connect(lambda on, k=k: self.set(**{k: bool(on)}))
-            t.setVisible(k == "pages" or self.acc.project)
+            t.setVisible(k != "title_page" or self.acc.project)
         self.r_template.setVisible(self.acc.project)
 
     def usual(self, key):
-        """Stand ohne eigene Wahl: Einzel-SI ohne Seitenzahlen, Gesamt-SI wie auf der Seite „Export“."""
+        """Stand ohne eigene Wahl: Einzel-SI mit Verzeichnis und Seitenzahlen, Gesamt-SI wie auf der Seite „Export“."""
         if not self.acc.project:
-            return False
+            return key != "title_page"
         return str(self.acc.settings.value("pub_si_toc", "1")) not in ("0", "false") if key == "toc" else True
 
     def sync(self, vals):
@@ -475,7 +503,7 @@ class FormCard(ChoiceCard):
             if v is not None:                              # nur, was die Quelle nennt; eigene Angaben stehen in den Feldern
                 x = vals[k]
                 name = T("pre_v_" + k)
-                if k in ("toc", "title_page") and not self.acc.project:      # gibt es in der Einzel-SI nicht
+                if k == "title_page" and not self.acc.project:      # gibt es in der Einzel-SI nicht
                     out.append((T("pre_whole_only", name=name), T("pre_on"), v))
                 else:                                      # die übrigen haben ein Feld: nicht doppelt zeigen
                     out.append((name, x if k == "si_name" else None, v))

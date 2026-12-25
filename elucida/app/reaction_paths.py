@@ -637,11 +637,10 @@ def path_tables(main, host, name):
 
 def si_blocks(main, pdir):
     """Called once per publication, not once per compound."""
-    from elucida.si import lines as SI
     meta = PUB.load(pdir)
     opts = meta.get('reaction_paths_si') or {}
     if opts.get('include') is False: return []
-    blocks, tables = [], []                                  # Tabellen nach allen Abbildungen (`two_per_page` schätzt nur Text)
+    blocks, tables = [], []                                  # Tabellen nach allen Abbildungen 
     for item in meta.get('reaction_paths', []):
         host = PathHost(main, pdir, item, readonly=True)
         try:
@@ -657,4 +656,4 @@ def si_blocks(main, pdir):
             tables += path_tables(main, host, item['name'])
         finally:
             host.dispose()
-    return SI.two_per_page(blocks) + ([('pagebreak',)] if blocks and tables else []) + tables
+    return blocks + ([('pagebreak',)] if blocks and tables else []) + tables

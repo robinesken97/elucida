@@ -418,7 +418,9 @@ def si_page(bench, report):
         from elucida.app import si_doc as SIDOC
         g.put(lo=1, hi=38, off=one)
         seen.clear()
+        from elucida.si import flow as FLOW
         whole, _ = SIDOC.single_blocks(w, SIDOC.current(w), parts=("figs",))
+        whole = FLOW.layout(FLOW.single(whole))
         k = [i for i, b in enumerate(whole) if b[0] == "image" and "_dft_orbitals" in str(b[1])]
         assert len(k) == len(seen) > 1 and [whole[i + 1][0] for i in k] == ["figcap"] + ["figcont"] * (len(k) - 1)
         for i, (_, F, _) in zip(k, seen):

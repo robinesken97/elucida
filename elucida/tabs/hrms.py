@@ -1354,7 +1354,7 @@ class HRMSTab(TABS.FigureTab):
         if out and v and v[2] is not None:          # Abweichung als eigene Kachel, über 5 ppm in der Warnfarbe
             dev = ppm(v[2], v[1])
             out = [(T("kpi_found"), f"{v[2]:.4f}"),
-                   (T("ea_chk_ms_kpi"), f"{dev_text(dev)} ppm", dev_ok(dev, v[2], v[1], self.si_rules()) is False)]
+                   (T("ea_chk_ms_kpi"), f"{dev_text(dev)} ppm", dev_ok(dev, v[2], v[1], self.si_rules()) is False, T("ms_kpi_tip"))]
         return out
 
     def build(self, fig):
