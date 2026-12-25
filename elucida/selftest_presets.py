@@ -297,7 +297,8 @@ def check_layer(w, d, report):
             f = figs.get(r) or {}
             assert abs(f.get("w", 0) - 8.47) < 0.02 and f["line"] >= 0.499 and f["font"] >= 4.499, (r, f)
         assert {"fluo:qy", "hcell:el"} <= set(rep.facts), sorted(rep.facts)
-        assert len(styled) == len(plain) and [b[0] for b in styled] != [] and styled != plain
+        flow = lambda bl: [b[0] for b in bl if b[0] not in ("pagebreak", "gap")]        # noqa: E731  (schmalere Bilder: andere Umbrüche)
+        assert flow(styled) == flow(plain) != [] and styled != plain
         wide = {r: f["w"] for r, fs in rep.facts.items() for f in fs if f["w"] > 8.5 and r != "syn:text"}
         SIDOC.choose(w, "style", PRE.values("style", "acs"))      # volle Breite: die Seite verkleinert, das Gedruckte passt trotzdem
         full = SIDOC.measure(w)
@@ -328,7 +329,9 @@ def check_layer(w, d, report):
         SIDOC.choose(w, "style", None)
         w.export_si_dialog()
         same(plain, got[-1], "ohne Wahl")
-        assert w.last_skips == skips and pixels(export_tabs(w, keys)) == files0, "ohne Wahl andere Bilder"
+        assert w.last_skips == skips, (skips, w.last_skips)
+        files1 = pixels(export_tabs(w, keys))
+        assert files1 == files0, ("ohne Wahl andere Bilder", [k for k in {**files0, **files1} if files0.get(k) != files1.get(k)])
     report.append(f"Figure style for SI and export: state, undo, fingerprints and project files unchanged ({len(mine)} figures at 84.7 mm, "
                   f"{len(tif)} TIFF), without a choice the same pixels and warnings: OK")
 
@@ -458,8 +461,10 @@ def check_cards(w, out):
         # Form und Regeln
         t["form"]._picked("nature")
         assert SIDOC.chosen(w, "form")["naming"] == "supplementary" and t["form"].tog["toc"].isVisibleTo(st)
-        t["form"].tog["pages"].setChecked(True)
-        assert SIDOC.chosen(w, "form")["pages"] is True
+        assert t["form"].tog["pages"].isChecked(), "Seitenzahlen sind die Vorgabe"
+        for on in (False, True):
+            t["form"].tog["pages"].setChecked(on)
+            assert SIDOC.chosen(w, "form")["pages"] is on
         t["rules"]._picked("ol")
         t["rules"].add_own()
         t["rules"].unit.picked.emit("mz")
