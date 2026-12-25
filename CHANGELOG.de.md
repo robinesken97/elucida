@@ -19,7 +19,7 @@
 - **Rechnungen in der SI:** Struktur, Angaben, Koordinaten und Orbitale jeder Rechnung stehen in einem festen Raster.
 - **Seiten besser gefüllt:** Text, Abbildungen und Tabellen teilen sich eine Seite. Der Text ist überall im Blocksatz, leere Absätze sind weg, und der Text zum Pulverdiffraktogramm hat dasselbe Format wie die anderen.
 - **Tabellen in der SI:** Spalten sind so breit wie ihr Inhalt, lange schmale Tabellen stehen in Blöcken nebeneinander, und kurze Tabellen werden nicht mehr über zwei Seiten geteilt.
-- **Word-Datei der SI, viel kleiner:** Bilder werden für die Größe gespeichert, in der sie gedruckt werden, 3D-Bilder und Fotos mit 300 dpi. Die Abbildungen im Ordner `figures/` bleiben unverändert groß.
+- **Word-Datei der SI, viel kleiner:** Bilder werden für die Größe gespeichert, in der sie gedruckt werden, 3D-Bilder und Fotos mit bis zu 400 dpi. Die Abbildungen im Ordner `figures/` bleiben unverändert groß.
 - **Orbitale und Packungsbilder** sind in SI, Folien und Export schärfer.
 - **H-Zelle:** Die Spalte der theoretischen Kapazität heißt *Q*(theo) (= 100 %) statt nur *Q*, steht über ihren Feldern und erklärt sich beim Überfahren.
 - **Kennzahlen oben rechts** erklären sich beim Überfahren. „Eingabe“ im DFT-Tab heißt jetzt **Eingabedateien**, nennt die Rechnungen ohne Eingabedatei und führt beim Klick zu ihrer Tabelle.

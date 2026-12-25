@@ -29,7 +29,7 @@
 
 Elucida ist ein Desktop-Programm für Chemikerinnen und Chemiker, die neue Verbindungen herstellen und charakterisieren.
 Es liest die Dateien der Messgeräte, wertet sie aus, zeichnet Abbildungen für Publikationen und setzt daraus die
-Supporting Information als Word-Datei zusammen. Jede Verbindung hat ihren Ordner, ein Projekt fasst die Verbindungen
+Supporting Information als Word- oder PDF-Datei zusammen. Jede Verbindung hat ihren Ordner, ein Projekt fasst die Verbindungen
 einer Veröffentlichung zusammen. Alles läuft auf dem eigenen Rechner, Rohdaten werden nicht verändert.
 
 ## Was es kann

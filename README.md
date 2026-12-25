@@ -28,7 +28,7 @@
 </p>
 
 Elucida is a desktop program for chemists who make and characterize new compounds. It reads instrument files,
-evaluates them, draws figures for publications and assembles the supporting information as a Word file. Every compound
+evaluates them, draws figures for publications and assembles the supporting information as a Word or PDF file. Every compound
 has its own folder, and a project groups the compounds of one publication. Everything runs on your own computer, and raw
 data are never modified.
 

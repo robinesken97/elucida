@@ -49,8 +49,10 @@ paths:
   (`MainWindow.export_publication_si` → `si_compound_parts`), danach die vorher offene wieder. Vorlagen (`SI.TEMPLATES`:
   group/wiley/acs/rsc/nature, abgeglichen mit den Autorenrichtlinien: Wiley SI beginnt mit Inhaltsverzeichnis, ACS
   Verzeichnis mit Seitenzahlen „S1“, Nature „Supplementary Figure 1“ eigene Zählung, RSC „Fig. S1“) ändern nur Titelblatt,
-  Bezeichnungen und Seitenpräfix, nur für die Gesamt-SI (`set_template(…, page_numbers=True)`, danach zurück). Gesamt-SI:
-  Seitenzahl in der Fußzeile, Verzeichnis schon gefüllt (`toc_entries` schätzt die Seiten wie `two_per_page`, mit
+  Bezeichnungen und Seitenpräfix, nur für die Gesamt-SI (`set_template`, danach zurück). **Einzel- und
+  Gesamt-SI** (seit 2.0.2, Nutzerwunsch): Seitenzahlen in der Fußzeile (S1, S2 …; das „S“ kommt aus der
+  Vorlage, die Einzel-SI nutzt immer `group`) und Inhaltsverzeichnis auf eigener Seite, beides Vorgabe und unter „SI-Form“
+  abschaltbar (`form`: `pages`, `toc`). Verzeichnis schon gefüllt (`toc_entries` schätzt die Seiten wie `two_per_page`, mit
   ONLYOFFICE geprüft: alle Kapitel exakt; Word aktualisiert beim Öffnen). `two_per_page`: bleibt neben langem Text
   weniger als `MIN_FIG_CM` je Bild, kommen die Bilder auf die nächste Seite (sonst briefmarkengroß). Prüfen ohne Word:
   ONLYOFFICE-Konverter `x2t` mit Parameter-XML (`m_sAllFontsPath` aus dem App-Datenordner). Titelblatt = `paper_title` (wie die Gruppen-SI: 18 pt Kopf, Rest 11 pt); Datensatztitel

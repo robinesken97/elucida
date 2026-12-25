@@ -19,7 +19,7 @@
 - **Calculations in the SI:** structure, details, coordinates and orbitals of each calculation are set in a fixed grid.
 - **Pages filled better:** text, figures and tables share a page. Text is justified throughout, empty paragraphs are gone, and the text on powder diffraction has the same format as the others.
 - **Tables in the SI:** columns are as wide as their content, long narrow tables are set in blocks side by side, and short tables are no longer split over two pages.
-- **Word file of the SI, much smaller:** pictures are stored for the size at which they are printed, 3D pictures and photos at 300 dpi. The figures in the folder `figures/` keep their full size.
+- **Word file of the SI, much smaller:** pictures are stored for the size at which they are printed, 3D pictures and photos with up to 400 dpi. The figures in the folder `figures/` keep their full size.
 - **Orbitals and packing pictures** are sharper in SI, slides and export.
 - **H-cell:** the column of the theoretical capacity is called *Q*(theo) (= 100 %) instead of just *Q*, is placed above its fields and explains itself on hover.
 - **Key figures at the top right** explain themselves on hover. “Input” in the DFT tab is now called **Input files**, names the calculations without an input file and leads to their table on click.

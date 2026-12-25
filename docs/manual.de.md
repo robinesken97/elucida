@@ -451,7 +451,7 @@ Elucida schreibt die SI als Word-Datei und als PDF. Für eine Veröffentlichung 
 
 | Datei | Wofür | Bilder |
 |---|---|---|
-| **Word** | weiterschreiben und mit anderen bearbeiten | Diagramme als Vektorgrafik, 3D-Bilder und Fotos mit 300 dpi |
+| **Word** | weiterschreiben und mit anderen bearbeiten | Diagramme als Vektorgrafik, 3D-Bilder und Fotos mit bis zu 400 dpi |
 | **PDF** | einreichen und weitergeben | Diagramme als Vektorgrafik, 3D-Bilder und Fotos mit bis zu 600 dpi |
 
 Vorgabe ist beides. Du wählst es unter **Datei**: im Tab **Export** bei **SI**, im Reiter **Export** des Projekts bei **Gesamt-SI** oder in der Karte **SI-Form**. Die Wahl gilt überall auf diesem Rechner.

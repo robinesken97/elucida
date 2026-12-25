@@ -451,7 +451,7 @@ Elucida writes the SI as a Word file and as a PDF. For a publication, use the **
 
 | File | Use it to | Pictures |
 |---|---|---|
-| **Word** | keep writing and edit with others | plots as vector graphics, 3D pictures and photos at 300 dpi |
+| **Word** | keep writing and edit with others | plots as vector graphics, 3D pictures and photos with up to 400 dpi |
 | **PDF** | submit and pass on | plots as vector graphics, 3D pictures and photos with up to 600 dpi |
 
 The default is both. Choose it under **File**: in the **Export** tab at **SI**, in the project's **Export** tab at **Complete SI**, or in the card **SI Format**. The choice applies everywhere on this computer.
