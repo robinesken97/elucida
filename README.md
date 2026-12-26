@@ -13,7 +13,7 @@
   <a href="https://github.com/robinesken97/elucida/releases/latest"><img src="https://img.shields.io/github/v/release/robinesken97/elucida?label=latest%20release" alt="latest release"></a>
   <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-informational" alt="Windows, macOS, Linux">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0"></a>
-  <a href="https://doi.org/10.5281/zenodo.25569725"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25569725.svg" alt="DOI"></a>
+  <a href="https://doi.org/10.5281/zenodo.25569725"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25569725-blue" alt="DOI"></a>
 </p>
 <p align="center">
   <a href="#download">Download</a> &nbsp;·&nbsp;
