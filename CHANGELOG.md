@@ -2,6 +2,16 @@
 
 # Changelog
 
+## 2.0.3 – 2026-12-30
+
+### Highlights
+- **Calculations with bands in the UV only:** the TD-DFT tab stayed empty when a calculation had no signal in the normalization range.
+- **CASSCF and NEVPT2 are named correctly** instead of TD-DFT.
+
+### Fixed
+- **Empty figure in the TD-DFT tab:** without a measurement, a calculation with no signal in the normalization range is now normalized to its strongest band, and a note under the figure says so. Next to a measurement it is still left out, and the note says where to change the range.
+- **Name of the method:** spectra from CASSCF and NEVPT2 calculations were labelled TD-DFT, also in the figure caption and the table heading of the SI. Entries added before keep their name: remove the file and add it again to rename it.
+
 ## 2.0.2 – 2026-12-25
 
 ### Highlights

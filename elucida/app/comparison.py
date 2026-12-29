@@ -548,7 +548,9 @@ def _ov_entry(main):
             x, y = _thin(lam, eps, CURVE_POINTS)
             trans = [[_num(E_), _num(1239.84198 / E_) if E_ > 0 else None, _num(f_), m]
                      for E_, f_, m in zip(E, f, mult) if f_ > 0 or m == 3]
-            out.append(dict(base, x=x, y=y, fwhm=e.get("fwhm", 0.3), shift=e.get("shift", 0.0), trans=trans))
+            method = " and ".join(tab.calc_methods([e]))
+            extra = {} if method == "TD-DFT" else {"method": method}
+            out.append(dict(base, x=x, y=y, fwhm=e.get("fwhm", 0.3), shift=e.get("shift", 0.0), trans=trans, **extra))
         elif e["kind"] == "esd":
             r = tab.esd_data(e)
             x, y = _thin(CALC.esd_shift(r["nm"], e.get("shift", 0.0)), r["total"], CURVE_POINTS)
@@ -2640,7 +2642,10 @@ class SpectraTab(CompareTab):
         if self.st["content"] == "sec":
             h = "Spectra of " + _join_names(names) + " at the end of the spectroelectrochemical series, normalized"
         else:
-            h = "Calculated (TD-DFT) absorption spectra of " + _join_names(names) + ", broadened as in the overlay"
+            calcs = [td_calc(self.rec(m), m) for m in self.drawn()]
+            methods = list(dict.fromkeys(c.get("method") or "TD-DFT" for c in calcs if c is not None)) or ["TD-DFT"]
+            h = (f"Calculated ({' and '.join(methods)}) absorption spectra of " + _join_names(names)
+                 + ", broadened as in the overlay")
         return h + (" (stacked)" if self.st["stack"] and len(names) > 1 else "") + "."
 
     def _epr_spec(self):

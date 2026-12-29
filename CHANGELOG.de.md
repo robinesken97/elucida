@@ -2,6 +2,16 @@
 
 # Änderungen
 
+## 2.0.3 – 2026-12-30
+
+### Highlights
+- **Rechnungen mit Banden nur im UV:** Der TD-DFT-Tab blieb leer, wenn eine Rechnung im Normierungsbereich kein Signal hatte.
+- **CASSCF und NEVPT2 werden richtig benannt** statt als TD-DFT.
+
+### Behoben
+- **Leere Abbildung im TD-DFT-Tab:** Ohne Messung wird eine Rechnung ohne Signal im Normierungsbereich jetzt auf ihre stärkste Bande normiert, und ein Hinweis unter der Abbildung sagt das. Neben einer Messung wird sie weiterhin ausgelassen, und der Hinweis nennt, wo man den Bereich ändert.
+- **Name der Methode:** Spektren aus CASSCF- und NEVPT2-Rechnungen hießen TD-DFT, auch in der Bildunterschrift und der Tabellenüberschrift der SI. Früher hinzugefügte Einträge behalten ihren Namen: Datei entfernen und neu hinzufügen, dann stimmt er.
+
 ## 2.0.2 – 2026-12-25
 
 ### Highlights

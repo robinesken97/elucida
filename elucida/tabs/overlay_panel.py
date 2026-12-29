@@ -112,7 +112,7 @@ class OverlayPanel(HandPanelTab, EntryPanelTab, OverlayTab):
 
     def entry_sub(self, e):
         return [T("ov_eps_linked") if e.get("link") == "eps" else
-                {"exp": T("ov_exp"), "sec": "SEC", "secser": T("ov_sec_series"), "esd": "ESD"}.get(e["kind"], "TD-DFT"),
+                {"exp": T("ov_exp"), "sec": "SEC", "secser": T("ov_sec_series"), "esd": "ESD"}.get(e["kind"]) or " and ".join(self.calc_methods([e])),
                 self.why_missing(e)]
 
     def why_missing(self, e):

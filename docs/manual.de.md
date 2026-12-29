@@ -1082,7 +1082,7 @@ SEC-Spektren werden nie als ε gezeigt. ESD-Spektren gibt es nur normiert.
 
 ### Normierung und ε
 
-Bei **Normiert** setzt du das Feld **Bande = 1**. Ist die berechnete Bande verschoben, gib einer Kurve mit **Eigene Bande** einen eigenen Bereich. Für **ε** braucht jede Messung Konzentration (bei mg/mL auch Molmasse) und Schichtdicke. **Absorbanz** zeigt Messungen und SEC wie gemessen, ohne TD-DFT.
+Bei **Normiert** setzt du das Feld **Bande = 1**. Ist die berechnete Bande verschoben, gib einer Kurve mit **Eigene Bande** einen eigenen Bereich. Ohne Messung wird eine Rechnung ohne Signal in diesem Bereich auf ihre stärkste Bande normiert; neben einer Messung wird sie ausgelassen. Der Hinweis unter der Abbildung sagt, was passiert ist. Für **ε** braucht jede Messung Konzentration (bei mg/mL auch Molmasse) und Schichtdicke. **Absorbanz** zeigt Messungen und SEC wie gemessen, ohne TD-DFT.
 
 ### Kurven stapeln und gestalten
 

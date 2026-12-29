@@ -434,7 +434,7 @@ def items(main, want=None, whole=False, skip_figs=None):
 
         def start(i):
             return "overlay:nto" if got[i][0] == "image" else "irms:irc_table" if _title_starts(got[i], "Measured and calculated") \
-                else "overlay:tdt_table" if _title_starts(got[i], "TD-DFT excitations") else None
+                else "overlay:tdt_table" if got[i][0] == "tabcap" and " excitations of" in str(got[i][1]) else None
         for ref, lead, bl in split(got, start, "irms:irc_table"):
             add(ref, bl, lead)
     if "methods" in want:

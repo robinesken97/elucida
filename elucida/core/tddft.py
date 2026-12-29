@@ -213,6 +213,11 @@ def variant_label(variant):
     return T("soc_" + variant)
 
 
+def bare_label(label):
+    """Beschriftung eines Rechnungs-Eintrags ohne die angehängte Methode „(TD-DFT)“, „(CASSCF)“, …"""
+    return re.sub(r" \((?:TD-DFT|CASSCF|NEVPT2|QD-NEVPT2|SORCI)(?: and [A-Z0-9-]+)*\)", "", label)
+
+
 def parse_tddft(path, variant=None) -> dict:
     """-> dict(program, E [eV], f, mult, variant). Gaussian: letzter Zustandsblock.
     ORCA: SOC-korrigiertes Spektrum (variant='soc', Standard falls vorhanden) oder ohne SOC.

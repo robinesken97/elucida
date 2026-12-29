@@ -3688,7 +3688,8 @@ class OverlayTab(FigureTab):
         gerechnet. Aus den sichtbaren Einträgen, nie gespeichert: gilt auch für bestehende Projekte."""
         vis = [e for e in self.st["entries"] if e.get("visible", True)]
         meas = any(e["kind"] in ("exp", "sec", "secser") for e in vis)
-        calc = ("calculated (TD-DFT)" if any(e["kind"] == "calc" for e in vis) else
+        calcs = [e for e in vis if e["kind"] == "calc"]
+        calc = (f"calculated ({' and '.join(self.calc_methods(calcs))})" if calcs else
                 "calculated vibronic" if any(e["kind"] == "esd" for e in vis) else "")
         n = "<b>" + html.escape(name) + "</b>"
         if meas and calc:
@@ -4137,7 +4138,8 @@ class OverlayTab(FigureTab):
                 self.st["entries"].append(dict(base, kind="exp", link="eps", series=key, sample=None, label=name,
                                                conc=None, unit="mM", mw=None, d=1.0))
             else:
-                self.st["entries"].append(dict(base, kind="calc", file=key, label=f"{name} (TD-DFT)", fwhm=0.3,
+                method = self.calc_methods([{"file": key}])[0]
+                self.st["entries"].append(dict(base, kind="calc", file=key, label=f"{name} ({method})", fwhm=0.3,
                                                shift=0.0))
         self.fill_table()
         self.show_details()                        # sonst schreibt die nächste Änderung alte Werte in den Nachbarn
@@ -4312,7 +4314,7 @@ class OverlayTab(FigureTab):
                 r = self.cache(("tddft", p), lambda p=p: X.parse_tddft(p))
                 self.main.log_signal.emit(f"  {Path(p).name}: {r['program']}, {len(r['E'])} {T('ov_states')}")
                 self.st["entries"].append({
-                    "kind": "calc", "file": p, "label": f"{Path(p).stem} (TD-DFT)", **self.next_look(),
+                    "kind": "calc", "file": p, "label": f"{Path(p).stem} ({r.get('method') or 'TD-DFT'})", **self.next_look(),
                     "visible": True, "own_norm": False, "nlo": self.st["nlo"], "nhi": self.st["nhi"],
                     "fwhm": 0.3, "shift": 0.0})
             except Exception as e:
@@ -4422,7 +4424,7 @@ class OverlayTab(FigureTab):
                 info["missing"] = True
             mult = list(r.get("mult") or [None] * len(r["E"]))
             count, shift = {}, float(e.get("shift", 0.0) or 0.0)
-            name = e["label"].replace(" (TD-DFT)", "") + (f" · {Path(s_['file']).stem}" if len(self.sources(e)) > 1 else "")
+            name = X.bare_label(e["label"]) + (f" · {Path(s_['file']).stem}" if len(self.sources(e)) > 1 else "")
             for k, (E, f, m) in enumerate(zip(r["E"], r["f"], mult)):
                 count[m] = count.get(m, 0) + 1
                 info["total"] += 1
@@ -4456,6 +4458,11 @@ class OverlayTab(FigureTab):
                 out.append((head if k == 0 else [""] * 5) + [tr, wt])
         return out, info, has_parts
 
+    def table_methods(self):
+        """Methoden der Anregungstabelle für Überschriften: „TD-DFT“, „NEVPT2“, „CASSCF and TD-DFT“."""
+        return " and ".join(self.calc_methods([e for e in self.st["entries"]
+                                               if e["kind"] == "calc" and e.get("visible", True)]))
+
     def show_excitations(self):
         """Reiter „Anregungen“ nach jedem Zeichnen: Tabelle und darunter Anzahl, Rechenregel der Gewichte, Hinweise."""
         rows, info, has_parts = self.tdt_table()
@@ -4467,6 +4474,7 @@ class OverlayTab(FigureTab):
         self.tbl_tdt.setColumnCount(len(keep))
         self.tbl_tdt.setHorizontalHeaderLabels([heads[j] for j in keep])
         STYLE.fill_summary(self.tbl_tdt, [[r_[j] for j in keep] for r_ in rows])
+        STYLE.name_table(self.tbl_tdt, "TDDFT", f"{self.table_methods()} transitions")
         notes = []
         if info["total"]:
             notes.append(T("tddft_tab_count", n=sum(1 for r_ in rows if r_[1]), m=info["total"]))
@@ -4521,8 +4529,22 @@ class OverlayTab(FigureTab):
             notes.append(X.RULE_SI[rule].format(w=f"{wmin * 100:.0f}"))
         if info["shifts"]:
             notes.append("Energies without the shift applied in the figure.")
-        return [("tabcap", "TD-DFT excitations of", name), ("params", head, body, {"fit": True}),
+        return [("tabcap", f"{self.table_methods()} excitations of", name), ("params", head, body, {"fit": True}),
                 ("note", " ".join(notes)), ("gap",)]
+
+    def calc_methods(self, entries):
+        """Rechenmethoden der Einträge in der Reihenfolge ihres Auftretens: „CASSCF“, „NEVPT2“, … aus der Ausgabe,
+        sonst „TD-DFT“ (auch bei nicht lesbarer Datei: dann meldet das Zeichnen den Fehler)."""
+        out = []
+        for e in entries:
+            for s_ in self.sources(e):
+                try:
+                    r = self.cache(("tddft", s_["file"], s_.get("variant")),
+                                   lambda s_=s_: X.parse_tddft(s_["file"], s_.get("variant")))
+                except Exception:
+                    continue
+                out.append(r.get("method") or "TD-DFT")
+        return list(dict.fromkeys(out)) or ["TD-DFT"]
 
     def calc_data(self, e):
         """Übergänge aller Rechnungen des Eintrags zusammengeführt -> (E [eV], f·Gewicht, Multiplizität).
@@ -4574,8 +4596,8 @@ class OverlayTab(FigureTab):
         for e in ents:
             e["visible"] = False
         self.st["entries"].append({
-            "kind": "calc", "sources": srcs, "label": " + ".join(e["label"].replace(" (TD-DFT)", "") for e in ents)
-            + " (TD-DFT)", **self.next_look(), "visible": True, "own_norm": first["own_norm"],
+            "kind": "calc", "sources": srcs, "label": " + ".join(X.bare_label(e["label"]) for e in ents)
+            + f" ({' and '.join(self.calc_methods(ents))})", **self.next_look(), "visible": True, "own_norm": first["own_norm"],
             "nlo": first["nlo"], "nhi": first["nhi"], "fwhm": first.get("fwhm", 0.3),
             "shift": first.get("shift", 0.0)})
         self.fill_table()
@@ -4642,7 +4664,7 @@ class OverlayTab(FigureTab):
             self.table.setCellWidget(i, 2, color_button(e["color"], lambda c, e=e: self._set_color(e, c), cell=True))
             it = QTableWidgetItem(T("ov_eps_linked") if e.get("link") == "eps" else
                                   {"exp": T("ov_exp"), "sec": "SEC", "secser": T("ov_sec_series"),
-                                   "esd": "ESD"}.get(e["kind"], "TD-DFT"))
+                                   "esd": "ESD"}.get(e["kind"]) or " and ".join(self.calc_methods([e])))
             it.setFlags(it.flags() & ~Qt.ItemIsEditable)
             self.table.setItem(i, 3, it)
         STYLE.fit_columns(self.table)
@@ -4894,6 +4916,9 @@ class OverlayTab(FigureTab):
             return e.get("offset", 0.0) + ((n_lev - 1 - levels[e["uid"]]) * gap if stack else 0.0)
         curves, sticks, exp_x, calc_x, f_scales = [], [], [], [], []
         tagged = set()
+        # ohne Messung gibt es nichts, was mit derselben Bande zu vergleichen wäre: eine Rechnung außerhalb des
+        # Normierungsbereichs wird dann auf ihre stärkste Bande normiert statt ausgelassen (z. B. nur UV unter 300 nm)
+        measured = any(e["kind"] in ("exp", "sec", "secser") for e in vis)
         for e in vis:
             lo, hi = (e["nlo"], e["nhi"]) if e["own_norm"] else (st["nlo"], st["nhi"])
             sc, off = e.get("scale", 1.0), total_off(e)
@@ -4908,6 +4933,10 @@ class OverlayTab(FigureTab):
                 # wie TD-DFT: nur Ausläufer im Fenster (< 1 % des Maximums) nicht hochskalieren
                 ok = win.any() and r["total"][win].max() >= 0.01 * r["total"].max()
                 y = X.normalize(x, r["total"], lo, hi) if ok else None
+                if y is None and not measured and r["total"].max() > 0:
+                    y = X.normalize(x, r["total"], float(x.min()), float(x.max()))
+                    self.add_note(T("ov_strongest_band", name=e["label"], lo=lo, hi=hi,
+                                    nm=core.fmt_lam(x[np.argmax(r["total"])])))
                 if y is None:
                     self.add_note(T("ov_no_signal", name=e["label"], lo=lo, hi=hi))
                     continue
@@ -5002,12 +5031,16 @@ class OverlayTab(FigureTab):
                     k = 1 / 1000.0                       # ε in 10³ M⁻¹ cm⁻¹
                 else:
                     sel = (lam >= min(lo, hi)) & (lam <= max(lo, hi))
+                    ssel = (sl >= min(lo, hi)) & (sl <= max(lo, hi))
                     if not sel.any() or not eps[sel].max() > 0 or not eps[sel].max() >= 0.01 * eps.max():
                         # nur Gauß-Ausläufer im Fenster (oder alle f = 0)
-                        self.add_note(T("ov_no_signal", name=e["label"], lo=lo, hi=hi))
-                        continue
+                        if measured or not eps.max() > 0:
+                            self.add_note(T("ov_no_signal", name=e["label"], lo=lo, hi=hi))
+                            continue
+                        sel, ssel = np.ones(lam.shape, bool), np.ones(sl.shape, bool)
+                        self.add_note(T("ov_strongest_band", name=e["label"], lo=lo, hi=hi,
+                                        nm=core.fmt_lam(lam[np.argmax(eps)])))
                     band_max = eps[sel].max()
-                    ssel = (sl >= min(lo, hi)) & (sl <= max(lo, hi))
                     stick_max = sh[ssel].max() if ssel.any() and sh[ssel].max() > 0 else sh.max()
                     k = 1 / (stick_max if mode == "max" else band_max)
                 y, h = eps * k, sh * k

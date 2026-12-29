@@ -1082,7 +1082,7 @@ SEC spectra are never shown as ε. ESD spectra are only available normalized.
 
 ### Normalization and ε
 
-With **Normalized**, set the field **Band = 1**. If the calculated band is shifted, give a curve its own range with **Own band**. For **ε**, every measurement needs a concentration (and molar mass for mg/mL) and a path length. **Absorbance** shows measurements and SEC as measured, without TD-DFT.
+With **Normalized**, set the field **Band = 1**. If the calculated band is shifted, give a curve its own range with **Own band**. Without a measurement, a calculation with no signal in that range is normalized to its strongest band; next to a measurement it is left out. The note under the figure says which happened. For **ε**, every measurement needs a concentration (and molar mass for mg/mL) and a path length. **Absorbance** shows measurements and SEC as measured, without TD-DFT.
 
 ### Stack and style curves
 

@@ -183,7 +183,7 @@ class NtoView:
                     continue
                 mult = list(r.get("mult") or [None] * len(r["E"]))
                 count = {}
-                name = e["label"].replace(" (TD-DFT)", "")
+                name = X.bare_label(e["label"])
                 for k, (E, f, m) in enumerate(zip(r["E"], r["f"], mult)):
                     count[m] = count.get(m, 0) + 1
                     st_name = {1: "S", 3: "T"}.get(m, "") + str(count[m] if m in (1, 3) else k + 1)

@@ -335,6 +335,47 @@ def kpi_hints(bench, report):
     report.append("Key figures: explanation on hover, input files lead to the energy table: OK")
 
 
+def uv_only_calc(bench, report):
+    """CASSCF-Rechnung mit Banden nur unter 300 nm (erfunden): Spektrum trotz Normierungsbereich 330-420 nm, richtige
+    Methode in Name, SI-Unterschrift und Tabelle."""
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("overlay")
+    pump(0.5)
+    t = w.ov_tab
+    d = "-" * 90 + "\n"
+    rows = "".join(f"  0-1A  ->  {i}-1A    {e:.6f}   {e * 8065.544:.1f}   {1239.842 / e:.1f}   {f:.9f}   0.1  0.1  0.1  0.1\n"
+                   for i, (e, f) in enumerate(((4.63, 0.015), (5.10, 0.0)), 1))
+    p = Path(bench.out) / "made_up_CASSCF.out"
+    p.write_text("ORCA-CASSCF\n\n" + d + "CASSCF UV, CD spectra and dipole moments\n" + d + "\n" + d
+                 + "   ABSORPTION SPECTRUM VIA TRANSITION ELECTRIC DIPOLE MOMENTS\n" + d
+                 + "   Transition      Energy     Energy  Wavelength fosc(D2)      D2       DX       DY       DZ\n"
+                 + "                    (eV)      (cm-1)    (nm)                 (au**2)   (au)     (au)     (au)\n"
+                 + d + rows + "\n", encoding="utf-8")
+    keep = list(t.st["entries"])
+    t.st["entries"].clear()
+    t.add_calc([str(p)])
+    pump(1.0)
+    t.ensure_rendered()
+    e = t.st["entries"][0]
+    assert t.F is not None and len(t.F.curves) == 1, t._notes
+    assert abs(float(np.max(t.F.curves[0]["y"])) - 1.0) < 1e-6
+    assert any("268" in n for n in t._notes), t._notes
+    assert e["label"] == "made_up_CASSCF (CASSCF)", e["label"]
+    assert t.si_caption("X") == "Calculated (CASSCF) UV-Vis spectra of <b>X</b>.", t.si_caption("X")
+    blocks = t.si_table_blocks("X")
+    assert blocks and blocks[0][1] == "CASSCF excitations of", blocks[:1]
+    assert t.entry_sub(e)[0] == "CASSCF" and t.table.item(0, 3).text() == "CASSCF", (t.entry_sub(e), t.table.item(0, 3).text())
+    meas = [x for x in keep if x["kind"] == "exp"]
+    assert meas, "demo project without a measurement in the overlay"
+    t.st["entries"][:0] = meas[:1]                           # mit Messung: ausgelassen, Hinweis bleibt
+    t.fill_table()
+    t.render()
+    assert all(c["label"] != e["label"] for c in t.F.curves), "calculation normalized to another band next to a measurement"
+    report.append("Overlay: a calculation outside the normalization range is drawn when there is no measurement; "
+                  "CASSCF is named as such: OK")
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -364,6 +405,9 @@ def run(section, report, out, pub=None):
         with section:
             # v202: Hinweise der Kennzahlen
             kpi_hints(bench(), report)
+        with section:
+            # v202: Rechnung nur im UV
+            uv_only_calc(bench(), report)
     finally:
         if b is not None:
             b.close()
