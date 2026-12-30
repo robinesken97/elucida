@@ -6724,27 +6724,26 @@ class MainWindow(QMainWindow):
         if not UPD.is_newer(info["version"], APP_VERSION):
             QMessageBox.information(self, T("upd_title"), txt)
             return
-        b_now, why = None, ""
+        why = ""
         try:
             self.updates.offer(info)
             txt = T("upd_available_here", new=info["version"], cur=APP_VERSION)
         except (UPDUI.U.Refused, OSError) as e:                # bleibt beim Link; der Grund steht dabei
             why = UPDUI.reason(e)
-        box = QMessageBox(QMessageBox.Information, T("upd_title"), txt + (f"\n\n{why}" if why else ""), parent=self)
-        if info.get("notes"):
-            box.setDetailedText(info["notes"])
+        buttons = [("open", T("upd_open")), ("skip", T("upd_skip")), ("later", T("upd_later"))]
         if not why:
-            b_now = box.addButton(T("upd_now"), QMessageBox.AcceptRole)
-        b_open = box.addButton(T("upd_open"), QMessageBox.ActionRole if b_now else QMessageBox.AcceptRole)
-        b_skip = box.addButton(T("upd_skip"), QMessageBox.DestructiveRole)
-        box.addButton(T("upd_later"), QMessageBox.RejectRole)
+            buttons.append(("now", T("upd_now")))
+        box = UPDUI.UpdateNotice(self, txt + (f"\n\n{why}" if why else ""), info.get("notes") or "", buttons,
+                                 primary="open" if why else "now", right=1 if why else 2)
         box.exec()
-        if b_now is not None and box.clickedButton() is b_now:
+        key = box.key()
+        if key == "now":
             self.updates.start(info)
-        elif box.clickedButton() is b_open:
+        elif key == "open":
             QDesktopServices.openUrl(QUrl(info["url"]))
-        elif box.clickedButton() is b_skip:
+        elif key == "skip":
             self.settings.setValue("update_skip", info["version"])
+        box.deleteLater()
 
     def statusBar(self):
         return self._status

@@ -4,15 +4,94 @@ Geht der Austausch hier nicht (Quelltext, keine Schreibrechte, fremde Dateien im
 die Meldung nennt den Grund. Nie während eines Exports oder laufender Hintergrundarbeit, vorher wird gespeichert."""
 from __future__ import annotations
 
+import re
 import threading
 
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog
+from PySide6.QtGui import QDesktopServices, QTextCursor
+from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel, QMessageBox, QProgressDialog, QPushButton,
+                               QTextBrowser, QVBoxLayout)
 
 from elucida import APP_VERSION
 from elucida.app import updater as U
 from elucida.app.i18n import T
+
+
+def notes_markdown(body):
+    """Release-Text für die Meldung: ohne die Download-Tabelle und den Hinweis darunter (in der App ohne Nutzen)."""
+    return re.split(r"(?m)^## Download\s*$", body.replace("\r\n", "\n"))[0].strip()
+
+
+class UpdateNotice(QDialog):
+    """Meldung „neue Version“: Änderungen als formatiertes Markdown in einem Fenster, das sich vergrößern lässt.
+    `buttons`: [(Schlüssel, Text)] von links nach rechts, die letzten `right` stehen rechts; `primary` ist die Vorgabe."""
+
+    def __init__(self, parent, text, notes, buttons, primary, right):
+        super().__init__(parent)
+        self.setWindowTitle(T("upd_title"))
+        self._text, self._notes, self._clicked, self._by_key = text, notes, None, {}
+        lay = QVBoxLayout(self)
+        lay.setSpacing(12)
+        head = QLabel(text)
+        head.setTextFormat(Qt.PlainText)
+        head.setWordWrap(True)
+        head.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(head)
+        self.view = None
+        if notes:
+            self.view = QTextBrowser()
+            self.view.setOpenExternalLinks(True)
+            self.view.setMarkdown(notes_markdown(notes))
+            doc = self.view.document()
+            doc.setIndentWidth(18)
+            doc.setDocumentMargin(10)
+            block = doc.begin()
+            while block.isValid():                       # Luft zwischen Absätzen und Punkten (Markdown setzt dicht)
+                fmt = block.blockFormat()
+                fmt.setBottomMargin(8)
+                QTextCursor(block).setBlockFormat(fmt)
+                block = block.next()
+            lay.addWidget(self.view, 1)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        for i, (key, label) in enumerate(buttons):
+            if i == len(buttons) - right:
+                row.addStretch(1)
+            b = QPushButton(label)
+            b.setAutoDefault(False)
+            b.clicked.connect(lambda _c=False, b=b: self._pick(b))
+            self._by_key[key] = b
+            row.addWidget(b)
+        lay.addLayout(row)
+        first = self._by_key[primary]
+        first.setAutoDefault(True)
+        first.setDefault(True)
+        first.setFocus()
+        screen = (parent.screen() if parent is not None else QApplication.primaryScreen()).availableGeometry()
+        if notes:                                        # so hoch wie der Text, aber nie klein und nie über den Schirm
+            width = min(760, screen.width() - 40)
+            doc.setTextWidth(width - 80)
+            need = int(doc.size().height()) + head.heightForWidth(width - 32) + 140
+            self.resize(width, min(max(need, 440), 620, screen.height() - 60))
+        else:
+            self.setMinimumWidth(min(560, screen.width() - 40))
+
+    def _pick(self, button):
+        self._clicked = button
+        self.accept()
+
+    def key(self):
+        return next((k for k, b in self._by_key.items() if b is self._clicked), None)
+
+    # wie QMessageBox (Selbsttest)
+    def text(self):
+        return self._text
+
+    def detailedText(self):
+        return self._notes
+
+    def buttons(self):
+        return list(self._by_key.values())
 
 
 class UpdateFlow(QObject):

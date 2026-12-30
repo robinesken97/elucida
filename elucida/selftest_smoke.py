@@ -95,6 +95,18 @@ def run(section, report, out: Path, with_isnet: bool):
             assert not bad, bad
             report.append(f"smoke: {len(mods)} hidden imports / collected packages and {len(subs)} own modules from "
                           f"tools/build.py import: OK")
+        with section:   # smoke: font cache of the built app is kept
+            if getattr(sys, "frozen", False):
+                import matplotlib
+                from matplotlib import font_manager  # noqa: F401  (legt den Cache an)
+
+                from elucida import mplcache
+                here = Path(matplotlib.get_configdir()).resolve()
+                assert here.parent == mplcache.cache_root().resolve(), here
+                assert list(here.glob("fontlist*.json")), here
+                report.append("smoke: font cache in a lasting folder: OK")
+            else:
+                report.append("smoke: font cache (only in the built app): OK")
         with section:   # smoke: repo files via elucida.ROOT
             from elucida.app.main_window import resource_path
             from elucida.tabs import base as TABS

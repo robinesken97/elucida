@@ -2,6 +2,18 @@
 
 # Changelog
 
+## 2.0.4 – 2026-12-30
+
+### Highlights
+- **Faster start:** the app no longer rebuilds its font cache at every start, which on the Mac alone took many seconds.
+- **Update message readable:** the changes are formatted, and the window is larger.
+
+### Changed
+- **Update message:** the changes are shown as formatted text with clickable links, without the download table. The window is larger and can be resized, and **Update** is the preselected button.
+
+### Fixed
+- **Slow start of the downloaded app:** the font cache was written to a temporary folder and lost when the app closed. It is now kept; only the first start after an update or after installing a font builds it again.
+
 ## 2.0.3 – 2026-12-30
 
 ### Highlights

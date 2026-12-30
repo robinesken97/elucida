@@ -376,6 +376,61 @@ def uv_only_calc(bench, report):
                   "CASSCF is named as such: OK")
 
 
+def update_notice(bench, report, out):
+    """Update-Meldung: Markdown formatiert (ohne Download-Tabelle), groß und veränderbar, „Aktualisieren“ als Vorgabe."""
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+    from elucida.app.i18n import T
+    w = bench.win
+    body = ("### Highlights\r\n- **Something new:** a made-up change that is long enough to wrap in the window.\r\n\r\n"
+            "All changes: [CHANGELOG.md](https://example.invalid/CHANGELOG.md)\r\n\r\n## Download\r\n\r\n| a | b |\r\n")
+    news = {"version": "99.0.0", "url": "https://example.invalid", "asset": "", "assets": [], "notes": body}
+    got = {}
+
+    def look():
+        box = QApplication.activeModalWidget()
+        pump(0.3)
+        got.update(plain=box.view.toPlainText(), size=(box.width(), box.height()),
+                   default=[b.text() for b in box.buttons() if b.isDefault()], buttons=[b.text() for b in box.buttons()])
+        box.grab().save(str(Path(out) / "v204_update.png"))
+        box.reject()
+    begun = []
+    w.updates.offer, w.updates.start = lambda _i: None, begun.append
+    try:
+        QTimer.singleShot(100, look)
+        w.show_update(news, True)
+    finally:
+        del w.updates.offer, w.updates.start
+    assert "Something new" in got["plain"] and "**" not in got["plain"] and "###" not in got["plain"], got["plain"]
+    assert "](" not in got["plain"] and "Download" not in got["plain"], got["plain"]
+    assert got["size"][0] >= 700 and got["size"][1] >= 420, got["size"]
+    assert got["default"] == [T("upd_now")] and got["buttons"][-1] == T("upd_now") and not begun, got
+    assert w.settings.value("update_skip", "") != "99.0.0"
+    report.append("Update notice: release notes as formatted text in a larger window, Update is the default button: OK")
+
+
+def font_cache(report, out):
+    """Dauerhafter Schrift-Cache der gebauten App: gleicher Ordner beim nächsten Start, neu nach Schrift oder Version."""
+    import os
+    from elucida import mplcache
+    root, fonts, env = Path(out) / "v204_mpl", Path(out) / "v204_fonts", {}
+    fonts.mkdir(parents=True, exist_ok=True)
+    (root / "1.0.0-old").mkdir(parents=True, exist_ok=True)
+    a = mplcache.use(root, [fonts], env)
+    assert a.is_dir() and env["MPLCONFIGDIR"] == str(a) and not (root / "1.0.0-old").exists()
+    (a / "fontlist.json").write_text("{}")
+    assert mplcache.use(root, [fonts], env) == a and (a / "fontlist.json").is_file()
+    st = os.stat(fonts)
+    os.utime(fonts, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+    b = mplcache.use(root, [fonts], env)
+    assert b != a and not a.exists()
+    blocked = Path(out) / "v204_file"
+    blocked.write_text("x")
+    env.clear()
+    assert mplcache.use(blocked / "below", [fonts], env) is None and env == {}
+    report.append("Font cache: kept between starts, rebuilt after a new version or font: OK")
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -408,6 +463,12 @@ def run(section, report, out, pub=None):
         with section:
             # v202: Rechnung nur im UV
             uv_only_calc(bench(), report)
+        with section:
+            # v202: Update-Meldung
+            update_notice(bench(), report, out)
+        with section:
+            # v202: Schrift-Cache
+            font_cache(report, out)
     finally:
         if b is not None:
             b.close()

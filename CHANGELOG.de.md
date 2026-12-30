@@ -2,6 +2,18 @@
 
 # Änderungen
 
+## 2.0.4 – 2026-12-30
+
+### Highlights
+- **Schnellerer Start:** Die App baut ihren Schriften-Cache nicht mehr bei jedem Start neu auf, was allein auf dem Mac viele Sekunden dauerte.
+- **Lesbare Update-Meldung:** Die Änderungen sind formatiert, und das Fenster ist größer.
+
+### Geändert
+- **Update-Meldung:** Die Änderungen stehen als formatierter Text mit anklickbaren Links da, ohne die Download-Tabelle. Das Fenster ist größer und lässt sich verändern, und **Aktualisieren** ist vorausgewählt.
+
+### Behoben
+- **Langsamer Start der heruntergeladenen App:** Der Schriften-Cache wurde in einen temporären Ordner geschrieben und ging beim Beenden verloren. Er bleibt jetzt erhalten; neu entsteht er nur beim ersten Start nach einem Update oder nach dem Installieren einer Schrift.
+
 ## 2.0.3 – 2026-12-30
 
 ### Highlights
