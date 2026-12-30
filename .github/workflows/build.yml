@@ -13,6 +13,11 @@ on:
         description: "Nur mit release: Nummer des grünen Prüflaufs desselben Commits; dessen Pakete werden veröffentlicht. Leer = neu bauen."
         required: false
         default: ""
+      mac_full:
+        description: "Auch den vollen Selbsttest auf Apple Silicon laufen lassen (vier Mac-Rechner mehr, von denen GitHub oft zu wenige hat)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -63,7 +68,7 @@ jobs:
 
       # Gebaute App und AppImage: nur der Rauchtest (Gruppe „smoke“: Module aus tools/build.py, Dateien über
       # elucida.ROOT, Zeicheneditor/WebEngine, rdkit, onnxruntime/ISNet, MuPDF, Word/PPTX, Start, Beispiel mit allen Tabs,
-      # Export, Word-SI); der volle Selbsttest läuft aus dem Quellcode auf Windows, Linux und macOS arm64
+      # Export, Word-SI); der volle Selbsttest läuft aus dem Quellcode auf Windows und Linux (macOS arm64 nur mit mac_full)
       - name: Rauchtest der fertigen App (Windows)
         timeout-minutes: 30
         if: runner.os == 'Windows'
@@ -80,6 +85,15 @@ jobs:
         run: |
           dist/Elucida.app/Contents/MacOS/Elucida --selftest selftest_app --selftest-group smoke --selftest-isnet
           cat selftest_app/selftest_report.txt
+
+      # Apple Silicon ohne vollen Selbsttest: alle Abschnitte mit eigenem Mac-Code, aus dem Quelltext
+      - name: Mac-nahe Abschnitte (macOS arm64)
+        timeout-minutes: 60
+        if: matrix.label == 'macos-arm64' && !inputs.mac_full
+        env: { QT_QPA_PLATFORM: offscreen, PYTHONFAULTHANDLER: "1", PYTHONUTF8: "1" }
+        run: |
+          pip install --prefer-binary psutil
+          python tools/run_selftest.py --only darwin --jobs 1 --free 1.5 --out selftest_mac
 
       # Intel-Mac (nur fertige App, ältere rdkit/onnxruntime-Wheels): Rauchtest + plattformnahe Gruppen (Leser, Zeichnen,
       # Word/Excel/PDF-Ausgabe, rdkit, onnxruntime); nicht mehr dort: Projekt/SI, Projektseite, Vergleich, späte Spuren,
@@ -180,23 +194,22 @@ jobs:
             selftest_*/selftest_report.txt
             selftest_*/sections.tsv
             selftest_*/failed_*.png
+            selftest_mac/logs/*.log
 
   # Voller Selbsttest aus dem Quelltext, je Plattform in vier Teilen nebeneinander (tools/run_selftest.py); ein Prozess allein
-  # braucht dort über drei Stunden. Intel-Mac: nur die fertige App im Job „build“.
+  # braucht dort über drei Stunden. Intel-Mac: nur die fertige App im Job „build“. Apple Silicon nur auf Knopfdruck (mac_full):
+  # GitHub hat dafür oft keine freien Rechner, sonst prüft der Job „build“ dort die Mac-nahen Abschnitte.
   selftest:
     # Beim Veröffentlichen nicht noch einmal: vorher ohne Release-Eingabe laufen lassen, dieser Stand muss dort grün sein
     if: github.event_name == 'workflow_dispatch' && inputs.release == ''
-    name: selftest ${{ matrix.label }} ${{ matrix.part }}/4
-    runs-on: ${{ matrix.os }}
+    name: selftest ${{ matrix.target.label }} ${{ matrix.part }}/4
+    runs-on: ${{ matrix.target.os }}
     strategy:
       fail-fast: false
       matrix:
-        label: [windows-x64, macos-arm64, linux-x64]
+        # jobs: Prozesse je Rechner (Apple Silicon: 7 GB Arbeitsspeicher)
+        target: ${{ fromJSON(inputs.mac_full && '[{"label":"windows-x64","os":"windows-latest","jobs":2},{"label":"macos-arm64","os":"macos-15","jobs":1},{"label":"linux-x64","os":"ubuntu-22.04","jobs":2}]' || '[{"label":"windows-x64","os":"windows-latest","jobs":2},{"label":"linux-x64","os":"ubuntu-22.04","jobs":2}]') }}
         part: [1, 2, 3, 4]
-        include:
-          - { label: windows-x64, os: windows-latest, jobs: 2 }
-          - { label: macos-arm64, os: macos-15,       jobs: 1 }     # 7 GB Arbeitsspeicher
-          - { label: linux-x64,   os: ubuntu-22.04,   jobs: 2 }
     steps:
       - uses: actions/checkout@v5
 
@@ -224,12 +237,12 @@ jobs:
       - name: Selbsttest, Teil ${{ matrix.part }} von 4
         timeout-minutes: 150
         env: { QT_QPA_PLATFORM: offscreen, PYTHONFAULTHANDLER: "1", PYTHONUTF8: "1" }
-        run: python tools/run_selftest.py --part ${{ matrix.part }}/4 --jobs ${{ matrix.jobs }} --free 1.5 --isnet --out selftest_src
+        run: python tools/run_selftest.py --part ${{ matrix.part }}/4 --jobs ${{ matrix.target.jobs }} --free 1.5 --isnet --out selftest_src
 
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: selftest-src-${{ matrix.label }}-${{ matrix.part }}
+          name: selftest-src-${{ matrix.target.label }}-${{ matrix.part }}
           retention-days: 7
           path: |
             selftest_src/selftest_report.txt

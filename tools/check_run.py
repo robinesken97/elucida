@@ -1,13 +1,14 @@
 """Prüflauf vor der Veröffentlichung kontrollieren (für den Release-Job in build.yml): python tools/check_run.py <Lauf> <Commit>
 
 Der Release-Job übernimmt die Pakete dieses Laufs nur, wenn er zu build.yml gehört, genau diesen Commit gebaut hat und alle vier
-Builds samt vollem Selbsttest (drei Plattformen, je vier Teile) grün sind. Braucht gh mit Leserecht (in CI: GH_TOKEN)."""
+Builds samt vollem Selbsttest (Windows und Linux, je vier Teile; Apple Silicon nur mit mac_full, dann zählt er über das
+Ergebnis des Laufs) grün sind. Braucht gh mit Leserecht (in CI: GH_TOKEN)."""
 import json
 import subprocess
 import sys
 
 BUILDS = ("windows-x64", "macos-arm64", "macos-x64", "linux-x64")
-JOBS = BUILDS + tuple(f"selftest {label} {part}/4" for label in ("windows-x64", "macos-arm64", "linux-x64") for part in (1, 2, 3, 4))
+JOBS = BUILDS + tuple(f"selftest {label} {part}/4" for label in ("windows-x64", "linux-x64") for part in (1, 2, 3, 4))
 
 
 def problems(run, jobs, artifacts, sha):

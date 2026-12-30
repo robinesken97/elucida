@@ -46,7 +46,7 @@ python tools/make_screenshots.py                       # README-Screenshots (doc
 ```
 - README kurz halten (Überblick, Abläufe, Download); Bedienung in `docs/manual.de.md`/`docs/manual.en.md` (App-Links, `##`-Überschriften prüft der Selbsttest: nie ändern), Formeln, Schwellen, Literatur und Leseregeln in `docs/methods.de.md`/`docs/methods.en.md`; Texte zu neuen Funktionen erst mit dem Release auf `main` (die App öffnet das Handbuch von dort).
 - Neue Funktion → eigener Abschnitt `with section:` im `selftest()` (`elucida/selftest.py`, Muster: `report.append("…: OK")` am Ende). Ein Fehler stoppt nur den Abschnitt, spätere können als Folge scheitern: den ersten FAILED zuerst lesen.
-- In CI läuft der volle Selbsttest aus dem Quelltext (Linux, Windows, macOS arm64); die **fertig gebaute** App und das AppImage laufen als Rauchtest (`--selftest-group smoke`: Start, alle Importe der gebauten App, jeder Tab, ein Export, Word-SI). macOS Intel prüft nur die gebaute App: Rauchtest plus plattformnahe Abschnitte (Entscheidung 185).
+- In CI läuft der volle Selbsttest aus dem Quelltext (Linux, Windows; macOS arm64 nur auf Knopfdruck mit `mac_full`, sonst dort alle Abschnitte mit Mac-eigenem Code, `--only darwin`); die **fertig gebaute** App und das AppImage laufen als Rauchtest (`--selftest-group smoke`: Start, alle Importe der gebauten App, jeder Tab, ein Export, Word-SI). macOS Intel prüft nur die gebaute App: Rauchtest plus plattformnahe Abschnitte (Entscheidung 185).
 
 ## Release-Ablauf
 Versionszählung seit 2026-11 neu: 1.0.0 ist die erste stabile Version; die Vorversionen (bis 2.7.1) und ihre Releases/Tags sind entfernt.
