@@ -299,7 +299,9 @@ def _book(main, g):
     known = {FN.key_of(x) for x in _numbers(have)}
     new = [c for c in g.numbers() if FN.key_of(c) not in known]
     if new:                                                   # was dort steht, bleibt wörtlich
-        main.set_compound({**main.compound, "labbook": ", ".join([have] * bool(have) + new)})
+        main.compound = {**main.compound, "labbook": ", ".join([have] * bool(have) + new)}
+        if main._built("compound"):                           # nicht `set_compound`: das zöge Molmasse und Struktur der ε-Serien nach
+            main.comp_tab.sync_widgets()
 
 
 class _Before:

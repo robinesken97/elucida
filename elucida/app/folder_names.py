@@ -61,7 +61,7 @@ _TOKEN = re.compile(rf"(?P<date>{_DATE})|(?P<nuc>{_NUC})|(?P<unit>(?i:{_UNIT}))"
 _ROMAN = r"(?=[IVXL])(?:XL|L?X{0,3})(?:IX|IV|V?I{0,3})"
 _LET = r"[A-Za-zÄÖÜäöüß]"
 _END = r"(?![A-Za-zÄÖÜäöüß0-9])"
-_BOOK = re.compile(rf"(?P<a>[A-Z][A-Za-z]{{0,4}}|[a-z]{{2,4}})(?P<sep>[-_. ])(?P<b>(?i:{_ROMAN}))[-_. ]?(?P<c>\d{{1,4}}[A-Za-z]?){_END}")
+_BOOK = re.compile(rf"(?P<a>[A-Z][A-Za-z]{{1,4}}|[a-z]{{2,4}})(?P<sep>[-_. ])(?P<b>(?i:{_ROMAN}))[-_. ]?(?P<c>\d{{1,4}}[A-Za-z]?){_END}")
 _PAGE = re.compile(rf"(?P<a>[A-Z][A-Za-z]{{1,4}}|[a-z]{{2,4}})(?P<sep>[-_. ]?)(?P<b>\d{{1,2}})[-_. ](?P<c>0\d{{1,3}}[A-Za-z]?){_END}")
 _TWO = re.compile(rf"(?P<a>[A-Z]{{1,5}})-(?P<b>[A-Z]{{1,5}})-?(?P<c>\d+[A-Za-z]?){_END}")
 _ONE = re.compile(rf"(?P<a>{_LET}{{1,6}})(?P<sep>[-_. ]?)(?P<c>\d+[A-Za-z]?'*){_END}")
@@ -93,6 +93,21 @@ def _junk(seg) -> bool:
                 or re.fullmatch(f"(?i:{_UNIT})", seg) or re.fullmatch(_DATE, seg))
 
 
+_ELEMENTS = set("ag al au ba be bi br ca cd ce cl co cr cs cu eu fe ga gd ge hg in ir la li lu mg mn mo na nb nd ni os pb pd pr pt rb re rh ru "
+                "sb sc se si sm sn sr ta tb te ti tl tm yb zn zr".split())
+
+
+def _initials(m) -> bool:
+    """Steht vor der Buchnummer ein Kürzel? „Part II 3“, „Phase I 12“ und „Cu II 120“ sind keine Seiten; was auch eine Messart
+    nennt („MS-II-045“), nur mit Bindestrichen und aufgefüllter Seite."""
+    a, c = m["a"], m["c"]
+    if re.fullmatch(f"(?i:{_UNIT})", c):                      # „EPR X 298K“
+        return False
+    if plain(a) in GENERIC:
+        return a.isupper() and m["sep"] == "-" and c.startswith("0")
+    return a.isupper() or a.islower() or len(a) <= 3 and a.lower() not in _ELEMENTS
+
+
 def _code(name, i) -> Token | None:
     """Kürzel ab Stelle i, mit allen Teilen: „AB-II-045“, „EXP-26-AB1234“, „AB-123-F2“, „abc_123“, „AB-123A“. Was dahinter nur
     Messart, Kern, Einheit oder Datum nennt, gehört nicht dazu."""
@@ -102,7 +117,7 @@ def _code(name, i) -> Token | None:
         i = year.end()
     for form, rx in enumerate((_BOOK, _PAGE, _TWO, _ONE, _TYPO)):
         m = rx.match(name, i)
-        if m is None or (form in (1, 4) or form == 0 and m["a"].islower()) and plain(m["a"]) in GENERIC or form == 2 and (plain(m["a"]) in GENERIC or plain(m["b"]) in GENERIC):
+        if m is None or form == 0 and not _initials(m) or form in (1, 4) and plain(m["a"]) in GENERIC or form == 2 and (plain(m["a"]) in GENERIC or plain(m["b"]) in GENERIC):
             continue
         break
     else:
@@ -113,6 +128,8 @@ def _code(name, i) -> Token | None:
         parts, strong = [a + c], True
     elif form == 3:
         lead, sep = plain(a), m["sep"]
+        if re.fullmatch(_ROMAN, a) and re.search(r"[A-Za-zäöüß][-_. ]$", name[:i]):      # „Scan II 045“: „II“ ist keine Person
+            return Token(m[0], at, m.end(), "junk", plain(m[0]))
         if sep in ("_", " ", ".") and not (re.fullmatch(r"[A-Z][A-Za-z]{0,2}", a) or 2 <= len(a) <= 5 and digits >= 2):
             return None
         if re.fullmatch(_NUC, c) and sep and not _METHOD.search(name[m.end():]):       # „Name-13C“ ist ein Kern, „ABC-11B_IR“ nicht

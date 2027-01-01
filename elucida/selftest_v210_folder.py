@@ -159,14 +159,15 @@ def numbers(report):
     from elucida.app import folder_names as FN
     key = lambda s: next((n.key[0] for n in FN.runs(s) if n.code), None)  # noqa: E731
     for group in (("XQZ-123_UVVis", "XQZ-123_1H", "XQZ123_IR", "xqz_123_CV", "XQZ 123 UV", "20261103_XQZ123_UV", "261104_XQZ123_CV", "XQZ-123 CV 100 mVs", "XQZ-123-13C"),
-                  ("XQZ-II-045_1H", "XQZ_II_045_IR", "XQZ II 045"), ("EXP-26-AB1234_IR", "EXP-26-AB1234_1H"), ("XQZ20261103-1_IR", "XQZ20261103-1_CV")):
+                  ("XQZ-II-045_1H", "XQZ_II_045_IR", "XQZ II 045", "XQZ-II045_IR", "XQZ.II.045", "xqz_ii_045"), ("XQZ-2-045", "XQZ.2.045", "XQZ2-045"), ("XQZ.123", "XQZ-123"), ("MS-II-045_IR", "MS-II-045_1H"), ("EXP-26-AB1234_IR", "EXP-26-AB1234_1H"), ("XQZ20261103-1_IR", "XQZ20261103-1_CV")):
         assert len({key(s) for s in group}) == 1 and key(group[0]), [(s, key(s)) for s in group]
     apart = ["XQZ-123_IR", "XQZ-124_IR", "XQZ-123A_IR", "XQZ-123B_IR", "XQZ-123-F2_1H", "XQZ-123-2_1H", "XQZ-0123_HRMS", "XQZ-II-045_1H", "XQZ-III-045_1H", "RST-II-045_1H",
              "II-045_1H", "XQZ-2-045_IR", "XQZ-03-045-1_13C", "EXP-26-AB1234_IR", "EXP-26-AB1235_1H", "EXP-25-AB1234_IR", "XQZ20261103-1_IR", "XQZ20261103-2_IR", "XQZ-123 Fraktion 2 IR"]
     assert len({key(s) for s in apart}) == len(apart), [(s, key(s)) for s in apart]
     assert [FN.page_number(s) for s in ("1234_IR", "1234 CV", "0012_IR", "2026_IR", "3112_IR", "20261103_IR", "261103_IR", "785_Raman", "1064_Raman", "12_IR", "1h_0001")] == \
         ["1234", "1234"] + [""] * 9, "Zahl ohne Bedeutung"
-    for s in ("DMSO 298K", "DMSO-298", "THF_500", "IMG_20260503", "DSC_0123", "Scan-100", "CV-100", "CDCl3 400", "TBAPF6-100", "MeCN 100 mV", "AV400", "CHI760"):
+    for s in ("DMSO 298K", "DMSO-298", "THF_500", "IMG_20260503", "DSC_0123", "Scan-100", "CV-100", "CDCl3 400", "TBAPF6-100", "MeCN 100 mV", "AV400", "CHI760", "EPR X 298K", "Part II 3", "Teil I 2",
+              "Scan II 045", "CV-I-100", "Run II 3", "Phase I 12", "Serie V 12", "Plot-X-12", "IR II 12", "Ag I 120", "Cu II 120", "Spectrum II 12"):
         assert not any(n.strong for n in FN.runs(s)), (s, FN.runs(s))
 
     def plan(*files, root="C:/x/Mai"):
@@ -586,6 +587,33 @@ def into_project(b, root, report):
     assert [(g.name, g.known is not None) for g in p.groups] == [("3a", True)], p.groups
     to, ex = execute(w, FL.create(w, p, log, add=b.pub), log)
     assert ex is None and not log.bad and state("3a")["epr"]["entries"] and state("3a")["compound"]["labbook"] == "XQZ-123", (ex, log.bad)
+    # Vorhandene Auswertung bekommt eine neue Nummer dazu: Text im Feld und eigene Molmasse der Serie bleiben, Abbruch wie vorher
+    assert w.open_project(b.pub / "S3", ask=False) is not False
+    FL._opened(w)
+    w.compound = {**w.compound, "labbook": "RST-9; siehe Ordner 4"}
+    mw = (w.compound.get("mw") or 300.0) + 10.0                # bewusst anders als die Verbindung
+    assert w.series
+    for st in w.series.values():
+        st["mw"] = mw
+    w.save_project()
+    w.close_project()
+    w.open_publication(b.pub)
+    was = {k: v for k, v in digest(b.pub).items() if PRJ.WORK not in Path(k).parts}
+    eps = state("S3")["eps"]
+    last = b.out / "Nachschub 3"
+    _cv(last / "XQZ-700_CV.DTA", seed=8)
+    for how in ("cancel", None):
+        p, log = FI.Plan(FI.read_all(last)), FL.Log()
+        p.link(FL.compounds(b.pub))
+        p.merge(p.groups[0].gid, next(k for k in p.known if k.name == "S3"))
+        gen = FL.create(w, p, log, add=b.pub)
+        to, ex = execute(w, stopped(gen, lambda said: said[-1] == "XQZ-700_CV.DTA", how) if how else gen, log)
+        if how:
+            assert ex is not None and {k: v for k, v in digest(b.pub).items() if PRJ.WORK not in Path(k).parts} == was
+    assert ex is None and not log.bad, (ex, log.bad)
+    assert state("S3")["compound"]["labbook"] == "RST-9; siehe Ordner 4, XQZ-700", state("S3")["compound"]["labbook"]
+    d = differences(state("S3")["eps"], eps)
+    assert not d and all(x["mw"] == mw for x in state("S3")["eps"]["series"].values()), d[:6]
     report.append("Folder import into an open project: known names and lab notebook numbers go to their compound, renamed ones are new, cancel restores every file: OK")
 
 
