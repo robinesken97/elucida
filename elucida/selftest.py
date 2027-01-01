@@ -7109,7 +7109,7 @@ def _g_epr_kinetics(ctx):
             w.epr_state["hfc_dipole"] = True
             cp_.draw("hfc")
             assert "aorb" in cp_.hints["hfc"].text(), cp_.hints["hfc"].text()          # H4 mit A(ORB): ohne Dipolwerte
-            assert cp_.rows("hfc", cp_.data())[3][3:6] == ["", "", ""]
+            assert cp_.rows("hfc", cp_.data())[3][4:7] == ["", "", ""]                  # hinter A_iso und A_FC
             w.epr_state["hfc_dipole"] = False
             assert cp_.load_file(str(cdir_ / "nohfc.out")) and cp_.figures() == ["spin"]
             cp_.draw("hfc")
@@ -19338,7 +19338,7 @@ def _g_comparison(ctx):
                 assert w.ov_tab.si_caption("S3") == "UV-Vis spectra of <b>S3</b>."
                 for e_ in w.ov_state["entries"]:
                     e_["visible"] = e_["kind"] == "calc"
-                assert w.ov_tab.si_caption("S3").startswith("Calculated (TD-DFT) UV-Vis spectra of <b>S3</b>. Level of theory: ")
+                assert w.ov_tab.si_caption("S3").startswith("Calculated (TD-DFT) UV-Vis spectra of <b>S3</b>. Calculated spectra: Gaussian broadening")
             finally:
                 for e_, v_ in zip(w.ov_state["entries"], vis_r2):
                     e_["visible"] = v_
