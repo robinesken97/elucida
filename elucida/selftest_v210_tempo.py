@@ -241,12 +241,15 @@ def saving(bench, report):
     WARM.ON = True
     try:
         w.show_tab("export")
+        cards = list(w.export_tab.cards)
+        w.export_tab.set_current(len(cards) - 1)
         assert w._extras is not None
         pump(0.2)
         for _ in range(100):
             if w._extras is None:
                 break
             pump(0.1)
+        assert w.export_tab.cards == cards and w.export_tab.current == len(cards) - 1, "cards stay while pictures follow"
         assert w._extras is None and (bench.prj / ".elucida" / "thumbs" / "cv.png").is_file()
     finally:
         WARM.ON = False

@@ -698,6 +698,15 @@ class ExportTab(QWidget):
             self._thumb_timer = QTimer(self, singleShot=True, interval=0, timeout=self._next_thumb)
         self._thumb_timer.start()
 
+    def new_thumbs(self):
+        """Seit dem Zeigen neu gezeichnete Vorschaubilder nachtragen; Karten, Auswahl, Fokus und Bildlauf bleiben."""
+        from elucida.app.tiles import cached_pixmap
+        for c in self.cards:
+            path = None if c.si_only else self.thumb(c.key, c.idx, c.pred)
+            if path and cached_pixmap(path, c.pic) is None:
+                self._thumb_queue.append((c, path))
+        self._thumb_timer.start()
+
     def _next_thumb(self):
         """Ein Vorschaubild je Durchlauf (große PNG aus figures/ brauchen ~70 ms zum Lesen)."""
         while self._thumb_queue:

@@ -3769,7 +3769,7 @@ class MainWindow(QMainWindow):
         if self._extras is not None and self._extras[1] is steps:
             self._extras = None
         if step and self._built("export") and self.export_tab.isVisible():
-            self.export_tab.refresh()                      # neue Vorschaubilder im offenen Tab „Export“
+            self.export_tab.new_thumbs()
 
     def new_project(self):
         """Neue Verbindung – immer in einem Projekt (Nutzerwunsch): im offenen Projekt, sonst Projekt wählen/anlegen."""
