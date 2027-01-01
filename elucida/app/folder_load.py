@@ -8,15 +8,18 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import traceback
 import uuid
 from contextlib import contextmanager, suppress
 from pathlib import Path
 
+import yaml
 from PySide6.QtCore import QEvent, QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QWidget
 
+from elucida.app import folder_names as FN
 from elucida.app import project as PRJ
 from elucida.app import publication as PUB
 from elucida.app.i18n import T
@@ -235,14 +238,37 @@ def fill(main, units, log, base=0.0, share=1.0):
 
 def occupied(main) -> dict:
     """{Platz: Dateiname}: davon hat die offene Verbindung schon eine, Laden würde sie ersetzen."""
-    st = lambda key: getattr(main, key, None) or {}
-    fl, ms, ir = st("fl_state"), st("hrms_state"), st("irms_state")
-    got = dict(structure=(main.compound or {}).get("structure"), scheme=st("syn_state").get("scheme"), eps=main.csv_path,
-               sec=(st("sec_state").get("spec_files") or [None])[0], hrms_report=ms.get("ms_file"), hrms_raw=ms.get("ms_raw"),
+    return slots(main.get_state())
+
+
+def slots(state) -> dict:
+    """Dasselbe aus einem Zustand, auch einer nicht geöffneten Verbindung."""
+    st = lambda key: state.get(key) or {}  # noqa: E731
+    fl, ms, ir, eps = st("fluo"), st("hrms"), st("irms"), st("eps")
+    got = dict(structure=st("compound").get("structure"), scheme=st("syn").get("scheme"), eps=next(iter(eps.get("files") or ()), None),
+               sec=(st("sec").get("spec_files") or [None])[0], hrms_report=ms.get("ms_file"), hrms_raw=ms.get("ms_raw"),
                ir=ir.get("ir_file"), ir_pdf=ir.get("ir_pdf") or ir.get("ir_doc"), raman=ir.get("ram_file"), ea_doc=ir.get("ea_doc"),
-               photo=next((s["photo"] for s in main.series.values() if s.get("photo")), None),
+               photo=next((s["photo"] for s in (eps.get("series") or {}).values() if s.get("photo")), None),
                **{f"fluo_{k}": fl.get(f"{k}_file") for k in ("em", "exc", "decay", "irf")})
     return {k: Path(v).name for k, v in got.items() if v}
+
+
+def _numbers(text) -> list:
+    return [x.strip() for x in re.split(r"[,;\n]", text) if x.strip()]
+
+
+def compounds(pub) -> list:
+    """Verbindungen eines Projekts für `Plan.link`: Name, Laborbuchnummern, belegte Plätze. Unlesbare fehlen."""
+    from elucida.app.folder_import import Known
+    out = []
+    for c in PUB.sync(pub)[0]:
+        try:
+            st = PRJ.load(c)
+            book = str((st.get("compound") or {}).get("labbook") or "")
+            out.append(Known(str(c), PUB.compound_name(c), _numbers(book), slots(st)))
+        except (OSError, ValueError, AttributeError, yaml.YAMLError):
+            continue
+    return out
 
 
 # ------------------------------------------------------------------------------------------------- neue Verbindungen
@@ -265,6 +291,34 @@ def _forget(main, root):
     k0 = {_key(Path(root).resolve())}
     for k in [k for k in main.extra_cache if _names(k, k0)]:
         del main.extra_cache[k]
+
+
+def _book(main, g):
+    """Laborbuchnummern der Dateien zur Verbindung (Feld „Laborbuch-Nr.“, nur intern): später gehören neue Dateien wieder ihr."""
+    have = str(main.compound.get("labbook") or "").strip()
+    known = {FN.key_of(x) for x in _numbers(have)}
+    new = [c for c in g.numbers() if FN.key_of(c) not in known]
+    if new:                                                   # was dort steht, bleibt wörtlich
+        main.set_compound({**main.compound, "labbook": ", ".join([have] * bool(have) + new)})
+
+
+class _Before:
+    """Vorhandene Verbindung, in die geladen wird: Projektdatei und Dateiliste von vorher, für den Abbruch."""
+
+    def __init__(self, path, units):
+        self.path, self.units, self.files = Path(path), units, _tree(path)
+        self.index = {n: f.read_bytes() for n in (PRJ.PROJECT_FILE, *PRJ.OLD_PROJECT_FILES) if (f := self.path / n).is_file()}
+
+    def back(self):
+        names = (PRJ.PROJECT_FILE, *PRJ.OLD_PROJECT_FILES)
+        _drop_copies({p for p in _tree(self.path) - self.files if Path(p).name not in names}, self.units)
+        for n in names:
+            f = self.path / n
+            if n not in self.index:
+                f.unlink(missing_ok=True)
+            elif not f.is_file() or f.read_bytes() != self.index[n]:
+                f.write_bytes(self.index[n])
+        _drop_empty(self.path)
 
 
 def target_problem(plan, place, name, add) -> tuple:
@@ -290,9 +344,11 @@ def target_problem(plan, place, name, add) -> tuple:
 
 
 def create(main, plan, log, place=None, name=None, add=None):
-    """Generator: Verbindungen anlegen, als neues Projekt `place/name` oder im vorhandenen Projekt `add`. -> Projektordner."""
+    """Generator: Verbindungen anlegen, als neues Projekt `place/name` oder im vorhandenen Projekt `add`; was dort schon eine
+    Verbindung hat (`Group.known`), wird in sie geladen. -> Projektordner."""
     from elucida.core.uvvis import safe_name
-    groups, have = plan.todo(), list(plan.scan.compounds)
+    groups, have = [x for x in plan.todo() if x[0].known is None], list(plan.scan.compounds)
+    olds = [x for x in plan.todo() if x[0].known is not None]
     keep = {k: main.settings.value(k) for k in KEEP}
     if not main.maybe_save() or main.project_dir and main.close_project() is False:
         raise Stop
@@ -301,13 +357,13 @@ def create(main, plan, log, place=None, name=None, add=None):
     outer = (final if add else Path(place)) / (STAGE + uuid.uuid4().hex[:8])
     stage = outer / ("neu" if add else final.name)
     index = (final / PUB.PUB_FILE).read_bytes() if add else None
-    moved, done = [], False
+    moved, before, done = [], [], False
     try:
         stage.mkdir(parents=True)
         PRJ._hide(outer)
         PUB.create(stage, title="" if add else name.strip())
         main.publication_dir = str(stage)
-        n = len(groups) + len(have)
+        n = len(groups) + len(have) + len(olds)
         for i, (g, us) in enumerate(groups):
             title = (plan.renamed(g) if add else None) or g.name
             log.where, log.unit = title, None
@@ -315,6 +371,7 @@ def create(main, plan, log, place=None, name=None, add=None):
             if not main.new_compound_in_publication(title):
                 raise OSError(T("fi_make_failed", n=title))
             _opened(main)
+            _book(main, g)
             yield from fill(main, us, log, i / n, 1 / n)
             _save(main)
         if main.project_dir and main.close_project() is False:
@@ -323,6 +380,21 @@ def create(main, plan, log, place=None, name=None, add=None):
         log.where = ""
         for i, c in enumerate(have):
             yield Say(T("fi_copying", n=Path(c).name), (len(groups) + i) / n, work=lambda c=c: PUB.copy_compound_to(c, stage))
+        for i, (g, us) in enumerate(olds, len(groups) + len(have)):   # zuletzt: bis hier ist nichts Vorhandenes angefasst
+            log.where = g.name
+            yield Say(T("fi_filling", n=g.name), i / n)
+            before.append(_Before(g.known.path, us))
+            if main.open_project(g.known.path, ask=False, recent=False) is False:
+                raise OSError(T("fi_open_failed", n=g.name))
+            _opened(main)
+            _book(main, g)
+            yield from fill(main, us, log, i / n, 1 / n)
+            _save(main)
+        if olds:
+            if main.close_project() is False:
+                raise OSError(T("fi_save_failed", n=log.where))
+            _opened(main)
+        log.where = ""
         main.publication_dir = None
         _forget(main, outer)
         if add:
@@ -339,7 +411,10 @@ def create(main, plan, log, place=None, name=None, add=None):
     finally:
         _stop_jobs(main)
         if not done:
-            _close_stage(main, outer)
+            _close_stage(main, outer, [b.path for b in before])
+            for b in before:
+                with suppress(OSError):
+                    b.back()
             for dst in moved:                                 # eben erst dorthin verschoben, noch nie geöffnet
                 shutil.rmtree(dst, ignore_errors=True)
             if index is not None:
@@ -358,9 +433,10 @@ def create(main, plan, log, place=None, name=None, add=None):
     return final
 
 
-def _close_stage(main, outer):
-    """Angefangene Verbindung ohne Speichern schließen: ihr Ordner wird gelöscht."""
-    if main.project_dir and Path(outer).resolve() in Path(main.project_dir).resolve().parents:
+def _close_stage(main, outer, olds=()):
+    """Angefangene Verbindung ohne Speichern schließen: ihr Ordner wird gelöscht oder auf den Stand von vorher gebracht."""
+    here = Path(main.project_dir).resolve() if main.project_dir else None
+    if here and (Path(outer).resolve() in here.parents or here in [Path(p).resolve() for p in olds]):
         main.autosave_timer.stop()
         main._save_done()
         main.project_dir = None
@@ -405,10 +481,14 @@ def add_to_open(main, units, log):
             main.set_state(json.loads(before), partial=True)
             main.removal.end.start()                          # wie nach „Rückgängig“: `_end_restore` nach dem Neuzeichnen
             _drop_copies(_tree(pdir) - files, units)
-            for r, _ds, _fs in sorted(os.walk(pdir), reverse=True):
-                if r != str(pdir) and not os.listdir(r) and PRJ.WORK not in Path(r).parts:
-                    with suppress(OSError):
-                        os.rmdir(r)
+            _drop_empty(pdir)
+
+
+def _drop_empty(pdir):
+    for r, _ds, _fs in sorted(os.walk(pdir), reverse=True):
+        if r != str(pdir) and not os.listdir(r) and PRJ.WORK not in Path(r).parts:
+            with suppress(OSError):
+                os.rmdir(r)
 
 
 def _drop_copies(new, units):

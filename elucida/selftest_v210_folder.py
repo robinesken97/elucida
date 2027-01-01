@@ -143,13 +143,133 @@ def names(report):
     from elucida.app import folder_names as FN
     for s, want in {"AB-12_UV-Vis_THF": "AB-12", "2026-05-03 AB-12 CV 100 mVs": "AB-12", "260503_K1-13C": "K1", "3a_UV": "3a", "Ferrocen CV": "Ferrocen",
                     "Probe 3 NMR": "Probe 3", "AB-1-234_IR": "AB-1-234", "10mM_K3_abs": "K3", "Messung 3": None, "CV2": None, "Scan1": None,
-                    "UV-Vis": None, "2026-05-03": None, "B3LYP_opt": None, "CD2Cl2": None, "1H NMR": None, "orca_h2o": None, "scan_C02": None, "casscf_nevpt2": None, "100 mVs": None}.items():
+                    "UV-Vis": None, "2026-05-03": None, "B3LYP_opt": None, "CD2Cl2": None, "1H NMR": None, "orca_h2o": None, "scan_C02": None, "casscf_nevpt2": None, "100 mVs": None, "3c_IR": "3c", "24h_K1": "K1", "3d": "3d", "5h_abs": None, "10K_EPR": None}.items():
         got = FN.folder_name(s)
         assert (got.label if got else None) == want or got and FN.runs(s)[0].label == want, (s, got)
     assert FN.contains("AB-12 x", ("ab12",)) and not FN.contains("AB-12 x", ("ab1",)) and not FN.contains("AB-1-2", ("ab1",))
+    assert {n.label for n in FN.by_names(["3a_IR", "3b_IR", "3c_IR", "4d_IR"]).values()} == {"3a", "3b", "3c", "4d"}
     got = FN.by_names(["K1_a", "K1_b", "AB-11", "AB-12", "Q7", "Ferrocen CV", "Ferrocen UV", "einzeln", "Messung 1"])
     assert {i: n.label for i, n in got.items()} == {0: "K1", 1: "K1", 2: "AB-11", 3: "AB-12", 5: "Ferrocen", 6: "Ferrocen"}, got
     report.append("Folder import: compound names in file and folder names, method, date, solvent and unit words do not count: OK")
+
+
+def numbers(report):
+    """Laborbuchnummern (erfunden): ganze Nummer samt Buch, Ansatz und Fraktion; was verschieden heißt, bleibt getrennt."""
+    from elucida.app import folder_import as FI
+    from elucida.app import folder_names as FN
+    key = lambda s: next((n.key[0] for n in FN.runs(s) if n.code), None)  # noqa: E731
+    for group in (("XQZ-123_UVVis", "XQZ-123_1H", "XQZ123_IR", "xqz_123_CV", "XQZ 123 UV", "20261103_XQZ123_UV", "261104_XQZ123_CV", "XQZ-123 CV 100 mVs", "XQZ-123-13C"),
+                  ("XQZ-II-045_1H", "XQZ_II_045_IR", "XQZ II 045"), ("EXP-26-AB1234_IR", "EXP-26-AB1234_1H"), ("XQZ20261103-1_IR", "XQZ20261103-1_CV")):
+        assert len({key(s) for s in group}) == 1 and key(group[0]), [(s, key(s)) for s in group]
+    apart = ["XQZ-123_IR", "XQZ-124_IR", "XQZ-123A_IR", "XQZ-123B_IR", "XQZ-123-F2_1H", "XQZ-123-2_1H", "XQZ-0123_HRMS", "XQZ-II-045_1H", "XQZ-III-045_1H", "RST-II-045_1H",
+             "II-045_1H", "XQZ-2-045_IR", "XQZ-03-045-1_13C", "EXP-26-AB1234_IR", "EXP-26-AB1235_1H", "EXP-25-AB1234_IR", "XQZ20261103-1_IR", "XQZ20261103-2_IR", "XQZ-123 Fraktion 2 IR"]
+    assert len({key(s) for s in apart}) == len(apart), [(s, key(s)) for s in apart]
+    assert [FN.page_number(s) for s in ("1234_IR", "1234 CV", "0012_IR", "2026_IR", "3112_IR", "20261103_IR", "261103_IR", "785_Raman", "1064_Raman", "12_IR", "1h_0001")] == \
+        ["1234", "1234"] + [""] * 9, "Zahl ohne Bedeutung"
+    for s in ("DMSO 298K", "DMSO-298", "THF_500", "IMG_20260503", "DSC_0123", "Scan-100", "CV-100", "CDCl3 400", "TBAPF6-100", "MeCN 100 mV", "AV400", "CHI760"):
+        assert not any(n.strong for n in FN.runs(s)), (s, FN.runs(s))
+
+    def plan(*files, root="C:/x/Mai"):
+        """(Pfad, Art[, Text im Kopf]) -> Plan"""
+        us = []
+        for rel, kind, *words in files:
+            at, name = rel.rpartition("/")[::2]
+            us.append(FI.Unit([f"{root}/{rel}"], rel, name, kind, (), ("fi_head", {}), stem=name.rpartition(".")[0] or name, dirs=tuple(at.split("/")) if at else (), words=list(words)))
+            us[-1].inside = [n for w in words for n in FN.runs(w)[:1] if n.strong]
+        return FI.Plan(FI.Scan(root, us))
+
+    def got(p):
+        return {u.rel: p.group(u.gid).name if u.gid is not None else None for u in p.units}
+    # Nummer im Kopf der Textdateien
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        for k, (ext, head) in enumerate(((".mpt", "EC-Lab ASCII FILE\nComments : XQZ-123 in MeCN\n"), (".DSC", "#DESC\t1.2\nTITL\t'XQZ-123 X-Band'\n"), (".txt", "Sample Name\tXQZ-123\n"),
+                                         (".csv", '"Sample ID","XQZ-123"\n'), (".jdx", "##TITLE=XQZ-123\n"), (".asc", "Messung ohne Angabe\n"))):
+            f = Path(tmp) / f"{k}{ext}"
+            f.write_text(head, encoding="utf-8")
+            assert [n.label for t in FI._fields(f) for n in FN.runs(t)[:1]] == ([] if ext == ".asc" else ["XQZ-123"]), (ext, FI._fields(f))
+    # Nur Zahlen: erst, wenn verschiedene Messungen dieselbe tragen
+    p = plan(("1234_IR.0", "ir"), ("1234_CV.DTA", "ec_cv"), ("1235_IR.0", "ir"), ("1240 a.DTA", "ec_cv"), ("1240 b.DTA", "ec_cv"))
+    assert list(got(p).values()) == ["1234", "1234", None, None, None] and p.units[0].gwhy[0] == "fi_g_number", got(p)
+    # Führende Nullen: getrennt und gesagt
+    p = plan(("XQZ-0123_IR.0", "ir"), ("XQZ-123_CV.DTA", "ec_cv"))
+    assert len(p.groups) == 2 and [h.why for h in p.hints.values()] == ["zeros"], p.hints
+    # Nummer nur in der Datei; eine andere Nummer im Kopf als im Namen bleibt sichtbar; Fraktion steht im Grund
+    p = plan(("10", "nmr_fid", "XQZ-123 1H CDCl3"), ("11", "nmr_fid", "XQZ-123 13C"), ("Run1.txt", "chrom", "RST-200"), ("XQZ-123_CV.DTA", "ec_cv", "XQZ-124 alt"), ("XQZ-123_b_IR.0", "ir"))
+    assert list(got(p).values()) == ["XQZ-123", "XQZ-123", "RST-200", "XQZ-123", "XQZ-123"], got(p)
+    assert p.units[0].gwhy[0] == "fi_g_content" and p.units[3].note[0] == "fi_inside" and p.units[4].gwhy == ("fi_g_name_rest", {"p": "XQZ-123", "r": "b"}), [(u.gwhy, u.note) for u in p.units]
+    # Ordner heißt wie in der Arbeit, Dateien nach dem Laborbuch; zwei Nummern im Ordner einer dritten bleiben offen
+    p = plan(("3a/XQZ-123_IR.0", "ir"), ("3a/XQZ-130_CV.DTA", "ec_cv"), ("XQZ-123_EPR.DSC", "epr"), ("XQZ-200/XQZ-201_IR.0", "ir"), ("XQZ-200/XQZ-200_CV.DTA", "ec_cv"))
+    assert list(got(p).values()) == ["3a", "3a", "3a", None, "XQZ-200"] and p.units[2].gwhy[0] == "fi_g_nick" and p.units[3].gwhy[0] == "fi_g_conflict", got(p)
+    assert p.groups[0].shown() == ["XQZ-123", "XQZ-130"], p.groups
+    # Umbenannt und zusammengelegt: die Nummern bleiben
+    p = plan(("XQZ-123_IR.0", "ir"), ("XQZ-130_CV.DTA", "ec_cv"), ("XQZ-140_CV.DTA", "ec_cv"))
+    a, b, c = p.groups
+    p.rename(a.gid, "3a")
+    p.merge(b.gid, a.gid)
+    assert a.numbers() == a.shown() == ["XQZ-123", "XQZ-130"] and len(p.groups) == 2
+    p.move(p.of(c.gid), a.gid)
+    assert a.numbers() == ["XQZ-123", "XQZ-130", "XQZ-140"]
+    # Vorhandenes Projekt: Name oder Nummer; zwei Verbindungen mit derselben Nummer entscheidet der Nutzer
+    p = plan(("XQZ-123_IR.0", "ir"), ("XQZ-123_CV.DTA", "ec_cv"), ("5_EPR.DSC", "epr"), ("3c EPR.DSC", "epr"), ("RST-77_CV.DTA", "ec_cv"), ("RST-300_CV.DTA", "ec_cv"), ("XQZ-0123_EPR.DSC", "epr"))
+    K = FI.Known
+    p.link([K("C:/p/3a", "3a", ["XQZ-123"], {"ir": "alt.0"}), K("C:/p/3c", "3c"), K("C:/p/4", "4", ["RST-300"]), K("C:/p/6", "6", ["RST-300"])])
+    assert list(got(p).values()) == ["3a", "3a", None, "3c", "RST-77", None, "XQZ-0123"], (got(p), [u.gwhy for u in p.units])
+    assert p.units[0].note == ("fi_full", {"p": "alt.0"}) and p.units[5].gwhy[0] == "fi_g_known_two" and [h.why for h in p.hints.values()] == ["zeros"], (p.units[0].note, p.hints)
+    g = p.group(p.units[1].gid)
+    assert g.known is not None and p.problem("3c", g.gid)[0] == "fi_name_twice" and p.rename(g.gid, "7") == () and g.known is None and p.units[0].state == "use"
+    p.merge(g.gid, next(k for k in p.known if k.name == "6"))
+    assert p.group(p.units[1].gid).known.name == "6" and p.group(p.units[1].gid).shown() == ["RST-300", "XQZ-123"]
+    p.link([])
+    assert got(p)["3c EPR.DSC"] is None and all(x.known is None for x in p.groups)
+    # Ähnliche Nummern: nur ein Vorschlag mit Grund, bis zur Antwort getrennt
+    def like(*stems, known=()):
+        """{Gruppe: (Anzeichen, [ähnliche])}; „a*3“: dieselbe Nummer mit drei Messarten."""
+        kinds, fs = ("ir", "ec_cv", "nmr_fid", "epr"), []
+        for s in stems:
+            s, _x, n = s.partition("*")
+            fs += [(f"{s}_{k}.x", k) for k in (kinds[:int(n)] if n else ("hrms_raw",))]
+        p = plan(*fs)
+        if known:
+            p.link(known)
+        return p, {g.name: (h.why, [x.name for x in h.to]) for g in p.groups if (h := p.hint(g))}
+    for stems, want in ((("XQZ-123*3", "XQY-123"), ("XQY-123", "letter", "XQZ-123")), (("XQZ-123*3", "XZ-123"), ("XZ-123", "letter", "XQZ-123")),
+                        (("XQZ-123*3", "XQZZ-123"), ("XQZZ-123", "letter", "XQZ-123")), (("XQZ-123*3", "QXZ-123"), ("QXZ-123", "letter", "XQZ-123")),
+                        (("XQZ-103*3", "XQZ-1O3"), ("XQZ-1O3", "glyph", "XQZ-103")), (("XQZ-130*3", "XQZ-13O"), ("XQZ-13O", "glyph", "XQZ-130")),
+                        (("XQZ-123*3", "XQZ-I23"), ("XQZ-I23", "glyph", "XQZ-123")), (("XQZ-123*3", "XQZ-l23"), ("XQZ-l23", "glyph", "XQZ-123")),
+                        (("XQZ-123*3", "XQZ-132"), ("XQZ-132", "swap", "XQZ-123")), (("XQZ-123*3", "XQZ-1223"), ("XQZ-1223", "digit", "XQZ-123")),
+                        (("XQZ-123*3", "XQZ-13"), ("XQZ-13", "digit", "XQZ-123")), (("XQZ-123*3", "XQZ-0123"), ("XQZ-0123", "zeros", "XQZ-123")),
+                        (("XQZ-II-045*3", "XQZ-2-045"), ("XQZ-2-045", "roman", "XQZ-II-045")), (("XQZ-II-045*3", "XQZ-045"), ("XQZ-045", "book", "XQZ-II-045"))):
+        p, h = like(*stems)
+        assert h == {want[0]: (want[1], [want[2]])} and len(p.groups) == 2 and all(u.state == "use" for u in p.units), (stems, h, [g.name for g in p.groups])
+    for stems in (("XQZ-123*3", "XQZ-124"), ("XQZ-123*3", "XQZ-173"), ("XQZ-123*2", "XQZ-123A", "XQZ-123B", "XQZ-123-F2"), ("XQZ-2-045*2", "XQZ-3-045"), ("XQZ-2-045*2", "XQZ-045", "XQZ-046"),
+                  ("XQZ-123*2", "RST-123"), ("XQZ-123*3", "XQY-123", "XQY-200"), ("XQZ-123*3", "XQZ-131", "XQZ-132", "XQZ-133"), ("MC-123", "DI-45", "XQZ-I-12"), ("EXP-26-AB1234", "EXP-26-AB1235")):
+        p, h = like(*stems)
+        assert not h and len(p.groups) == len(stems), (stems, h, [g.name for g in p.groups])
+    # Ohne Trennzeichen: eindeutig dieselbe Nummer; mit „XQI“ als weiterer Person nur ein Vorschlag
+    p, h = like("XQ-II-045*3", "XQII045")
+    assert [g.name for g in p.groups] == ["XQ-II-045"] and not h, h
+    p, h = like("XQ-II-045*3", "XQII045", "XQI-300")
+    assert len(p.groups) == 3 and h == {"XQII045": ("joined", ["XQ-II-045"])}, h
+    # Zwei gleich gute: beide nennen, nichts anbieten; Zusage behält die vertippte Nummer, Absage kommt nicht wieder
+    p, h = like("XQZ-II-045*2", "XQZ-III-045*2", "XQZ-045")
+    g = next(x for x in p.groups if x.name == "XQZ-045")
+    assert h["XQZ-045"][0] == "book" and len(h["XQZ-045"][1]) == 2
+    p.answer(g, True)
+    assert len(p.groups) == 3
+    p, h = like("XQZ-123*3", "XQY-123", "XQZ-0123")
+    a = {g.name: g for g in p.groups}
+    p.answer(a["XQY-123"], True)
+    assert a["XQZ-123"].shown() == ["XQY-123"] and len(p.groups) == 2
+    p.answer(a["XQZ-0123"], False)
+    p.rename(a["XQZ-123"].gid, "3a")
+    p.move(p.of(a["XQZ-0123"].gid)[:1], a["XQZ-0123"].gid)
+    assert not p.hints and len(p.groups) == 2, p.hints
+    p, h = like("XQY-123", known=[K("C:/p/3a", "3a", ["XQZ-123"])])
+    assert h == {"XQY-123": ("letter", ["3a"])} and p.groups[0].known is None
+    p.answer(p.groups[0], True)
+    assert p.groups[0].known is not None and p.groups[0].shown() == ["XQZ-123", "XQY-123"]
+    report.append("Folder import: lab notebook numbers group the files, batches, fractions, other books and leading zeros stay apart, numbers survive renaming and merging: OK")
 
 
 def recognise(d, report):
@@ -415,34 +535,58 @@ def stopped(gen, when, how):
 
 
 def into_project(b, root, report):
-    """Ins vorhandene Projekt: gleicher Name -> „_2“, Abbruch lässt Ordner und Projektdatei Byte für Byte, wie sie waren."""
+    """Ins vorhandene Projekt: gleicher Name oder gemerkte Nummer -> in die vorhandene Verbindung, umbenannt -> eine neue; Abbruch
+    lässt Ordner und Projektdateien Byte für Byte, wie sie waren."""
     from elucida.app import folder_import as FI
     from elucida.app import folder_load as FL
+    from elucida.app import project as PRJ
     from elucida.app import publication as PUB
     w = b.win
+    state = lambda n: PRJ.load(b.pub / n)  # noqa: E731
     small = b.out / "Nachschub"
     _cv(small / "S3/S3 CV.DTA", seed=3)
+    _cv(small / "XQZ-123_CV.DTA", seed=5)
     _cv(small / "N1/N1 CV.DTA", seed=4)
     shutil.copytree(b.out / "Ziel/Mai/K2", small / "K2")      # fertige Verbindung: kommt ganz mit, wird nicht neu gelesen
     w.open_publication(b.pub)
     was = digest(b.pub)
+    own, curves = {k: v for k, v in was.items() if PRJ.WORK not in Path(k).parts}, len(state("S3")["cv"].get("entries") or state("S3")["cv"].get("files") or [])
     for how in ("cancel", "disk", None):
         p, log = FI.Plan(FI.read_all(small)), FL.Log()
         p.taken = {c.name.casefold() for c in PUB.sync(b.pub)[0]}
-        assert [p.renamed(g) for g in p.groups] == [None, "S3_2"] and len(p.scan.compounds) == 1, p.groups
-        gen = FL.create(w, p, log, add=b.pub)
+        assert p.rename(next(g.gid for g in p.groups if g.name == "XQZ-123"), "3a") == ()
+        p.link(FL.compounds(b.pub))
+        assert [(g.name, g.known is not None, p.renamed(g)) for g in p.groups] == [("N1", False, None), ("S3", True, None), ("3a", False, None)] and len(p.scan.compounds) == 1, p.groups
+        gen, steps = FL.create(w, p, log, add=b.pub), []
+
+        def late(said):                                       # mitten im Laden in die vorhandene Verbindung
+            steps[:] = said
+            return said[-1] == "S3 CV.DTA"
         with no_windows() as seen:
-            to, ex = execute(w, stopped(gen, lambda said: len(said) == 5, how) if how else gen, log)
+            to, ex = execute(w, stopped(gen, late, how) if how else gen, log)
         assert not seen, seen
         if how:
-            assert ex is not None and digest(b.pub) == was, (how, ex)
+            assert steps[-1] == "S3 CV.DTA" and ex is not None, (steps, ex)
+            now = {k: v for k, v in digest(b.pub).items() if PRJ.WORK not in Path(k).parts}
+            assert now == own, (how, ex, [k for k in now.keys() | own.keys() if now.get(k) != own.get(k)])
             assert w.publication_dir and Path(w.publication_dir).resolve() == b.pub.resolve(), w.publication_dir
     assert ex is None and not log.bad, (ex, log.bad)
     got = {c.name for c in PUB.sync(b.pub)[0]}
-    assert {"S3", "S3_2", "N1", "K2"} <= got and not any(x.name.startswith(FL.STAGE) for x in b.pub.iterdir()), got
+    assert {"S3", "3a", "N1", "K2"} <= got and "S3_2" not in got and not any(x.name.startswith(FL.STAGE) for x in b.pub.iterdir()), got
     now = digest(b.pub)
-    assert all(now[k] == v for k, v in was.items() if k != PUB.PUB_FILE), "vorhandene Verbindung verändert"
-    report.append("Folder import into an open project: same name gets a number, finished compounds are copied, cancel restores the project file: OK")
+    index = Path("S3", PRJ.PROJECT_FILE)
+    assert all(now[k] == v for k, v in own.items() if k != PUB.PUB_FILE and Path(k) != index), "vorhandene Dateien verändert"
+    cv = state("S3")["cv"]
+    assert len(cv.get("entries") or cv.get("files")) == curves + 1 and state("3a")["compound"]["labbook"] == "XQZ-123" and not state("N1")["compound"].get("labbook"), cv
+    # Später noch eine Datei mit derselben Nummer: sie gehört „3a“
+    more = b.out / "Nachschub 2"
+    _epr(more / "XQZ-123 EPR")
+    p, log = FI.Plan(FI.read_all(more)), FL.Log()
+    p.link(FL.compounds(b.pub))
+    assert [(g.name, g.known is not None) for g in p.groups] == [("3a", True)], p.groups
+    to, ex = execute(w, FL.create(w, p, log, add=b.pub), log)
+    assert ex is None and not log.bad and state("3a")["epr"]["entries"] and state("3a")["compound"]["labbook"] == "XQZ-123", (ex, log.bad)
+    report.append("Folder import into an open project: known names and lab notebook numbers go to their compound, renamed ones are new, cancel restores every file: OK")
 
 
 def one_step(b, root, report):
@@ -461,11 +605,10 @@ def one_step(b, root, report):
     pump(0.5)
     w._flush_edits()
     w.save_project()
+    w.push_undo()                                             # erste Vorgaben der Tabs (bekannt: ohne eigenen Schritt entstanden)
     before, n, files = w._snap(), len(w._undo), files_of(pdir)
     for how in ("cancel", "disk", None):
-        p, log = FI.Plan(FI.read_all(r, paths=picks), one="N1"), FL.Log()
-        p.full = FL.occupied(w)
-        p.check()
+        p, log = FI.Plan(FI.read_all(r, paths=picks), one="N1", full=FL.occupied(w)), FL.Log()
         assert p.counts() == {"use": 8, "bad": 1}, [(u.rel, u.state, u.why, u.note) for u in p.units]
         gen = FL.add_to_open(w, p.of(0, "use"), log)
         with no_windows() as seen:
@@ -474,7 +617,8 @@ def one_step(b, root, report):
         pump(0.5)
         if how:
             assert ex is not None and not differences(json.loads(w._snap()), json.loads(before)), (how, differences(json.loads(w._snap()), json.loads(before))[:8])
-            assert files_of(pdir) == files and len(w._undo) == n, (how, set(files_of(pdir)) ^ set(files), len(w._undo), n)
+            assert files_of(pdir) == files and len(w._undo) == n, \
+                (how, set(files_of(pdir)) ^ set(files), len(w._undo), n, [differences(json.loads(x), json.loads(y))[:6] for x, y in zip(w._undo, w._undo[1:])])
     assert ex is None and not log.bad and len(log.loaded) == 8, (ex, log.bad)
     assert len(w._undo) == n + 1, (len(w._undo), n)
     after = json.loads(w._snap())
@@ -487,9 +631,7 @@ def one_step(b, root, report):
     d = differences(json.loads(w._snap()), after)
     assert not d, d[:8]
     # Was es nur einmal gibt, wird nicht still ersetzt
-    p = FI.Plan(FI.read_all(r, paths=[r / "K2 Messungen/K2.cdxml", r / "IR/K1.0"]), one="N1")
-    p.full = FL.occupied(w)
-    p.check()
+    p = FI.Plan(FI.read_all(r, paths=[r / "K2 Messungen/K2.cdxml", r / "IR/K1.0"]), one="N1", full=FL.occupied(w))
     assert all(u.state == "off" and u.note[0] == "fi_full" for u in p.units), [(u.rel, u.note) for u in p.units]
     report.append("Several files into one compound: eight tabs filled, one undo and one redo step, cancel and a full disk restore state and files: OK")
 
@@ -548,6 +690,40 @@ def rules(b, root, report):
     finally:
         PRJ.is_temporary = keep
     report.append("Dropping: preview only for mixed folders and files of several tabs, everything else loads directly as before: OK")
+
+
+def look_alikes(root):
+    """Erfundener Ordner mit Laborbuchnummern und Tippfehlern."""
+    root = Path(root)
+    for k, s in enumerate(("XQZ-123_CV 100", "XQZ-123_CV 200", "XQY-123_CV 50", "XQZ-II-045_CV 100", "XQZ-II-045_CV 200", "XQZ-2-045_CV", "XQZ-130_CV", "XQZ-131_CV")):
+        _cv(root / f"{s}.DTA", seed=20 + k)
+    _epr(root / "XQZ-123A_EPR")
+    return root
+
+
+def similar(b):
+    """Vorschlag in der Zeile: ein Klick legt zusammen oder lässt getrennt, ohne Fenster; Anlegen geht auch ohne Antwort."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from elucida.app import folder_page as FP
+    w = b.win
+    p = FP.open_page(w, look_alikes(b.out / "Laborbuch"), target="new")
+    pump(0.2)
+    g = {x.name: x for x in p.plan.groups}
+    assert {n for n, x in g.items() if p.hint(x)} == {"XQY-123", "XQZ-2-045"} and p.b_go.isEnabled(), [(n, p.hint(x)) for n, x in g.items()]
+
+    def press(x, yes):
+        ix = p.model.index(next(i for i, (_k, y) in enumerate(p.model.rows) if y is x))
+        p.list.scrollTo(ix)
+        box = next(q for q, y, _t in p.list.itemDelegate().actions(p.list, p.list.visualRect(ix), x) if y is yes)
+        QTest.mouseClick(p.list.viewport(), Qt.LeftButton, Qt.NoModifier, box.center())
+    with no_windows() as seen:
+        press(g["XQY-123"], True)
+        press(g["XQZ-2-045"], False)
+    assert not seen and not p.plan.hints and g["XQZ-123"].shown() == ["XQY-123"] and g["XQZ-2-045"] in p.plan.groups and g["XQY-123"] not in p.plan.groups
+    assert "XQY-123" in p.head(g["XQZ-123"])[1]
+    p.close_page()
+    pump(0.1)
 
 
 def page(b, root, report):
@@ -625,6 +801,13 @@ def page(b, root, report):
         p.name, p.place = name, place
         p.sync_target()
         assert not p.b_go.isEnabled() and p.lbl_bad.text() and p.problem()[0] == why, (name, p.problem())
+    p.close_page()
+    similar(b)
+    w.close_project()
+    w.open_publication(b.pub)
+    p = FP.open_page(w, root)
+    pump(0.2)
+    p.set_target("new")
     # Sprache wechseln: dieselbe Seite, derselbe Stand
     (b.out / "Neu").mkdir()
     p.name, p.place = "Sprache", str(b.out / "Neu")
@@ -734,6 +917,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210 Ordner: Namen
             names(report)
+        with section:
+            # v210 Ordner: Laborbuchnummern
+            numbers(report)
         with section:
             # v210 Ordner: erkennen und zuordnen
             recognise(here, report)

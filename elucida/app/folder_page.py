@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileDialog, QHBoxLayout, QLab
 
 from elucida.app import folder_import as FI
 from elucida.app import folder_load as FL
+from elucida.app import folder_names as FN
 from elucida.app import jobs as JOBS
 from elucida.app import outputs as C
 from elucida.app import panel as P
@@ -111,6 +112,8 @@ class Rows(QAbstractListModel):
             return ", ".join(t for t in (u_name(x), T("sk_" + x.kind) if x.kind else missing(x), reason(x)) if t)
         if role == Qt.ToolTipRole and what == "unit":
             return f"{x.rel}\n{reason(x)}"
+        if role == Qt.ToolTipRole and what == "group":
+            return self.page.like_text(x) or None
         return None
 
     def flags(self, ix):
@@ -203,10 +206,37 @@ class Painter(QStyledItemDelegate):
         shut = getattr(x, "gid", x) in self.page.model.closed
         P.draw_icon(p, w, "right" if shut else "chevron", QColor(c["text2"]), QRect(r.x() + 16, r.y(), 18, ROW_H), 15)
         name, sub = self.page.head(x)
+        like, acts = self.page.like_text(x), self.actions(w, r, x)
+        right = acts[0][0].x() - 12 if acts else r.right() - 16
+        y, high = (r.y() + 6, 19) if like else (r.y(), ROW_H)
         fm = QFontMetrics(C.font(w, 14, QFont.DemiBold))
         wide = min(fm.horizontalAdvance(name) + 2, r.width() - 260)
-        self.text(p, w, QRect(r.x() + 44, r.y(), wide, ROW_H), name, 14, "note" if x is None else "text", QFont.DemiBold)
-        self.text(p, w, QRect(r.x() + 44 + wide + 12, r.y() + 1, r.width() - wide - 72, ROW_H), sub, 12, "text2")
+        self.text(p, w, QRect(r.x() + 44, y, wide, high), name, 14, "note" if x is None else "text", QFont.DemiBold)
+        self.text(p, w, QRect(r.x() + 44 + wide + 12, y + 1, right - r.x() - wide - 56, high), sub, 12, "text2")
+        if like:
+            self.text(p, w, QRect(r.x() + 44, r.y() + 25, right - r.x() - 44, 17), like, 12, "note")
+        for box, yes, text in acts:
+            hot = box.contains(w.mapFromGlobal(w.cursor().pos())) if w is not None else False
+            p.setPen(Qt.NoPen)
+            p.setBrush(P.tint("accent", t=0.34 if hot else 0.22) if yes else QColor(c["hover"] if hot else c["field"]))
+            p.drawRoundedRect(QRectF(box), 7, 7)
+            p.setFont(C.font(w, 12, QFont.Medium))            # Schriftfarbe wie `P.TextButton`
+            p.setPen(P.tint("text", "accent", 0.45 if QColor(c["card"]).lightness() < 128 else 0.25) if yes else QColor(c["text2"]))
+            p.drawText(box, Qt.AlignCenter, text)
+
+    def actions(self, w, r, x):
+        """Antworten auf einen Vorschlag rechts in der Zeile: [(Fläche, zusammenlegen, Text)]."""
+        h = self.page.hint(x)
+        if h is None:
+            return []
+        fm, out, right = QFontMetrics(C.font(w, 12, QFont.Medium)), [], r.right() - 14
+        for yes, key in ((False, "fi_like_no"), (True, "fi_like_yes")):
+            if yes and len(h.to) != 1:
+                continue
+            wide = fm.horizontalAdvance(T(key)) + 24
+            out.insert(0, (QRect(right - wide, r.y() + (ROW_H - 28) // 2, wide, 28), yes, T(key)))
+            right -= wide + 8
+        return out
 
     def have(self, p, w, r, x, c):
         self.text(p, w, QRect(r.x() + 44, r.y() + 6, r.width() - 64, 19), Path(x).name, 13, "text", QFont.Medium)
@@ -269,12 +299,25 @@ class List(QListView):
         if ev.button() == Qt.LeftButton and ix.isValid():
             what, x = ix.data(UNIT)
             at = ev.position().x() - self.visualRect(ix).x()
+            if what == "group":
+                yes = next((y for box, y, _t in self.itemDelegate().actions(self, self.visualRect(ix), x) if box.contains(ev.position().toPoint())), None)
+                if yes is not None:
+                    return self.page.answer(x, yes)
             if what == "group" and (at < 40 or not ix.flags() & Qt.ItemIsSelectable):
                 return self.page.fold(x)
             if what == "unit" and at < 42 and x.state in ("use", "off") and x.kind:
                 mine = self.page.picked_units()
                 return self.page.set_use(mine if x in mine else [x], x.state != "use")
         super().mousePressEvent(ev)
+
+    def mouseMoveEvent(self, ev):
+        ix, at = self.indexAt(ev.position().toPoint()), ev.position().toPoint()
+        what, x = ix.data(UNIT) if ix.isValid() else ("", None)
+        on = what == "group" and any(box.contains(at) for box, _y, _t in self.itemDelegate().actions(self, self.visualRect(ix), x))
+        self.viewport().setCursor(Qt.PointingHandCursor if on else Qt.ArrowCursor)
+        if what == "group" and self.page.hint(x) is not None:
+            self.viewport().update(self.visualRect(ix))
+        super().mouseMoveEvent(ev)
 
     def mouseDoubleClickEvent(self, ev):
         ix = self.indexAt(ev.position().toPoint())
@@ -463,6 +506,16 @@ class FolderPage(QWidget):
         self.lbl_hint = b.line()
         self.ed_group = P.Line.on(self._group_name, self._rename, FIELD_W, grow=False)
         self.row_rename = b.row(T("fi_name"), self.ed_group)
+        self.lbl_like = b.line("text")
+        self.row_like = QWidget()
+        h = QHBoxLayout(self.row_like)
+        h.setContentsMargins(0, 0, 0, 0)
+        self.b_like, self.b_unlike = P.TextButton(T("fi_like_yes"), soft=True), P.TextButton(T("fi_like_no"))
+        for w, yes in ((self.b_like, True), (self.b_unlike, False)):
+            w.clicked.connect(lambda _on=False, yes=yes: self.answer(self.picked_group(), yes))
+            h.addWidget(w)
+        h.addStretch(1)
+        b.v.addWidget(self.row_like)
         self.sel_merge = P.Select(None, FIELD_W)
         self.sel_merge.setPlaceholderText(T("fi_merge_pick"))
         self.sel_merge.picked.connect(self._merge)
@@ -483,7 +536,7 @@ class FolderPage(QWidget):
         self.sw_use = P.Toggle(None, T("fi_use"))
         self.sw_use.clicked.connect(lambda on: self.set_use(self.picked_units(), on))
         self.row_use = b.row(T("fi_use"), self.sw_use)
-        self.lbl_wrong = b.line("warn")
+        self.lbl_wrong, self.lbl_book = b.line("warn"), b.line()
         self.details = [b.line() for _ in range(6)]
         return b
 
@@ -534,26 +587,23 @@ class FolderPage(QWidget):
             return
         keep = self.plan.one is None and t != "one"
         self.target = t
-        if not keep:
+        if not keep or not self.plan.edited:
             self._make_plan()
         self._names_there()
         self.sync_all()
 
     def _names_there(self):
-        """Namen, die es im Zielprojekt schon gibt."""
-        self.plan.taken = set()
-        if self.target == "add":
-            self.plan.taken = {c.name.casefold() for c in Path(self.home[1]).iterdir() if c.is_dir()}
-        self.plan.check()
+        """Verbindungen des Zielprojekts: bekannte Namen und Nummern gehören ihnen; belegte Ordnernamen."""
+        add = self.target == "add"
+        self.plan.taken = {c.name.casefold() for c in Path(self.home[1]).iterdir() if c.is_dir()} if add else set()
+        if self.plan.one is None:
+            self.plan.link(FL.compounds(self.home[1]) if add else [])
 
     def _make_plan(self):
         one = None
         if self.target == "one":
             one = (self.main.compound or {}).get("name") or Path(self.home[0]).name
-        self.plan = FI.Plan(self.scan, one=one)
-        if one is not None:
-            self.plan.full = FL.occupied(self.main)
-            self.plan.check()
+        self.plan = FI.Plan(self.scan, one=one, full=FL.occupied(self.main) if one is not None else None)
 
     # -- Lesen -----------------------------------------------------------------------------------------------
     def read(self):
@@ -641,10 +691,27 @@ class FolderPage(QWidget):
         if x == "have":
             return T("fi_h_have"), T("fi_h_have_sub")
         mine = [u for u in plan.of(x.gid) if u.state != "bad"]
-        return x.name, count_text(sum(u.state == "use" for u in mine), len(mine))
+        n = count_text(sum(u.state == "use" for u in mine), len(mine))
+        parts = ([T("fi_h_known")] if x.known is not None else []) + ([", ".join(x.shown())] if x.shown() else []) + [n]
+        return x.name, " · ".join(parts)
 
     def head_text(self, x):
-        return ", ".join(self.head(x))
+        return ", ".join(t for t in (*self.head(x), self.like_text(x)) if t)
+
+    def hint(self, x):
+        return self.plan.hint(x) if isinstance(x, FI.Group) else None
+
+    def like_text(self, x):
+        """Vorschlag zu einer ähnlichen Nummer als Satz, sonst ""."""
+        h = self.hint(x)
+        if h is None:
+            return ""
+        names = [t.name if FN.key_of(t.name) == k else T("fi_like_name", n=t.name, k=k[0].upper()) for t, k in zip(h.to, h.keys)]
+        return T("fi_like" if len(names) == 1 else "fi_like_two", n=names[0], m=names[-1], w=T("fi_like_" + h.why))
+
+    def answer(self, g, yes):
+        self.plan.answer(g, yes)
+        self.sync_all()
 
     def sync_all(self):
         """Alles neu nach einer Änderung am Plan; Auswahl und Rollstand bleiben."""
@@ -686,7 +753,8 @@ class FolderPage(QWidget):
         b.put(self.lbl_place, self.place if new else Path(self.home[1]).name if self.target == "add" and self.home[1] else self.plan.one or "")
         ren = [T("fi_note_renamed", a=g.name, b=self.plan.renamed(g)) for g in self.plan.groups if self.plan.renamed(g)]
         skip = self.scan.skipped
-        notes = ren + [say(n) for n in self.scan.notes] + ([T("fi_note_skip_1") if skip == 1 else T("fi_note_skip", n=skip)] if skip else [])
+        like = len(self.plan.hints)
+        notes = ([T("fi_note_like_1") if like == 1 else T("fi_note_like", n=like)] if like else []) + ren + [say(n) for n in self.scan.notes] + ([T("fi_note_skip_1") if skip == 1 else T("fi_note_skip", n=skip)] if skip else [])
         self.lbl_notes.setText(brk("\n\n".join(notes)))
         STYLE.set_shown(self.box_note, bool(notes))
         self.box_note.fit()
@@ -712,7 +780,7 @@ class FolderPage(QWidget):
         if have:
             parts.append(T("fi_sum_have_1") if have == 1 else T("fi_sum_have", n=have))
         text = " · ".join(parts) or T("fi_sum_0")
-        self.lbl_sum.setText(text + (f"\n{T('fi_sum_ask', n=n['ask'])}" if n["ask"] else ""))
+        self.lbl_sum.setText(text + (f"\n{T('fi_sum_ask_1') if n['ask'] == 1 else T('fi_sum_ask', n=n['ask'])}" if n["ask"] else ""))
         self.b_go.setText(T("fi_go_" + self.target))
         self.b_go.updateGeometry()
         self.b_go.setEnabled(bool(m or have) and not bad)
@@ -750,10 +818,16 @@ class FolderPage(QWidget):
         if g:
             self.ed_group.setText(g.name)
             self.ed_group.setCursorPosition(0)
-            others = [(x.name, x.gid) for x in plan.groups if x is not g]
+            others = [(x.name, x.gid if isinstance(x, FI.Group) else x) for x in plan.others(g)]
             self.sel_merge.set_items(others)
             self.sel_merge.setCurrentIndex(-1)
             STYLE.set_shown(self.row_merge, bool(others))
+        h = self.hint(g)
+        b.put(self.lbl_like, f"{self.like_text(g)} {T('fi_like_ask')}" if h is not None else "")
+        STYLE.set_shown(self.row_like, h is not None)
+        STYLE.set_shown(self.b_like, h is not None and len(h.to) == 1)
+        b.put(self.lbl_book, "\n\n".join(([T("fi_known_say")] if g.known is not None else [])
+                                         + ([T("fi_book", t=", ".join(g.numbers()))] if g.numbers() else [])) if g and plan.one is None else "")
         ks = [k for k in plan.choices(us[0]) if all(k in plan.choices(u) for u in us)] if us else []
         STYLE.set_shown(self.row_kind, bool(ks))
         if ks:
@@ -763,7 +837,7 @@ class FolderPage(QWidget):
         can = us and plan.one is None and all(u.state != "bad" for u in us)
         STYLE.set_shown(self.row_group, bool(can))
         if can:
-            self.sel_group.set_items([(x.name, x.gid) for x in plan.groups] + [(T("fi_new_group"), NEW)])
+            self.sel_group.set_items([(x.name, x.gid if isinstance(x, FI.Group) else x) for x in plan.others()] + [(T("fi_new_group"), NEW)])
             at = {u.gid for u in us}
             self.sel_group.setPlaceholderText(T("fi_mixed" if len(at) > 1 else "fi_pick_group"))
             self.sel_group.show_data(at.pop() if len(at) == 1 else -1)
