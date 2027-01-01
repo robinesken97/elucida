@@ -1,4 +1,5 @@
-"""elucida/selftest_v210_small.py - Selbsttest-Gruppe „v210s“: Reaktionsschema als ChemDraw-Objekt in Word und PowerPoint.
+"""elucida/selftest_v210_small.py - Selbsttest-Gruppe „v210s“: Reaktionsschema als ChemDraw-Objekt in Word und PowerPoint,
+Zeichenfläche eines Reaktionspfads im Bildstil der SI, Hinweise des Zeicheneditors in der Sprache der App.
 Erfundene Daten, eigenes Fenster mit der neuen Oberfläche. Meldungen nur mit cp1252-Zeichen."""
 from __future__ import annotations
 
@@ -72,6 +73,116 @@ def scheme_object(bench, report):
                   "something, the file itself untouched: OK")
 
 
+def _svg_facts(path):
+    """Aus der Datei selbst gelesen: (Breite in mm, [Schriftgrößen in pt gedruckt je eingesetztem Diagramm], [dünnste Linie],
+    [Ecken der Achsenfläche in Einheiten der Zeichnung])."""
+    import re
+    import xml.etree.ElementTree as ET
+    from elucida.app import path_style as PS
+    root = ET.parse(path).getroot()
+    unit = PS._num(root, "width") / PS._box(root)[2]
+    fonts, lines, axes = [], [], []
+    for _p, _i, el, m in PS._nested(root):
+        box = PS._box(el)
+        sx, sy = PS._num(el, "width") / box[2], PS._num(el, "height") / box[3]
+        s = m[0] * sx * unit
+        assert abs(m[3] * sy / (m[0] * sx) - 1) < 2e-3, "verzerrt"
+        sizes = [float(g.group(1)) * 100 for x in el.iter() if (g := re.search(r"scale\(([\d.]+) -[\d.]+\)", x.get("transform") or ""))]
+        width = [float(g.group(1)) for x in el.iter() if (g := re.search(r"stroke-width: ([\d.]+)", x.get("style") or ""))]
+        fonts.append([round(v * s, 2) for v in sizes])
+        lines.append(round(min(width) * s, 3))
+        frame = next(x for x in el.iter() if (x.get("id") or "").endswith("patch_2"))
+        xy = [float(v) for v in re.findall(r"-?[\d.]+", next(iter(frame)).get("d"))]
+        axes.append([m[0] * (PS._num(el, "x") + min(xy[::2]) * sx) + m[4], m[3] * (PS._num(el, "y") + min(xy[1::2]) * sy) + m[5],
+                     m[0] * sx * (max(xy[::2]) - min(xy[::2])), m[3] * sy * (max(xy[1::2]) - min(xy[1::2]))])
+    return PS._num(root, "width") * 25.4 / 72, fonts, lines, axes
+
+
+def path_style(bench, report):
+    """Zeichenfläche des Pfads mit zwei Diagrammen, einem Pixelbild und einer gezeichneten Struktur: im Bildstil neu gezeichnete
+    Diagramme in den Grenzen des Verlags, Achsenfläche an ihrer Stelle, gespeicherte Zeichnung unverändert."""
+    import io
+    import json
+
+    from PIL import Image
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication
+    from elucida.app import exporting as EXP, path_composition as PC, publication as PUB, reaction_paths as RP, si_doc as SIDOC
+    from elucida.si import document as D, presets as PRE
+    w = bench.win
+    w.open_publication(bench.pub)
+    pump(0.3)
+    w.pub_page.open_path(PUB.load(bench.pub)["reaction_paths"][0])
+    pump(0.5)
+    ws = w.pub_page.path_workspace
+    ws.make_canvas()
+    c = ws.composition
+    if c.editor.view is None:
+        report.append("Composition of a path in the figure style: no drawing editor here, skipped")
+        return
+    assert until(lambda: c.editor.ready and c.editor.path and not c._auto_pending, 60), c.editor.status.text()
+    c.insert_profile()                                     # zweites Diagramm darunter
+    png = io.BytesIO()
+    Image.linear_gradient("L").convert("RGB").save(png, format="PNG")
+    c.put(dict(kind="orbital", png=png.getvalue().hex(), width=140.0, height=140.0), dict(kind="orbital", orbital={}))
+    c.editor._js("window.elucida.tools.choose('benzene')")
+    view = c.editor.view.focusProxy() or c.editor.view
+    at = QPointF(view.width() * 0.6, view.height() * 0.3)
+    for kind, held in ((QEvent.MouseMove, Qt.NoButton), (QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)):
+        QApplication.sendEvent(view, QMouseEvent(kind, at, QPointF(view.mapToGlobal(at)), Qt.NoButton if kind == QEvent.MouseMove else Qt.LeftButton, held, Qt.NoModifier))
+        pump(0.1)
+    c.editor._js("window.elucida.tools.choose('select')")
+    assert until(lambda: c.editor.dirty or "<b " in Path(c.editor.path).read_text(encoding="utf-8"), 10)
+    assert c.save()
+    prof = ws.host.tab.pages.prof
+    stored = Path(prof["composition"])
+    files = {p.name: p.read_bytes() for p in stored.parent.glob("reaction_path.*")}
+    assert [a["kind"] for a in PC.composition_metadata(ws.host)[1]["assets"]].count("profile") == 2
+    state, pro = json.dumps(prof, sort_keys=True, default=str), SIDOC.Project(bench.pub)
+    _w, _f, lines0, axes0 = _svg_facts(stored.with_suffix(".svg"))
+    assert len(axes0) == 2
+    kinds = ["svg", "png", "pdf"]
+    got = EXP.source(w).run(kinds, "view")
+    plain = next(p for p in got if p.suffix == ".svg")
+    assert plain.read_bytes() == stored.with_suffix(".svg").read_bytes(), "ohne Stil: die gespeicherte Zeichnung"
+    try:
+        for name, width in (("acs", 84.7), ("nchem", 89.0), ("elsevier", 90.0)):
+            vals = dict(PRE.values("style", name), width=width)
+            pro.change(D.set_choice(pro.current(), "style", vals))
+            got = {p.suffix: p for p in EXP.source(w).run(kinds, "view")}
+            assert (".tif" in got) == bool(vals.get("tiff")), (name, sorted(got))
+            mm, fonts, lines, axes = _svg_facts(got[".svg"])
+            assert abs(mm - width) < 0.2, (name, mm)
+            lo, hi = vals["font_min"], vals.get("font_max") or 99
+            assert all(lo - 0.02 <= v <= hi + 0.02 for fs in fonts for v in fs) and fonts[0], (name, lo, hi, fonts)
+            if vals.get("line_min"):
+                assert min(lines) >= vals["line_min"] - 0.005 > min(lines0) * mm / _w, (name, lines, lines0)
+            assert all(abs(a - b) < 0.5 for p, q in zip(axes, axes0) for a, b in zip(p, q)), (name, axes, axes0)
+            with Image.open(got[".png"]) as im:
+                assert im.info["dpi"][0] >= 299 and abs(im.width / im.info["dpi"][0] * 25.4 - width) < 0.5, (name, im.size, im.info)
+                im.convert("RGB").save(bench.out / f"pfad_{name}.png")
+            assert {p.name: p.read_bytes() for p in stored.parent.glob("reaction_path.*")} == files, "gespeicherte Zeichnung verändert"
+            assert json.dumps(prof, sort_keys=True, default=str) == state, "Einstellungen des Diagramms verändert"
+        with PRE.drawing(SIDOC.chosen(ws.host, "style"), word=True):       # Gesamt-SI
+            blocks = PRE.fit_blocks(RP.si_blocks(w, bench.pub), PRE.active())
+        pic = next(b for b in blocks if b[0] == "image")
+        seen = PRE.facts(pic)
+        assert abs(pic[2] - 9.0) < 0.03 and seen["font"] >= 6.98 and seen["vector"], (pic, seen)
+        col = SIDOC.collector(w, bench.pub, [], None)
+        out, rep = col.blocks()
+        wide = [b[2] for b in out if b[0] == "image" and "composition" in str(b[1])]
+        assert wide and max(wide) < 9.03, wide
+    finally:
+        while pro.undo():
+            pass
+    plain_si = next(b for b in RP.si_blocks(w, bench.pub) if b[0] == "image")
+    assert plain_si[2] > 15 and Path(plain_si[4]) == stored.with_suffix(".svg"), plain_si
+    w.close_project()
+    report.append("Composition of a reaction path in the figure style: width, fonts and lines within the publisher's limits in export and SI, "
+                  "plot areas stay in place, TIFF, stored drawing untouched: OK")
+
+
 def run(section, report, out, pub):
     """Aufruf am Ende von `selftest.selftest`. pub: Funktion (Fenster, Ordner) -> Projektordner."""
     b = None
@@ -84,6 +195,9 @@ def run(section, report, out, pub):
         with section:
             # v210s: Reaktionsschema als ChemDraw-Objekt
             scheme_object(bench(), report)
+        with section:
+            # v210s: Zeichenfläche eines Reaktionspfads im Bildstil der SI
+            path_style(bench(), report)
     finally:
         if b is not None:
             b.close()

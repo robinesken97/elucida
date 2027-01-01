@@ -91,7 +91,8 @@ def profile_figure(host, mode, frame, layout, fig, full=False):
                         line.set_color(layout.get('color', 'black'))
                         # IRC: die Kurve sind die Daten, „keine Linie“ gilt nur für Verbinder
                         line.set_linestyle(layout.get('connector_style', '-').replace('none', '-'))
-                fs = DL.number(layout, 'font_size', F.cfg['labels']['font_size'], 4, 40)
+                lo, hi = F.cfg.get('label_range') or (0, 1000)   # Grenzen des Bildstils (SI und Export)
+                fs = min(max(DL.number(layout, 'font_size', F.cfg['labels']['font_size'], 4, 40), lo), hi)
                 for label in [*F.ax.texts, F.ax.xaxis.label, F.ax.yaxis.label,
                               *F.ax.get_xticklabels(), *F.ax.get_yticklabels()]:
                     label.set_fontsize(fs)
@@ -159,7 +160,12 @@ def composition_blocks(host):
     # A deliberately cleared canvas must not resurrect the old automatic plot.
     if not any(el.tag in ('n', 't', 'arrow', 'graphic', 'embeddedobject') for el in ET.parse(p).iter()): return []
     caption = composition_caption(host, meta)
-    figure = word_image(p.with_suffix('.svg'), PRJ.work_dir(host.project_dir, 'composition'), 'SI_composition')
+    from elucida.app import path_style as PS
+    from elucida.si import presets as PRE
+    work = PRJ.work_dir(host.project_dir, 'composition')
+    svg, facts = PS.styled(host, p.with_suffix('.svg'), meta, work)
+    figure = word_image(svg, work, 'SI_composition')
+    if facts: PRE.remember(figure[1], facts)                 # Schrift und Linien für die Prüfung der SI
     # Keep vector Word graphics and portable editable drawings side by side.
     cdx = p.with_suffix('.cdx')
     return [(*figure, str(cdx) if cdx.exists() else None), ('figcap', caption)]
@@ -494,21 +500,29 @@ class CompositionEditor(QWidget):
         info = composition_metadata(self.host)
         if not info: raise ValueError(T('dft_prof_empty'))
         from elucida.core.images import open_mupdf
-        p, _ = info
+        p, meta = info
+        from elucida.app import path_style as PS
         from elucida.core.uvvis import safe_name
+        from elucida.si import presets as PRE
         base = PRJ.staging(self.host.project_dir, 'composition') / PRJ.no_device(PRJ.short_name(safe_name(self.host.item['name'])))
         # Formate wie in den Tabs aus „Größe und Formate“ des Pfads (fmt, Vorgabe alle drei = die bisherigen Dateien);
         # CDXML/CDX immer: die bearbeitbare Quelle der Komposition
         fmt = self.host.tab.fmt()
         fmts = [e for e in ('pdf', 'svg', 'png') if fmt.get(e)] or ['pdf']
         files = []
+        # Im Bildstil der SI: Bild mit neu gezeichneten Diagrammen; CDXML/CDX bleiben die gespeicherte Zeichnung
+        svg, facts = PS.styled(self.host, p.with_suffix('.svg'), meta, PRJ.work_dir(self.host.project_dir, 'composition'))
         for ext in ('.svg', '.cdxml', '.cdx'):
             if ext == '.svg' and 'svg' not in fmts: continue
-            target = PRJ.with_ext(base, ext); shutil.copy2(p.with_suffix(ext), target); files.append(target)
-        with open_mupdf(p.with_suffix('.svg')) as drawing:
-            if 'png' in fmts:
-                drawing[0].get_pixmap(dpi=300, alpha=False).save(str(PRJ.with_ext(base, '.png')))
-                files.append(PRJ.with_ext(base, '.png'))
+            target = PRJ.with_ext(base, ext); shutil.copy2(svg if ext == '.svg' else p.with_suffix(ext), target); files.append(target)
+        with open_mupdf(svg) as drawing:
+            for ext in [e for e in fmts if e == 'png'] + PRE.more_formats(PRE.active()):
+                target = PRJ.with_ext(base, '.' + ext)
+                pix = drawing[0].get_pixmap(dpi=PS.dpi(PRE.active(), facts), alpha=False)
+                if ext == 'png': pix.save(str(target))
+                else:
+                    Image.frombytes('RGB', (pix.width, pix.height), pix.samples).save(target, compression='tiff_lzw', dpi=(pix.xres, pix.yres))
+                files.append(target)
             if 'pdf' in fmts:
                 PRJ.with_ext(base, '.pdf').write_bytes(drawing.convert_to_pdf())
                 files.append(PRJ.with_ext(base, '.pdf'))

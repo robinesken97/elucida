@@ -623,7 +623,9 @@ class Collector:
         if self.paths:
             from elucida.app.reaction_paths import si_blocks
             try:
-                paths = si_blocks(main, self.pdir)
+                with PRE.drawing(PRE.chosen(self.doc, "style"), word=True):      # Bildstil wie bei den Vergleichen
+                    paths = si_blocks(main, self.pdir)
+                    paths = PRE.fit_blocks(paths, PRE.active()) if PRE.active() else paths
             except Exception as ex:                        # Meldung nennt Pfad und Datei; die übrige Gesamt-SI bleibt
                 main.skip_part(ex, part=T("rp_computational_chemistry"))
         avail = D.project_items(self.meta, self.comps, _setup(main), self.methods, cmps, paths)
