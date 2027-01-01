@@ -1,5 +1,5 @@
 """Vorarbeit, solange niemand etwas tut: schwere Pakete nach dem Start in einem Thread laden und die Tabs mit Daten der offenen
-Verbindung in Pausen aufbauen, je Pause einen. Der erste Klick auf einen Tab zeichnet dann nur noch.
+Verbindung in Pausen aufbauen und zeichnen, je Pause einen. Der erste Klick auf einen Tab zeigt ihn dann nur noch.
 
 Nur in der laufenden App (`main_window.main()` setzt `ON`); Selbsttest und Werkzeuge bauen Tabs wie bisher erst beim Zeigen.
 Ein Aufbau dauert 0,2-1 s und lässt sich nicht unterbrechen, deshalb nur nach einer echten Pause und nie, während etwas läuft."""
@@ -16,7 +16,8 @@ from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtWidgets import QApplication
 
 ON = False
-PAUSE = 1.5                     # Sekunden ohne Maus und Tastatur vor dem ersten und zwischen zwei Tabs
+PAUSE = 1.5                     # Sekunden ohne Maus und Tastatur vor dem ersten Schritt
+BREAK = 0.5                     # und zwischen zwei Schritten (jede Eingabe beginnt die Pause neu)
 PACKAGES = ("pymupdf", "PIL.Image", "cv2", "onnxruntime", "rdkit.Chem", "rdkit.Chem.AllChem", "docx", "openpyxl")
 _INPUT = {QEvent.MouseMove, QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.Wheel, QEvent.KeyPress, QEvent.KeyRelease,
           QEvent.TouchBegin, QEvent.TouchUpdate, QEvent.Resize}
@@ -112,14 +113,27 @@ class TabWarmer(QTimer):
                 return key
         return None
 
+    def undrawn(self):
+        """Nächster gebauter Tab, dessen erste Abbildung noch aussteht."""
+        w = self.main
+        if not w.project_dir:
+            return None
+        return next((t for k in w._tab_keys if k not in ("eps", "export") and k not in w._lazy and k not in self.skip
+                     and (t := w.__dict__.get(w._tab_spec(k)[0])) is not None and getattr(t, "_render_pending", False)), None)
+
     def step(self):
         w = self.main
         if w.project_dir != self.project:
             self.project, self.skip, self.ready = w.project_dir, set(), None
         key = self.missing()
-        if key is None:
+        tab = self.undrawn()
+        if key is None and tab is None:
             return self.stop()
         if not self.quiet():
+            return
+        if tab is not None:
+            self.draw(tab)
+            self.input.last = time.monotonic() - PAUSE + BREAK
             return
         if key == "dft" and self.read(key):
             return
@@ -127,7 +141,7 @@ class TabWarmer(QTimer):
             w.pub_page                                          # noqa: B018 – baut sie an ihren Platz
         else:
             self.build(key)
-        self.input.last = time.monotonic()
+        self.input.last = time.monotonic() - PAUSE + BREAK
 
     def read(self, key):
         """Rechnungen zuerst im Thread lesen; gebaut wird danach. -> True: läuft"""
@@ -159,14 +173,30 @@ class TabWarmer(QTimer):
         ORB.background(self, work, done)
         return True
 
+    def draw(self, tab):
+        """Erste Abbildung eines gebauten, verborgenen Tabs, wie beim Speichern der Vorschaubilder."""
+        w = self.main
+        keep, w._restoring = w._restoring, True                 # kein Rückgängig-Schritt
+        try:
+            self.silent(tab.ensure_rendered)
+        except Exception as ex:                                 # noqa: BLE001 – gemeldet beim Öffnen des Tabs
+            w.log_signal.emit(f"{tab.STATE_KEY}: {ex}")
+        finally:
+            w._restoring = keep
+
     def build(self, key):
-        """Ein Tab trägt beim Aufbau fehlende Vorgaben in seinen Zustand ein; das ist keine Änderung des Nutzers, also weder ein
-        Schritt für „Rückgängig“ noch ungespeichert."""
+        self.silent(lambda: self.main._build_tab(key), key)
+
+    def silent(self, fn, key=None):
+        """Ein Tab trägt beim Aufbau und beim ersten Zeichnen fehlende Vorgaben in seinen Zustand ein; das ist keine Änderung des
+        Nutzers, also weder ein Schritt für „Rückgängig“ noch ungespeichert."""
         w = self.main
         before = w._snap()
         try:
-            w._build_tab(key)
+            fn()
         except Exception as ex:                                 # noqa: BLE001 – gemeldet beim Öffnen des Tabs
+            if key is None:
+                raise
             self.skip.add(key)
             w.log_signal.emit(f"{key}: {ex}")
             return
