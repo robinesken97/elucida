@@ -243,6 +243,7 @@ def inverted(bench, report):
 
 def sec_reference(bench, report):
     """SEC: ohne Angabe keine Elektrode, eingegebene Verschiebung mit Wert im Methodentext."""
+    from elucida.app.i18n import T
     from elucida.tabs import stated as SAID
     w = bench.win
     assert w.open_project(bench.prj, ask=False, recent=False)
@@ -251,6 +252,7 @@ def sec_reference(bench, report):
     w.replace_tab("sec")
     t = w.sec_tab
     t.render()
+    assert T("ec_ref_empty") in t.lbl_note.text() and not t.lbl_note.isHidden(), t.lbl_note.text()
     assert "Ag/" not in t.methods_text() and "Ag/" not in t.si_caption("X"), t.methods_text()
     text = SAID.entered_shift(0.45, "")
     assert NO_EL in text and "0.450 V" in text and "entered" in text, text

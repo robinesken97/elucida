@@ -983,7 +983,7 @@ class SECTab(TABS.FigureTab):
         elif E is not None and self.n_beyond(sel):           # kurz davor oder danach: nur sagen, welches Potential da steht
             info.append(T("sec_beyond", n=self.n_beyond(sel)))
         if E is not None and self.electrode_note():
-            info.append(self.electrode_note())
+            self.add_note(self.electrode_note())               # unter der Abbildung wie im CV-Tab
         if info == [self.ref_note]:                        # nur der Referenzhinweis: Platzhalter bleibt sichtbar
             info.insert(0, T("results_none_plain"))
         self.lbl_info.setText("\n".join(info))

@@ -148,7 +148,7 @@ class SECPanel(FilePanelTab, SECTab):
         self._ref = [self.add_switch(t, T("pan_sec_from_cv"), self.cb_from_cv), t.field(T("sec_shift"), self.st_shift)]
         self._electrode = t.field(T("pan_electrode"), *self.at(P.Line.of(self.ed_electrode)), tip=T("ec_ref_tip"))
         self._ref_ok = t.line(self.push(T("ec_ref_ok", ref=SAID.OLD_ELECTRODE), "check", self.confirm_electrode, T("ec_ref_ok_tip"), soft=True))
-        t.add(P.Note(lambda: (getattr(self, "ref_note", "") or self.electrode_note()) if self.has_potentials() else T("pan_sec_ref_none")))
+        t.add(P.Note(lambda: getattr(self, "ref_note", "") if self.has_potentials() else T("pan_sec_ref_none")))
         self._ref_dta = t.line(self.push(T("pan_sec_dta_add"), "open", self.choose_dta))
         self._add_dock("ref", "target", T("pan_ref"))
 
