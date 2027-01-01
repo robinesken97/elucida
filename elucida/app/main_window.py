@@ -3763,19 +3763,13 @@ class MainWindow(QMainWindow):
         try:
             for _ in steps:
                 if step:
-                    self._show_extras()
                     return self.extras_timer.start(50)
         except Exception as e:
             self.log_signal.emit(f"{T('err_title')}: {e}")
         if self._extras is not None and self._extras[1] is steps:
             self._extras = None
-        if step:
-            self._show_extras()
-
-    def _show_extras(self):
-        """Neue Vorschaubilder im offenen Tab „Export“ zeigen."""
-        if self._built("export") and self.export_tab.isVisible():
-            self.export_tab.refresh()
+        if step and self._built("export") and self.export_tab.isVisible():
+            self.export_tab.refresh()                      # neue Vorschaubilder im offenen Tab „Export“
 
     def new_project(self):
         """Neue Verbindung – immer in einem Projekt (Nutzerwunsch): im offenen Projekt, sonst Projekt wählen/anlegen."""
@@ -6198,8 +6192,9 @@ class MainWindow(QMainWindow):
                     run.step(T("export_placing"))
                 if stage is not None:
                     def locked(k, ex):
-                        done.remove(k)
-                        self.skip_part(T("report_locked", p=getattr(ex, "filename", "") or ""), part=name(k))
+                        if k in done:
+                            done.remove(k)
+                        self.skip_part(T("report_locked", p=getattr(ex, "filename", "") or ""), part=name(k) if k else "")
                     lines = stage.commit(groups, locked)
                     gone = {str(f) for k, fs in groups.items() if k not in done for f in fs}
                     batch[:] = [(sorted({str(stage.real(d)) for d in b[0]}), [stage.real(f) for f in b[1]], b[2])

@@ -580,18 +580,24 @@ def work_dir(project_dir, *parts) -> Path:
 _REDIRECT = {}                         # Verbindung -> Zwischenordner, solange „Alles exportieren“ läuft (`export_run.Placing`)
 
 
+def _same(project_dir):
+    """Ein Schlüssel je Ordner, gleich wie der Pfad geschrieben ist (Schrägstriche, Groß- und Kleinschreibung)."""
+    return os.path.normcase(os.path.abspath(project_dir))
+
+
 def redirect(project_dir, folder):
     """Exporte dieser Verbindung vorerst nach `folder`; None: wieder in die Verbindung."""
     if folder is None:
-        _REDIRECT.pop(str(project_dir), None)
+        _REDIRECT.pop(_same(project_dir), None)
     else:
-        _REDIRECT[str(project_dir)] = Path(folder)
+        _REDIRECT[_same(project_dir)] = Path(folder)
 
 
 def export_dir(project_dir, kind) -> Path:
     """Exportziel SI/, figures/ oder tables/ (wird angelegt)."""
     assert kind in (SI_DIR, FIGURES, TABLES), kind
-    d = _REDIRECT.get(str(project_dir), Path(project_dir)) / kind
+    d = (_REDIRECT.get(_same(project_dir)) if _REDIRECT else None) or Path(project_dir)
+    d = d / kind
     d.mkdir(parents=True, exist_ok=True)
     return d
 

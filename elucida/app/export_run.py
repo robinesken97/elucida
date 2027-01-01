@@ -2,7 +2,6 @@
 wird erst am Ende. Gezeichnet wird weiter im Hauptthread (matplotlib); das Fenster zeichnet sich zwischen den Schritten neu, der
 modale Dialog lässt dabei nur sich selbst bedienen. Nach einem Abbruch liegen alle bisherigen Dateien unverändert da."""
 import contextlib
-import os
 import shutil
 import time
 from pathlib import Path
@@ -25,7 +24,7 @@ class Run:
 
     def __init__(self, main, title, steps, cancel=True):
         self.main, self.n, self.i, self.last = main, max(1, steps), -1, 0.0
-        self.stopped = False
+        self.stopped, self.inside = False, False
         self.prefix = ""                                      # Gesamt-SI: „Verbindung …“, davor jeder Teil (ohne eigenen Schritt)
         d = self.dialog = QProgressDialog(title, T("cancel"), 0, self.n if steps > 1 else 0, main)      # ein Schritt: laufender Balken
         d.setWindowTitle(title)
@@ -48,12 +47,18 @@ class Run:
         self.pulse(True)
 
     def pulse(self, now=False):
+        if self.inside:                                       # aus einem Ereignis heraus, das gerade hier bearbeitet wird
+            return
         t = time.monotonic()
         if not now and t - self.last < PULSE:
             return
         kept = dict(matplotlib.rcParams)                      # was dabei sonst zeichnet, lässt die Schriften der Datei in Ruhe
         # erst der gezeigte Dialog sperrt das Fenster; bis dahin bleiben Klicks liegen und gelten danach
-        QApplication.processEvents(QEventLoop.AllEvents if self.dialog.isVisible() else QEventLoop.ExcludeUserInputEvents)
+        self.inside = True
+        try:
+            QApplication.processEvents(QEventLoop.AllEvents if self.dialog.isVisible() else QEventLoop.ExcludeUserInputEvents)
+        finally:
+            self.inside = False
         if kept != matplotlib.rcParams:
             dict.update(matplotlib.rcParams, kept)
         self.last = time.monotonic()
@@ -121,21 +126,27 @@ class Placing:
         self.tasks.append((key, fn))
 
     def commit(self, groups, locked):
-        """groups: {Tab: Dateien}; je Tab alles oder nichts, locked(Tab, PermissionError) meldet offene Zieldateien.
-        -> Zeilen der Aufgaben der abgelegten Tabs"""
+        """groups: {Tab: Dateien}; je Tab alles oder nichts, locked(Tab, OSError) meldet offene Zieldateien. Dateien ohne Tab
+        (Zusatzdateien, die keine Meldung nennt) kommen mit. -> Zeilen der Aufgaben der abgelegten Tabs"""
         PRJ.redirect(self.project, None)
-        bad = {}
+        bad, done = set(), set()
         for key, files in groups.items():
             try:
+                files = [f for f in dict.fromkeys(map(Path, files)) if f.is_file() and f.is_relative_to(self.dir)]
                 PRJ.check_targets(self.real(f) for f in files)
-            except PermissionError as ex:
-                bad[key] = {Path(f) for f in files}
+                for f in files:
+                    put(f, self.real(f))
+            except OSError as ex:                             # auch kurz gesperrt (Virenscanner): die übrigen Tabs liegen trotzdem
+                bad.add(key)
                 locked(key, ex)
-        held = set().union(*bad.values()) if bad else set()
-        for f in sorted(p for p in self.dir.rglob("*") if p.is_file() and p not in held):
-            dst = self.real(f)
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(f, dst)
+            done.update(files)
+        for f in sorted(p for p in self.dir.rglob("*") if p.is_file() and p not in done):
+            if f.parent.name.endswith("_structures"):         # kam mit seiner Word-Datei (`put`)
+                continue
+            try:
+                put(f, self.real(f))
+            except OSError as ex:
+                locked(None, ex)
         self.drop()
         return [x for key, fn in self.tasks if key not in bad for x in fn()]
 

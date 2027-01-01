@@ -268,6 +268,7 @@ def cancelling(bench, report):
     w, d = bench.win, bench.prj
     w.settings.setValue("si_files", "docx")
     assert w.open_project(d, ask=False, recent=False)
+    w.project_dir = Path(d).as_posix()                        # anders geschrieben als im Zwischenordner gemerkt: gilt trotzdem
     real, at, said = RUN.Run.pulse, [10 ** 9], []
 
     def pulse(self, now=False):
@@ -298,10 +299,77 @@ def cancelling(bench, report):
                 assert w.last_notice[0] and "_export_run" not in w.__dict__ and progress._handler is None, name
         at[0] = 10 ** 9
         assert w.export_si() is not False and (d / "SI" / "S3_SI.docx").is_file()
+        # Gesamt-SI: danach ist die vorige Verbindung wieder offen, nichts bleibt gesperrt
+        from PySide6.QtWidgets import QApplication
+        target = bench.out / "gesamt.docx"
+        target.write_bytes(b"old")
+        for n in (1, 3, 8):
+            said.clear()
+            at[0] = n
+            got = w.export_publication_si(bench.pub, [d, bench.pub / "S2"], ["cv", "ir"], path=target)
+            assert len(said) >= n and got is None and target.read_bytes() == b"old", (n, len(said), got)
+            assert Path(w.project_dir) == Path(d) and QApplication.overrideCursor() is None, n
+            assert "_si_progress" not in w.__dict__ and "_export_run" not in w.__dict__ and progress._handler is None, n
+        at[0] = 10 ** 9
     finally:
         RUN.Run.pulse = real
         del w.export_keys
-    report.append("Cancelled export (all tabs, one tab, export window, SI): previous files unchanged, next export works: OK")
+    report.append("Cancelled export (all tabs, one tab, export window, SI, project SI): previous files unchanged, next export works: OK")
+
+
+def placing(bench, report):
+    """Zwischenordner von „Alles exportieren“: gilt für jede Schreibweise des Ordners; eine gesperrte Datei hält nur ihren Tab auf;
+    ein Schritt aus einem Ereignis heraus bricht nichts ab."""
+    from PySide6.QtCore import QTimer
+    import elucida
+    from elucida.app import export_run as RUN
+    from elucida.core import progress
+    PRJ, w, d = bench.PRJ, bench.win, bench.out / "Ablage"
+    (d / "figures").mkdir(parents=True)
+    (d / "figures" / "a.png").write_bytes(b"old a")
+    (d / "figures" / "b.png").write_bytes(b"old b")
+    stage = RUN.Placing(d)
+    for p in (str(d), d.as_posix(), str(d) + os.sep, d):
+        assert PRJ.export_dir(p, "figures").is_relative_to(stage.dir), p
+    out = PRJ.export_dir(d.as_posix(), "figures")
+    new = {k: out / f"{k}.png" for k in "abc"}
+    for k, f in new.items():
+        f.write_bytes(b"new " + k.encode())
+    real, held = elucida.replace_file, []
+
+    def busy(src, dst, *a, **k):
+        if Path(dst).name == "a.png":
+            raise PermissionError(13, "in use", str(dst))
+        return real(src, dst, *a, **k)
+    elucida.replace_file = busy
+    try:
+        said = []
+        stage.later("one", lambda: said.append("one") or [])
+        stage.later("two", lambda: said.append("two") or ["two"])
+        lines = stage.commit({"one": [new["a"]], "two": [new["b"]]}, lambda k, ex: held.append(k))
+    finally:
+        elucida.replace_file = real
+    got = {p.name: p.read_bytes() for p in (d / "figures").iterdir()}
+    assert held == ["one"] and said == ["two"] and lines == ["two"], (held, said, lines)
+    assert got == {"a.png": b"old a", "b.png": b"new b", "c.png": b"new c"}, got
+    assert PRJ.export_dir(d, "figures") == d / "figures" and not stage.dir.exists()
+
+    inner = []
+    try:
+        with RUN.running(w, "x", 3) as run:
+            def slot():                                       # ein Ereignis, das selbst zeichnet
+                run.dialog.cancel()
+                progress.tick()
+                inner.append(run.stopped)
+            QTimer.singleShot(0, slot)
+            time.sleep(0.1)
+            for _ in range(20):
+                run.step("y")
+        raise AssertionError("not cancelled")
+    except RUN.Cancelled:
+        pass
+    assert inner == [False], inner
+    report.append("Files placed together: any spelling of the folder, a locked file holds back its tab only, nested steps never cancel: OK")
 
 
 def run(section, report, out, demo_pub):
@@ -319,7 +387,7 @@ def run(section, report, out, demo_pub):
         pacing(report)
     bench = Bench(Path(out) / "v210_tempo", demo_pub)
     try:
-        for part in (building, warming, saving, cancelling):
+        for part in (building, warming, saving, cancelling, placing):
             with section:
                 part(bench, report)
     finally:
