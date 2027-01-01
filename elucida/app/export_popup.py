@@ -1,10 +1,11 @@
 """Popover „Exportieren“ am Knopf oben rechts in der Werkzeugleiste, in jeder Ansicht gleich: was (gezeigte Ansicht oder
 alles), Formate zum Ankreuzen, Speichern. Die letzte Wahl bleibt gemerkt und „Speichern“ hat den Fokus: Klick + Eingabetaste (oder Strg+E +
 Eingabetaste) wiederholt den Export. Kein eigenes Fenster und nicht modal; schließt mit Esc oder einem Klick daneben."""
-from PySide6.QtCore import QEvent, QPoint, QRect, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QCheckBox, QFrame, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from elucida.app import exporting as EXP
+from elucida.app import jobs as JOBS
 from elucida.app import panel as P
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
@@ -228,6 +229,14 @@ def toggle(main, src=None, button=None):
         return None
     pop = main.__dict__["_export_popup"] = ExportPopup(main, src, button or export_button(main))
     pop.show()
+
+    def ahead():
+        try:
+            src.prepare()
+        except Exception:                                     # noqa: BLE001 – nur ein Vorlauf: der Export meldet seine Fehler selbst
+            pass
+    if JOBS.of(main) is not None:
+        QTimer.singleShot(60, pop, ahead)                     # nach dem Aufklappen
     return pop
 
 

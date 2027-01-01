@@ -10,6 +10,7 @@ Nummerierung: `order` = Atomindizes der Datei in der aktuellen Reihenfolge (None
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 import uuid
 from pathlib import Path
@@ -768,6 +769,10 @@ class FileReader:
 
 def read_all(r, p, step):
     """Alles aus der Datei p lesen, was der Tab zum Zeigen braucht (r: FileReader im Hintergrund)."""
+    if isinstance(p, _Extra):
+        with contextlib.suppress(Exception):                # meldet der Tab selbst
+            p.read(r)
+        return
     if Path(p).suffix.lower() in CUBE_EXT:
         r.cube_of(p)
     elif is_molden(p):
@@ -781,23 +786,39 @@ def read_all(r, p, step):
     r.cache(("xyzbonds", p), lambda: bonds_of(last["els"], last["xyz"]))
 
 
+class _Extra(str):
+    """Datei einer Ergebnisseite mit ihrem Leser: read(FileReader)."""
+
+
+def page_files(st):
+    """Was der Tab neben den Strukturen liest und rechnet, als `_Extra`: Dateien von NICS, NBO und ACID, Schattierung der Kugeln."""
+    from elucida.formats import aicd, calc, nbo
+
+    def one(kind, p, parse):
+        x = _Extra(p)
+        x.read = lambda r: r.cache((kind, p), lambda: parse(calc.read_text(p)))
+        return x
+    st = st or {}
+    inc, es = (st.get("acid") or {}).get("inc"), st.get("entries") or []
+    out = [one("nics", p, calc.parse_nics) for p in (st.get("nics") or {}).get("files") or []]
+    out += [one("nbo", f["file"], nbo.parse_nbo) for f in (st.get("nbo") or {}).get("files") or [] if f.get("file")]
+    out += [one("acid_inc", inc, aicd.read_isoober)] if inc else []
+    if es and (any(e.get("orbitals") for e in es) or
+               XRAY.allowed_style(st.get("style", "mercury"), XRAY.DFT_STYLES, "depth") == "iboview"):       # mit Orbital immer so
+        x = _Extra(es[0]["file"])
+        x.read = lambda r: [ORB.ibo_sphere_layers((st.get("colors") or {}).get(el) or XRAY.default_color(el, "iboview"))
+                            for el in sorted({el for e in es for el in r.frames_of(e["file"])[-1]["els"]})]
+        out.append(x)
+    return out
+
+
 def read_ahead(r, st, step):
     """Alles lesen, was ein DFT-Tab mit diesem Zustand beim Aufbau und ersten Zeichnen braucht (Vorarbeit in Pausen, `warm`); was
     sich nicht lesen lässt, meldet der Tab selbst."""
-    from elucida.formats import aicd, calc, nbo
     st = st or {}
     todo = [lambda p=p: read_all(r, p, step) for e in st.get("entries") or []
             for p in (e.get("file"), e.get("molden"), *(o.get("file") for o in e.get("orbitals") or [])) if p]
-    todo += [lambda p=p: r.cache(("nics", p), lambda: calc.parse_nics(calc.read_text(p))) for p in (st.get("nics") or {}).get("files") or []]
-    todo += [lambda p=f["file"]: r.cache(("nbo", p), lambda: nbo.parse_nbo(calc.read_text(p)))
-             for f in (st.get("nbo") or {}).get("files") or [] if f.get("file")]
-    inc = (st.get("acid") or {}).get("inc")
-    if inc:
-        todo.append(lambda: r.cache(("acid_inc", inc), lambda: aicd.read_isoober(calc.read_text(inc))))
-    if XRAY.allowed_style(st.get("style", "mercury"), XRAY.DFT_STYLES, "depth") == "iboview":
-        els = lambda: {x for k, v in r.got.items() if k[0] == "calc" and isinstance(v, dict) for x in v.get("els") or ()}      # noqa: E731
-        todo.append(lambda: [ORB.ibo_sphere_layers((st.get("colors") or {}).get(x) or XRAY.default_color(x, "iboview")) for x in sorted(els())])
-    for fn in todo:
+    for fn in todo + [lambda p=p: p.read(r) for p in page_files(st)]:
         step()
         with contextlib.suppress(Exception):
             fn()
@@ -813,7 +834,7 @@ def unread_files(st, cache):
             kind = "cube" if Path(p).suffix.lower() in CUBE_EXT else "molden" if is_molden(p) else "calc"
             if (kind, p) not in cache:
                 out.append(p)
-    return out
+    return out + page_files(st) if out else []                # gewartet wird ohnehin: dann auch der Rest nicht im Hauptthread
 
 
 def new_entry(p):
@@ -863,7 +884,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         self.fold(self.group_titled("xr_align"), "align")
         # Reihenfolge: Abbildung, Auswertungen, Tabellen und Text für die SI zuletzt; Auswertungen ohne Daten erscheinen
         # nicht als Reiter (result_empty), was dann nicht passt, steht unter „Mehr ▾“ (ResultTabs)
-        self.to_right(self.pages.prof_group, T("dft_profile"))
+        if not getattr(self.main, "EXPORT_TAB", False):                # nur im Reaktionspfad, siehe `show_profile_tab`
+            self.to_right(self.pages.prof_group, T("dft_profile"))
         self.to_right(self.orbpanel.group, T("orp_page"))
         self.to_right(self.pages.nics_group, T("dft_nics"))
         self.to_right(self.acid_page.group, T("acid"))
@@ -913,14 +935,14 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         self.sync_result_tabs()
 
     def _profile_column(self, *_):
-        self._split.widget(0).setVisible(self.right_tabs.currentWidget() is not self.pages.prof_group)
+        self._split.widget(0).setVisible(self.right_tabs.currentWidget() is not (self.pages.profile_page() or 0))
 
     def show_profile_tab(self):
         """Ein Energieprofil vergleicht mehrere Verbindungen und gehört in den Reaktionspfad des Projekts (Nutzerwunsch
         2026-11-11): im DFT-Tab einer Verbindung steht der Reiter nur noch, wenn sie schon ein Profil gespeichert hat
         (nichts geht verloren, nichts wird umgeräumt)."""
         rt = getattr(self, "right_tabs", None)
-        i = rt.indexOf(self.pages.prof_group) if rt is not None else -1
+        i = rt.indexOf(self.pages.profile_page()) if rt is not None and self.pages.profile_page() is not None else -1
         if i >= 0:                                           # nie mehr im DFT-Tab einer Verbindung (Nutzerwunsch): gespeicherte
             rt.removeTab(i)                                  # Profildaten bleiben in der Projektdatei, nur der Reiter fehlt
             # (herausgenommen statt verborgen: eine verborgene Seite zählt weiter zur Mindestbreite des Fensters)
@@ -1248,7 +1270,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         self.update_num_status()
 
     def sync_widgets(self, orbital_only=False):
-        """orbital_only: nur ein anderes Orbital gewählt; NICS, ACID und NBO hängen nicht daran und bleiben stehen."""
+        """orbital_only: nur ein anderes Orbital oder eine andere Geometrie gewählt; NICS, ACID und NBO (eigene Dateien) hängen
+        nicht daran und bleiben stehen."""
         self._loading = True
         st = self.st
         self.cmb_bg.sync()
@@ -1290,8 +1313,71 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             self.pages.sync_nics()
             self.acid_page.sync()
             self.nbo.sync()
+        else:
+            for late in self.late_pages():                 # offene Seite: nur neu, wenn sich das Aussehen geändert hat
+                if late.page.isVisible():
+                    late.again()
         self.orbpanel.sync()
         self.pages.refresh()
+
+    # -- Rückgängig ohne Neuaufbau ------------------------------------------------------------------------------------------
+    # Was `sync_widgets(orbital_only=True)` und das Zeichnen vollständig aus dem Zustand nachziehen; jede andere Änderung baut den Tab neu
+    TAKES = {"current", "size", "w_cm", "h_cm", "style", "radius", "bond_w", "label_pt", "label_style", "show_h", "h_labels", "labels",
+             "zero_based", "cartoon_color", "orb_iso_mode", "orb_frac", "orb_abs", "orb_alpha", "orb_scheme", "orb_labels", "entries"}
+    TAKES_ENTRY = {"view", "zoom", "pan", "layout", "label_on", "labels", "orb_cur"}
+
+    def take_back(self, new):
+        """Rückgängig/Wiederholen: unterscheidet sich der Zustand new nur in Ansicht, Auswahl und Darstellung, übernimmt ihn der
+        gezeigte Tab. -> False: geht so nicht (nichts geändert), der Aufrufer baut den Tab neu auf."""
+        st, gone = self.st, object()
+        old = json.loads(json.dumps(st, default=str))
+        diff = lambda a, b: {k for k in a.keys() | b.keys() if a.get(k, gone) != b.get(k, gone)}          # noqa: E731
+        ch, was, now = diff(old, new), old.get("entries") or [], new.get("entries") or []
+        if not ch or ch - self.TAKES or self.F is None or not self.isVisible() or len(was) != len(now) or \
+                any(a.get("uid") != b.get("uid") or diff(a, b) - self.TAKES_ENTRY for a, b in zip(was, now)):
+            return False
+
+        def put(cur, src, keys):
+            for k in keys:
+                if k in src:
+                    cur[k] = src[k]
+                else:
+                    cur.pop(k, None)
+        put(st, new, ch - {"entries"})
+        for e, a, b in zip(st["entries"], was, now):           # die Einträge bleiben dieselben Objekte
+            put(e, b, diff(a, b))
+        self.timer.stop()
+        self.item_taken("current" in ch)
+        self._loading = True
+        self.cmb_size.setCurrentIndex(max(0, self.cmb_size.findData(st["size"])))
+        self.sp_w.setValue(st["w_cm"])
+        self.sp_h.setValue(st["h_cm"])
+        self._sync_common()
+        self._loading = False
+        self.sync_widgets(orbital_only=ch <= {"current", "entries"})       # Größe und Stil gelten auch für NBO, NICS und ACID
+        self.render()
+        return True
+
+    def item_taken(self, other):
+        """Auswahl der Atome wie in einem neuen Tab."""
+        self.sel = []
+        self.update_measure()
+
+    # -- Ergebnisseiten, die erst beim Zeigen entstehen (`late_page`) ------------------------------------------------------
+    def late_pages(self):
+        return [*self.nbo.late.values(), *self.pages.late.values()]
+
+    def page_look(self):
+        """Fingerabdruck dessen, was die Bilder der Ergebnisseiten außer ihren eigenen Einstellungen aus dem Tab übernehmen."""
+        cfg = {k: v for k, v in self.base_cfg().items() if not k.startswith("_")}
+        return repr((cfg, [self.st.get(k) for k in ("radius", "bond_w", "style", "label_pt", "cartoon_color", "bg", "text_over", "axes", "extra_labels")],
+                     (getattr(self.main, "compound", None) or {}).get("name")))
+
+    def ensure_rendered(self):
+        """Auch die Ergebnisseiten: wer danach Tabellen des Tabs sucht (Excel, CSV, Word), findet sie gefüllt."""
+        super().ensure_rendered()
+        for late in self.late_pages():
+            late.now()
 
     # -- Atomlabels -----------------------------------------------------------------------
     def labels_on(self, e=None):
@@ -1943,7 +2029,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             self.stop_numbering()
             self.sel = []
             self.update_measure()
-            self.sync_widgets()
+            self.sync_widgets(orbital_only=True)
             self.render()
 
     # -- Modell ---------------------------------------------------------------------------
@@ -2679,7 +2765,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
 
     def copy_pages(self):
         pg = self.pages
-        return [(pg.prof_group, lambda tmp: self.copy_built(tmp, lambda fig: pg.build(fig)[0])),
+        return [(w, lambda tmp: self.copy_built(tmp, lambda fig: pg.build(fig)[0])) for w in [pg.profile_page()] if w is not None] + [
                 (pg.nics_group, lambda tmp: self.copy_built(tmp, pg.nics_copy)),
                 (self.orbpanel.group, lambda tmp: self.copy_built(tmp, self.orbpanel.build)),
                 (self.acid_page.group, lambda tmp: self.copy_built(tmp, lambda fig: self.acid_page.build(fig, False)[0]))]

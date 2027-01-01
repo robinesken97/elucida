@@ -132,18 +132,29 @@ def ibo_shade_rgb(base, n, kind="atom"):
     return np.clip(np.asarray(base, float)[None, :] * D[..., None] + S[..., None], 0, 1)
 
 
-def _simplify_codes(P, C, tol):
-    """Pfad mit mehreren Teilpfaden (MOVETO … CLOSEPOLY) je Teilpfad nach Douglas-Peucker vereinfachen."""
-    from elucida.tabs.xray import simplify_polyline
-    starts = list(np.nonzero(C == 1)[0]) + [len(C)]
-    pts, codes = [], []
-    for a, b in zip(starts[:-1], starts[1:]):
-        Q = P[a:b]
-        if len(Q) > 8:
-            Q = simplify_polyline(Q, tol)
-        pts.append(Q)
-        codes.append(np.r_[1, np.full(max(0, len(Q) - 2), 2), 79][:len(Q)].astype(np.uint8))
-    return np.vstack(pts), np.concatenate(codes)
+def _simplify_codes(paths, tol):
+    """Pfade [(Punkte, Codes)] mit mehreren Teilpfaden (MOVETO … CLOSEPOLY) je Teilpfad nach Douglas-Peucker vereinfachen."""
+    from elucida.tabs.xray import simplify_polylines
+    parts = [np.split(P, np.nonzero(C == 1)[0][1:]) for P, C in paths]
+    short = iter(simplify_polylines([Q for qs in parts for Q in qs if len(Q) > 8], tol))
+    out = []
+    for qs in parts:
+        qs = [next(short) if len(Q) > 8 else Q for Q in qs]
+        out.append((np.vstack(qs), np.concatenate([np.r_[1, np.full(max(0, len(Q) - 2), 2), 79][:len(Q)].astype(np.uint8)
+                                                   for Q in qs])))
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def _ibo_sphere_light():
+    """Raster der Einheitskugel und ihre Helligkeit, für alle Farben gleich -> (X, Y, innen, D, S)."""
+    g = np.linspace(-1.02, 1.02, 361)
+    X, Y = np.meshgrid(g, g)
+    rr = np.hypot(X, Y)
+    sc = np.where(rr > 0.999, 0.999 / np.maximum(rr, 1e-9), 1.0)            # außerhalb: Wert am Rand
+    u, v = X * sc, Y * sc
+    n = np.stack([u, v, np.sqrt(np.clip(1 - u ** 2 - v ** 2, 0, 1))], -1)
+    return (X, Y, rr <= 1, *ibo_light(n))
 
 
 IBO_SPHERE_TOL = 1.5e-3                         # Kugelkonturen vereinfacht (Anteil des Radius; < 0.1 px im Export)
@@ -160,28 +171,26 @@ def ibo_sphere_layers(base, levels=IBO_SPHERE_LEVELS, tol=None):
     if key in _SPHERE_IBO:
         return _SPHERE_IBO[key]
     if tol != IBO_SPHERE_TOL:                                   # gröber (beim Ziehen): aus den vollen Schichten
-        out = [(*_simplify_codes(P, C, tol), c) for P, C, c in ibo_sphere_layers(base, levels)]
+        full = ibo_sphere_layers(base, levels)
+        out = [(*pc, c) for pc, (_, _, c) in zip(_simplify_codes([(P, C) for P, C, _ in full], tol), full)]
         _SPHERE_IBO[key] = out
         return out
-    g = np.linspace(-1.02, 1.02, 361)
-    X, Y = np.meshgrid(g, g)
-    rr = np.hypot(X, Y)
-    sc = np.where(rr > 0.999, 0.999 / np.maximum(rr, 1e-9), 1.0)            # außerhalb: Wert am Rand
-    u, v = X * sc, Y * sc
-    n = np.stack([u, v, np.sqrt(np.clip(1 - u ** 2 - v ** 2, 0, 1))], -1)
-    col = ibo_shade_rgb(rgb, n)
+    X, Y, inside, D, S = _ibo_sphere_light()
+    col = np.clip(np.asarray(rgb, float)[None, :] * D[..., None] + S[..., None], 0, 1)       # wie `ibo_shade_rgb`
     lum = col @ np.array([0.299, 0.587, 0.114])
-    inside = rr <= 1
     lo, hi = float(lum[inside].min()), float(lum[inside].max())
     t = np.linspace(lo, hi, levels + 1)
     t_ = np.linspace(0, 2 * np.pi, 145)
     circ = np.column_stack([np.cos(t_), np.sin(t_)])
-    band = np.clip(np.searchsorted(t, lum, side="right") - 1, 0, levels - 1)
-    out = []
+    band = np.clip(np.searchsorted(t, lum[inside], side="right") - 1, 0, levels - 1)
+    order = np.argsort(band, kind="stable")                     # Bildpunkte nach Stufe, innerhalb in der Reihenfolge des Rasters
+    ends = np.searchsorted(band[order], np.arange(levels + 1))
+    in_bands = col[inside][order]
+    out, paths = [], []
     gen = contourpy.contour_generator(X, Y, lum, fill_type=contourpy.FillType.OuterCode)
     for j in range(levels):
-        m = inside & (band == j)
-        c = tuple(col[m].mean(axis=0)) if m.any() else None
+        m = in_bands[ends[j]:ends[j + 1]]
+        c = tuple(m.mean(axis=0)) if len(m) else None
         if j == 0:
             out.append((circ, np.array([1] + [2] * (len(circ) - 2) + [79], np.uint8), c or rgb))
             continue
@@ -191,7 +200,9 @@ def ibo_sphere_layers(base, levels=IBO_SPHERE_LEVELS, tol=None):
         for P, C in zip(pts, codes):
             nr = np.hypot(P[:, 0], P[:, 1])
             P = np.where((nr > 1)[:, None], P / np.maximum(nr, 1e-9)[:, None], P)       # auf die Scheibe
-            out.append((*_simplify_codes(P, np.asarray(C, np.uint8), tol), c))
+            paths.append((P, np.asarray(C, np.uint8)))
+            out.append(c)
+    out[1:] = [(*pc, c) for pc, c in zip(_simplify_codes(paths, tol), out[1:])]
     _SPHERE_IBO[key] = out
     return out
 
@@ -1312,6 +1323,70 @@ def fingerprint(x):
     return h.digest()
 
 
+_AHEAD = {}                                     # Fingerabdruck -> Vorlauf: dict(on: begonnen, end: Event, img)
+
+
+_VIEWS = {}                                     # dasselbe für die Vorschau: zurück zur vorigen Struktur, Rückgängig
+VIEWS_MB = 48
+
+
+def _keep(store, key, img):
+    """Fertiges Bild merken: nur die Pixel mit Inhalt, zusammen höchstens SAVED_MB (Vorschau: VIEWS_MB), die ältesten gehen zuerst."""
+    if img.dtype != np.float32:
+        return
+    flat = img.reshape(-1, 4)
+    on = np.flatnonzero(flat.any(axis=1)).astype(np.int32)
+    store.pop(key, None)
+    store[key] = (img.shape, on, flat[on])
+    most = (SAVED_MB if store is _SAVED else VIEWS_MB) * 2 ** 20
+    while store and sum(p.nbytes + v.nbytes for _, p, v in store.values()) > most:
+        store.pop(next(iter(store)))
+
+
+def _kept(store, key):
+    hit = store.pop(key, None)
+    if hit is None:
+        return None
+    store[key] = hit                                              # zuletzt benutzt steht hinten
+    img = np.zeros(hit[0], np.float32)
+    img.reshape(-1, 4)[hit[1]] = hit[2]
+    return img
+
+
+def save_ahead(art, dpi):
+    """Fläche einer fertigen, noch nicht gespeicherten Abbildung im Hintergrund für das Speichern mit dpi rechnen (das Exportfenster
+    ist offen). Passt am Ende etwas nicht (`fingerprint`), rechnet der Export wie sonst selbst."""
+    import threading
+    fig = art.figure
+    was = fig.dpi
+    fig.set_dpi(72)                                               # PDF und SVG: Punkte; PNG ergibt dieselbe Bildgröße
+    try:
+        with collecting([]) as jobs:
+            art._request(*art._target(dpi / 72))
+    finally:
+        fig.set_dpi(was)
+    for _, _, fn, args, kw in jobs:
+        try:
+            key = fingerprint((fn, args, kw))
+        except TypeError:
+            continue
+        if key in _SAVED or key in _AHEAD:
+            continue
+        box = _AHEAD[key] = dict(on=False, end=threading.Event(), img=None)
+
+        def work(cancel, fn=fn, args=args, kw=kw, box=box):
+            box["on"] = True
+            try:
+                box["img"] = fn(*args, **kw, cancel=cancel)
+            finally:
+                box["end"].set()
+
+        def done(_, key=key, box=box):
+            if _AHEAD.pop(key, None) is box and box["img"] is not None:
+                _keep(_SAVED, key, box["img"])
+        background(art, work, done, pool="load")
+
+
 def saved_image(fn, args, kw):
     """Bild zum Speichern: dieselbe Fläche in derselben Größe (PDF, SVG, PNG und Word eines Exports) wird einmal gerechnet.
     Gemerkt werden nur die Pixel mit Inhalt, zusammen höchstens SAVED_MB, die ältesten gehen zuerst."""
@@ -1319,19 +1394,16 @@ def saved_image(fn, args, kw):
         key = fingerprint((fn, args, kw))
     except TypeError:                                             # Eingabe ohne sicheren Fingerabdruck: rechnen
         return fn(*args, **kw)
-    hit = _SAVED.pop(key, None)
-    if hit is not None:
-        img = np.zeros(hit[0], np.float32)
-        img.reshape(-1, 4)[hit[1]] = hit[2]
-    else:
+    ahead = _AHEAD.pop(key, None)                                 # läuft schon im Hintergrund: nur den Rest abwarten
+    if ahead is not None and ahead["on"]:
+        ahead["end"].wait()
+        if ahead["img"] is not None:
+            _keep(_SAVED, key, ahead["img"])
+            return ahead["img"]
+    img = _kept(_SAVED, key)
+    if img is None:
         img = fn(*args, **kw)
-        flat = img.reshape(-1, 4)
-        on = np.flatnonzero(flat.any(axis=1)).astype(np.int32)
-        hit = (img.shape, on, flat[on]) if img.dtype == np.float32 else None
-    if hit is not None:
-        _SAVED[key] = hit                                         # zuletzt benutzt steht hinten
-        while _SAVED and sum(p.nbytes + v.nbytes for _, p, v in _SAVED.values()) > SAVED_MB * 2 ** 20:
-            _SAVED.pop(next(iter(_SAVED)))
+        _keep(_SAVED, key, img)
     return img
 
 
@@ -1404,14 +1476,18 @@ class OrbitalImage(AxesImage):
     min_scale = 0.0
     max_dpi = None                                                # feiner als ORB_MAX_DPI (NTO: klein gezeichnet, größer gedruckt)
 
-    _placeholder = renewed = False
+    _placeholder = renewed = _filed = False                       # _filed: gerade liegt das Bild einer Datei vor
+    _screen = None                                                # Bild der Vorschau, während gespeichert wird: (Schlüssel, Bild, GPU)
     _seen = None                                                  # Schlüssel des gezeigten Bilds, auch wenn es überholt ist
     fine = None                                                   # Ziehbild ohne Grafikkarte mit geglätteten Kanten (None: nach Größe)
 
     def make_image(self, renderer, magnification=1.0, unsampled=False):
         W, H, key = self._target(magnification)
         canvas = self.figure.canvas
-        if (key != self._key and key != self._want) or (self._gpu and canvas is not None and canvas.is_saving()):
+        saving = canvas is not None and canvas.is_saving()
+        if not saving and self._screen is not None and self._screen[0] == key != self._key:
+            self.show(*self._screen)                              # das Speichern (Vorschaubild der Karte) hatte das Bild ersetzt
+        if (key != self._key and key != self._want) or (self._gpu and saving):
             self._request(W, H, key)
         return self.enlarged(magnification) or super().make_image(renderer, magnification, unsampled)
 
@@ -1469,6 +1545,7 @@ class OrbitalImage(AxesImage):
 
     def show(self, key, img, gpu=False):
         """Fertiges Bild für key übernehmen."""
+        self._screen, self._filed = None, False
         self._key, self._seen, self._gpu = key, key, gpu
         if self.drag and img.dtype != np.uint8:                   # 8 bit: matplotlib vergrößert das viel schneller
             img = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
@@ -1518,7 +1595,24 @@ class OrbitalImage(AxesImage):
                 or getattr(self, "_bg_failed", False) or not canvas.isVisible()):
             drop(self)                                            # eine laufende Rechnung ist damit überholt
             self._want = None
-            self.show(key, saved_image(fn, args, kw) if canvas.is_saving() else timed())
+            if canvas.is_saving():
+                keep = self._screen if self._filed or self._key is None else (self._key, self.get_array(), self._gpu)
+                self.show(key, saved_image(fn, args, kw))
+                self._screen, self._filed = keep, True
+            else:
+                self.show(key, timed())
+            return
+        try:
+            fp = fingerprint((fn, args, kw))
+        except TypeError:
+            fp = None
+        img = None if fp is None else _kept(_VIEWS, fp)
+        if img is not None:                                       # schon einmal gezeigt: gleich wieder da
+            for a in (self, self._before(canvas)):
+                if a is not None:
+                    drop(a)
+            self.renewed, self._want = False, None
+            self.show(key, img)
             return
         self._adopt(canvas, key)
         self._want = key
@@ -1527,6 +1621,8 @@ class OrbitalImage(AxesImage):
             import shiboken6
             if not shiboken6.isValid(canvas) or self.axes is None:  # Tab ersetzt oder Bild aus der Figur entfernt
                 return
+            if fp is not None and isinstance(res, np.ndarray):
+                _keep(_VIEWS, fp, res)
             if isinstance(res, Exception):                        # Rückfall: beim nächsten Zeichnen sofort rechnen
                 self._bg_failed = True
                 self._want = None
@@ -1536,6 +1632,10 @@ class OrbitalImage(AxesImage):
             self.stale = True
             canvas.draw_idle()
         background(self, lambda cancel: timed(cancel=cancel), done)
+
+    def outdated(self):
+        """Andere Fläche: neu rechnen; das gezeigte Bild steht bis dahin."""
+        self._key = self._want = self._screen = None
 
     def _scene_image(self, key):
         """Fläche mit Verdeckung durch die Atome in einem Zug auf der Grafikkarte (`gpuscene`), 8 Bit; None: geht hier nicht."""
@@ -1561,9 +1661,8 @@ class OrbitalImage(AxesImage):
             if self._seen is None or not same_view(self._seen, key):
                 self._coarse()
             return
-        prev = canvas.__dict__.get("_orb_shown")
-        if prev is None or prev is self or (prev.axes is not None and prev.axes in self.figure.axes
-                                            and prev in prev.axes.images):
+        prev = self._before(canvas)
+        if prev is None:
             return
         drop(prev)
         canvas.__dict__.pop("_orb_shown", None)
@@ -1573,6 +1672,14 @@ class OrbitalImage(AxesImage):
                 self.set_extent(prev.get_extent())
             else:
                 self._coarse()
+
+    def _before(self, canvas):
+        """Zuletzt gezeigtes Bild der Zeichenfläche, wenn es nicht mehr zur Abbildung gehört."""
+        prev = canvas.__dict__.get("_orb_shown")
+        if prev is None or prev is self or (prev.axes is not None and prev.axes in self.figure.axes
+                                            and prev in prev.axes.images):
+            return None
+        return prev
 
     def _coarse(self):
         """Platzhalter in Ziehqualität, synchron (ein Ziehbild: wenige ms); das volle Bild kommt im Hintergrund."""

@@ -314,6 +314,9 @@ class Source:
         """(Art „figure“|„table“|„text“, Formate, Name für Sammeldateien) der gezeigten Seite oder None."""
         return None
 
+    def prepare(self):
+        """Das Exportfenster ist offen: was lange dauert, schon im Hintergrund rechnen."""
+
     # -- vom Tab
     def name(self):
         return self.main.export_name()
@@ -690,6 +693,12 @@ class TabSource(Source):
             m = ""
         return out + [("text", SI.methods_html(p)) for p in (m or "").split("\n") if p.strip()]
 
+    def prepare(self):
+        t = self.tab
+        if hasattr(t, "export_ahead") and t.right_tabs.currentWidget() is t.preview_stack:
+            with SIDOC.styled(self.main):
+                t.export_ahead(new_fig())
+
     # -- gezeigte Seite
     def _page(self):
         """(Namensteil, Zeichner(base) -> Pfade, Daten?) der gezeigten Abbildung, None = Tabelle oder Text."""
@@ -739,7 +748,7 @@ class TabSource(Source):
             return built(nm + "_pxrd", lambda fig: t.build_pxrd(fig, e))
         if hasattr(t, "nbo") and hasattr(t, "pages"):
             pg = t.pages
-            if on(pg.prof_group):
+            if on(pg.profile_page()):
                 k = "IRC" if pg.prof.get("mode") == "irc" else "profile"
                 return built("_" + k, lambda fig: pg.build(fig)[0])
             if on(pg.nics_group) and pg.nics_data()[0]:

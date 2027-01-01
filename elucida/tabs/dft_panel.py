@@ -55,6 +55,14 @@ class DftPanel(MolPanel, DFT.DFTTab):
     def item_switched(self):
         self.stop_numbering()
 
+    def item_taken(self, other):
+        super().item_taken(other)
+        if other:
+            self.item_switched()
+
+    def sync_item(self):
+        self.sync_widgets(orbital_only=True)
+
     def move_item(self, src, dst):
         es = self.entries()
         if 0 <= src < len(es) and 0 <= dst < len(es) and src != dst:
@@ -360,7 +368,8 @@ class DftPanel(MolPanel, DFT.DFTTab):
     def build_look(self):
         t = self.topic("style", T("xr_style"))
         self._add_dock("style", "brush", T("xr_style"))
-        self.row_style = t.field(T("xr_style"), *self.at(P.Select(self.cmb_style, texts={"mercury": "Mercury", "flat": "Olex2"})))
+        self.pick_style = P.Select(self.cmb_style, texts={"mercury": "Mercury", "flat": "Olex2"})
+        self.row_style = t.field(T("xr_style"), *self.at(self.pick_style))
         t.add(P.Note(lambda: "" if self.cmb_style.isEnabled() else T("pan_orb_style")))
         self.row_ccol = self.add_switch(t, T("dft_cartoon_color"), self.cb_ccol)
         self.add_switch(t, T("xr_show_h"), self.cb_h)
@@ -412,6 +421,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
 
         ibo = k is not None or st.get("style") == "iboview"
         self.row_ccol.setVisible(st.get("style") == "cartoon" and k is None)
+        self.pick_style.setToolTip(self.cmb_style.toolTip())
         self.row_symbols.setVisible(ibo)
         self.row_style.setVisible(k is None)
 

@@ -1755,6 +1755,41 @@ def simplify_polyline(P, tol):
     return P[keep]
 
 
+def simplify_polylines(lines, tol):
+    """`simplify_polyline` für viele Linien auf einmal: in jeder Runde alle offenen Abschnitte zugleich, dieselben Punkte bleiben."""
+    if not lines:
+        return []
+    P = np.concatenate(lines)
+    ends = np.cumsum([len(Q) for Q in lines])
+    i, j = ends - [len(Q) for Q in lines], ends - 1
+    x, y = P[:, 0], P[:, 1]
+    keep = np.zeros(len(P), bool)
+    keep[i] = keep[j] = True
+    while True:
+        m = j > i + 1
+        i, j = i[m], j[m]
+        if not len(i):
+            break
+        n = j - i - 1                                          # Punkte zwischen den Enden, Abschnitt für Abschnitt
+        at = np.cumsum(n) - n
+        k = np.arange(at[-1] + n[-1]) + np.repeat(i + 1 - at, n)
+        dx, dy = x[j] - x[i], y[j] - y[i]
+        L = np.fromiter(map(math.hypot, dx.tolist(), dy.tolist()), float, len(i))
+        qx, qy = x[k] - np.repeat(x[i], n), y[k] - np.repeat(y[i], n)
+        ln = np.repeat(L, n)
+        dist = np.where(ln > 0, np.abs(np.repeat(dx, n) * qy - np.repeat(dy, n) * qx) / np.where(ln > 0, ln, 1.0), np.hypot(qx, qy))
+        top = np.maximum.reduceat(dist, at)
+        hit = np.flatnonzero(dist == np.repeat(top, n))
+        mid = k[hit[np.searchsorted(hit, at)]]                 # je Abschnitt der erste der am weitesten entfernten Punkte
+        far = top > tol
+        mid = mid[far]
+        keep[mid] = True
+        i, j = np.r_[i[far], mid], np.r_[mid, j[far]]
+        o = np.argsort(i)
+        i, j = i[o], j[o]
+    return [Q[keep[b - len(Q):b]] for Q, b in zip(lines, ends)]
+
+
 def sphere_layer_verts(style, tol=None):
     """Polygone der Einheitskugel (Schichten + Umriss) für die PolyCollection; tol: vereinfacht (nur beim Ziehen,
     die Contour-Polygone haben je Schicht Hunderte Punkte – Abbildung und Export immer mit tol=None)."""
@@ -1762,7 +1797,7 @@ def sphere_layer_verts(style, tol=None):
     if key not in _SPHERE_DRAG:
         lay = [P for P, _, _ in sphere_unit_layers(style)]
         if tol is not None:
-            lay = [simplify_polyline(P, tol) for P in lay]
+            lay = simplify_polylines(lay, tol)
         _SPHERE_DRAG[key] = lay + [_ellipse_verts(0.0, 0.0, 2.0, 2.0, 0.0)]
     return _SPHERE_DRAG[key]
 
@@ -2448,7 +2483,7 @@ class XrayFigure:
         if self.orb_art is not None and self.orb:
             self.orb_art.orb, self.orb_art.renewed = self.orb, True
             if any(old[k] is not self.orb[k] and old[k] != self.orb[k] for k in ("vol", "iso", "plus", "minus", "alpha")):
-                self.orb_art._key = self.orb_art._want = None      # andere Fläche; das gezeigte Bild steht bis dahin
+                self.orb_art.outdated()
                 ORB.drop(self.orb_art)
         elif self.orb_art is not None:
             ORB.drop(self.orb_art)
@@ -2469,8 +2504,8 @@ class XrayFigure:
             self.rods["fog"] = np.array([self._fog(zb.get(sp["bond"], 0.0)) for sp in self.rods["specs"]])
         self._rings()
         self._elem_labels(colors)
-        self.set_view(self.R)
-        if self.orb_art is None:
+        self.set_view(R)                                       # nicht self.R: noch einmal orthonormiert wäre es in der letzten Stelle
+        if self.orb_art is None:                               # anders, und das Orbital derselben Ansicht würde neu gerechnet
             self._attach_orbital()
         for a in self.order:
             a.set_animated(False)
@@ -4125,6 +4160,7 @@ from elucida.app import project as PRJ  # noqa: E402
 from elucida.app import removal as RM  # noqa: E402
 from elucida.si import presets as PRE  # noqa: E402
 from elucida.tabs import base as TABS  # noqa: E402
+from elucida.tabs.late_page import Filled, Late  # noqa: E402
 from elucida.tabs.layout_follow import follow_entries  # noqa: E402
 from elucida.app.i18n import T, T_en  # noqa: E402
 from elucida.tabs.ir_ea import copy_rich  # noqa: E402
@@ -6215,6 +6251,12 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         return out
 
     # -- Pulverdiffraktogramm (1.2.0) ------------------------------------------------------
+    pxrd_fig = Filled("pxrd")
+
+    def ensure_rendered(self):
+        super().ensure_rendered()
+        self.late["pxrd"].now()
+
     def build_pxrd_cards(self):
         """Karten „Pulverdiffraktogramm (PXRD)“ (Auswertung: Messung, Strahlung, Profil, Bereich, Nullpunkt, Hinweis) und
         „PXRD-Abbildung“ (Darstellung: gestapelt/überlagert, Reflexmarken, Farben, SI); Seite „PXRD“ rechts."""
@@ -6326,6 +6368,7 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         self.pxrd_stack.addWidget(none)
         self.pxrd_stack.addWidget(content)
         v.addWidget(self.pxrd_stack, 1)
+        self.late = {"pxrd": Late(self, self.grp_pxrd_res, self._fill_pxrd)}
         b = STYLE.copy_button()
         b.clicked.connect(lambda: copy_rich(*self.pxrd_caption()))
         STYLE.card_actions(self.grp_pxrd_res, b)
@@ -6518,25 +6561,25 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         return F
 
     def show_pxrd(self):
-        """Seite „PXRD“ und linke Karten auf den Stand bringen (nach jedem Zeichnen)."""
+        """Seite „PXRD“ und linke Karten auf den Stand bringen (nach jedem Zeichnen); die Seite selbst entsteht beim Zeigen
+        (`_fill_pxrd`)."""
         if getattr(self, "pxrd_host", None) is None:
             return
         self.sync_pxrd_widgets()
         e = self.entry()
-        F = None
-        if e is not None and self.structure(e) is not None:
-            self.pxrd_host.set_figure_size(*self.base_cfg()["figsize_in"])
-            F = self.build_pxrd(self.pxrd_fig, e)
-        self.pxrd_stack.setCurrentIndex(0 if F is None else 1)
-        self.pxrd_texts.fill(F)
-        self.pxrd_texts.box.setVisible(F is not None)      # nur mit Diffraktogramm
-        if F is None:
+        refl = self.pxrd_calc(e) if e is not None and self.structure(e) is not None else None
+        ok = isinstance(refl, list)
+        self.pxrd_stack.setCurrentIndex(1 if ok else 0)
+        self.pxrd_texts.box.setVisible(ok)                 # nur mit Diffraktogramm
+        late = self.late["pxrd"]
+        late.drop()
+        if not ok:
+            self.pxrd_texts.fill(None)
             self.pxrd_fig.clear()
-            self.lbl_pxrd_note.setText(getattr(self, "_pxrd_err", "") if e is not None else "")
+            self.lbl_pxrd_note.setText(refl or "")
             self.lbl_pxrd_note.setStyleSheet(HINT_CSS)
             self.txt_pxrd_cap.setText("")
             return
-        self.pxrd_canvas.draw_idle()
         S = self.structure(e)
         from elucida.core import pxrd as PX
         tk = PX.temperature(S.block)
@@ -6550,9 +6593,17 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         self.lbl_pxrd_note.setText("\n".join(notes))
         self.lbl_pxrd_note.setStyleSheet(STYLE.WARN_CSS if miss else HINT_CSS)
         lo, hi = self.pxrd_range(e)
-        n_ = sum(1 for r in self.pxrd_calc(e) or [] if lo <= r["tth"] <= hi)
+        n_ = sum(1 for r in refl if lo <= r["tth"] <= hi)
         self.lbl_pxrd_res.setText(T("pxrd_res_note", n=n_, src=_f0_citation()), plain=True)
         self.txt_pxrd_cap.setText("<b>Figure Sn</b>: " + self.pxrd_caption(e)[1])
+        self.pxrd_host.set_figure_size(*self.base_cfg()["figsize_in"])         # wie die Texte darunter vor dem Zeigen: daraus folgt die Höhe
+        late.due()
+
+    def _fill_pxrd(self):
+        e = self.entry()
+        if e is not None and self.structure(e) is not None:
+            self.pxrd_texts.fill(self.build_pxrd(self.pxrd_fig, e))
+            self.pxrd_canvas.draw_idle()
 
     def pxrd_caption(self, e=None):
         """Unterschrift des Pulverdiffraktogramms -> (Klartext, HTML): gemessen/berechnet, Strahlung, Temperatur der
