@@ -7,7 +7,7 @@ from pathlib import Path
 os.environ.setdefault("OPENBLAS_NUM_THREADS", str(min(4, os.cpu_count() or 1)))
 
 APP_NAME = "Elucida"
-APP_VERSION = "2.0.4"
+APP_VERSION = "2.1.0"
 def drawing_enabled():
     """Integrierter Zeichner, Standard an; ELUCIDA_DRAWING=0 schaltet ihn ab (Fehlersuche)."""
     return os.environ.get("ELUCIDA_DRAWING", "1") != "0"
