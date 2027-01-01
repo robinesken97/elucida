@@ -789,6 +789,72 @@ def excited_views(bench, report, d):
     report.append("ORCA TD-DFT total energies: marked in the energy table, Word, CSV, composite energies, energy profile and comparison table, values unchanged: OK")
 
 
+def diatomics(bench, report, d):
+    """Zweiatomiges Molekül längs z (übliche Lage) und Blick genau längs einer Bindung: Abbildung statt „float division by zero“."""
+    from elucida.tabs import xray as XRAY
+    import numpy as np
+    from types import SimpleNamespace
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("dft")
+    t = w.dft_tab
+    keep, was, t.st["entries"] = t.st["entries"], t.st.get("style"), []
+
+    def load(name, els, xyz):
+        """Einzelpunkt im Layout von ORCA 6 (erfunden)."""
+        t.st["entries"] = []
+        f, line = d / f"{name}.out", "-" * 33
+        f.write_text("\n".join(["                                 *****************", "                                 * O   R   C   A *",
+                                "                                 *****************", "                         Program Version 6.1.1  -  RELEASE  -", "",
+                                "|  1> ! HF def2-SVP", "|  2> * xyz 0 1", "", line, "CARTESIAN COORDINATES (ANGSTROEM)", line]
+                               + [f"  {el:<2s}  {x:12.6f}{y:12.6f}{z:12.6f}" for el, (x, y, z) in zip(els, xyz)]
+                               + ["", "-------------------------   --------------------", "FINAL SINGLE POINT ENERGY       -99.500000000000",
+                                  "-------------------------   --------------------", "", "                             ****ORCA TERMINATED NORMALLY****", ""]),
+                     encoding="utf-8", newline="")
+        t.load_xyz(str(f))
+        pump(0.3)
+        return t.entry()
+    far = lambda: np.hypot(*(np.array([t.F.scene["by_k"][1][k] - t.F.scene["by_k"][0][k] for k in "xy"])))      # noqa: E731
+    pic = None
+    for style in [s for s in XRAY.DFT_STYLES if isinstance(s, str)]:
+        t.st["style"] = style
+        load("zwei", ("Cl", "H"), [[0, 0, 0], [0, 0, 1.3]])
+        t.render()
+        assert t.F is not None and t.F is not pic and len(t.F.mol.atoms) == 2 and abs(far() - 1.3) < 1e-6, (style, far())
+        pic = t.F
+        e = load("drei", ("O", "H", "H"), [[0, 0, 0], [0, 0, 0.96], [0.93, 0, -0.24]])
+        e["view"] = np.eye(3).ravel().tolist()                    # von Hand genau längs der ersten Bindung gedreht
+        t.render()
+        assert t.F is not pic and len(t.F.mol.atoms) == 3 and far() < 1e-9, (style, far())
+        pic = t.F
+    mol = lambda *xyz: SimpleNamespace(atoms=[dict(el="O", xyz=np.array(p, float), frag=0) for p in xyz])      # noqa: E731
+    for m in (mol([0, 0, 0], [1, 0, 1]), mol([0, 0, 0])):                          # Gegenprobe: sichtbare Bindung wie bisher, ein Atom
+        R = XRAY.default_view(m, use=list(range(len(m.atoms))))
+        assert abs(np.linalg.det(R) - 1) < 1e-9 and (len(m.atoms) == 1 or np.array_equal(R, np.eye(3))), R
+    assert np.linalg.det(XRAY.default_view(mol([0, 0, 0], [0, 0, 1]), use=[0, 1])) > 0
+    t.st["entries"], t.st["style"] = keep, was or "mercury"
+    report.append("Diatomic molecules along z and a view exactly along a bond: figure drawn in every style, no division by zero: OK")
+
+
+def compound_from_ms(bench, report, d):
+    """„Verbindung übernehmen“ aus dem MS-Bericht: Laborbuchnummer, Notiz und alles andere der Verbindung bleiben."""
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("hrms")
+    t = w.hrms_tab
+    before = dict(w.compound, labbook="ABC-01-002", note="erfundene Notiz", mp="101-102")
+    w.compound = dict(before)
+    t.ms_report = lambda: dict(formula="C2H6O", sample="probe", structure=dict(formula="C2H6O", mw=46.069, n_fragments=1, cdxml=None))
+    try:
+        t.take_compound()
+    finally:
+        del t.ms_report
+    assert w.compound["formula"] == "C2H6O" and w.compound["mw"] == 46.07, w.compound
+    assert {k: v for k, v in w.compound.items() if k not in ("formula", "mw")} == {k: v for k, v in before.items() if k not in ("formula", "mw")}, w.compound
+    w.undo()
+    report.append("Compound taken from the MS report: notebook number, note and all other entries kept: OK")
+
+
 def run(section, report, out, pub=None):
     b, d = None, Path(out) / "v210_read"
     d.mkdir(parents=True, exist_ok=True)
@@ -837,6 +903,12 @@ def run(section, report, out, pub=None):
         with section:
             # v210: Endenergie einer TD-DFT-Rechnung in den Ansichten
             excited_views(bench(), report, d)
+        with section:
+            # v210: zweiatomige Moleküle längs z
+            diatomics(bench(), report, d)
+        with section:
+            # v210: Verbindung aus dem MS-Bericht behält Nummer und Notiz
+            compound_from_ms(bench(), report, d)
     finally:
         if b is not None:
             b.close()

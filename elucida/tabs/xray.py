@@ -977,6 +977,9 @@ def default_view(mol: Molecule, frag=0, use=None, n_dirs=240):
                                   and a["el"] not in ("H", "D")]
     pts = np.array([mol.atoms[k]["xyz"] for k in idx] or [a["xyz"] for a in mol.atoms] or [[0, 0, 0]], float)
     if len(pts) < 3:
+        u = pts[-1] - pts[0]
+        if np.hypot(u[0], u[1]) < 0.01 * np.linalg.norm(u):      # zwei Atome längs z (übliche Lage zweiatomiger Moleküle):
+            return np.array([[0.0, 0, 1], [0, 1, 0], [-1, 0, 0]])   # von der Seite zeigen, nicht ein Atom hinter dem anderen
         return np.eye(3)
     return _best_view(pts.tobytes(), n_dirs).copy()
 
@@ -2625,6 +2628,8 @@ class XrayFigure:
             return [A["x"], B["x"]], [A["y"], B["y"]]
         dx, dy = B["x"] - A["x"], B["y"] - A["y"]
         L = math.hypot(dx, dy)
+        if L == 0:                                     # Blick genau längs der Bindung: nichts von ihr zu sehen
+            return [np.nan, np.nan], [np.nan, np.nan]
         ra = 0.0 if A.get("kind") == "wire" else _radius_along(A, dx, dy)
         rb = 0.0 if B.get("kind") == "wire" else _radius_along(B, -dx, -dy)
         if L <= ra + rb:
