@@ -34,6 +34,7 @@ from PIL import Image
 from elucida.core import energy_draw  # noqa: E402
 from elucida.core import images as IMG  # noqa: E402
 from elucida.core import mathcache, progress  # noqa: E402
+from elucida.core import pngthread as PNGT  # noqa: E402
 from elucida.app.i18n import T, T_en  # noqa: E402
 
 LOG = print          # GUI ersetzt das durch ihr Protokollfenster
@@ -2585,30 +2586,32 @@ class Figure:
                 yield ((q.x0 * W - bb.x0) * 72, (bb.y1 - q.y1 * H) * 72,
                        (q.x1 * W - bb.x0) * 72, (bb.y1 - q.y0 * H) * 72), a._vector
 
-        for p in dict.fromkeys(paths):
-            progress.tick()
-            ext = p.suffix.lower()
-            if ext in (".pdf", ".svg") and vec:
-                for a in vec:
-                    a.set_visible(False)
-                with matplotlib.rc_context({"svg.fonttype": "path"}):
+        files = sorted(dict.fromkeys(paths), key=lambda p: p.suffix.lower() != ".png")     # PNG zuerst: gepackt wird nebenher
+        with PNGT.packing() as save_png:
+            for p in files:
+                progress.tick()
+                ext = p.suffix.lower()
+                if ext in (".pdf", ".svg") and vec:
+                    for a in vec:
+                        a.set_visible(False)
+                    with matplotlib.rc_context({"svg.fonttype": "path"}):
+                        self.fig.savefig(p, **kw)
+                    for a in vec:
+                        a.set_visible(True)
+                    items = [(r, v[0], v[1]) for r, v in rects()]
+                    (IMG.overlay_vectors if ext == ".pdf" else IMG.overlay_vectors_svg)(p, items)
+                elif ext == ".svg":
+                    with matplotlib.rc_context({"svg.fonttype": "path"}):
+                        self.fig.savefig(p, **kw)
+                elif ext == ".tif":                                 # Pixelbild ohne Durchsicht, verlustfrei gepackt
+                    IMG.save_tiff(self.fig, p, **kw)
+                elif ext == ".png":                             # PNG-Ersatz in Word: schwach packen (docx packt nochmal)
+                    save_png(self.fig, p, {"compress_level": 1} if self.cfg.get("png_fast") else None, **kw)
+                else:
                     self.fig.savefig(p, **kw)
-                for a in vec:
-                    a.set_visible(True)
-                items = [(r, v[0], v[1]) for r, v in rects()]
-                (IMG.overlay_vectors if ext == ".pdf" else IMG.overlay_vectors_svg)(p, items)
-            elif ext == ".svg":
-                with matplotlib.rc_context({"svg.fonttype": "path"}):
-                    self.fig.savefig(p, **kw)
-            elif ext == ".tif":                                 # Pixelbild ohne Durchsicht, verlustfrei gepackt
-                IMG.save_tiff(self.fig, p, **kw)
-            elif ext == ".png" and self.cfg.get("png_fast"):   # PNG-Ersatz in Word: schwach packen (docx packt nochmal)
-                self.fig.savefig(p, pil_kwargs={"compress_level": 1}, **kw)
-            else:
-                self.fig.savefig(p, **kw)
-            if ext == ".svg":
-                IMG.svg_defs_first(p)
-            log("  " + T("saved", p=p))
+                if ext == ".svg":
+                    IMG.svg_defs_first(p)
+                log("  " + T("saved", p=p))
 
 
 def load_asset(im, cfg):

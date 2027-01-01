@@ -24,6 +24,7 @@ import numpy as np
 from elucida.core import gpuscene as SCENE
 from elucida.core import orbitals as ORB
 from elucida.core import pace as PACE
+from elucida.core import pngthread as PNGT
 from elucida.core import progress
 from elucida.formats.elements import (COV, element_of)  # noqa: E402,F401  (Leser in elucida/formats)
 from elucida.formats.cif import (Block, parse_cif_text, read_cif, is_cif, _NUM, num)  # noqa: E402,F401  (Leser in elucida/formats)
@@ -3483,16 +3484,19 @@ class XrayFigure:
         kw = dict(dpi=self.cfg["dpi"], bbox_inches=Bbox.from_bounds(0, 0, W, H), facecolor=self.bg_face,
                   transparent=self.bg_transparent)
         from elucida.core import images as IMG
-        for p in dict.fromkeys(paths):
-            progress.tick()
-            fast = {"pil_kwargs": {"compress_level": 1}} if p.suffix.lower() == ".png" and self.cfg.get("png_fast") else {}
-            if p.suffix.lower() == ".tif":
-                IMG.save_tiff(self.fig, p, **kw)
-                continue
-            with matplotlib.rc_context({"svg.fonttype": "path"}):
-                self.fig.savefig(p, **kw, **fast)
-            if p.suffix.lower() == ".svg":
-                IMG.svg_defs_first(p)
+        with PNGT.packing() as save_png:                        # PNG zuerst: gepackt wird nebenher
+            for p in sorted(dict.fromkeys(paths), key=lambda p: p.suffix.lower() != ".png"):
+                progress.tick()
+                if p.suffix.lower() == ".tif":
+                    IMG.save_tiff(self.fig, p, **kw)
+                    continue
+                with matplotlib.rc_context({"svg.fonttype": "path"}):
+                    if p.suffix.lower() == ".png":
+                        save_png(self.fig, p, {"compress_level": 1} if self.cfg.get("png_fast") else None, **kw)
+                    else:
+                        self.fig.savefig(p, **kw)
+                if p.suffix.lower() == ".svg":
+                    IMG.svg_defs_first(p)
         return paths
 
 
