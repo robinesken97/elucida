@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
                                QVBoxLayout, QWidget)
 
 from elucida import replace_file
+from elucida.app import compare_more as MORE
 from elucida.app import curve_colors as CCOL
 from elucida.app import panel as PANEL
 from elucida.app import project as PRJ
@@ -50,6 +51,7 @@ SNAP_VERSION = 1
 SOURCES = ("eps", "cv", "fluo", "epr", "irms", "xray", "dft", "nmr",   # Zustandsschlüssel der Tabs mit Stand
            "overlay", "uvkin", "sec", "hcell", "hrms", "syn")           # (1.5.0: Overlay, Kinetik, SEC, H-Zelle, HRMS,
 #                                                                            Ausbeute der Synthese)
+ALL_SOURCES = SOURCES + MORE.EXTRA                  # dazu die weiteren Stände (`compare_more`), die ein Projekt aus 2.0 noch nicht hat
 CURVE_POINTS = 600                                  # glatte Kurven (TD-DFT verbreitert): weniger Punkte genügen
 MAX_POINTS = 1500                                  # Kurven im Stand: höchstens so viele Punkte (Datei bleibt klein)
 MAX_CYCLES = 10                                    # CV: Zyklen 1 … 10 je Messung im Stand (dazu der ausgewertete)
@@ -71,11 +73,16 @@ def _rel_strings(obj, root):
     return obj
 
 
+def state_key(key):
+    """Zustandsschlüssel des Tabs, aus dem ein Stand entsteht (weitere Stände `x_…`: der ihres Tabs)."""
+    return MORE.STATE.get(key, key)
+
+
 def fp_part(state, key):
     """Was den Eintrag eines Tabs bestimmt: sein Zustand, dazu was er aus anderen Teilen liest (SEC mit Referenz aus
     dem CV-Tab: dessen Zustand; HRMS: Formel und Zeichnung der Verbindung). Gleich in `write_snapshot` und
     `read_compound`, sonst bliebe ein Eintrag nach einer Änderung dort gültig."""
-    part = (state or {}).get(key)
+    part = (state or {}).get(state_key(key))
     if key == "sec" and (part or {}).get("ref_from_cv"):
         return {"sec": part, "cv": state.get("cv")}
     if key == "hrms":
@@ -98,6 +105,8 @@ def fingerprint(part, pdir, key=None) -> str:
 def has_data(key, st) -> bool:
     """Hat der gespeicherte Tab überhaupt Daten (sonst gehört kein Stand dazu)?"""
     st = st or {}
+    if key in MORE.STATE:
+        return MORE.has_data(key, st)
     if key == "eps":
         return bool(st.get("files"))
     if key == "cv":
@@ -232,7 +241,7 @@ def old_rule(key, entry, st, cdir) -> bool:
 # Was ein Eintrag aus Rohdateien mindestens trägt; nichts davon = leer (gültig nur mit „empty“, `write_snapshot`)
 PAYLOAD = {"eps": ("series",), "cv": ("files",), "fluo": ("lam_em", "lam_abs", "em"), "epr": ("species", "zfs", "traces"),
            "irms": ("peaks", "curve"), "xray": ("structures",), "dft": ("calcs",), "overlay": ("entries",),
-           "uvkin": ("series", "titr"), "sec": ("spectra",), "hcell": ("cells",), "hrms": ("calc",)}
+           "uvkin": ("series", "titr"), "sec": ("spectra",), "hcell": ("cells",), "hrms": ("calc",), **MORE.PAYLOAD}
 
 
 def blank(key, entry) -> bool:
@@ -245,7 +254,9 @@ def raw_missing(key, st, pdir) -> list:
     st = st or {}
     ent = [e for e in st.get("files" if key == "cv" else "entries") or []
            if isinstance(e, dict) and e.get("visible", True) and e.get("use", True)]
-    if key == "eps":
+    if key in MORE.STATE:
+        files = MORE.raw_files(key, st)
+    elif key == "eps":
         files = list(st.get("files") or [])
     elif key == "overlay":                             # verknüpfte ε-/SEC-Kurven stehen in deren Einträgen
         files = [f for e in ent if e.get("kind") in ("calc", "esd") or e.get("kind") == "exp" and not e.get("link")
@@ -703,9 +714,10 @@ def _syn_entry(main):
 
 ENTRY = {"eps": _eps_entry, "cv": _cv_entry, "fluo": _fluo_entry, "epr": _epr_entry, "irms": _ir_entry,
          "xray": _xray_entry, "dft": _dft_entry, "nmr": _nmr_entry, "overlay": _ov_entry, "uvkin": _uvkin_entry,
-         "sec": _sec_entry, "hcell": _hcell_entry, "hrms": _hrms_entry, "syn": _syn_entry}
+         "sec": _sec_entry, "hcell": _hcell_entry, "hrms": _hrms_entry, "syn": _syn_entry,
+         **{k: (lambda main, fn=fn: _quiet(lambda: fn(main))) for k, fn in MORE.ENTRY.items()}}
 TAB_KEY = {"cv": "cv", "fluo": "fluo", "epr": "epr", "irms": "irms", "xray": "xray", "dft": "dft",   # -> Tab (gebaut?)
-           "overlay": "overlay", "uvkin": "uvkin", "sec": "sec", "hcell": "hcell", "hrms": "hrms"}
+           "overlay": "overlay", "uvkin": "uvkin", "sec": "sec", "hcell": "hcell", "hrms": "hrms", **MORE.STATE}
 
 
 def _ready(main, key, st) -> bool:
@@ -742,18 +754,18 @@ def write_snapshot(main, state):
     pdir = Path(main.project_dir).resolve()
     old = load_snapshot(pdir).get("tabs") or {}
     tabs, done = {}, []
-    for key in SOURCES:
+    for key in ALL_SOURCES:
         fp = fingerprint(fp_part(state, key), pdir, key)
         prev = old.get(key)
         if prev and prev.get("fp") == fp and _complete(key, prev) and not blank(key, prev) and not misread(
-                key, prev, state.get(key), pdir) and not (main.__dict__.get("_cmp_refresh") and old_rule(key, prev, state.get(key), pdir)):
+                key, prev, state.get(state_key(key)), pdir) and not (main.__dict__.get("_cmp_refresh") and old_rule(key, prev, state.get(state_key(key)), pdir)):
             tabs[key] = prev
             continue
-        if not _ready(main, key, state.get(key)):
+        if not _ready(main, key, state.get(state_key(key))):
             if prev:
                 tabs[key] = prev
             continue
-        gone = raw_missing(key, state.get(key), pdir) if has_data(key, state.get(key)) else []
+        gone = raw_missing(key, state.get(state_key(key)), pdir) if has_data(key, state.get(state_key(key))) else []
         if gone:
             if prev:
                 tabs[key] = prev
@@ -764,7 +776,7 @@ def write_snapshot(main, state):
                 main.log_signal.emit(msg)
             continue
         try:                                                # ein Tab mit Fehler nimmt den anderen ihren Stand nicht
-            entry = ENTRY[key](main) if has_data(key, state.get(key)) else None
+            entry = ENTRY[key](main) if has_data(key, state.get(state_key(key))) else None
         except Exception:
             import traceback
             main.log_signal.emit(T("cmp_snapshot_failed") + f" ({key})\n" + traceback.format_exc())
@@ -808,22 +820,22 @@ def read_compound(cdir, rel=None) -> dict:
     snap = load_snapshot(cdir).get("tabs") or {}
     from elucida.tabs import nmr_compare as NC
     tabs, stale, missing = {}, [], []
-    for key in SOURCES:
-        if not has_data(key, state.get(key)):
+    for key in ALL_SOURCES:
+        if not has_data(key, state.get(state_key(key))):
             continue
         e = snap.get(key)
         if e is None or blank(key, e):
             missing.append(key)
         elif e.get("fp") != fingerprint(fp_part(state, key), cdir, key) or not _complete(key, e) \
-                or misread(key, e, state.get(key), cdir):
+                or misread(key, e, state.get(state_key(key)), cdir):
             stale.append(key)
         else:
             tabs[key] = e
     return {"dir": cdir, "rel": rel or cdir.name, "name": comp.get("name") or cdir.name,
             "formula": comp.get("formula") or "", "mw": comp.get("mw"), "mp": comp.get("mp") or "",
             "oil": bool(comp.get("oil")), "structure": struct if struct and Path(struct).exists() else None,
-            "tabs": tabs, "stale": stale, "missing": missing, "old": [k for k, e in tabs.items() if old_rule(k, e, state.get(k), cdir)],
-            "kept": [k for k in tabs if kept_rule(k, state.get(k))], "nmr1d": NC.entries(state.get("nmr"), cdir)}
+            "tabs": tabs, "stale": stale, "missing": missing, "old": [k for k, e in tabs.items() if old_rule(k, e, state.get(state_key(k)), cdir)],
+            "kept": [k for k in tabs if kept_rule(k, state.get(state_key(k)))], "nmr1d": NC.entries(state.get("nmr"), cdir)}
 
 
 def nmr_specs(rec, nuc=None) -> list:
@@ -840,6 +852,8 @@ def col_source(key):
     """Stand, aus dem eine Tab-Spalte der Tabelle liest (None: Projektdatei der Verbindung)."""
     if key in ("formula", "mw", "mp"):
         return None
+    if key in MORE.SOURCE:
+        return MORE.SOURCE[key]
     if key == "ir_band":
         return "irms"
     if key == "nmr_shift":
@@ -940,6 +954,11 @@ def _esc(s):
     return XRAY.esc_markup(str(s))
 
 
+def _html(s):
+    from elucida.tabs import xray as XRAY
+    return XRAY.to_html(s)
+
+
 def unit_markup(u):
     """Einheit wie getippt -> Markup: „cm-1“ -> cm^{−1}, „M-1 cm-1“ ebenso."""
     return re.sub(r"(?<=[A-Za-zµÅ])-(\d+)", lambda m: "^{" + _MINUS + m.group(1) + "}", _esc(u.strip()))
@@ -998,7 +1017,7 @@ def auto_columns(records) -> dict:
     if "dft" in have:
         out.update({k: (FIXED_HEADS[k], T("cmp_col_" + k)) for k in ("dft_method", "dft_eel", "dft_g", "dft_homo",
                                                                       "dft_lumo")})
-    for src, keys in NEW_COLS.items():                    # 1.5.0: Overlay, Kinetik, SEC, H-Zelle, HRMS, Ausbeute
+    for src, keys in {**NEW_COLS, **MORE.COLS}.items():   # 1.5.0: Overlay, Kinetik, SEC, H-Zelle, HRMS, Ausbeute
         if src in have:
             out.update({k: (FIXED_HEADS[k], T("cmp_col_" + k)) for k in keys})
     return out
@@ -1021,7 +1040,7 @@ FIXED_HEADS = {"ir_band": "*ṽ* / cm^{−1}", "dft_method": "Method (DFT)", "df
                "uk_rest": "Remaining / %", "uk_half": "*t*_{1/2}", "sec_e12": "*E*_{1/2} (SEC, apparent) / V",
                "sec_ref": "Reference (SEC)", "hc_q": "*Q*_{theo} / mAh", "hc_first": "Discharge, reference cycle / mAh",
                "hc_last": "Discharge, last cycle / mAh", "hc_ret": "Retention / %", "hc_ce": "Mean CE / %",
-               "hc_n": "Cycles", "hc_h": "Duration / h"}
+               "hc_n": "Cycles", "hc_h": "Duration / h", **MORE.HEADS}
 XR_UNIT = {"bond": "Å", "angle": "°", "torsion": "°"}
 MARKUP_KEYS = ("xr_sg",)                             # Tab-Werte, die schon Markup sind (Raumgruppe kursiv, tiefgestellt)
 IR_TOL, NMR_TOL_H, NMR_TOL = 15.0, 0.5, 2.0          # Vorgaben der Toleranz (cm⁻¹, ppm ¹H, ppm andere Kerne)
@@ -1180,6 +1199,8 @@ def auto_value(key, rec, member, col=None) -> str:
     col: die Spalte (IR/NMR: Ziel, Toleranz, Kern)."""
     t = rec["tabs"]
     col = col or {}
+    if key in MORE.SOURCE:
+        return MORE.value(key, rec, member)
     if key == "ir_band":                                  # Bande der Liste des Tabs, die dem Ziel am nächsten liegt
         p = nearest((t.get("irms") or {}).get("peaks") or [], col.get("target"),
                     col.get("tol", IR_TOL), lambda p: abs(p["wn"] - col["target"]))
@@ -2912,6 +2933,11 @@ class TableTab(CompareTab):
         self.grid.itemChanged.connect(self.cell_edited)
         self.grid.currentCellChanged.connect(lambda *_: self.show_cell())
         rv.addWidget(self.grid)
+        self.lbl_foot = STYLE.SciLabel("")                    # Fußnoten wie im Export (nur mit Werten, die eine brauchen)
+        self.lbl_foot.setWordWrap(True)
+        self.lbl_foot.setStyleSheet(HINT_CSS)
+        self.lbl_foot.hide()
+        rv.addWidget(self.lbl_foot)
         b = STYLE.copy_button(T("cmp_copy_tip"))
         b.setProperty("tablecopy", True)                      # kopiert die Tabelle wie im Word-Export: kein zweiter Knopf
         b.clicked.connect(self.copy_table)
@@ -3238,6 +3264,20 @@ class TableTab(CompareTab):
         self.grid.blockSignals(False)
         self._loading = False
         self.show_cell()
+        foot = self.foot_notes()
+        self.lbl_foot.setText("<br>".join(_html(n) for n in foot))
+        self.lbl_foot.setVisible(bool(foot))
+
+    def foot_notes(self):
+        """Fußnoten unter der Tabelle (englisch, Markup): Art des Mittels von τ, Fit des Kapazitätsverlusts, Rechnung des Abstands."""
+        cols = [(c["id"], c["key"]) for c in self.tb["cols"] if c["kind"] == "auto" and c["key"] in MORE.SOURCE]
+        if not cols:
+            return []
+        rows = []
+        for m in self.drawn():
+            own = [k for i, k in cols if f"{m['key']}|{i}" not in self.tb["cells"]]      # überschriebene Zellen: nicht der Wert des Tabs
+            rows.append((_esc(self.rec(m)["name"]), self.rec(m), m, own))
+        return MORE.notes([k for _i, k in cols], rows)
 
     @staticmethod
     def _spans(texts, setter):
@@ -3336,7 +3376,11 @@ class TableTab(CompareTab):
         header, rows, top, bold = self.export_table()
         if not rows or len(header) < 2:
             return []
-        return [("tabcap", _esc(item["name"]), ""), ("params", header, rows, dict(bold_cols=bold, top=top, fit=True))]
+        return [("tabcap", _esc(item["name"]), ""), ("params", header, rows, dict(bold_cols=bold, top=top, fit=True))] + self._foot_block()
+
+    def _foot_block(self):
+        foot = self.foot_notes()
+        return [("note", " ".join(foot))] if foot else []
 
     def table_html(self):
         from elucida.tabs import xray as XRAY
@@ -3353,7 +3397,8 @@ class TableTab(CompareTab):
             h += "<tr>" + "".join(f'<td style="text-align:center;{st}">' + (f"<b>{XRAY.to_html(c)}</b>" if j in bold
                                                                               else XRAY.to_html(c)) + "</td>"
                                   for j, c in enumerate(r)) + "</tr>"
-        return h + "</table>"
+        foot = self.foot_notes()
+        return h + "</table>" + (f"<p>{' '.join(XRAY.to_html(n) for n in foot)}</p>" if foot else "")
 
     def copy_table(self):
         from elucida.si import lines as SI
@@ -3375,7 +3420,8 @@ class TableTab(CompareTab):
             raise RuntimeError(T("cmp_table_empty"))
         name = self.page.item["name"]
         docx = PRJ.with_ext(base, ".docx")
-        SI.write_docx(docx, [("tabcap", _esc(name), ""), ("params", header, rows, dict(bold_cols=bold, top=top, fit=True))])
+        SI.write_docx(docx, [("tabcap", _esc(name), ""), ("params", header, rows, dict(bold_cols=bold, top=top, fit=True))]
+                      + self._foot_block())
         from openpyxl import Workbook
         wb = Workbook()
         ws = wb.active
@@ -3401,6 +3447,8 @@ class TableTab(CompareTab):
                 XL._put(ws, ri, 2 + c, num[0] if num else (XRAY.to_rich_xlsx(v) if v else None),
                         XL.F_BOLD if c in bold else XL.F_BASE, fmt=num[1] if num else None,
                         align=XL.LEFT if c == 0 else XL.CENTER, border=XL.ROW_LINE)
+        for k, n in enumerate(self.foot_notes()):
+            XL._put(ws, r0 + len(rows) + 2 + k, 2, XRAY.to_rich_xlsx(n), XL.F_BASE, align=XL.LEFT)
         # mehrere Werte in einer Zelle (Banden, Paare): zweites Blatt mit einem Wert je Zeile
         groups = [t for t, n in top for _ in range(n)] if top else [""] * len(header)
         long = [[XRAY.to_plain(r[0]), " ".join(x for x in (XRAY.to_plain(groups[c]), XRAY.to_plain(header[c])) if x),

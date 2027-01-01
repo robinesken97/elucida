@@ -17755,7 +17755,7 @@ def _g_comparison(ctx):
             # im Beispiel sichtbar, ~222 kB)
             assert size_c_ < 300_000, size_c_      # 1.5.0: dazu Overlay, Kinetik, SEC, H-Zelle, HRMS (~250 kB)
             r3_ = CMP.read_compound(dcmp_ / "S3")
-            assert set(r3_["tabs"]) == set(CMP.SOURCES) and not r3_["stale"] and not r3_["missing"], r3_
+            assert set(CMP.SOURCES) <= set(r3_["tabs"]) and not r3_["stale"] and not r3_["missing"], r3_
             w.open_project(dcmp_ / "S3")
             w.cv_tab.render()
             f0_ = r3_["tabs"]["cv"]["files"][0]
@@ -19746,7 +19746,7 @@ def _g_comparison(ctx):
             dp_s15 = demo_pub(w, out / "demo_cmp15")
             s3_s15 = dp_s15 / "S3"
             CMP_s15.snapshot_path(s3_s15).unlink(missing_ok=True)
-            assert CMP_s15.read_compound(s3_s15)["missing"] == list(CMP_s15.SOURCES)
+            assert [k_ for k_ in CMP_s15.read_compound(s3_s15)["missing"] if k_ in CMP_s15.SOURCES] == list(CMP_s15.SOURCES)
             assert CMP_s15.status(CMP_s15.read_compound(dp_s15 / "S2"), "table") in ("ok", "missing")
             n_s15 = CMP_s15.refresh_compounds(w, dp_s15, [s3_s15], CMP_s15.SOURCES)
             r_s15 = CMP_s15.read_compound(s3_s15)
@@ -34086,6 +34086,20 @@ def _g_v202(ctx):
             w.show()
 
 
+def _g_v210_cmp(ctx):
+    """Selbsttest-Gruppe „v210_cmp“: weitere Vergleiche (eigene Datei, eigenes Fenster)."""
+    from elucida import selftest_v210_cmp
+    w = ctx.get("w")
+    shown = w is not None and w.isVisible()
+    if shown:
+        w.hide()
+    try:
+        selftest_v210_cmp.run(ctx["section"], ctx["report"], ctx["out"], ctx["demo_pub"])
+    finally:
+        if shown:
+            w.show()
+
+
 def _g_nmrstack(ctx):
     """Selbsttest-Gruppe „nmrstack“: Vergleich gestapelter NMR-Spektren (eigene Datei, eigenes Fenster)."""
     from elucida import selftest_nmrstack
@@ -34114,7 +34128,7 @@ def _g_orbpanel(ctx):
             w.show()
 
 
-_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_nmr_own)
+_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210_cmp, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_nmr_own)
 # Frühere Gruppen, die eine Gruppe allein braucht (still als Fixture): aus der Namensanalyse (Dateien, Namen) und aus
 # Einzelläufen (Zustand des Fensters, den die Namen nicht zeigen; Selbsttest Stufe 2, Bericht „Hebel 6“). Unklare
 # Zustandsabhängigkeit = alle früheren Gruppen (konservativ).
@@ -34138,6 +34152,7 @@ GROUP_NEEDS = {
     'u3': (),
     'v201': (),
     'v202': (),
+    'v210_cmp': (),
     'nmrstack': (),
     'orbpanel': (),
     'access': ('start',),
