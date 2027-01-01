@@ -239,6 +239,8 @@ def saving(bench, report):
     pump(1.0)
     w.cv_state["tempo_probe"] = 2
     w.autosave(force=True, later=True)
+    errors, hook, sys.excepthook = [], sys.excepthook, lambda *a: errors.append(a[1])      # Fehler aus Timern werden sonst nur gedruckt
+    (bench.prj / ".elucida" / "thumbs" / "cv.png").unlink(missing_ok=True)
     WARM.ON = True
     try:
         w.show_tab("export")
@@ -250,10 +252,14 @@ def saving(bench, report):
             if w._extras is None:
                 break
             pump(0.1)
+        pump(1.0)
+        assert not errors, errors
+        mine = [c for c in cards if c.key == "cv" and c.idx == 0]
+        assert mine and all(c.image is not None and c.stamp == (str(c.source), Path(c.source).stat().st_mtime_ns) for c in mine)
         assert w.export_tab.cards == cards and w.export_tab.current == len(cards) - 1, "cards stay while pictures follow"
         assert w._extras is None and (bench.prj / ".elucida" / "thumbs" / "cv.png").is_file()
     finally:
-        WARM.ON = False
+        WARM.ON, sys.excepthook = False, hook
     w.cv_state.pop("tempo_probe", None)
     w.save_project()
     report.append("Saving: pictures for the export tab follow in a pause and before leaving the compound: OK")

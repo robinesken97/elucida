@@ -339,6 +339,17 @@ class ExportPanel(ExportTab):
         return self.run_si() if self.si_open else super().export_dialog()
 
     # -- Kacheln ----------------------------------------------------------------------------------------
+    def new_thumbs(self):
+        """Seit dem Zeigen neu gezeichnete Vorschaubilder nachtragen; Kacheln, Auswahl, Fokus und Bildlauf bleiben."""
+        for c in self.cards:
+            path = None if c.si_only else self.thumb(c.key, c.idx, c.pred)
+            stamp = (str(path), path.stat().st_mtime_ns) if path else None
+            if path and stamp != c.stamp:
+                c.stamp = stamp
+                self._thumb_queue.append((c, path))
+        if self._thumb_queue:
+            self._thumb_timer.start()
+
     def refresh(self):
         if not self.ready:                                    # erst nach dem Umbau
             self.cards, self.current = [], None
