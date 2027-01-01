@@ -39,6 +39,7 @@ from elucida.core import tddft as X
 from elucida.core import figtexts as FT
 from elucida.formats import calc as CALC
 from elucida.core import images as IMG
+from elucida.app import pace as PACE
 from elucida.app import project as PRJ
 from elucida.app import removal as RM
 from elucida.app.i18n import T, get_lang
@@ -800,7 +801,7 @@ class TextFormatCard(QWidget):
         super().__init__()
         self.main, self.key, self.fold, self.box, self.tab = main, key, None, None, tab
         self._loading, self._pending = False, {}
-        self.timer = QTimer(self, singleShot=True, interval=350)
+        self.timer = PACE.RenderTimer(self, 350)
         self.timer.timeout.connect(self.flush)
         lk = f"tf_grp_labels_{key}"
         from elucida.app.i18n import TEXTS
@@ -2456,7 +2457,7 @@ class FigureTab(OwnRanges, QWidget):
         self.dragger = None
         self.hover = None
         self._loading = False
-        self.timer = QTimer(self, singleShot=True, interval=350)
+        self.timer = PACE.RenderTimer(self, 350)
         self.timer.timeout.connect(self.render)
         self.fig = MplFigure(figsize=(8, 6), dpi=PREVIEW_DPI)
         self.canvas = register_canvas(FigureCanvasQTAgg(self.fig))

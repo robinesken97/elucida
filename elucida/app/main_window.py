@@ -60,6 +60,7 @@ from elucida.core import images as IMG  # noqa: E402
 from elucida.core import gpu3d as GPU  # noqa: E402
 from elucida.app.i18n import T, get_lang, set_lang  # noqa: E402
 from elucida.tabs import base as TABS  # noqa: E402
+from elucida.app import pace as PACE
 from elucida.app import panel as PANEL  # noqa: E402
 from elucida.app import curve_colors as CCOL  # noqa: E402
 from elucida.app import jobs as JOBS  # noqa: E402
@@ -440,7 +441,7 @@ class MainWindow(QMainWindow):
         self.fig = MplFigure(figsize=FIGSIZE, dpi=PREVIEW_DPI)
         self.canvas = register_canvas(FigureCanvasQTAgg(self.fig))
         self.canvas.setFixedSize(int(FIGSIZE[0] * PREVIEW_DPI), int(FIGSIZE[1] * PREVIEW_DPI))
-        self.timer = QTimer(self, singleShot=True, interval=400)
+        self.timer = PACE.RenderTimer(self, 400)
         self.timer.timeout.connect(self.render)
         self.autosave_timer = QTimer(self, singleShot=True, interval=800)
         self.autosave_timer.timeout.connect(lambda: self.autosave(later=True))
