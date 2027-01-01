@@ -1777,6 +1777,9 @@ class DftPages:
         rows, notes = profile_rows(items, self.prof["y"], ref, self.ref_name() if ref else "") if items else ([], [])
         if note := EXC.profile_note(rows):
             notes.append(Hint(note))
+        early = [label_plain(it["label"]) for it in items if any(p["opt"] and p["opt"].get("early_hessian") for p in parts_of(it))]
+        if early and self.prof["y"] != "E":
+            notes.append(Hint(T("dft_si_early_hess", names=", ".join(dict.fromkeys(early)))))
         notes += [Hint(T("dft_prof_mr_el", name=label_plain(r["label"]), kind=KINDS[self.prof["y"]][0])) for r in rows if r.get("el_only")]
         paths = sorted({p for r in rows for p in r["paths"]})
         lev, mixed = self.level_text(rows)

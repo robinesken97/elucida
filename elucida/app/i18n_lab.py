@@ -252,6 +252,19 @@ TEXTS = {
     "rd_xrdml": ("{name}: diese Art XRDML-Datei wird nicht gelesen ({what}).", "{name}: this kind of XRDML file is not read ({what})."),
     "rd_xrdml_scans": ("{n} Scans statt einem", "{n} scans instead of one"),
     "fixt_epr_gain": ("Empfängerverstärkung (linear)", "receiver gain (linear)"),
+    # Frequenzen einer früheren Geometrie (ORCA: Calc_Hess, Recalc_Hess ohne Freq am Ende)
+    "dft_w_early_hess": ("⚠ Frequenzen, H und G dieser Ausgabe gehören zu einer früheren Geometrie der Optimierung (Calc_Hess oder "
+                         "Recalc_Hess), nicht zur endgültigen. Sie werden deshalb nicht gezeigt; E_el ist die Endenergie. Abhilfe: eine "
+                         "Freq-Rechnung mit der optimierten Geometrie.",
+                         "⚠ Frequencies, H and G in this output belong to an earlier geometry of the optimization (Calc_Hess or "
+                         "Recalc_Hess), not to the final one. They are therefore not shown; E_el is the final energy. To get them, run a "
+                         "Freq calculation with the optimized geometry."),
+    "dft_si_early_hess": ("Ohne Frequenzen, H und G: {names} (sie gehören dort zu einer früheren Geometrie der Optimierung, nicht zur endgültigen).",
+                          "No frequencies, H and G: {names} (there they belong to an earlier geometry of the optimization, not to the final one)."),
+    "ir_calc_early_hess": ("die Frequenzen gehören zu einer früheren Geometrie der Optimierung (Calc_Hess oder Recalc_Hess), nicht zur "
+                           "endgültigen; gebraucht wird eine Freq-Rechnung mit der optimierten Geometrie",
+                           "the frequencies belong to an earlier geometry of the optimization (Calc_Hess or Recalc_Hess), not to the final "
+                           "one; a Freq calculation with the optimized geometry is needed"),
     # Endenergie einer TD-DFT/CIS-Rechnung (`tabs/excited.py`)
     "exc_tag_td": ("angeregter Zustand {n}", "excited state {n}"),
     "exc_tag_soc": ("angeregter Zustand {n} mit Spin-Bahn-Kopplung", "excited state {n} with spin-orbit coupling"),

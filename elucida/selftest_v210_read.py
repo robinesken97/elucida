@@ -452,6 +452,56 @@ def excited_parse(report, d):
     report.append("ORCA TD-DFT total energies: state of the final energy from the printed numbers, last energy only, unclear cases said, plain single points unmarked: OK")
 
 
+def hessian_job(f, final="-78.512345678901", move="0.011111", calc_e="", tail=""):
+    """Ausgabe mit Frequenzen (erfunden), danach eine weitere Geometrie mit eigener Endenergie (Calc_Hess ohne Freq am Ende)."""
+    s = f.read_text(encoding="utf-8")
+    head = "---------------------------------\nCARTESIAN COORDINATES (ANGSTROEM)"
+    a = s.rindex(head)
+    b = s.index("\n\n", a) + 2
+    rows = s[a:b].splitlines()
+    k = next(i for i, ln in enumerate(rows) if len(ln.split()) == 4 and "." in ln)
+    el, *_ = rows[k].split()
+    if move:
+        rows[k] = f"  {el:<2s}   {move}    0.022222    0.033333"
+    line = "-------------------------   --------------------\n"
+    end = s.index("****ORCA TERMINATED")
+    end = s.rindex("\n", 0, end) + 1
+    return s[:end] + "\n".join(rows) + "\n\n" + f"{line}FINAL SINGLE POINT ENERGY     {final}\n{line}\n" + tail + s[end:]
+
+
+def early_hessian(report, d):
+    """Frequenzen und Thermochemie nur, wenn sie zur Endgeometrie gehören."""
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+    from elucida.app import demo as DEMO
+    from elucida.app.i18n import T
+    from elucida.formats import calc
+    from elucida.tabs import dft as DFT
+    from elucida.tabs import dft_pages as PG
+    m = Chem.AddHs(Chem.MolFromSmiles("C=C"))
+    AllChem.EmbedMolecule(m, randomSeed=7)
+    f = DEMO.make_orca(d / "eth.out", "eth", m, m.GetConformer().GetPositions(), -78.5)
+    full = calc.parse_orca(f.read_text(encoding="utf-8"))
+    assert full["freqs"] and full["thermo"]["G"] and not full.get("early_hessian")
+    early = calc.parse_orca(hessian_job(f))
+    assert early["early_hessian"] and early["freqs"] is None and early["thermo"] == {} and early["energy"] == "-78.512345678901", early["thermo"]
+    assert T("dft_w_early_hess") in DFT.calc_warnings(early) and T("dft_w_no_freq") not in DFT.calc_warnings(early)
+    row = DFT.si_table_row("A", early)
+    assert row[1] == DFT.DASH and row[2] == "\u221278.512345678901" and row[4] == row[5] == DFT.DASH, row
+    txt = DFT.si_plain(DFT.si_parts(early, "A", ["C 0 0 0"]))
+    assert "requency calculation" not in txt and "G [Eh]" not in txt and "\u221278.512345678901" in txt, txt
+    assert PG.species_energies(early) == {"E": -78.512345678901}
+    # Gegenproben: dieselben Koordinaten noch einmal (Eigenschaften, Einzelpunkt) und letzter Recalc_Hess-Schritt mit derselben Energie
+    same = calc.parse_orca(hessian_job(f, move=""))
+    near = calc.parse_orca(hessian_job(f, final=full["thermo"]["E_el"] + "0001"))
+    for c in (same, near):
+        assert c["freqs"] == full["freqs"] and c["thermo"] == full["thermo"] and not c.get("early_hessian")
+    p = d / "early.out"
+    p.write_text(hessian_job(f), encoding="utf-8", newline="")
+    assert refused(calc.read_ir_modes, p, word=T("ir_calc_early_hess"))
+    report.append("ORCA frequencies and thermochemistry of an earlier geometry (Calc_Hess) not combined with the final one, same geometry or energy kept: OK")
+
+
 def excited_methods(report, d):
     """ADC(2), EOM-CCSD, STEOM-CCSD, STEOM-DLPNO-CCSD, ROCIS: Layout wie ORCA 5.0/6.0, Zahlen erfunden."""
     from elucida.app import demo as DEMO
@@ -626,6 +676,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210: Endenergie einer TD-DFT-Rechnung, Leser und Sätze
             excited_parse(report, d)
+        with section:
+            # v210: Frequenzen einer früheren Geometrie (Calc_Hess)
+            early_hessian(report, d)
         with section:
             # v210: Endenergie bei ADC(2), EOM-CCSD, STEOM-CCSD und ROCIS
             excited_methods(report, d)

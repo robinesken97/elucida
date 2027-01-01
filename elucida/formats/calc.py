@@ -203,6 +203,18 @@ def _excited(td, energy, disp):
     return dict(td, clear=False)
 
 
+def _early_hessian(c, at):
+    """Gehören Frequenzen und Thermochemie (gedruckt bei der Geometrie `at`) zu einer früheren Geometrie? ORCA rechnet sie mit
+    Calc_Hess/Recalc_Hess auch am Anfang und mitten in der Optimierung. Zur Endgeometrie gehören sie, wenn die gedruckten
+    Koordinaten gleich sind oder die E_el der Thermochemie die Endenergie ist (letzter Recalc_Hess-Schritt: 1e-5 Å daneben)."""
+    if c["freqs"] is None and not c["thermo"] or at is None or c["geometry"] is at:
+        return False
+    if [r[1] for r in at] == [r[1] for r in c["geometry"]]:
+        return False
+    e = c["thermo"].get("E_el")
+    return not (e and c["energy"] and abs(Decimal(e) - Decimal(c["energy"])) < Decimal("1e-8"))
+
+
 def _excited_cc(cc, energy):
     """Dasselbe für EOM-CCSD, STEOM-CCSD und ADC(2): Zustand, dessen Anregung (6 Nachkommastellen) die Endenergie ergibt."""
     if energy is None:
@@ -233,6 +245,7 @@ def _key_lines(text, n):
 def _orca_job(text) -> dict:
     c = _calc()
     c["program"] = "ORCA"
+    hess = None                                          # Geometrie der letzten Frequenzen/Thermochemie
     cc, dlpno, rocis, scf = {}, False, None, ""           # Blöcke der übrigen Methoden mit angeregten Zuständen, letzte SCF-Energie
     td = disp = None                                     # CIS/TD-DFT-Block und Dispersion vor der nächsten Endenergie
     L = text.splitlines()
@@ -345,7 +358,7 @@ def _orca_job(text) -> dict:
                 elif fr and L[j].strip():
                     break
                 j += 1
-            c["freqs"] = fr
+            c["freqs"], c["thermo"], hess = fr, {}, c["geometry"]          # Thermochemie folgt; nie die eines früheren Blocks
             i = j
             continue
         elif s == "CPCM SOLVATION MODEL" or s.startswith("SMD"):
@@ -368,7 +381,7 @@ def _orca_job(text) -> dict:
             if m and solv is not None:
                 solv["e_cds"] = m.group(1)
         elif s.startswith("THERMOCHEMISTRY AT"):
-            c["thermo"] = {}
+            c["thermo"], hess = {}, c["geometry"]
         elif s.startswith("Temperature") and "..." in s and "K" in s:
             c["thermo"]["T"] = s.split("...")[-1].replace("K", "").strip()
         elif s.startswith("Pressure") and "..." in s:
@@ -393,6 +406,8 @@ def _orca_job(text) -> dict:
                         c["thermo"][key] = m.group(1)
                     break
         i += 1
+    if _early_hessian(c, hess):                            # E_el = Endenergie, kein H und G, keine Frequenzen
+        c.update(freqs=None, thermo={}, point_group="", early_hessian=True)
     kw = " ".join(c["keywords"]).upper()
     c["opt_requested"] = c["opt_requested"] or bool(re.search(r"\b\w*OPT\b", kw))
     c["freq_requested"] = bool(re.search(r"\b(NUM|AN)?FREQ\b", kw)) or c["freqs"] is not None
@@ -885,7 +900,7 @@ def read_ir_modes(path) -> dict:
     c = read_calc(path)
     freqs = [float(f) for f in c.get("freqs") or []]
     if not freqs:
-        raise ValueError(T("ir_calc_no_freq"))
+        raise ValueError(T("ir_calc_early_hess" if c.get("early_hessian") else "ir_calc_no_freq"))
     if c["program"] == "ORCA":
         ir = _orca_ir(text)
         if ir is None:

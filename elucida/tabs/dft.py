@@ -76,7 +76,9 @@ def calc_warnings(c):
         w.append(T("o7_w_mr_part" if c.get("multireference") else "o7_w_mr", v=c["version"] or "?"))
     if c.get("moist") is not None:
         w.append(T("o7_w_moist", c=" + ".join(c["moist"]) or "?"))
-    if c["freq_requested"] and not c["freqs"]:
+    if c.get("early_hessian"):
+        w.append(T("dft_w_early_hess"))
+    elif c["freq_requested"] and not c["freqs"]:
         w.append(T("dft_w_no_freq"))
     im = imaginary(c)
     if im:
@@ -2266,6 +2268,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         n_geo = len(self.structure_items())
         bits = ([T("dft_si_prog", p=progs[0])] if len(set(progs)) == 1 else []) + \
             [T("dft_si_xyz_note", n=n_geo)] + ([T("dft_si_inp_all")] if not miss else [])
+        early = [n for _, n, c in items if c.get("early_hessian")]         # warum H, G und N_imag fehlen
+        bits += [T("dft_si_early_hess", names=", ".join(early))] if early else []
         self.lbl_si_tbl.setText(" ".join(bits) if rows else "", plain=bool(rows))
         self.lbl_si_inp.setText(T("dft_si_inp_missing", n=len(miss)) if miss else "", plain=True)
         self.lbl_si_inp.setVisible(bool(miss))
