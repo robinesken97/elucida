@@ -881,7 +881,7 @@ def parse_nics(text) -> dict:
         atoms.append((int(tok[1]), [float(v) for v in tok[3:6]]))
     bq = {}
     for i in range(k, len(L) - 3):
-        m = re.match(r"^\s*(\d+)\s+Bq\s+Isotropic =\s*" + _E, L[i])
+        m = "Bq" in L[i] and re.match(r"^\s*(\d+)\s+Bq\s+Isotropic =\s*" + _E, L[i])
         if m:
             vals = [float(v) for ln in L[i + 1:i + 4] for v in re.findall(r"=\s*" + _E, ln)]
             if len(vals) == 9:

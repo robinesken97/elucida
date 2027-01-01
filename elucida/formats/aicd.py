@@ -29,15 +29,12 @@ def _section(text, name):
     m = re.search(rf"#declare\s+{name}\s*=\s*\w+\s*\{{", text)
     if not m:
         return None
-    depth, i = 1, m.end()
-    while depth and i < len(text):
-        c = text[i]
-        depth += c == "{"
-        depth -= c == "}"
-        i += 1
-    if depth:
-        raise ValueError(T("acid_bad_inc"))
-    return text[m.end():i - 1]
+    depth = 1
+    for b in re.compile("[{}]").finditer(text, m.end()):
+        depth += 1 if b.group() == "{" else -1
+        if not depth:
+            return text[m.end():b.start()]
+    raise ValueError(T("acid_bad_inc"))
 
 
 def read_isoober(text) -> dict:
