@@ -202,6 +202,7 @@ def warming(bench, report):
         todo.append(k)
         warmer.build(k) if k != "dft" else warmer.skip.add(k)
     assert len(todo) > 5 and not [k for k in todo if k != "dft" and not w._built(k)], todo
+    pump(0.3)                                                 # ein gebauter, verborgener Tab merkt sich sein Bild erst im nächsten Durchlauf
     drawn = []
     while (t := warmer.undrawn()) is not None and len(drawn) < 30:
         drawn.append(t)
@@ -306,7 +307,7 @@ def cancelling(bench, report):
         from PySide6.QtWidgets import QApplication
         target = bench.out / "gesamt.docx"
         target.write_bytes(b"old")
-        for n in (1, 3, 8):
+        for n in (1, 3, 5):
             said.clear()
             at[0] = n
             got = w.export_publication_si(bench.pub, [d, bench.pub / "S2"], ["cv", "ir"], path=target)
