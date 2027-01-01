@@ -204,7 +204,7 @@ def si_parts(c, name, coord_lines, opts=None):
         if s.get("e_cds"):
             t += f"; SMD cavity/dispersion term: {mi(s['e_cds'])} Eh"
         extra.append((t + ".", _h.escape(t).replace("Eh", "E<sub>h</sub>").replace("E_el", "<i>E</i><sub>el</sub>") + "."))
-    if t := EXC.spin_sentence(c):                          # ⟨S²⟩ offenschaliger Rechnungen, Broken Symmetry
+    if t := EXC.spin_sentence(c):                          # <S²> offenschaliger Rechnungen, Broken Symmetry
         extra.append((EXC.plain(t), XRAY.to_html(t)))
     if t := EXC.sentence(c):                               # Energie eines angeregten Zustands
         extra.append((EXC.plain(t), XRAY.to_html(t)))

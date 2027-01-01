@@ -33,6 +33,8 @@ def active_space(rows, results=()):
         if len(got) == norb and abs(sum(r["occ"] for r in got) - nel) < 1e-3 * norb and \
                 all(abs(r["occ"] - (2 if r["no"] < lo else 0)) < 1e-4 for r in rest):
             return dict(lo=lo, hi=lo + norb - 1, electrons=nel, orbitals=norb, result=res)
+    if any(r.get("natural") for r in rows):                     # gebrochen besetzt, aber kein aktiver Raum
+        return None
     part = [i for i, r in enumerate(rows) if min(abs(r["occ"]), abs(r["occ"] - 2)) > 1e-4]
     if not part or all(abs(rows[i]["occ"] - 1) < 1e-4 for i in part):
         return None

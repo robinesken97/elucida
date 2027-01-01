@@ -51,9 +51,9 @@ def broken(c):
 
 
 def s2_text(c):
-    """„⟨S²⟩ = 1.010706“ wie gedruckt (Markup) oder ""; bei angeregten Zuständen ist es der Wert der SCF-Referenz."""
+    """„<S²> = 1.010706“ wie gedruckt (Markup) oder ""; bei angeregten Zuständen ist es der Wert der SCF-Referenz."""
     s = (c or {}).get("s2")
-    return (f"⟨*S*^{{2}}⟩{' of the SCF reference' if c.get('excited') else ''} = {s['value']}") if s else ""
+    return (f"<*S*^{{2}}>{' of the SCF reference' if c.get('excited') else ''} = {s['value']}") if s else ""
 
 
 def named(name, c):
@@ -70,7 +70,7 @@ def label_en(c):
 
 
 def spin_sentence(c):
-    """Satz des SI-Blocks zu ⟨S²⟩ und Broken Symmetry (englisch, Markup) oder ""."""
+    """Satz des SI-Blocks zu <S²> und Broken Symmetry (englisch, Markup) oder ""."""
     ms, s2 = broken(c), s2_text(c)
     if ms:
         return (f"Broken-symmetry solution with *M*_{{S}} = {ms} (multiplicity of the high-spin start: {c['mult']})"

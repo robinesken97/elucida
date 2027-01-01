@@ -503,7 +503,7 @@ def early_hessian(report, d):
 
 
 def broken_symmetry(bench, report, d):
-    """⟨S²⟩ offenschaliger Rechnungen und Broken Symmetry (Layout wie ORCA 7.0, Zahlen erfunden)."""
+    """<S²> offenschaliger Rechnungen und Broken Symmetry (Layout wie ORCA 7.0, Zahlen erfunden)."""
     from elucida.app import demo as DEMO
     from elucida.app.i18n import T
     from elucida.core import composite as CP
@@ -523,17 +523,17 @@ def broken_symmetry(bench, report, d):
     head = "                           Broken Symmetry SCF calculation\n                                   MS(BS) =   0.0\n"
     plain, high = calc.parse_orca(s), calc.parse_orca(s.replace(mark, hs + mark))
     block = lambda c: DFT.si_plain(DFT.si_parts(c, "A", ["C 0 0 0"]))                  # noqa: E731
-    assert not plain.get("s2") and "S²" not in block(plain) and "Multiplicity: 3" in block(plain)
-    assert "Multiplicity: 3" in block(high) and "⟨S²⟩ = 2.011000 (ideal value for S = 1: 2.000000)." in block(high) and not EXC.broken(high), block(high)
+    assert not plain.get("s2") and "<S²>" not in block(plain) and "Multiplicity: 3" in block(plain)
+    assert "Multiplicity: 3" in block(high) and "<S²> = 2.011000 (ideal value for S = 1: 2.000000)." in block(high) and not EXC.broken(high), block(high)
     for text in (hs + head + bs, hs + bs):                                            # mit und ohne die Überschrift (FlipSpin: anderer Spin als in der Eingabe)
         c = calc.parse_orca(s.replace(mark, text + mark))
         t = block(c)
         assert EXC.broken(c) == "0" and c["energy"] == plain["energy"] and "Multiplicity: 3" not in t and "Broken symmetry" in t, t
-        assert "Broken-symmetry solution with MS = 0 (multiplicity of the high-spin start: 3); ⟨S²⟩ = 1.022000." in t, t
+        assert "Broken-symmetry solution with MS = 0 (multiplicity of the high-spin start: 3); <S²> = 1.022000." in t, t
         assert T("bs_note", ms="0", m=3) in DFT.calc_notes(c) and not DFT.calc_notes(high)
         assert EXC.named("A", c) == T("exc_row", name="A", tag=T("bs_tag", ms="0")) and EXC.label_en(c) == "broken symmetry, Ms = 0"
         note = DFT.si_table_note([DFT.si_table_row("A", c)], "ORCA", [("A", c), ("B", high)])
-        assert "Broken-symmetry solutions: A (*M*_{S} = 0, ⟨*S*^{2}⟩ = 1.022000)." in note, note
+        assert "Broken-symmetry solutions: A (*M*_{S} = 0, <*S*^{2}> = 1.022000)." in note, note
     w = bench.win
     assert w.open_project(bench.prj, ask=False, recent=False)
     w.show_tab("dft")
@@ -547,6 +547,11 @@ def broken_symmetry(bench, report, d):
     t.update_si()
     pump(0.3)
     assert [t.tbl_si.item(k, 0).text() for k in range(2)] == ["hs", f"bs ({T('bs_tag', ms='0')})"]
+    import zipfile
+    t.save_docx(d / "bs.docx")
+    with zipfile.ZipFile(d / "bs.docx") as z:
+        x = z.read("word/document.xml").decode("utf-8")
+    assert "= 1.022000" in x and "Broken symmetry" in x and x.count("&lt;") >= 3, x.count("&lt;")      # Block und Energietabelle
     from elucida.tabs import dft_composite as DC
     a, b = (DC.source(t, e["file"]) for e in t.st["entries"])
     codes = lambda x, y: [i["code"] for i in CP._check_source(dict(role="sp", qty="E"), x, y)]      # noqa: E731
@@ -622,6 +627,7 @@ def natural_orbitals(bench, report, d):
         assert g.create()
         g.put(energy=True, occ=False, mode="abs", lo=21, hi=24)
         pump(0.3)
+        assert (g.active(e) is None) == nat
         cap = g.caption(e, "X")
         assert ("Natural orbitals" in cap) == nat and ("orbital energies" in cap) != nat and ("occupation numbers" in cap) == nat, cap
     t.st["entries"] = keep
@@ -752,6 +758,14 @@ def excited_views(bench, report, d):
         assert "excited-state calculations with TD-DFT/CIS (eth: excited state 1)" in PP.methods_html(pg) and got[1]["value"] != value[1]
         pg.prof["sp"] = [sp("gs_a", P, -78.45, False), sp2]
         assert not any("TD-DFT" in n for n in pg.levels_spec()[2]) and "TD-DFT" not in PP.methods_html(pg)
+        early = d / "early_ts.out"                         # Calc_Hess ohne Freq am Ende: kein G, der Hinweis sagt warum
+        early.write_text(hessian_job(ground), encoding="utf-8", newline="")
+        th.load_xyz(str(early))
+        pg.prof["sp"], pg.prof["y"] = [], "G"
+        said = T("dft_si_early_hess", names="early_ts")
+        assert said in pg.levels_spec()[2] and len(pg.levels_spec()[0]) == 2, pg.levels_spec()[2]
+        pg.prof["y"] = "E"
+        assert said not in pg.levels_spec()[2] and len(pg.levels_spec()[0]) == 3
     finally:
         host.dispose()
     w.open_publication(bench.pub)

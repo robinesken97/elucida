@@ -79,7 +79,8 @@ class DftPanel(MolPanel, DFT.DFTTab):
     def build_eval(self):
         t = self.topic("orbitals", T("dft_orbitals"))
         self._add_dock("orbitals", "orbital", T("dft_orbitals"))
-        self.orbs = t.add(P.RowList(self._orb_row, 2, [("name", T("col_orb"), True), ("val", "<i>E</i>")]))
+        self.orbs = t.add(P.RowList(self._orb_row, 2, [("name", T("col_orb"), True), ("val", lambda: "" if all(
+            w.val.text().startswith("n") for w in self.orbs.rows) else "<i>E</i>")]))         # „n = …“ sagt selbst, was es ist
         self.mo_rows = t.add(P.Topic())
         add = P.IconButton("add", T("dft_orb_mo_tip"))
         add.clicked.connect(self.add_molden_mo)
@@ -391,7 +392,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
             name = full.split(" (")[0].split(",")[0]
             w.on.setChecked(i == k)
             w.name.setText(html.escape(name))
-            n = re.search(r"n = \d\.\d+", full)                 # aktives Orbital: Besetzung statt Energie
+            n = re.search(r"n = [−-]?\d\.\d+", full)                 # aktives Orbital: Besetzung statt Energie
             w.val.setText(n.group(0) if n else m.group(0) if m else "")
             w.setToolTip(full)
         self.mo_rows.setVisible(self.cmb_mo.count() > 0)
