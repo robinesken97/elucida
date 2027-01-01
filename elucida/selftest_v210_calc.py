@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from PySide6.QtCore import Qt
 
 from elucida.selftest_exports import Bench, pump
 
@@ -249,6 +250,7 @@ def nmr_tab(bench, report, out):
             n = len(t.calc.tables(k)[0][3])
             until(lambda: t.calc.trace.rowCount() == len(t.calc.tables(k)[-1][3]) and t.calc.formula.text() and t.calc.said.text(), f"inputs of {k}")
             until(lambda: t.calc.grids[k].isVisibleTo(t.page_calc) and t.calc.grids[k].rowCount() == n, f"page shows {k}")
+        assert t.calc.lbl.textFormat() == Qt.RichText and "\n" not in t.calc.lbl.text()       # mehrere Hinweise: keine rohen Tags
         # SI und Methodentext, einzeln abschaltbar
         heads = [b[1] for b in t.docx_blocks(out / "v210_img") if b[0] == "heading"]
         assert [h for h in heads if "NMR" in h or "Evans" in h][-3:] == list(__import__("elucida.core.nmr_calc_eval", fromlist=["HEADS"]).HEADS.values()), heads
