@@ -2365,6 +2365,8 @@ class RichHeader(QHeaderView):
     Köpfe ohne solche Zeichen zeichnet Qt wie immer. `wrap`: Köpfe zweizeilig (FitGrid, wenn die Tabelle sonst quer rollte)."""
     wrap = False
 
+    _widths = {}                     # (Text, Schrift) -> Breite; für alle Köpfe
+
     def _doc(self, h, width=None):
         from PySide6.QtGui import QTextDocument, QTextOption
         doc = QTextDocument()
@@ -2425,13 +2427,16 @@ class RichHeader(QHeaderView):
             return QSize(8 + int(doc.idealWidth()) + 1, s.height() + lines + 1)   # 4 px je Seite wie beim Zeichnen
         if h == text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"):
             return s
-        from PySide6.QtGui import QTextDocument
-        doc = QTextDocument()
-        doc.setDefaultFont(self.font())
-        doc.setDocumentMargin(0)
-        doc.setHtml(h)
+        key = h, self.font().key()                                           # Qt fragt beim Aufbau je Spalte vielfach
+        if key not in self._widths:
+            from PySide6.QtGui import QTextDocument
+            doc = QTextDocument()
+            doc.setDefaultFont(self.font())
+            doc.setDocumentMargin(0)
+            doc.setHtml(h)
+            self._widths[key] = int(doc.idealWidth())
         pad = s.width() - self.fontMetrics().horizontalAdvance(text)          # Rand und Sortierpfeil wie bei Qt
-        return QSize(min(s.width(), pad + int(doc.idealWidth()) + 1), s.height())
+        return QSize(min(s.width(), pad + self._widths[key] + 1), s.height())
 
 
 def rich_header(t, force=False):

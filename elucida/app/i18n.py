@@ -5635,13 +5635,20 @@ def get_lang() -> str:
     return _LANG
 
 
+_LONG = {}
+
+
 def long_form(text: str) -> str:
     """Langform einer gekürzten Beschriftung (Eintrag `<key>_long`) für den Tooltip, sonst ''."""
     i = 1 if _LANG == "en" else 0
-    for key, pair in TEXTS.items():
-        if pair[i] == text and key + "_long" in TEXTS:
-            return TEXTS[key + "_long"][i]
-    return ""
+    if _LONG.get("n") != len(TEXTS):                       # weitere Texttabellen kommen beim Laden der Tabs dazu
+        _LONG.update(n=len(TEXTS), of=({}, {}))
+        for key, pair in TEXTS.items():
+            if key + "_long" in TEXTS:
+                for j in (0, 1):
+                    _LONG["of"][j].setdefault(pair[j], key + "_long")
+    key = _LONG["of"][i].get(text)
+    return TEXTS[key][i] if key else ""
 
 
 def T_en(_key: str, **kw) -> str:
