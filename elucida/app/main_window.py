@@ -1411,7 +1411,8 @@ class MainWindow(QMainWindow):
         if 0 <= i < len(self._tab_keys) and self._tab_keys[i] in self._marked_tabs:
             self.mark_tab(self._tab_keys[i], False)
         if 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "export":
-            self.save_extras()                         # zeigt die Vorschaubilder
+            # zeigt die Vorschaubilder; in der laufenden App kommen ausstehende einzeln nach, sobald die Seite steht
+            self.extras_timer.start(0) if WARM.ON and self._extras else self.save_extras()
         if 0 <= i < len(self._tab_keys) and self._tab_keys[i] in self._lazy:
             self._build_tab(self._tab_keys[i])
         elif 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "eps" and self.__dict__.pop("_eps_stale", False):
@@ -3762,11 +3763,19 @@ class MainWindow(QMainWindow):
         try:
             for _ in steps:
                 if step:
+                    self._show_extras()
                     return self.extras_timer.start(50)
         except Exception as e:
             self.log_signal.emit(f"{T('err_title')}: {e}")
         if self._extras is not None and self._extras[1] is steps:
             self._extras = None
+        if step:
+            self._show_extras()
+
+    def _show_extras(self):
+        """Neue Vorschaubilder im offenen Tab „Export“ zeigen."""
+        if self._built("export") and self.export_tab.isVisible():
+            self.export_tab.refresh()
 
     def new_project(self):
         """Neue Verbindung – immer in einem Projekt (Nutzerwunsch): im offenen Projekt, sonst Projekt wählen/anlegen."""

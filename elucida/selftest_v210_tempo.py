@@ -221,6 +221,7 @@ def warming(bench, report):
 
 def saving(bench, report):
     """Vorschaubilder entstehen nach dem Speichern in Pausen, aber immer vor dem Verlassen der Verbindung."""
+    from elucida.app import warm as WARM
     w = bench.win
     assert w.open_project(bench.prj, ask=False, recent=False)
     w.show_tab("cv")
@@ -231,6 +232,24 @@ def saving(bench, report):
     other = bench.pub / "S2"
     assert w.open_project(other, ask=False, recent=False) and w._extras is None
     assert w.open_project(bench.prj, ask=False, recent=False)
+    w.cv_state.pop("tempo_probe", None)
+    w.save_project()
+    w.show_tab("cv")                                          # Tab „Export“ in der laufenden App: Bilder kommen einzeln nach
+    pump(1.0)
+    w.cv_state["tempo_probe"] = 2
+    w.autosave(force=True, later=True)
+    WARM.ON = True
+    try:
+        w.show_tab("export")
+        assert w._extras is not None
+        pump(0.2)
+        for _ in range(100):
+            if w._extras is None:
+                break
+            pump(0.1)
+        assert w._extras is None and (bench.prj / ".elucida" / "thumbs" / "cv.png").is_file()
+    finally:
+        WARM.ON = False
     w.cv_state.pop("tempo_probe", None)
     w.save_project()
     report.append("Saving: pictures for the export tab follow in a pause and before leaving the compound: OK")
