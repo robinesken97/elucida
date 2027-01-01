@@ -1323,6 +1323,57 @@ def fingerprint(x):
     return h.digest()
 
 
+_AHEAD = {}                                     # Fingerabdruck -> Vorlauf: dict(on: begonnen, end: Event, img)
+
+
+def _keep_saved(key, img):
+    """Fertiges Bild merken: nur die Pixel mit Inhalt, zusammen höchstens SAVED_MB."""
+    flat = img.reshape(-1, 4)
+    on = np.flatnonzero(flat.any(axis=1)).astype(np.int32)
+    if img.dtype == np.float32:
+        _SAVED[key] = (img.shape, on, flat[on])
+        _trim_saved()
+
+
+def _trim_saved():
+    while _SAVED and sum(p.nbytes + v.nbytes for _, p, v in _SAVED.values()) > SAVED_MB * 2 ** 20:
+        _SAVED.pop(next(iter(_SAVED)))
+
+
+def save_ahead(art, dpi):
+    """Fläche einer fertigen, noch nicht gespeicherten Abbildung im Hintergrund für das Speichern mit dpi rechnen (das Exportfenster
+    ist offen). Passt am Ende etwas nicht (`fingerprint`), rechnet der Export wie sonst selbst."""
+    import threading
+    fig = art.figure
+    was = fig.dpi
+    fig.set_dpi(72)                                               # PDF und SVG: Punkte; PNG ergibt dieselbe Bildgröße
+    try:
+        with collecting([]) as jobs:
+            art._request(*art._target(dpi / 72))
+    finally:
+        fig.set_dpi(was)
+    for _, _, fn, args, kw in jobs:
+        try:
+            key = fingerprint((fn, args, kw))
+        except TypeError:
+            continue
+        if key in _SAVED or key in _AHEAD:
+            continue
+        box = _AHEAD[key] = dict(on=False, end=threading.Event(), img=None)
+
+        def work(cancel, fn=fn, args=args, kw=kw, box=box):
+            box["on"] = True
+            try:
+                box["img"] = fn(*args, **kw, cancel=cancel)
+            finally:
+                box["end"].set()
+
+        def done(_, key=key, box=box):
+            if _AHEAD.pop(key, None) is box and box["img"] is not None:
+                _keep_saved(key, box["img"])
+        background(art, work, done, pool="load")
+
+
 def saved_image(fn, args, kw):
     """Bild zum Speichern: dieselbe Fläche in derselben Größe (PDF, SVG, PNG und Word eines Exports) wird einmal gerechnet.
     Gemerkt werden nur die Pixel mit Inhalt, zusammen höchstens SAVED_MB, die ältesten gehen zuerst."""
@@ -1330,19 +1381,21 @@ def saved_image(fn, args, kw):
         key = fingerprint((fn, args, kw))
     except TypeError:                                             # Eingabe ohne sicheren Fingerabdruck: rechnen
         return fn(*args, **kw)
+    ahead = _AHEAD.pop(key, None)                                 # läuft schon im Hintergrund: nur den Rest abwarten
+    if ahead is not None and ahead["on"]:
+        ahead["end"].wait()
+        if ahead["img"] is not None:
+            _keep_saved(key, ahead["img"])
+            return ahead["img"]
     hit = _SAVED.pop(key, None)
-    if hit is not None:
-        img = np.zeros(hit[0], np.float32)
-        img.reshape(-1, 4)[hit[1]] = hit[2]
-    else:
+    if hit is None:
         img = fn(*args, **kw)
-        flat = img.reshape(-1, 4)
-        on = np.flatnonzero(flat.any(axis=1)).astype(np.int32)
-        hit = (img.shape, on, flat[on]) if img.dtype == np.float32 else None
-    if hit is not None:
-        _SAVED[key] = hit                                         # zuletzt benutzt steht hinten
-        while _SAVED and sum(p.nbytes + v.nbytes for _, p, v in _SAVED.values()) > SAVED_MB * 2 ** 20:
-            _SAVED.pop(next(iter(_SAVED)))
+        _keep_saved(key, img)
+        return img
+    img = np.zeros(hit[0], np.float32)
+    img.reshape(-1, 4)[hit[1]] = hit[2]
+    _SAVED[key] = hit                                             # zuletzt benutzt steht hinten
+    _trim_saved()
     return img
 
 

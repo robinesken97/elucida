@@ -314,6 +314,9 @@ class Source:
         """(Art „figure“|„table“|„text“, Formate, Name für Sammeldateien) der gezeigten Seite oder None."""
         return None
 
+    def prepare(self):
+        """Das Exportfenster ist offen: was lange dauert, schon im Hintergrund rechnen."""
+
     # -- vom Tab
     def name(self):
         return self.main.export_name()
@@ -689,6 +692,12 @@ class TabSource(Source):
             self.owner.skip_part(ex, part=t.STATE_KEY)
             m = ""
         return out + [("text", SI.methods_html(p)) for p in (m or "").split("\n") if p.strip()]
+
+    def prepare(self):
+        t = self.tab
+        if hasattr(t, "export_ahead") and t.right_tabs.currentWidget() is t.preview_stack:
+            with SIDOC.styled(self.main):
+                t.export_ahead(new_fig())
 
     # -- gezeigte Seite
     def _page(self):

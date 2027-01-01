@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QGridLayout, QWidget
 from elucida.app import panel as P
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
+from elucida.core import orbitals as ORB
 from elucida.tabs import base as TABS
 from elucida.tabs import xray as XRAY
 from elucida.tabs.auto_panel import AutoPanelTab
@@ -75,6 +76,14 @@ class MolPanel(AutoPanelTab):
 
     def item_switched(self):
         """Andere Struktur gewählt (vor dem Zeichnen)."""
+
+    def export_ahead(self, fig):
+        """Orbital der Abbildung in der Auflösung des Exports rechnen, solange das Exportfenster offen ist."""
+        art = getattr(self.F, "orb_art", None)
+        if art is not None and art.gpu and getattr(self.canvas, "orb_background", False):
+            F = self.copy_build(fig)
+            if F is not None and F.orb_art is not None:
+                ORB.save_ahead(F.orb_art, F.cfg["dpi"])
 
     def sync_item(self):
         """Bedienelemente nach dem Wechsel der Struktur."""
