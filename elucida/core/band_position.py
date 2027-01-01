@@ -8,7 +8,7 @@ import numpy as np
 
 WINDOW_NM = 4            # so weit darf das Maximum neben der gefundenen Stelle liegen (das 7-nm-Mittel reicht 3 nm weit)
 NOISE_FACTOR = 5.0       # nur ein Gewinn über das Fünffache des Rauschens verschiebt die Bande
-NOISE_NM = 12            # Umgebung für das Rauschen
+NOISE_NM = 12            # Umgebung für das Rauschen (bei gröberem Messabstand sechs Punkte je Seite)
 
 
 def noise(y):
@@ -18,15 +18,26 @@ def noise(y):
     return float(np.median(np.abs(d)) / 0.6745 / np.sqrt(70.0)) if len(d) >= 5 else float("nan")
 
 
+def _around(s, lam):
+    """Messpunkte um λ für das Rauschen (Abstand mindestens 1 nm) -> (Abstand, Werte). Nie interpolierte Zwischenpunkte: auf
+    einem feineren Raster als gemessen sähe das Rauschen viel kleiner aus."""
+    x, o = np.asarray(s["x"], float), np.argsort(s["x"])
+    x, y = x[o], np.asarray(s["y"], float)[o]
+    gaps = np.diff(x)[np.diff(x) > 0]
+    step = float(np.median(gaps)) if len(gaps) else 1.0
+    k = max(1, int(round(1.0 / step)))                                # feiner gemessen: jeder k-te Punkt
+    x, y, step = x[::k], y[::k], step * k
+    near = np.abs(x - lam) <= max(NOISE_NM, 6 * step) + 1e-6
+    return step, y[near]
+
+
 def refine(lam, spectra, max_abs):
-    """Gefundene Stelle -> (λ, „raw“ | „noise“ | „none“): Maximum der konzentriertesten Lösung, die im Fenster unter dem
-    Cutoff bleibt. Es muss ein echtes Maximum im Fenster sein (nicht sein Rand) und sich vom Rauschen abheben, sonst bleibt
-    die Stelle. „noise“: nicht verschoben, weil der Unterschied im Rauschen liegt; „none“: keine Lösung geeignet."""
-    far = np.arange(lam - NOISE_NM, lam + NOISE_NM + 1.0)
+    """Gefundene Stelle -> (λ, „raw“ | „noise“ | „spike“ | „none“): Maximum der konzentriertesten Lösung, die im Fenster unter
+    dem Cutoff bleibt. Es muss ein echtes Maximum im Fenster sein (nicht sein Rand), sich vom Rauschen abheben und mehr als
+    einen Messpunkt breit sein, sonst bleibt die Stelle. „none“: keine Lösung geeignet oder kein Maximum im Fenster."""
+    near = np.arange(lam - WINDOW_NM, lam + WINDOW_NM + 1.0)
     for s in sorted(spectra, key=lambda s: -s["c"]):
-        y = np.interp(far, s["x"], s["y"], left=np.nan, right=np.nan)
-        mid = NOISE_NM
-        part = y[mid - WINDOW_NM:mid + WINDOW_NM + 1]
+        part = np.interp(near, s["x"], s["y"], left=np.nan, right=np.nan)
         if not np.isfinite(part).all() or part.max() > max_abs:
             continue
         top = np.flatnonzero(part >= part.max())
@@ -35,10 +46,14 @@ def refine(lam, spectra, max_abs):
             return float(lam), "raw"
         if k in (0, len(part) - 1):
             return float(lam), "none"
+        step, y = _around(s, lam)
         sig = noise(y)
         if not np.isfinite(sig) or part[k] - part[WINDOW_NM] <= NOISE_FACTOR * sig:
             return float(lam), "noise"
-        return float(far[mid - WINDOW_NM + k]), "raw"
+        h = np.interp(near[k] + step * np.arange(-2.0, 3.0), s["x"], s["y"])
+        if h[0] - 2 * h[1] + h[2] > 0 and h[2] - 2 * h[3] + h[4] > 0:   # beidseits hohl: ein einzelner Punkt ragt heraus
+            return float(lam), "spike"
+        return float(near[k]), "raw"
     return float(lam), "none"
 
 
@@ -68,6 +83,7 @@ def text(info, cutoff, used):
         s = (f"Absorption maxima were located on the {curve}; each was then set to the maximum of the unsmoothed spectrum of the most "
              f"concentrated solution with `A` ≤ {cutoff:g} within ±{WINDOW_NM} nm")
         why = {"noise": f"the absorbance nowhere exceeded it by more than {NOISE_FACTOR:g} times the noise",
+               "spike": "only a single data point exceeded it",
                "none": f"there is no such maximum with `A` ≤ {cutoff:g}"}
         for how, reason in why.items():
             kept = [fmt_lam(info["at"][p]) for p in auto if info["how"][p] == how]

@@ -46,10 +46,10 @@ def _band(left, right, at=450.0):
     return np.exp(-0.5 * ((X - at) / np.where(X < at, left, right)) ** 2)
 
 
-def _evaluate(shape, mode, noise=0.0, seed=0, **cfg):
+def _evaluate(shape, mode, noise=0.0, seed=0, every=1, **cfg):
     from elucida.core import uvvis as core
-    rng = np.random.default_rng(seed)
-    sp = [dict(x=X, y=12000 * shape * c * 1e-6 + rng.normal(0, noise, len(X)), c=c, name=str(c)) for c in (20, 40, 60, 80)]
+    rng, x, shape = np.random.default_rng(seed), X[::every], shape[::every]
+    sp = [dict(x=x, y=12000 * shape * c * 1e-6 + rng.normal(0, noise, len(x)), c=c, name=str(c)) for c in (20, 40, 60, 80)]
     quiet, core.LOG = core.LOG, lambda *a: None
     try:
         return core.prepare_series(core.deep_merge(core.DEFAULTS, dict(conc_unit="uM", band_pos=mode, **cfg)), sp)
@@ -70,20 +70,23 @@ def band_position(report):
     for sides in ((20, 6), (3, 8), (10, 40), (15, 15), (40, 40)):
         assert _near(_evaluate(_band(*sides), "raw")) == [(450, 12000)], sides
     assert core.DEFAULTS["band_pos"] == "raw"
-    pos = {"smooth": [], "raw": []}
-    for seed in range(60):                                         # breite flache Bande, A bis 1, Rauschen 0.003
-        for mode, got in pos.items():
-            got.append(_near(_evaluate(_band(40, 40), mode, 0.003, seed))[0])
-    moved = sum(a != b for a, b in zip(pos["smooth"], pos["raw"]))
-    assert moved <= 3, moved                                       # die Spitze im Rauschen zieht die Bande nicht an
-    assert abs(np.mean([e for _, e in pos["raw"]]) - np.mean([e for _, e in pos["smooth"]])) < 10
+    for every, limit in ((1, 3), (2, 0)):                          # gemessen alle 1 nm und alle 2 nm (früher zu klein geschätzt)
+        pos = {"smooth": [], "raw": []}
+        for seed in range(60):                                     # breite flache Bande, A bis 1, Rauschen 0.003
+            for mode, got in pos.items():
+                got.append(_near(_evaluate(_band(40, 40), mode, 0.003, seed, every))[0])
+        moved = sum(a != b for a, b in zip(pos["smooth"], pos["raw"]))
+        assert moved <= limit, (every, moved)                      # die Spitze im Rauschen zieht die Bande nicht an
+        assert abs(np.mean([e for _, e in pos["raw"]]) - np.mean([e for _, e in pos["smooth"]])) < 10
+    assert _near(_evaluate(_band(6, 20), "raw", every=2)) == [(450, 12000)]
     naive = [max(range(-4, 5), key=lambda d, r=np.random.default_rng(s).normal(0, 0.003, 9): _band(40, 40)[200 + d] * 0.96 + r[d + 4])
              for s in range(60)]
     assert np.std(naive) > 1.5, np.std(naive)                      # Gegenprobe: ohne Rauschgrenze spränge sie
     spike = _band(40, 40).copy()
-    spike[203] += 0.03                                             # eine einzelne Spitze in sonst glatter Bande liegt über dem
-    cfg = _evaluate(spike, "raw")[0]                               # Rauschen des Umfelds und ist gemessen: sie zählt
-    assert list(cfg["_band_pos"]["how"].values()) == ["raw"], cfg["_band_pos"]
+    spike[204] += 0.03                                             # ein einzelner Ausreißer in sonst glatter Bande ist kein Maximum
+    res = _evaluate(spike, "raw")
+    assert list(res[0]["_band_pos"]["how"].values()) == ["spike"] and abs(_near(res)[0][0] - 450) <= 1, (res[0]["_band_pos"], _near(res))
+    assert "only a single data point exceeded it" in SI.eps_methods(res[0], res[2], res[1], "THF", False)
     assert BPOS.refine(450.0, [], 1.0) == (450.0, "none")
     texts = {}
     for key, res in (("raw", _evaluate(_band(6, 20), "raw")), ("smooth", _evaluate(_band(6, 20), "smooth")),
@@ -94,9 +97,9 @@ def band_position(report):
     assert "5 times the noise" in texts["noise"], texts["noise"]
     assert "The wavelength 460 nm was chosen manually." in texts["manual"] and "located" not in texts["manual"], texts["manual"]
     assert not any("Elucida" in x for x in texts.values())
-    st = {"layout": {"label_452": [0.1, 0.2], "inset": [0, 0, 1, 1]}, "band_cutoff": {"452": 0.8, "300": 1}, "band_hidden": [452]}
+    st = {"layout": {"std": {"label_452": [0.1, 0.2], "inset": [0, 0, 1, 1]}}, "label_over": {"label_452": {"text": "x"}}, "band_cutoff": {"452": 0.8, "300": 1}, "band_hidden": [452]}
     BPOS.move_keys(st, {452.0: 450.0, 300.0: 300.0})
-    assert st == {"layout": {"label_450": [0.1, 0.2], "inset": [0, 0, 1, 1]}, "band_cutoff": {"450": 0.8, "300": 1}, "band_hidden": [450]}, st
+    assert st == {"layout": {"std": {"label_450": [0.1, 0.2], "inset": [0, 0, 1, 1]}}, "label_over": {"label_450": {"text": "x"}}, "band_cutoff": {"450": 0.8, "300": 1}, "band_hidden": [450]}, st
     report.append("Band position: maximum of the measured spectrum, symmetric bands unchanged, noise does not move it, methods text: OK")
 
 
@@ -174,6 +177,52 @@ def electrode(bench, report):
     t.render()
     assert note not in t.note and w.cv_state["ref_electrode"] == "Ag/AgNO₃"
     report.append("CV: reference electrode only as stated, earlier default kept with a note, inverted current stated: OK")
+
+
+def inverted(bench, report):
+    """Strom umgekehrt gezeichnet: Tabelle, Ergebnisse und CSV bleiben gleich (Vorzeichen der Aufnahme), nur die Kurven drehen sich."""
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("cv")
+    pump(0.3)
+    got = []
+    for on in (False, True):
+        t = w.cv_tab
+        t.cb_invert.setChecked(on)
+        t.collect()
+        t.render()
+        files = t.export_to(bench.out / f"cv_sign{int(on)}")
+        csv = next(f for f in files if f.name.endswith("_results.csv")).read_text(encoding="utf-8-sig")
+        table = [[t.tbl_res.item(r, c).text() if t.tbl_res.item(r, c) else "" for c in range(t.tbl_res.columnCount())]
+                 for r in range(t.tbl_res.rowCount())]
+        got.append(([(r["ipa"], r["ipc"]) for r in t.results], table, csv, np.asarray(t.F.curves[0]["y"], float)))
+    (a, b) = got
+    assert a[0] and a[0] == b[0] and a[0][0][0] > 0 > a[0][0][1] and a[1] == b[1] and a[2] == b[2], (a[0], b[0])
+    assert np.allclose(a[3], -b[3]), "curves not inverted"
+    t.cb_invert.setChecked(False)
+    t.collect()
+    report.append("CV: inverted figure, table and results CSV keep the recorded sign: OK")
+
+
+def sec_reference(bench, report):
+    """SEC: ohne Angabe keine Elektrode, eingegebene Verschiebung mit Wert im Methodentext."""
+    from elucida.tabs import stated as SAID
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("sec")
+    w.sec_state.update(ref_from_cv=False, electrode="", e_shift=0.0, fc=False, mode="spectra")
+    w.replace_tab("sec")
+    t = w.sec_tab
+    t.render()
+    assert "Ag/" not in t.methods_text() and "Ag/" not in t.si_caption("X"), t.methods_text()
+    text = SAID.entered_shift(0.45, "")
+    assert NO_EL in text and "0.450 V" in text and "entered" in text, text
+    st = {"k": "a"}                                                # Merker: nur eine geänderte Angabe gilt als vom Nutzer
+    SAID.named(st, "k", "a")
+    assert SAID.is_preset(st, "k", "a")
+    SAID.named(st, "k", "b")
+    assert not SAID.is_preset(st, "k", "b") and st["k_named"]
+    report.append("SEC: reference electrode only as stated, entered shift given with its value: OK")
 
 
 def excitation(bench, report):
@@ -328,7 +377,10 @@ def band_note(bench, report):
     assert w.save_project()
     age(prj)
     w.series[g]["band_cutoff"] = {"452": 0.9}
+    shown()
+    w.layout_changed({"label_452": [0.61, 0.83]})                  # Label verschoben (wie nach dem Ziehen)
     old = shown()
+    assert w.lbl_eps_note.isVisibleTo(w) and w.lbl_eps_note.width() > 200, "note not on screen"
     note = w.lbl_eps_note.text()
     assert old == [(452, 11940)] and T("band_pos_again") in note and "452 → 450 nm" in note and "11940" in note and "12000" in note, (old, note)
     assert "positions on this curve were used" in w.eps_methods_text()
@@ -338,6 +390,7 @@ def band_note(bench, report):
     w.lbl_eps_note.linkActivated.emit("band_pos")
     pump(0.3)
     assert shown() == [(450, 12000)] and w.lbl_eps_note.isHidden() and w.series[g]["band_cutoff"] == {"450": 0.9}, (shown(), w.series[g])
+    assert w.F.ann_items["label_450"].xyann == (0.61, 0.83) and "label_452" not in str(w.series[g]["layout"]), w.series[g]["layout"]
     assert "set to the maximum of the unsmoothed spectrum" in w.eps_methods_text() and "band_old" not in CMP._eps_entry(w)
     w.undo()
     pump(0.6)
@@ -377,6 +430,12 @@ def run(section, report, out, pub=None):
         with section:
             # v210_clear_exp: Bezugselektrode
             electrode(bench(), report)
+        with section:
+            # v210_clear_exp: umgekehrter Strom
+            inverted(bench(), report)
+        with section:
+            # v210_clear_exp: SEC ohne Angabe der Elektrode
+            sec_reference(bench(), report)
         with section:
             # v210_clear_exp: Anregungswellenlänge
             excitation(bench(), report)

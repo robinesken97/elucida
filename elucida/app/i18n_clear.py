@@ -46,9 +46,9 @@ TEXTS = {
                     "How many molecules of the reference compound go into one product molecule? Usually 1. For a dimer enter 2: 2 mmol of "
                     "reference compound and 1 mmol of product are then a yield of 100%."),
     "syn_per_short": (", {n} je Produktmolekül", ", {n} per product molecule"),
-    "cv_invert_note": ("Der Strom ist in der Abbildung umgekehrt gezeichnet (US-Konvention). Tabelle und Ergebnis-CSV behalten das Vorzeichen "
-                       "der Aufnahme.",
-                       "The figure shows the current with reversed sign (US convention). Table and results CSV keep the recorded sign."),
+    "cv_invert_note": ("Der Strom ist in der Abbildung umgekehrt gezeichnet (US-Konvention). Tabelle und Ergebnis-CSV sind nicht "
+                       "umgekehrt.",
+                       "The figure shows the current with reversed sign (US convention). Table and results CSV are not reversed."),
     # ε: Lage der Banden
     "band_pos_old": ("Die Bandenlagen stammen aus einer geglätteten Kurve. Am gemessenen Maximum wäre es: {what}. Die bisherigen "
                      "Werte bleiben bis zum Klick auf „Neu bestimmen“.",

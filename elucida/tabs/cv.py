@@ -2761,13 +2761,13 @@ class CVTab(TABS.FigureTab):
         return out
 
     def invert_sentence(self):
-        """[Satz] zur umgekehrt gezeichneten Abbildung: Tabelle und Ergebnis-CSV behalten das Vorzeichen der Aufnahme."""
-        if not self.st["invert"]:
+        """[Satz] zur umgekehrt gezeichneten Abbildung: Tabelle und Ergebnis-CSV sind nicht umgekehrt."""
+        if not self.st["invert"] or self.st["plot"] != "cv":
             return []
         conv = self.shown_convention([])
         return ["In the voltammograms shown, the current is plotted with reversed sign"
                 + (f" ({CONVENTIONS[conv]})" if conv else "")
-                + ("; the peak currents given have the sign of the recorded current." if self.results else ".")]
+                + ("; the peak currents given are not reversed." if self.results else ".")]
 
     @staticmethod
     def sign_sentence(vis):

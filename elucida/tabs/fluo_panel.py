@@ -69,8 +69,9 @@ class FluoPanel(PhiTopics, SlotPanelTab, FluoTab):
             self._value(t, "λ_abs", lambda: self._nm("lam_abs"))
         elif key == "em":
             self.entry(t, T("fl_ex"), self.sp_ex)
-            self.only(t.line(self.push(T("fl_ex_ok"), "check", self.confirm_ex, T("ec_ref_ok_tip"), soft=True)),
-                      lambda: self.ex_note() == T("fl_ex_preset"))
+            ok = P.TextButton(T("fl_ex_ok"), "check", soft=True, tip=T("ec_ref_ok_tip"))
+            ok.clicked.connect(lambda: self.confirm_ex())
+            self.only(t.line(ok), lambda: self.ex_note() == T("fl_ex_preset"))
             self._em_row(t)
             self.add_switch(t, T("pan_scatter"), self.cb_mask, T("fl_mask_long"))
             self.only(t.head(T("pan_from_file")), lambda: bool(self._nm("lam_em")))
