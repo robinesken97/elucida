@@ -244,6 +244,8 @@ def _dosy_text(d, r):
     if read:
         said = ", ".join(read[:-1]) + " and " * (len(read) > 1) + read[-1]
         t = t.replace("\n\n", f" {said[0].upper() + said[1:]} {'was' if read in (['`δ`'], ['`Δ`']) else 'were'} read from the acquisition data." + "\n\n", 1)
+    if not both:
+        t = t.replace("\n\n", (f" The sample temperature was {plain(d['T'])} K." if d.get("T") else " The sample temperature was not stated.") + "\n\n", 1)
     if d.get("ser") and d.get("proc"):                        # Herkunft der Intensitäten: Verarbeitung und Bereiche
         p, n = d["proc"], "\n\n"
         rs = [ppm(lo, hi, d.get("ref") or 0.0) for lo, hi in d["ranges"]]

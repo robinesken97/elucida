@@ -135,8 +135,8 @@ def methods_text(r, source=None, n=None):
              "No diamagnetic correction was applied.")
     if not r["density"]:
         m.append("The concentration was not corrected for the density at the measurement temperature.")
-    m.append("Long coaxial tubes and Curie behavior without a Weiss constant were assumed.")
-    m.append("The effective magnetic moment was obtained as µ_eff = (3·k_B·χ·`T`/(N_A·µ_B²))1/2 = 2.828(χ`T`)1/2.")
+    m.append("Long coaxial tubes were assumed.")
+    m.append("The effective magnetic moment was obtained as µ_eff = (3·k_B·χ·`T`/(N_A·µ_B²))1/2 = 2.828(χ`T`)1/2; it refers to the measurement temperature, no Weiss constant was considered.")
     if r["u_mu"] is not None:
         m.append(f"The standard uncertainty was propagated from the {uncertainties(_WORD[k] for k in r['parts'])}"
                  + (", assumed to be independent" if len(r["parts"]) > 1 else "") + "; other contributions are not included.")

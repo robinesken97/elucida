@@ -160,11 +160,13 @@ def trace(t):
     t.calc_put("evans", source=None)
     assert rows("evans")["Diamagnetic correction"][0] == "not applied"
     t.calc_put("evans", source="estimate")
+    assert rows("evans")["χ_dia [10⁻⁶ cm³ mol⁻¹]"][0] == "−225.25" or float(rows("evans")["χ_dia [10⁻⁶ cm³ mol⁻¹]"][0].raw) == -225.25
     r = rows("qnmr")
+    assert "LB [Hz]" in r and "Baseline" in r, r
     assert r["Molar mass [g mol⁻¹]"][1] == "from the compound" and r["Relaxation correction"][0] == "not applied" and "raw areas" in r["Integrals"][1], r
     r = rows("dosy")
     assert r["Gradient calibration"][0] == "not applied" and r["Particle for r_H"][0] == "assumed" and "source not stated" in r["η [mPa s]"][1], r
-    assert all(r[k][1] == "read from the data file" for k in ("Pulse sequence", "Gradient values are")), r
+    assert r["Pulse sequence"][1] == "read from the data file" and r["Gradient values are"][1].startswith("difflist"), r
     t.calc_put("dosy", eta_src="own measurement")
     assert rows("dosy")["η [mPa s]"][1] == "entered: own measurement" and "mPa s (own measurement)" in t.calc.methods("dosy")
     old = dict(t.st["dosy"])
@@ -226,10 +228,14 @@ def nmr_tab(bench, report, out):
         # SI und Methodentext, einzeln abschaltbar
         heads = [b[1] for b in t.docx_blocks(out / "v210_img") if b[0] == "heading"]
         assert [h for h in heads if "NMR" in h or "Evans" in h][-3:] == list(__import__("elucida.core.nmr_calc_eval", fromlist=["HEADS"]).HEADS.values()), heads
+        inputs = lambda: [b for b in t.docx_blocks(out / "v210_img") if "Inputs, corrections and assumptions" in repr(b)]     # noqa: E731
+        assert len(inputs()) == 3 and "read from the data file" in repr(t.docx_blocks(out / "v210_img")), len(inputs())
         full = t.methods_text()
+        assert "line broadening" in full or "processed spectrum stored" in full, full               # Verarbeitung hinter den Flächen
         for k, word in (("qnmr", "internal standard"), ("evans", "Evans method"), ("dosy", "Stokes")):
             assert word in full
             t.calc_put(k, si=False)
+            assert len(inputs()) == 2
             assert word not in t.methods_text() and k not in t.calc.si_keys() and t.calc.result(k)["res"] is not None
             t.calc_put(k, si=None)
         assert t.methods_text() == full

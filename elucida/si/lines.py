@@ -206,7 +206,7 @@ def methods_html(text):
     h = re.sub(r"\bv1/2\b", "<i>v</i><sup>1/2</sup>", h)   # ip vs. v1/2 (Randles–Ševčík)
     h = re.sub(r"\)(-?1/2)(?![\d/])", r")<sup>\1</sup>", h)   # (n·F·v·D/RT)1/2, (…)-1/2 (CV)
     h = re.sub(r"\bcm([23])\b", r"cm<sup>\1</sup>", h)
-    h = re.sub(r"\bm2(?= [a-z])", "m<sup>2</sup>", h)     # m2 s-1 (DOSY)
+    h = re.sub(r"\bm2(?= s<sup>)", "m<sup>2</sup>", h)     # m2 s-1 (DOSY)
     h = h.replace("Fc0/+", "Fc<sup>0/+</sup>")         # wie die CV-Achse und die Unterschrift
     # CV/EPR-Kürzel wie in der Vorschau (STYLE._SCI): Epa, ΔEp, ip,r, isp, (isp)0, ΔBpp, µB
     h = re.sub(r"(?<![A-Za-z])E(pa|pc|p)\b", r"<i>E</i><sub>\1</sub>", h)

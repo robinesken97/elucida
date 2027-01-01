@@ -142,7 +142,7 @@ def methods_text(r, analyte="the analyte", standard="", nucleus="1H"):
         m.append(f"The excitation pulse angle was {plain(ang)}°.")
     if rep is not None and t1 is not None:
         m.append(f"The repetition time (acquisition time plus relaxation delay) was {plain(rep)} s, i.e. "
-                 f"{sig(rep / t1, 2)} times the longest `T`1 of the integrated signals ({plain(t1)} s); no correction for incomplete relaxation was applied.")
+                 f"{sig(rep / t1, 2)} times the longest T_1 of the integrated signals ({plain(t1)} s); no correction for incomplete relaxation was applied.")
     else:
         m.append("Complete relaxation between the scans was not verified.")
     if r["u"] is not None:

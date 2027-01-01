@@ -115,10 +115,12 @@ class CalcPart:
             return None
         try:
             ds = self.tab.raw_ds(s)
-            y = self.tab.raw_y(s, ds)["y"]
+            c = self.tab.raw_y(s, ds)
+            y = c["y"]
         except (OSError, ValueError):
             return None
-        return dict(areas=lambda r: NA.integrate(y, ds["ax"], r), windows=self.tab.solvent_ranges(s, ds), repeat=self.repeat(s),
+        from elucida.tabs.nmr import own_release, proc_item      # hier: nmr importiert dieses Modul
+        return dict(proc=proc_item(s, ds, c), described=own_release(s) is None, areas=lambda r: NA.integrate(y, ds["ax"], r), windows=self.tab.solvent_ranges(s, ds), repeat=self.repeat(s),
                     nucleus=ds["nucleus"], phase=bool(s["proc"].get("phase_ok")))
 
     @staticmethod
@@ -331,7 +333,12 @@ class CalcPart:
             nuc = s["nucleus"] if s else nuc
             rs = [NCE.ppm(x["lo"], x["hi"], ref) for x in p["sig"]]
             where = NCE.ppm(p["s_lo"], p["s_hi"], ref), " and ".join([", ".join(rs[:-1])] * (len(rs) > 1) + rs[-1:])
-        return NCE.methods(key, p, d, self.compound().get("name") or "", nuc, where)
+        out = NCE.methods(key, p, d, self.compound().get("name") or "", nuc, where)
+        sp = self.spectrum(p["uid"]) if where else None
+        if sp is not None and not sp["described"]:            # steht sonst im Absatz des Spektrums
+            from elucida.core import nmr_methods as NMM
+            out = out.replace("\n\n", " " + " ".join(NMM.processing(sp["proc"])) + "\n\n", 1)
+        return out
 
     def methods_text(self):
         """Methodentexte aller Rechnungen, die in die SI gehen."""
@@ -515,7 +522,7 @@ class CalcPart:
         if r is not None:
             d, p = self.result(k), self.part(k)
             self.said.setText(STYLE.sci(TRACE.meaning(k, d, T)))
-            self.formula.setText(T("nc_formula") + ": " + ", ".join(SI.methods_html(x) for x in TRACE.formula(k, p, d)))
+            self.formula.setText(T("nc_formula") + ": " + ", ".join(SI.methods_html(x) for x in TRACE.formula(k, p, d, T)))
             self.trace.setHorizontalHeaderLabels(tabs[-1][2])
             STYLE.fill_summary(self.trace, tabs[-1][3])
         self.met.setText(STYLE.si_display(self.methods(k), methods=True) if r is not None else "")

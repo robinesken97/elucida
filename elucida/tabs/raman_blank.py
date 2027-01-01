@@ -101,7 +101,9 @@ class BlankPart:
             return [T("rb_is_raw")]
         ends = lambda a, b: dict(a=plain(round(min(a, b), 1)), b=plain(round(max(a, b), 1)))                       # noqa: E731
         how = T("rb_from_range", p=sig(100 * r["share"], 3), **ends(o["lo"], o["hi"])) if r["how"] == "range" else T("rb_from_" + r["how"])
-        return [T("rb_is", f=RB.factor_text(r)), how, T("rb_grid_interp", **ends(*r["span"])) if r["interp"] else T("rb_grid_same"), T("rb_none")]
+        a, b = self.st.get("ram_exc"), o.get("exc")
+        exc = T("rb_exc_both", a=plain(a), b=plain(b)) if a and b else T("rb_exc_unknown")
+        return [T("rb_is", f=RB.factor_text(r)), how, exc, T("rb_grid_interp", **ends(*r["span"])) if r["interp"] else T("rb_grid_same"), T("rb_none")]
 
     # -- Abbildung und Texte ------------------------------------------------------------------------------------------------------
     def blank_curves(self, lw):

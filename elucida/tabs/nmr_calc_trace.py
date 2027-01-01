@@ -59,6 +59,8 @@ def evans(p, d, calc, t):
     src = p.get("source")
     if src in ("pascal", "ligand"):
         R.val("χ_dia", "chi", "10⁻⁶ cm³ mol⁻¹", "u_chi", origin=f"{t('nc_o_typed')}: {t('nc_s_' + src)}", scale=-1)
+    elif src == "estimate":
+        R.append(["χ_dia [10⁻⁶ cm³ mol⁻¹]", STYLE.num(plain(r["inputs"]["chi_dia"] * 1e6), r["inputs"]["chi_dia"] * 1e6), t("nc_s_estimate")])
     for k in ("dp", "dm"):
         if r["density"] or k == "dp" and r["basis"] == "mass_fraction":
             R.val(t("nc_" + k), k, "g cm⁻³")
@@ -68,13 +70,13 @@ def evans(p, d, calc, t):
         R.val(t("nc_ds"), "ds", "g cm⁻³")
     R.append(["k_B, N_A, µ_B", "2.828", t("nc_o_const")])
     dia = "chi_dia" in r["inputs"]
-    R.say("dia", "yes" if dia else "no", "χ_para = χ_M − χ_dia" + (f"; {t('nc_s_' + src)}" if src == "estimate" else "") if dia else t("nc_x_dia"))
+    R.say("dia", "yes" if dia else "no", "χ_para = χ_M − χ_dia" if dia else t("nc_x_dia"))
     R.say("solv", "yes" if r["solvent"] else "no", t("nc_x_solv_yes" if r["solvent"] else "nc_x_solv_no"))
     R.say("dens", "yes" if r["density"] else "no", t("nc_x_dens_yes" if r["density"] else "nc_x_dens_no"))
     R.say("temp", "no", t("nc_x_temp"))
     R.say("tube", "assumed", t("nc_x_tube"))
     R.say("line", "assumed", t("nc_x_line"))
-    R.say("curie", "assumed", t("nc_x_curie"))
+    R.say("curie", "no", t("nc_x_curie"))
     if d["n"] is not None:
         R.say("so", "assumed", t("nc_x_so"))
     return R
@@ -90,6 +92,14 @@ def _molar(R, p, calc, t):
 def qnmr(p, d, calc, t):
     R, r, raw = _Rows(p, t), d["res"], bool(p.get("uid"))
     R.append([t("nc_ints"), t("nc_x_areas", n=1 + len(p["sig"])), t("nc_o_areas", n=calc.name_of(p.get("uid")) or "–") if raw else t("nc_o_typed")])
+    if raw and calc.spectrum(p["uid"]) is not None:
+        x = calc.spectrum(p["uid"])["proc"]
+        if x["own"]:
+            R.append(["LB [Hz]", plain(x["lb"]) if x["lb"] else "0", t("nc_o_spec")])
+        if x["phase"]:
+            R.append(["PHC0, PHC1 [°]", f"{x['phc0']:.1f}, {x['phc1']:.1f}".replace("-", "−"), t("nc_o_spec")])
+        off = x["baseline"] == "off" or not x["applied"]
+        R.say("base", "no" if off else "yes", t("nc_base_none" if off else "nc_base_of"))
     if p.get("u_I"):
         R.val(t("nc_u_I"), "u_I", "%")
     for s, n in zip(p["sig"], range(1, 99)):
@@ -102,7 +112,7 @@ def qnmr(p, d, calc, t):
         _molar(R, p, calc, t)
     else:
         R.val(t("nc_n_lim"), "n_lim", "mmol", "u_lim")
-        R.append([t("nc_ratio"), plain(r["ratio"]), t("nc_o_typed" if p.get("ratio") else "nc_o_default")])
+        R.append([t("nc_ratio") + " ν", plain(r["ratio"]), t("nc_o_typed" if p.get("ratio") else "nc_o_default")])
     rep, t1, ang = r["relax"]
     if rep is not None:
         R.append([t("nc_repeat") + " [s]", STYLE.num(plain(round(rep, 4)), float(rep)), t("nc_o_typed") if p.get("repeat") else t("nc_o_aqd1")])
@@ -124,7 +134,7 @@ def dosy(p, d, calc, t):
     R, r = _Rows(p, t), d["res"]
     ser = p.get("ser")
     R.append([t("nc_table"), t("nc_x_steps", n=len(r["g"]), m=len(d["fits"])), Path(ser).name if ser else t("nc_o_typed")])
-    R.append([t("nc_kind"), t("nc_" + p["gradient"]) + f" [{GRADIENT_UNIT[p['unit']]}]", R.origin("gradient")])
+    R.append([t("nc_kind"), t("nc_" + p["gradient"]) + f" [{GRADIENT_UNIT[p['unit']]}]", t("nc_o_difflist") if "gradient" in R.read else t("nc_o_typed")])
     R.val(t("nc_gmax"), "gmax", "G cm⁻¹")
     R.append([t("nc_seq"), t("nc_short_" + p["seq"]), R.origin("seq")])
     R.append([t("nc_shape"), t("nc_sh_" + p["shape"]), R.origin("shape")])
@@ -134,6 +144,8 @@ def dosy(p, d, calc, t):
         R.val(t("nc_tau"), "tau", "ms")
     g = DO.gamma_of(r["nucleus"])
     R.append([f"γ\u200b({sup(r['nucleus'])}) [10⁷ rad s⁻¹ T⁻¹]", STYLE.num(f"{g / 1e7:.4f}", g / 1e7), t("nc_o_const" if r["nucleus"] == "1H" else "nc_o_gamma")])
+    if ser and p.get("ref"):
+        R.append([t("nc_axis") + " [ppm]", STYLE.num(plain(p["ref"]), float(p["ref"])), t("nc_o_names")])
     if ser and p.get("proc"):
         R.append(["LB [Hz]", plain(p["proc"]["lb"]), t("nc_o_default")])
         R.append(["PHC0, PHC1 [°]", ", ".join(plain(x) for x in p["proc"]["ph"]), t("nc_o_phase")])
@@ -148,7 +160,7 @@ def dosy(p, d, calc, t):
         R.say("base", "yes", t("nc_x_base"))
     R.say("grad", "no", t("nc_x_grad"))
     R.say("conv", "no", t("nc_x_conv"))
-    R.say("temp", "no", t("nc_x_temp"))
+    R.say("temp", "no", t("nc_x_temp" if p.get("T") else "nc_x_temp_open"))
     R.say("mono", "assumed", t("nc_x_mono"))
     if radius:
         R.say("sphere", "assumed", t("nc_x_sphere"))
@@ -164,7 +176,7 @@ def table(key, p, d, calc, t):
     return name + "_inputs", name + " inputs", [t("nc_col_in"), t("nc_col_v"), t("nc_col_origin")], list(ROWS[key](p, d, calc, t))
 
 
-def formula(key, p, d):
+def formula(key, p, d, t):
     """Benutzte Formeln mit Größen-Markierung wie im Methodentext."""
     r = d["res"]
     if key == "evans":
@@ -174,7 +186,7 @@ def formula(key, p, d):
             [f"µ_eff = 2.828·({'χ_para' if dia else 'χ_M'}·`T`)1/2"]
     if key == "qnmr":
         return ["P_x = (I_x/I_std)·(N_std/N_x)·(M_x/M_std)·(m_std/m_x)·P_std"] if r["kind"] == "purity" else \
-            ["n_x = (I_x/I_std)·(N_std/N_x)·m_std·P_std/M_std", "yield = n_x/(ratio·n_lim)"]
+            ["n_x = (I_x/I_std)·(N_std/N_x)·m_std·P_std/M_std", t("nc_yield") + " = n_x/(ν·n_lim)"]
     k, bip = DO.shape_factors(p["shape"]), r["bipolar"]
     red = DO.reduced_text(p["shape"], k, bip)
     out = [f"`I` = I_0·exp(−`D`·`γ`²·`g`²·{'' if p['gradient'] == 'effective' else '`σ`²·'}`δ`²·`Δ`')", red]
