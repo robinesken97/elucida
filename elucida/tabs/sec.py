@@ -898,7 +898,8 @@ class SECTab(TABS.FigureTab):
                 if hi and Eax is not None:
                     lab = CV._fmt_e(Eax[i], 2) + " V"
                 curves.append({"x": lam0, "y": ys(sp[i]), "color": col, "label": lab, "ls": "-", "lw": lw,
-                               "z": 3 if hi else 2, "uid": i})
+                               "z": 3 if hi else 2, "uid": i,
+                               "hover_name": lab or (CV._fmt_e(Eax[i], 2) + " V" if Eax is not None else f"{T('sec_index')} {i + 1}")})
             # Hervorgehobene Spektren zuletzt zeichnen (oben)
             curves.sort(key=lambda c: c.get("z", 2))
             ys_marked = [(ys(sp[i]), c) for i, c in marked]
@@ -1121,5 +1122,13 @@ class SECTab(TABS.FigureTab):
 
     def hover_text(self, x, val, name):
         if self.st["mode"] == "trace":
-            return f"E = {x:.3f} V    A = {val:.4f}    {name}" if val is not None else f"E = {x:.3f} V"
-        return super().hover_text(x, val, name)
+            at = f"E = {x:.3f} V" if self._x_is_E else f"{T('sec_index')} {x:.0f}"
+            return f"{at}    {self._hover_q()} = {val:.4f}    {name}" if val is not None else at
+        return f"λ = {x:.1f} nm    {self._hover_q()} = {val:.4f}    {name}" if val is not None else super().hover_text(x, val, name)
+
+    def _hover_q(self):
+        return ("Δ" if self.st["diff"] else "") + ("I" if self.st["quantity"] == "raw" else "A")
+
+    def hover_note(self, c, i):
+        st = self.st
+        return ", ".join(T(k) for k, on in (("cp_h_base", getattr(self, "_bl_applied", False)), ("cp_h_diff", st["diff"])) if on)

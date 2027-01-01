@@ -3323,7 +3323,7 @@ def _g_uvvis(ctx):
             report.append("text format + frames: OK")
 
         with section:
-            # Hover: Maus über einem Messpunkt -> λ und A in der Statusleiste; Doppelklick -> Bande
+            # Hover: Maus über einem Messpunkt -> λ und A neben dem Punkt; Doppelklick -> Bande
             from matplotlib.backend_bases import MouseEvent
             w.glob["bands"] = ""
             w.apply_globals()
@@ -3339,7 +3339,7 @@ def _g_uvvis(ctx):
             i0 = peak(sp0)[0]
             px, py = ax.transData.transform((sp0["x"][i0], sp0["y"][i0]))
             w.canvas.callbacks.process("motion_notify_event", MouseEvent("motion_notify_event", w.canvas, px, py))
-            msg = w.statusBar().currentMessage()
+            msg = hv.text
             # Mausereignisse haben ganzzahlige Pixel, Messpunkte liegen in der Vorschau < 1 px auseinander:
             # Treffer darf der Nachbarpunkt sein. Geprüft wird, dass die Anzeige genau den markierten Punkt zeigt.
             assert hv.hit is not None, msg
@@ -3349,8 +3349,8 @@ def _g_uvvis(ctx):
             nm_per_px = abs(ax.transData.inverted().transform((px + 1, py))[0] - sp0["x"][i0])
             assert abs(hc["x"][hi] - sp0["x"][i0]) <= step + nm_per_px + 1e-9, (msg, hc["x"][hi], step, nm_per_px)
             assert f"λ = {hc['x'][hi]:.1f} nm" in msg and f"A = {hc['y'][hi]:.4f}" in msg, msg
-            assert list(hv.marker.get_xdata()) == [hc["x"][hi]], hv.marker.get_xdata()
-            assert hv.marker.get_animated(), "Marker darf nicht exportiert werden"
+            assert np.allclose(hv.pixel(hv.hit), ax.transData.transform((hc["x"][hi], hc["y"][hi]))), "Marke nicht am gezeigten Punkt"
+            assert hv.layer.parentWidget() is not None and len(hv.layer.marks) == 1, "Marke gehoert ueber die Abbildung, nicht hinein"
             w.canvas.callbacks.process("button_press_event",
                                        MouseEvent("button_press_event", w.canvas, px, py, button=1, dblclick=True))
             lam0 = round(float(hc["x"][hi]))
@@ -3378,7 +3378,7 @@ def _g_uvvis(ctx):
             proc("button_release_event", MouseEvent("button_release_event", w.canvas, cx + 30, cy + 20, button=1))
             del w.canvas.draw_idle
             assert idle_, "nach dem Ziehen kein Neuzeichnen angefordert"
-            assert w.hover.bg is None, "Hover-Hintergrund aus der Zeit des Ziehens noch gültig"
+            assert w.hover.hit is None, "Hover-Anzeige bleibt beim Ziehen stehen"
             pump()
             p1 = a_.get_position()
             assert p1.x0 > p0.x0 and p1.y0 > p0.y0 and not a_.get_animated() and w.dragger._bg is None, (p0, p1)

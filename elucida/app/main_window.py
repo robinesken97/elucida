@@ -60,6 +60,7 @@ from elucida.core import images as IMG  # noqa: E402
 from elucida.core import gpu3d as GPU  # noqa: E402
 from elucida.app.i18n import T, get_lang, set_lang  # noqa: E402
 from elucida.tabs import base as TABS  # noqa: E402
+from elucida.tabs import curve_pick as CURVES  # noqa: E402
 from elucida.app import panel as PANEL  # noqa: E402
 from elucida.app import curve_colors as CCOL  # noqa: E402
 from elucida.app import jobs as JOBS  # noqa: E402
@@ -4804,9 +4805,8 @@ class MainWindow(QMainWindow):
                 [f'⚠ {html.escape(n)} <a href="{h}" style="color:{acc}; text-decoration:none">{html.escape(ln)}</a>'
                  for n, h, ln in acts]))
             self.lbl_eps_note.setVisible(bool(notes or acts))
-            unit = core.unit_text(cfg2["conc_unit"])
-            curves = [dict(x=s_["x"], y=s_["y"], val=s_["y"], name=f"c = {s_['c']:g} {unit}") for s_ in spectra]
-            self.hover = TABS.HoverReadout(self.F, curves, self.show_hover, self.hover_text, self.pick_band)
+            curves = CURVES.eps_curves(self.F, cfg2, spectra, results, self.groups[g])
+            self.hover = CURVES.CurveHover(self.F, curves, self.show_hover, self.hover_text, self.pick_band)
             self.sync_image_sizes(self.F.current_layout())
             self.canvas.draw_idle()
             self.notice_fixed()

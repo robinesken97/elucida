@@ -996,7 +996,11 @@ class HCellTab(TABS.FigureTab):
             seg = next((s for s in self._segs if s[0] - 1e-9 <= x <= s[1] + 1e-9), None)
             t = f"t = {x - seg[0] + seg[2]:.3f} h" if seg else ""
             return f"{t}    E = {val:.3f} V    {name}" if val is not None else t
-        return f"#{x:.0f}    {val:.3f}    {name}" if val is not None else f"#{x:.0f}"
+        n = T("cp_cycle", n=f"{x:.0f}")
+        if val is None:
+            return n
+        pct = name not in (LEGEND["charge"], LEGEND["discharge"]) or "%" in self.F.cfg["ylabel"]
+        return f"{n}    {val:.1f} %    {name}" if pct else f"{n}    Q = {val:.3f} mAh    {name}"
 
     # -- Ergebnisse ----------------------------------------------------------------------
     @staticmethod

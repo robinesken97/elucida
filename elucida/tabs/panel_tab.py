@@ -23,6 +23,7 @@ from elucida.app.i18n import T
 from elucida.core import figtexts as FT
 from elucida.core import uvvis as core
 from elucida.tabs import base as TABS
+from elucida.tabs import curve_panel as CP
 from elucida.tabs import panel_move as PM
 
 
@@ -183,7 +184,7 @@ class PanelTab:
         self.mark = P.RegionMark(self.host)
         self.mark.follow(self.canvas, self.place_mark)
         self.fig_stop, self.mover = PM.FigureStop(self), self.__dict__.get("mover") or PM.Mover(self)
-        self._press = None
+        self._press, self.picker = None, CP.Picker(self)
         for name, fn in (("button_press_event", self._pressed), ("button_release_event", self._released),
                          ("draw_event", lambda _ev: self._canvas_drawn())):
             self.canvas.mpl_connect(name, fn)
@@ -643,7 +644,9 @@ class PanelTab:
             self.move_item(i, i + d)
 
     def keyPressEvent(self, ev):
-        """Esc schließt die Karte; der Fokus geht auf den Knopf ihres Themas."""
+        """Esc hebt erst die gewählte Kurve auf und schließt dann die Karte; der Fokus geht auf den Knopf ihres Themas."""
+        if ev.key() == Qt.Key_Escape and self.picker.clear():
+            return
         if ev.key() != Qt.Key_Escape or self.card.topic is None:
             return super().keyPressEvent(ev)
         key, inside = self.pview["open"], self.card.isAncestorOf(self.focusWidget() or self)
@@ -961,10 +964,14 @@ class PanelTab:
 
     def _released(self, ev):
         p, self._press = self._press, None
+        if not isValid(self.card):                            # ε: die Zeichenfläche überlebt den Neuaufbau, diese Karte nicht
+            return
         if p is None or ev.x is None or max(abs(ev.x - p[0]), abs(ev.y - p[1])) > self.CLICK_PX:
             return
         if self.F is not None and self.click_free():
+            self._picked = None
             self.figure_clicked(ev)
+            self.picker.take(self._picked)
 
     def click_free(self):
         """Tab wartet nicht selbst auf Klicks (z. B. „Referenz setzen“)."""
@@ -1004,7 +1011,10 @@ class PanelTab:
         if box.contains(ev.x, ev.y) and self.hover is not None and not self.hover._blocked_click(ev):
             hit = self.hover.nearest(ev.x, ev.y)
             if hit is not None:
-                self._hit_point = hit[1]
+                self._picked = hit
+                self._hit_point = hit[1] if self.hover.at_point(hit, ev.x, ev.y) else None
+                if hit[0].get("extra"):                       # Strich der zweiten Achse: gehört zu einer Messung
+                    return self.curve_clicked(hit[0])
                 return self.curve_clicked(self.curve_of(next(i for i, c in enumerate(self.hover.curves) if c is hit[0])))
             self._hit_point = None                            # Linie mit wenigen Punkten (Gerade): zwischen ihnen angeklickt
             c = next((c for c, ln in zip(getattr(self.F, "curves", ()), self.F.ax.get_lines())
@@ -1012,6 +1022,7 @@ class PanelTab:
             if c is not None:
                 self.curve_clicked(c)
 
+    _picked = None                                            # Kurve und Messpunkt des Klicks (`curve_panel.Picker`)
     _hit_point = None                                         # Nummer des angeklickten Messpunkts (None: Linie dazwischen)
 
     def _second_axis_box(self, ev=None):
@@ -1162,6 +1173,8 @@ class PanelTab:
             self.text_row.setVisible(self.own_labels_allowed() and self.F is not None)
         if self.fig_stop is not None:
             self.fig_stop.describe()
+        if "picker" in self.__dict__:
+            self.picker.sync()
         self.card.refresh()
         self.place_mark()
 

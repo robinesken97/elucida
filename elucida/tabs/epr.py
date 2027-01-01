@@ -2885,3 +2885,22 @@ class EPRTab(TABS.FigureTab):
         if val is None:
             return f"B = {x:.2f} {unit}{g}"
         return f"B = {x:.2f} {unit}{g}    I = {val:.3g}    {name}"
+
+    def hover_note(self, c, i):
+        """Rechenweg bis zur gezeigten Kurve (wie im Methodentext); gemittelt wird nur für das Bild."""
+        st, e = self.st, next((x for x in self.st["entries"] if x["uid"] == c.get("uid")), None)
+        if st["mode"] != "spectra" or e is None:
+            return ""
+        out = [] if e["kind"] == "exp" else [T("cp_h_sim")]
+        if e["kind"] == "exp":
+            s = self.spectrum(e)
+            n = int(np.ceil(len(s["B"]) / max(1, len(c["x"])))) if len(s["B"]) > 6000 else 1
+            out = [T(k) for k, on in (("cp_h_dark", e.get("dark")), ("cp_h_base", bl_method(st) != "off"),
+                                      ("cp_h_smooth", st["smooth"]), ("cp_h_field", self.field_moved(e))) if on]
+            out += [T("cp_h_mean", n=n)] if n > 1 else []
+        return ", ".join(out + ([T("cp_h_norm")] if st["normalize"] else []))
+
+    def field_moved(self, e):
+        """Feldachse dieser Messung umgerechnet (Referenzfrequenz) oder über die Referenz verschoben?"""
+        dB, target = self.calibration_shift()
+        return bool(self.st.get("ref_freq") and self.spectrum(e)["meta"].get("mw_GHz")) or bool(dB and e["uid"] != target)

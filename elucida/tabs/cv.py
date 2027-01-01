@@ -2878,6 +2878,17 @@ class CVTab(TABS.FigureTab):
         unit = "mA cm⁻²" if dens else "µA"
         return f"E = {x:.3f} V    {'j' if dens else 'I'} = {val:.2f} {unit}    {name}"
 
+    def hover_note(self, c, i):
+        """Potential und Strom wie in der Messdatei, wo Referenz, Vorzeichen oder Fläche sie im Bild ändern."""
+        if c.get("_scale") is None:
+            return ""
+        out = []
+        if c.get("_off_e"):
+            out.append(f"E = {float(c['x'][i]) + c['_off_e']:.3f} V vs. {self.st['ref_electrode']}")
+        if abs(c["_scale"] - 1e6) > 1e-6 * 1e6:
+            out.append(f"I = {1e6 * float(c['val'][i]) / c['_scale']:.4g} µA")
+        return T("cp_file", v=", ".join(out)) if out else ""
+
     def export_to(self, base: Path):
         """Abbildung wie die anderen Tabs, dazu die Ergebnisse als CSV (Entscheidung 170: Komma, Dezimalpunkt, UTF-8 mit
         BOM, englische ASCII-Köpfe „Name [Einheit]“, volle Rohwerte – die Stellen der Anzeige gehören nicht hierher): je

@@ -46,6 +46,7 @@ from elucida.app.i18n import TEXTS as TEXTS_
 from elucida.app import style as STYLE
 from elucida.app.style import HINT_CSS, WARN_CSS, align_forms, make_form
 from elucida.si import presets as PRE
+from elucida.tabs import curve_pick as CURVES
 from elucida.tabs.axis_ranges import OwnRanges
 from elucida.tabs.layout_follow import LayoutFollow
 
@@ -2135,105 +2136,6 @@ class TabDragger(core.Dragger):
         pass
 
 
-class HoverReadout:
-    """Maus über den Spektren: nächsten Messpunkt markieren und λ/Wert melden (on_text).
-    curves: [dict(x, y, val, name)] – x/y wie gezeichnet (Datenkoordinaten von F.ax), val = angezeigter
-    Wert (z. B. ohne Stapelversatz). Doppelklick auf einen Punkt -> on_pick(λ).
-    Der Marker ist 'animated' (nur per Blitting gezeichnet) und erscheint daher nie im Export."""
-
-    TOL_PX = 12
-
-    def __init__(self, F, curves, on_text, fmt, on_pick=None):
-        self.F, self.curves, self.on_text, self.fmt, self.on_pick = F, curves, on_text, fmt, on_pick
-        self.bg, self.hit, self.shown = None, None, False
-        self.marker, = F.ax.plot([], [], "o", ms=7, mfc="none", mec="#d9534f", mew=1.5,
-                                 animated=True, zorder=10, clip_on=False)
-        c = F.fig.canvas
-        self.cids = [c.mpl_connect("draw_event", self._on_draw),
-                     c.mpl_connect("motion_notify_event", self.move),
-                     c.mpl_connect("figure_leave_event", self.leave),
-                     c.mpl_connect("button_press_event", self.press)]
-
-    def disconnect(self):
-        for cid in self.cids:
-            self.F.fig.canvas.mpl_disconnect(cid)
-        self.on_text("")
-
-    def _on_draw(self, _ev):
-        self.bg = self.F.fig.canvas.copy_from_bbox(self.F.fig.bbox)
-
-    def _blocked(self, ev):
-        """Über Inset/Bild/Label/Legende oder beim Ziehen: kein Hover (die gehören dem Dragger)."""
-        if ev.button is not None:
-            return True
-        if any(a.get_window_extent().contains(ev.x, ev.y) for a in self.F.axes_items.values()):
-            return True
-        leg = getattr(self.F, "legend", None)
-        if leg is not None and leg.contains(ev)[0]:
-            return True
-        return any(a.contains(ev)[0] for a in self.F.ann_items.values())
-
-    def nearest(self, px, py):
-        """Nächster Messpunkt zum Pixel (px, py) -> (Kurve, Index) oder None."""
-        ax = self.F.ax
-        xd = ax.transData.inverted().transform((px, py))[0]
-        best, bd = None, self.TOL_PX * self.F.fig.dpi / 72
-        for c in self.curves:
-            x = np.asarray(c["x"], float)
-            if not len(x):
-                continue
-            i = int(np.nanargmin(np.abs(x - xd)))
-            if not np.isfinite(c["y"][i]):
-                continue
-            qx, qy = ax.transData.transform((x[i], c["y"][i]))
-            d = np.hypot(qx - px, qy - py)
-            if d < bd:
-                best, bd = (c, i), d
-        return best
-
-    def move(self, ev):
-        if ev.x is None or not self.F.ax.bbox.contains(ev.x, ev.y) or self._blocked(ev):
-            return self.leave(ev)
-        self.hit = self.nearest(ev.x, ev.y)
-        if self.hit:
-            c, i = self.hit
-            self.marker.set_data([c["x"][i]], [c["y"][i]])
-            self.on_text(self.fmt(float(c["x"][i]), float(c["val"][i]), c["name"]))
-        else:
-            self.on_text(self.fmt(float(self.F.ax.transData.inverted().transform((ev.x, ev.y))[0]), None, None))
-        self.shown = True
-        self._blit()
-
-    def leave(self, _ev=None):
-        if not self.shown:
-            return
-        self.hit, self.shown = None, False
-        self.on_text("")
-        self._blit()
-
-    def _blit(self):
-        canvas = self.F.fig.canvas
-        if self.bg is None:
-            return
-        canvas.restore_region(self.bg)
-        if self.hit:
-            self.F.ax.draw_artist(self.marker)
-        canvas.blit(self.F.fig.bbox)
-
-    def press(self, ev):
-        # Ziehen von Inset/Bild/Label beginnt: der gemerkte Hintergrund ist ohne das gezogene Element entstanden ->
-        # erst nach dem nächsten vollständigen Zeichnen (draw_event, nach dem Loslassen) wieder blitten
-        if ev.button == 1 and ev.x is not None and self._blocked_click(ev):
-            self.bg = None
-        if ev.dblclick and ev.button == 1 and self.on_pick and self.hit and not self._blocked_click(ev):
-            c, i = self.hit
-            self.on_pick(float(c["x"][i]))
-
-    def _blocked_click(self, ev):
-        return any(a.get_window_extent().contains(ev.x, ev.y) for a in self.F.axes_items.values()) \
-            or any(a.contains(ev)[0] for a in self.F.ann_items.values())
-
-
 # ----------------------------------------------------------------------------
 SI_MAX_W_CM = 16.0                       # Abbildungen im SI-Export höchstens so breit wie der Satzspiegel
 
@@ -3289,9 +3191,7 @@ class FigureTab(OwnRanges, QWidget):
                                           card.popup_empty if card is not None and self.own_labels_allowed() else None)
                 for n in label_number_notes(getattr(self.F, "label_rows", ())) if self.label_card is not None else ():
                     self.add_note(n)                       # eigener Text mit Zahl: weicht von Tabelle/SI ab
-                curves = [dict(x=c["x"], y=c["y"], val=c.get("val", c["y"]), name=c.get("label") or "")
-                          for c in self.F.curves if not c.get("aux")]
-                self.hover = HoverReadout(self.F, curves, self.main.show_hover, self.hover_text)
+                self.hover = CURVES.CurveHover(self.F, CURVES.curves_of(self.F, self.hover_note), self.main.show_hover, self.hover_text)
                 self.sync_sizes(self.F.current_layout(), drawn=True)
             self.canvas.draw_idle()
             self.notes_show()
@@ -3365,6 +3265,10 @@ class FigureTab(OwnRanges, QWidget):
         if val is None:
             return T("hover_lam", lam=lam)
         return T("hover_y", lam=lam, y=val, name=name)
+
+    def hover_note(self, c, i):
+        """Wie der Wert an Punkt i der Kurve c aus der Messung entstand (normiert, Basislinie …), "" = unverändert gezeigt."""
+        return c.get("how", "") if c.get("raw") is None or not c.get("how") else T("cp_raw", q=c.get("raw_q", "I"), v=f"{float(c['raw'][i]):.4g}", how=c["how"])
 
     def layout_changed(self, layout):
         if not layout:                                 # nichts bewegt
@@ -4992,6 +4896,7 @@ class OverlayTab(FigureTab):
                 if s_ is None:
                     continue
                 x, y = s_["x"].copy(), s_["y"].copy()
+                raw = s_["y"]
                 if st["baseline"]:
                     tmp = [{"x": x, "y": y, "c": 1.0}]
                     bcfg = dict(cfg, baseline_nm="auto", baseline_mode="simple", conc_unit="mM")
@@ -5017,6 +4922,10 @@ class OverlayTab(FigureTab):
                 # 'val' (CSV, Anzeige unter der Maus): bei ε/Absorbanz der echte Wert, ohne Faktor und Versatz
                 c = {"x": x, "y": y * sc + off, "val": y * (1 if eps_mode or abs_mode else sc), "color": e["color"],
                      "label": lab, "ls": ls, "uid": e["uid"]}
+                how = [T(k) for k, on in (("cp_h_base", st["baseline"]), ("cp_h_eps", eps_mode), ("cp_h_norm", not eps_mode and not abs_mode)) if on]
+                how += [T("cp_h_factor", f=f"{sc:g}")] if sc != 1 else []
+                if how:
+                    c.update(raw=raw, raw_q="A", how=", ".join(how))
             else:
                 if abs_mode:                             # Rechnung: Absorbanz nur mit c und d -> ε/normiert
                     self.add_note(T("ov_calc_no_abs", name=e["label"]))
@@ -5045,10 +4954,13 @@ class OverlayTab(FigureTab):
                     k = 1 / (stick_max if mode == "max" else band_max)
                 y, h = eps * k, sh * k
                 c = {"x": lam, "y": y * sc + off, "val": y * (1 if eps_mode else sc), "color": e["color"],
-                     "label": e["label"], "ls": ls, "uid": e["uid"]}
+                     "label": e["label"], "ls": ls, "uid": e["uid"],
+                     "how": ", ".join([T("cp_h_calc")] + ([] if eps_mode or only_trip else [T("cp_h_norm")])
+                                      + ([T("cp_h_factor", f=f"{sc:g}")] if sc != 1 else []))}
                 calc_x.append(sl if st.get("triplets") or trip.all() else sl[~trip])   # ohne ausgeblendete Tripletts
                 if st["sticks"]:
-                    sticks.append({"x": sl[~trip], "h": (h * sc)[~trip], "color": e["color"], "base": off})
+                    sticks.append({"x": sl[~trip], "h": (h * sc)[~trip], "color": e["color"], "base": off, "uid": e["uid"],
+                                   "name": e["label"], "val": np.asarray(f, float)[~trip]})
                     fa, hs = np.asarray(f, float), h * sc
                     ok = ~trip & (fa > 0) & (hs > 0)
                     if mode == "faxis" and ok.any():
@@ -5633,7 +5545,8 @@ class FluoTab(FigureTab):
                 self.add_note(T("ov_no_signal", name=a["name"], lo=st["alo"], hi=st["ahi"]))
                 a = None
         if a is not None:
-            curves.append({"x": a["x"], "y": ya, "color": st["c_abs"], "label": None, "uid": "abs"})
+            curves.append({"x": a["x"], "y": ya, "color": st["c_abs"], "label": None, "uid": "abs", "hover_name": T("cp_abs"),
+                           "raw": np.asarray(a["y"], float), "raw_q": "A", "how": "" if ya is a["y"] else T("cp_h_norm")})
             pa = X.peak_in(a["x"], ya, st["alo"], st["ahi"])
             xa = np.asarray(a["x"], float)
             if xa.min() <= st["ex"] <= xa.max():         # Rohabsorbanz bei λex (vor dem Normieren)
@@ -5659,7 +5572,8 @@ class FluoTab(FigureTab):
             elif ye is None:
                 ye = y
         if em is not None:
-            curves.append({"x": em["x"], "y": ye, "color": st["c_em"], "label": None, "role": "em", "uid": "em"})
+            curves.append({"x": em["x"], "y": ye, "color": st["c_em"], "label": None, "role": "em", "uid": "em", "hover_name": T("cp_em"),
+                           "raw": np.asarray(em["y"], float), "how": T("cp_h_norm")})
             pe = X.peak_in(em["x"], ye, e_lo, e_hi)
             if pe:
                 self._scatter = self.scatter_note(em["x"], ye, pe)
@@ -5672,11 +5586,12 @@ class FluoTab(FigureTab):
         if exc is not None:                              # Anregungsspektrum: auf 1 normiert, strichpunktiert
             yx = X.normalize(exc["x"], exc["y"], float(np.nanmin(exc["x"])), float(np.nanmax(exc["x"])))
             curves.append({"x": exc["x"], "y": exc["y"] if yx is None else yx, "color": st["c_exc"], "label": None,
-                           "ls": "-.", "uid": "exc"})
+                           "ls": "-.", "uid": "exc", "hover_name": T("cp_exc"), "raw": np.asarray(exc["y"], float), "how": T("cp_h_norm") if yx is not None else ""})
         self.show_info(pa, pe, a_ex)
         if esd is not None:                              # gestrichelt in der Emissionsfarbe; x-Bereich nach Messung
             band = esd[0][esd[1] > 0.01]
-            curves.append({"x": esd[0], "y": esd[1], "color": st["c_em"], "label": None, "ls": "--", "uid": "esd",
+            curves.append({"x": esd[0], "y": esd[1], "color": st["c_em"], "label": None, "ls": "--", "uid": "esd", "hover_name": "ESD",
+                           "how": T("cp_h_calc") + ", " + T("cp_h_norm"),
                            "_xr": np.array([band.min(), band.max()]) if band.size else esd[0]})
         if not curves:                                   # nichts im gewählten Bereich (Hinweis steht schon da)
             return None

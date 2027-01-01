@@ -1463,9 +1463,9 @@ class IRMSTab(TABS.FigureTab):
             yr = yr / ((np.nanmax(yr[rsel] if rsel.any() else yr)) or 1.0)
             off = 1.0 + STACK_GAP
             curves = [{"x": sp["wn"], "y": yi + off, "color": st.get("ir_color") or IR_COLOR, "label": "IR", "ls": "-",
-                       "lw": lw, "uid": "ir"},
+                       "lw": lw, "uid": "ir", "raw": display_y(sp, mode), "raw_q": mode, "how": T("cp_h_norm")},
                       {"x": rs["wn"], "y": yr, "color": col, "label": "Raman", "ls": "-", "lw": lw,
-                       "uid": "raman"}]
+                       "uid": "raman", "raw": rs["y"], "how": T("cp_h_norm")}]
             cfg.update(xlim=[x1, x0], ylim=[-0.04, 2 + STACK_GAP + 0.04], legend=True, legend_beside=True,
                        xlabel="wavenumber [cm$^{-1}$]", ylabel="intensity [arb. u.]")
             self._ir_fig = {"side": "above", "fixed": True}
@@ -1488,7 +1488,7 @@ class IRMSTab(TABS.FigureTab):
             else:
                 curves[0]["label"] = "exp."
                 curves.append({"x": prof[0], "y": ymin + prof[1] * span, "color": st.get("irc_color") or IRC_COLOR,
-                               "ls": "-", "label": "calc.", "lw": lw, "uid": "calc"})
+                               "ls": "-", "label": "calc.", "lw": lw, "uid": "calc", "how": T("cp_h_calc") + ", " + T("cp_h_fit")})
                 cfg.update(legend=True, legend_beside=True)
                 self._ram_calc_drawn = fw
         elif self.calc_modes() is not None and st.get("ram_calc", True):
@@ -2202,7 +2202,7 @@ class IRMSTab(TABS.FigureTab):
             elif sel.any():
                 curves[0]["label"] = "exp."
                 curves.append({"x": prof[0], "y": calc_ir_display(prof[1], y[sel], mode),
-                               "color": st.get("irc_color") or IRC_COLOR, "ls": "-", "label": "calc.", "uid": "calc",
+                               "color": st.get("irc_color") or IRC_COLOR, "ls": "-", "label": "calc.", "uid": "calc", "how": T("cp_h_calc") + ", " + T("cp_h_fit"),
                                "lw": min(20.0, max(0.05, float(st.get("ir_lw", 1.0))))})
                 cfg["legend"] = True
                 cfg["legend_beside"] = True              # keine freie Stelle: neben die Achse, nie über die Kurven
@@ -2301,8 +2301,18 @@ class IRMSTab(TABS.FigureTab):
         self.render()
 
     def hover_text(self, x, val, name):
-        fmt = ".1f" if self.mode() == "T" else ".3f"
-        return f"ṽ = {x:.0f} cm⁻¹" + (f"    {val:{fmt}}" if val is not None else "")
+        at = f"ṽ = {x:.0f} cm⁻¹"
+        if val is None:
+            return at
+        kind = getattr(self, "_fig_kind", None) or "ir"
+        v = f"T = {val:.1f} %" if kind == "ir" and self.mode() == "T" else f"A = {val:.3f}" if kind == "ir" else \
+            f"y = {val:.3f}" if kind == "stack" else f"I = {val:.4g}"
+        return f"{at}    {v}    {name}"
+
+    def hover_note(self, c, i):
+        sp = self.spectrum() if c.get("uid") == "ir" else None
+        turned = T("cp_h_from_" + sp["kind"]) if sp is not None and self.mode() != sp["kind"] else ""
+        return "; ".join(x for x in (super().hover_note(c, i), turned) if x)
 
     def export_to(self, base: Path):
         """Abbildung (falls Spektrum) und die SI-Zeilen als Text."""

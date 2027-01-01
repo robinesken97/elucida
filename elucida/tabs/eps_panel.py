@@ -332,6 +332,7 @@ class EpsPanel(AutoPanelTab, EpsHost):
             w.on.setEnabled(r is not None)
             w.name.setText(key)
             w.name.setToolTip(key)
+            P.semibold(w.name, key == (self.pview.get("curve") or {"key": ("",)})["key"][0])      # im Bild gewählt
             if not w.c.hasFocus():
                 w.c.set_value(float(m.tbl_conc.item(self._table_row(key), 2).text() or 0))
             w.unit.setText(m.lst_conc.item(r, 2).text() if r is not None else unit)
@@ -578,6 +579,37 @@ class EpsPanel(AutoPanelTab, EpsHost):
             if spec is not None and key == spec.get("name"):
                 self.card.show_widget(w)
                 w.flash()
+
+    def curve_tools(self, c, i):
+        """Probe dieser Kurve, Wellenlänge dieses Messpunkts."""
+        row = next((k for k, (key, r) in enumerate(self._here) if key == c.get("key") and r is not None), None)
+        out = {"acts": self._band_acts(round(float(c["x"][i])))}
+        if row is not None:
+            out["color"] = lambda color: self.main.conc_color_picked(c["key"], color)
+            out["hide"] = T("cp_unfit"), lambda: self.use_sample(row, False)
+        return out
+
+    def _band_acts(self, lam):
+        """Bande an dieser Stelle (±2 nm wie beim Doppelklick): beschriften oder entfernen; sonst als Bande auswerten."""
+        t, keys = self.main.table, list(self.main._row_keys)
+        k = min((k for k in range(min(t.rowCount(), len(keys))) if abs(keys[k] - lam) <= 2), key=lambda k: abs(keys[k] - lam), default=None)
+        if k is None:
+            return [(T("cp_band_add", lam=lam), "add", lambda: self.add_band_at(lam), T("cp_band_add_tip"))]
+        on = t.item(k, 0).checkState() == Qt.Checked
+        out = [(T("cp_band_hide" if on else "cp_band_show", lam=keys[k]), "tag",
+                lambda: self.main.table.item(k, 0).setCheckState(Qt.Unchecked if on else Qt.Checked))]
+        if keys[k] in {int(round(b)) for b in self.own_bands()}:
+            out.append((T("cp_band_drop", lam=keys[k]), "trash", lambda: self.drop_band(k)))
+        return out
+
+    def add_band_at(self, lam):
+        """Bande dazu; waren bisher nur automatische da, bleiben sie (die eigene Liste allein würde sie ersetzen)."""
+        m = self.main
+        if not self.own_bands() and not m.cb_bands_add.isChecked():
+            m.cb_bands_add.blockSignals(True)
+            m.cb_bands_add.setChecked(True)
+            m.cb_bands_add.blockSignals(False)
+        self._set_bands(self.own_bands() + [lam])
 
     def element_field(self, key):
         m = self.main
