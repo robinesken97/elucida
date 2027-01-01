@@ -10,7 +10,9 @@ TEMPLATE_DIR = "Beispielvorlage"      # fertiges Beispielprojekt je Version und 
 DEMO_DIRS = ("Beispielverbindung", "Beispielprojekt", "Beispielpublikation", TEMPLATE_DIR)   # im Datenordner (alte Namen mit)
 
 
-
+@functools.lru_cache(maxsize=4)
+def _demo_roots(base):
+    return tuple((Path(base) / d).resolve() for d in DEMO_DIRS)
 
 
 def is_demo(path) -> bool:
