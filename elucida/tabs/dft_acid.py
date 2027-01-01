@@ -12,7 +12,10 @@ from __future__ import annotations
 
 import functools
 import html
+import itertools
+import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -72,10 +75,15 @@ def orbital_selection(c) -> bool:
     return bool(re.search(r"10/93=2", " ".join(c.get("keywords") or []).lower()))
 
 
-def _raster(V, A, W, H, chunk=3_000_000, cancel=None):
+RASTER_THREADS = min(4, os.cpu_count() or 1)
+
+
+def _raster(V, A, W, H, chunk=1_000_000, cancel=None):
     """Dreiecke V [N,3,3] (x, y in Pixeln, z = Tiefe, größer = näher) mit Ecken-Attributen A [N,3,C] -> Tiefe [H,W]
     (−inf = leer) und Attribute [H,W,C] des vordersten Dreiecks (baryzentrisch interpoliert). Zwei Durchgänge
-    (Tiefe, dann Gewinner), Dreiecke nach Größe gebündelt, alles in numpy. cancel: Abbruchprüfung je Bündel."""
+    (Tiefe, dann Gewinner), Dreiecke nach Größe gebündelt, alles in numpy; die Bündel rechnen in Threads (numpy gibt Pythons
+    Sperre frei), zusammengesetzt wird in ihrer Reihenfolge, also unabhängig von der Zahl der Threads. cancel: Abbruchprüfung je
+    Bündel."""
     C = A.shape[2]
     zb = np.full(H * W, -np.inf, np.float32)
     out = np.zeros((H * W, C), np.float32)
@@ -96,34 +104,39 @@ def _raster(V, A, W, H, chunk=3_000_000, cancel=None):
         keep &= ~sel
         k *= 2
 
-    def pieces():
-        for k, idx in groups:
-            o = np.arange(k * k)
-            ox, oy = o % k, o // k
-            n = max(1, chunk // (k * k))
-            for i in range(0, len(idx), n):
-                if cancel is not None:
-                    cancel()
-                t = idx[i:i + n]
-                PX = x0[t, None] + ox + 0.5
-                PY = y0[t, None] + oy + 0.5
-                xa, ya, xb, yb, xc, yc = (v[t, None] for v in (x[:, 0], y[:, 0], x[:, 1], y[:, 1], x[:, 2], y[:, 2]))
-                ar = area[t, None]
-                la = ((xb - PX) * (yc - PY) - (xc - PX) * (yb - PY)) / ar
-                lb = ((xc - PX) * (ya - PY) - (xa - PX) * (yc - PY)) / ar
-                lc = 1.0 - la - lb
-                ok = (la >= -1e-6) & (lb >= -1e-6) & (lc >= -1e-6) & (PX < W) & (PY < H)
-                r, c = np.nonzero(ok)
-                tt = t[r]
-                L = np.stack([la[r, c], lb[r, c], lc[r, c]], 1)
-                pix = (PY[r, c].astype(np.int64)) * W + PX[r, c].astype(np.int64)
-                yield tt, L, pix, (L * z[tt]).sum(1).astype(np.float32)
+    def piece(job):
+        k, t = job
+        if cancel is not None:
+            cancel()
+        o = np.arange(k * k)
+        PX = x0[t, None] + o % k + 0.5
+        PY = y0[t, None] + o // k + 0.5
+        xa, ya, xb, yb, xc, yc = (v[t, None] for v in (x[:, 0], y[:, 0], x[:, 1], y[:, 1], x[:, 2], y[:, 2]))
+        ar = area[t, None]
+        la = ((xb - PX) * (yc - PY) - (xc - PX) * (yb - PY)) / ar
+        lb = ((xc - PX) * (ya - PY) - (xa - PX) * (yc - PY)) / ar
+        lc = 1.0 - la - lb
+        ok = (la >= -1e-6) & (lb >= -1e-6) & (lc >= -1e-6) & (PX < W) & (PY < H)
+        r, c = np.nonzero(ok)
+        tt = t[r]
+        L = np.stack([la[r, c], lb[r, c], lc[r, c]], 1)
+        pix = (PY[r, c].astype(np.int64)) * W + PX[r, c].astype(np.int64)
+        return tt, L, pix, (L * z[tt]).sum(1).astype(np.float32)
 
-    for _, _, pix, d in pieces():
-        np.maximum.at(zb, pix, d)
-    for tt, L, pix, d in pieces():
-        win = d >= zb[pix]
-        out[pix[win]] = np.einsum("nk,nkc->nc", L[win], A[tt[win]])
+    jobs = [(k, idx[i:i + n]) for k, idx in groups for n in [max(1, chunk // (k * k))] for i in range(0, len(idx), n)]
+    kept, room = [], 400_000_000                            # Bytes: so viel bleibt für den zweiten Durchgang stehen
+    with ThreadPoolExecutor(min(RASTER_THREADS, len(jobs)) or 1) as pool:
+        def pieces(todo):
+            for i in range(0, len(todo), RASTER_THREADS):
+                yield from pool.map(piece, todo[i:i + RASTER_THREADS])
+        for got in pieces(jobs):
+            np.maximum.at(zb, got[2], got[3])
+            room -= sum(v.nbytes for v in got)
+            kept.append(got if room > 0 else None)
+        n_kept = next((i for i, v in enumerate(kept) if v is None), len(kept))
+        for tt, L, pix, d in itertools.chain(kept[:n_kept], pieces(jobs[n_kept:])):
+            win = d >= zb[pix]
+            out[pix[win]] = np.einsum("nk,nkc->nc", L[win], A[tt[win]])
     return zb.reshape(H, W), out.reshape(H, W, C)
 
 
