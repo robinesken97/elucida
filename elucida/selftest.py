@@ -24105,6 +24105,7 @@ def _g_lanes(ctx):
             w._notice_done()
             w.export_all_tabs()
             pump_v(0.3)
+            w.save_extras()                                   # Vorschaubilder entstehen sonst in einer Pause, mitten in der Messung
             t_v = time.perf_counter()
             w.export_tab.refresh()
             first_v = time.perf_counter() - t_v
