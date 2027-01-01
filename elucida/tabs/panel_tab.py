@@ -199,6 +199,7 @@ class PanelTab:
         self.build_topic(self._stored(""), sync=False)       # das offene Thema steht gleich da
         self.right_tabs.currentChanged.connect(lambda *_: self._page_shown())
         self._enter("")                                      # der Neuaufbau beginnt immer auf der Abbildung
+        self._first_show(self.pview["open"], fresh=False)    # gestaltet vor dem Abgleich: einer genügt
         self.sync_panel()
         self.show_topic(self.pview["open"], save=False)
         for w in (left_col, *(t for t in self.topics.values() if t is not self.card.topic)):
@@ -539,16 +540,17 @@ class PanelTab:
         for key in list(self._fills):
             self.build_topic(key)
 
-    def _first_show(self, key):
+    def _first_show(self, key, fresh=True):
         """Thema zum ersten Mal: bauen und gestalten, dann noch einmal abgleichen (Breiten hängen an der Schrift)."""
-        if key is None or key in self._styled:
+        if key not in self.topics or key in self._styled:
             return
         self._styled.add(key)
         self.build_topic(key, sync=False)
         t = self.topics[key]
         for w in t.findChildren(QWidget):
             w.ensurePolished()
-        self._fresh(t)
+        if fresh:
+            self._fresh(t)
         STYLE.keyboard(t)
 
     def _add_dock(self, key, icon, text, tip=""):
