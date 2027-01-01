@@ -45,7 +45,7 @@ def parts(main, key):
         return [(g, lambda n, s=ss[g]: mine(n, s), g) for g in gs] if len(gs) > 1 else [("", None, "")]
     if key in WORD_KEYS:
         return [("", None, "")]
-    _, cls, st_attr, _ = main._tab_spec(key)
+    cls, st_attr = main._tab_class(key), main._tab_spec(key)[2]
     st = getattr(main, st_attr) or {}
     stem = PRJ.export_stem(main.export_name(), cls.STATE_KEY)
 
@@ -647,7 +647,7 @@ class ExportTab(QWidget):
         if k == "eps":
             stem = PRJ.export_stem(list(self.main.groups)[idx] if self.main.groups else self.main.export_name(), "eps")
         else:
-            stem = PRJ.export_stem(self.main.export_name(), self.main._tab_spec(k)[1].STATE_KEY)
+            stem = PRJ.export_stem(self.main.export_name(), self.main._tab_class(k).STATE_KEY)
         figs = pdir / PRJ.FIGURES
         hits = sorted((p for p in figs.glob(stem + "*.png") if (pred(p.name) if pred else p.stem.startswith(stem))),
                       key=lambda p: len(p.name)) if figs.is_dir() else []      # ohne Test: das Hauptbild (kürzester Name)
@@ -656,7 +656,7 @@ class ExportTab(QWidget):
             cand.append(pdir / PRJ.WORK / "thumbs" / f"{k}_{idx}.png")
         if idx == 0:                                      # Hauptbild: auch SI-Bild und Bild vom Speichern
             name = core.safe_name((self.main.compound or {}).get("name") or self.main.export_name())
-            sk = "epsilon" if k == "eps" else self.main._tab_spec(k)[1].STATE_KEY
+            sk = "epsilon" if k == "eps" else self.main._tab_class(k).STATE_KEY
             cand += [p for p in (pdir / PRJ.WORK / "si" / f"{name}_{sk}.png", pdir / PRJ.WORK / "thumbs" / f"{k}.png")
                      if p.exists()]
         return max(cand, key=lambda p: p.stat().st_mtime) if cand else None    # nie veraltet: das neueste gewinnt

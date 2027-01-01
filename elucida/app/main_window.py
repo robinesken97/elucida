@@ -8,6 +8,7 @@ from __future__ import annotations
 import elucida
 
 import contextlib
+import importlib
 import copy
 import json
 import os
@@ -75,19 +76,7 @@ from elucida.app import update_ui as UPDUI  # noqa: E402
 from elucida.core import color as COLOR  # noqa: E402
 from elucida.tabs import compound as COMP  # noqa: E402
 from elucida.tabs import export as EXPORTTAB  # noqa: E402
-from elucida.tabs import cv as CVMOD  # noqa: E402
-from elucida.tabs import sec as SECMOD  # noqa: E402
-from elucida.tabs import hcell as HCELL  # noqa: E402
-from elucida.tabs import hplc as HPLC  # noqa: E402
-from elucida.tabs import epr as EPRMOD  # noqa: E402
-from elucida.tabs import hrms as HRMS  # noqa: E402
 from elucida.tabs import ir_ea as IRMS  # noqa: E402
-from elucida.tabs import xray as XRAY  # noqa: E402
-from elucida.tabs import dft as DFT  # noqa: E402
-from elucida.tabs import other as OTHER  # noqa: E402
-from elucida.tabs import nmr as NMR  # noqa: E402
-from elucida.tabs import synthesis as SYN  # noqa: E402
-from elucida.tabs import uvkin as UVKIN  # noqa: E402
 from elucida.si import flow as FLOW  # noqa: E402
 from elucida.si import lines as SI  # noqa: E402
 from elucida.si import presets as PRE  # noqa: E402
@@ -95,6 +84,20 @@ from elucida.app import si_doc as SIDOC  # noqa: E402
 from elucida.app import style as STYLE  # noqa: E402
 from elucida.app import macos as MAC  # noqa: E402
 from elucida.app.style import HINT_CSS, align_forms, compact, make_form  # noqa: E402
+
+
+class _Later:
+    """Modul eines Tabs, geladen beim ersten Gebrauch: zusammen kosteten sie beim Start rund 0,2 s."""
+
+    def __init__(self, name):
+        self._name = "elucida.tabs." + name
+
+    def __getattr__(self, k):
+        return getattr(importlib.import_module(self._name), k)
+
+
+TAB_MODULES = ("cv", "sec", "hcell", "hplc", "epr", "hrms", "xray", "dft", "other", "nmr", "synthesis", "uvkin")
+DFT, HRMS, NMR, SECMOD, XRAY = (_Later(n) for n in ("dft", "hrms", "nmr", "sec", "xray"))
 
 PREVIEW_DPI = 90
 FIGSIZE = (8.0, 6.0)
@@ -1278,13 +1281,6 @@ class MainWindow(QMainWindow):
     _TAB_BUILD_ORDER = ("compound", "overlay", "uvkin", "fluo", "cv", "sec", "hcell", "epr", "hrms", "irms", "hplc", "xray", "syn", "nmr", "dft", "other", "export")
     EXPORT_TAB = True       # Tabs ohne eigenen „Exportieren“-Knopf und Formate: beides im Tab „Export“ (Vergleich/Pfad nicht)
 
-    def _panel(self, key, cls):
-        """Tab mit der neuen Oberfläche (Entwurf 4); hat er keine, der bisherige."""
-        if PANEL.enabled(self.settings):
-            from elucida.tabs.entry_panel import panel_tab
-            return panel_tab(key) or cls
-        return cls
-
     def _export_class(self):
         if PANEL.enabled(self.settings):                # nicht in `entry_panel._TABS`: keine Abbildung, keine Messungen
             from elucida.tabs.export_panel import ExportPanel
@@ -1306,24 +1302,42 @@ class MainWindow(QMainWindow):
             return NMRPanel
         return NW.NMRWebTab
 
+    # Tab -> (Attribut, Modul und Klasse in elucida.tabs, Zustand, Name)
+    _TABS = {"compound": ("comp_tab", "compound:CompoundTab", "compound", "tab_compound"),      # Zustand = self.compound
+             "overlay": ("ov_tab", "base:OverlayTab", "ov_state", "tab_overlay"),
+             "fluo": ("fl_tab", "base:FluoTab", "fl_state", "tab_fluo"),
+             "uvkin": ("uvkin_tab", "uvkin:UVKinTab", "uvkin_state", "tab_uvkin"),
+             "cv": ("cv_tab", "cv:CVTab", "cv_state", "tab_cv"),
+             "sec": ("sec_tab", "sec:SECTab", "sec_state", "tab_sec"),
+             "hcell": ("hcell_tab", "hcell:HCellTab", "hcell_state", "tab_hcell"),
+             "epr": ("epr_tab", "epr:EPRTab", "epr_state", "tab_epr"),
+             "hrms": ("hrms_tab", "hrms:HRMSTab", "hrms_state", "tab_hrms"),
+             "irms": ("irms_tab", "ir_ea:IRMSTab", "irms_state", "tab_irms"),
+             "hplc": ("hplc_tab", "hplc:HplcTab", "hplc_state", "tab_hplc"),
+             "xray": ("xray_tab", "xray:XrayTab", "xray_state", "tab_xray"),
+             "syn": ("syn_tab", "synthesis:SynthTab", "syn_state", "tab_syn"),
+             "nmr": ("nmr_tab", "", "nmr_state", "tab_nmr"),
+             "dft": ("dft_tab", "dft:DFTTab", "dft_state", "tab_dft"),
+             "other": ("other_tab", "other:OtherTab", "other_state", "tab_other"),
+             "export": ("export_tab", "", "export_state", "tab_export")}
+
     def _tab_spec(self, key):
-        return {"compound": ("comp_tab", self._panel("compound", COMP.CompoundTab), "compound", "tab_compound"),   # Zustand = self.compound
-                "overlay": ("ov_tab", self._panel("overlay", TABS.OverlayTab), "ov_state", "tab_overlay"),
-                "fluo": ("fl_tab", self._panel("fluo", TABS.FluoTab), "fl_state", "tab_fluo"),
-                "uvkin": ("uvkin_tab", self._panel("uvkin", UVKIN.UVKinTab), "uvkin_state", "tab_uvkin"),
-                "cv": ("cv_tab", self._panel("cv", CVMOD.CVTab), "cv_state", "tab_cv"),
-                "sec": ("sec_tab", self._panel("sec", SECMOD.SECTab), "sec_state", "tab_sec"),
-                "hcell": ("hcell_tab", self._panel("hcell", HCELL.HCellTab), "hcell_state", "tab_hcell"),
-                "epr": ("epr_tab", self._panel("epr", EPRMOD.EPRTab), "epr_state", "tab_epr"),
-                "hrms": ("hrms_tab", self._panel("hrms", HRMS.HRMSTab), "hrms_state", "tab_hrms"),
-                "irms": ("irms_tab", self._panel("irms", IRMS.IRMSTab), "irms_state", "tab_irms"),
-                "hplc": ("hplc_tab", self._panel("hplc", HPLC.HplcTab), "hplc_state", "tab_hplc"),
-                "xray": ("xray_tab", self._panel("xray", XRAY.XrayTab), "xray_state", "tab_xray"),
-                "syn": ("syn_tab", self._panel("syn", SYN.SynthTab), "syn_state", "tab_syn"),
-                "nmr": ("nmr_tab", self._nmr_class(), "nmr_state", "tab_nmr"),
-                "dft": ("dft_tab", self._panel("dft", DFT.DFTTab), "dft_state", "tab_dft"),
-                "other": ("other_tab", self._panel("other", OTHER.OtherTab), "other_state", "tab_other"),
-                "export": ("export_tab", self._export_class(), "export_state", "tab_export")}[key]
+        """(Attribut, -, Zustand, Name); die Klasse lädt erst `_tab_class`."""
+        return self._TABS[key]
+
+    def _tab_class(self, key):
+        """Klasse des Tabs: mit der neuen Oberfläche (Entwurf 4); hat er keine, der bisherige."""
+        if key == "nmr":
+            return self._nmr_class()
+        if key == "export":
+            return self._export_class()
+        if PANEL.enabled(self.settings):
+            from elucida.tabs.entry_panel import panel_tab
+            cls = panel_tab(key)
+            if cls:
+                return cls
+        mod, name = self._TABS[key][1].split(":")
+        return getattr(importlib.import_module("elucida.tabs." + mod), name)
 
     def tab_key_of(self, tab):
         """Schlüssel (cv, xray …) eines Tab-Objekts, None für Unbekanntes (baut keine Tabs)."""
@@ -1371,6 +1385,17 @@ class MainWindow(QMainWindow):
     F = _drawn("_eps_F")
     dragger = _drawn("_eps_dragger")
     hover = _drawn("_eps_hover")
+
+    def _go(self, i):
+        """Klick in der Leiste: erst den gewählten Knopf zeigen, dann bauen; sonst wirkt der Klick, bis der Tab steht, wie verschluckt."""
+        if i != self.main_tabs.currentIndex() and self._tab_keys[i] in self._lazy:
+            self.nav_scroll.repaint()
+            QApplication.setOverrideCursor(Qt.BusyCursor)
+            try:
+                return self.main_tabs.setCurrentIndex(i)
+            finally:
+                QApplication.restoreOverrideCursor()
+        self.main_tabs.setCurrentIndex(i)
 
     def show_tab(self, key):
         i = self._tab_keys.index(key)
@@ -1516,9 +1541,9 @@ class MainWindow(QMainWindow):
     def _build_tab(self, key):
         """Tab aus seinem Zustand bauen und den Platzhalter ersetzen."""
         self._lazy.discard(key)
-        attr, cls, st_attr, label = self._tab_spec(key)
+        attr, _cls, st_attr, label = self._tab_spec(key)
         try:
-            tab = cls(self, getattr(self, st_attr))
+            tab = self._tab_class(key)(self, getattr(self, st_attr))
         except Exception:
             self._lazy.add(key)            # Platzhalter bleibt: sonst fehlte der Tab bis zum Neustart (AttributeError)
             for w in self.tab_parent.children():     # halb gebaut, schon im Stapel, aber keine Seite
@@ -1572,7 +1597,7 @@ class MainWindow(QMainWindow):
         geändert hat statt der ganzen Oberfläche, ~0,05 s statt ~1,2 s)."""
         if key in self._lazy:                          # noch nicht gebaut: entsteht später aus dem neuen Zustand
             return None
-        attr, cls, st_attr, label = self._tab_spec(key)
+        attr, _cls, st_attr, label = self._tab_spec(key)
         old = getattr(self, attr)
         old.stale = True                               # teilt den Zustand mit dem neuen, bis Qt ihn löscht
         fw = QApplication.focusWidget()                # Feld mit Fokus meldet beim Entfernen editingFinished: still
@@ -1591,7 +1616,7 @@ class MainWindow(QMainWindow):
         else:
             # Standardwerte, Vorlage, Rückgängig: Reiter und Bildlauf bleiben (andere Verbindung: neu beginnen)
             view = None if getattr(self, "_relazy", False) else self._tab_view(key)
-            new = cls(self, getattr(self, st_attr))
+            new = self._tab_class(key)(self, getattr(self, st_attr))
             setattr(self, attr, new)
         i = self._tab_keys.index(key)
         cur = self.main_tabs.currentIndex()
@@ -2218,7 +2243,7 @@ class MainWindow(QMainWindow):
                 b = NameTab() if k == "compound" else NavTab(T(short) if short else self.main_tabs.tabText(i))
                 if short:
                     b.setToolTip(self.main_tabs.tabText(i))
-                b.clicked.connect(lambda _=False, i=i: self.main_tabs.setCurrentIndex(i))
+                b.clicked.connect(lambda _=False, i=i: self._go(i))
                 grp.addButton(b)
                 row.addWidget(b)
                 self.nav_buttons[i] = b
@@ -4099,7 +4124,7 @@ class MainWindow(QMainWindow):
             self.add_recent(pdir)
             self.settings.setValue("last_project_dir", str(pdir.parent))
         self.update_title()
-        from elucida.app import demo as DEMO
+        from elucida.app import demo_folder as DEMO
         if pub is None and ask and recent and not DEMO.is_demo(pdir) and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
             QTimer.singleShot(0, self._ask_assign)     # jede Verbindung gehört zu einem Projekt (Nutzerwunsch)
         return True
@@ -4150,7 +4175,7 @@ class MainWindow(QMainWindow):
             QDesktopServices.openUrl(QUrl.fromLocalFile(self.project_dir))
 
     def add_recent(self, pdir):
-        from elucida.app import demo as DEMO
+        from elucida.app import demo_folder as DEMO
         if DEMO.is_demo(pdir):                         # Beispiele nach dem Ansehen nicht in der Übersicht
             return
         rec = [str(pdir)] + [r for r in self.recent() if r != str(pdir)]
@@ -4166,7 +4191,7 @@ class MainWindow(QMainWindow):
             Path(self.publication_dir).name
 
     def recent_publications(self):
-        from elucida.app import demo as DEMO
+        from elucida.app import demo_folder as DEMO
         try:
             rec = list(json.loads(self.settings.value("recent_publications", "[]") or "[]"))
         except Exception:
@@ -4174,7 +4199,7 @@ class MainWindow(QMainWindow):
         return [r for r in rec if not DEMO.is_demo(r)]
 
     def add_recent_publication(self, pdir):
-        from elucida.app import demo as DEMO
+        from elucida.app import demo_folder as DEMO
         if DEMO.is_demo(pdir):
             return
         rec = [str(pdir)] + [r for r in self.recent_publications() if r != str(pdir)]
@@ -4278,7 +4303,7 @@ class MainWindow(QMainWindow):
                 page.ed_filter.setText("")
         if self.project_dir != self._dots_dir and self.project_dir:
             self._update_nav_dots()
-        from elucida.app import demo as DEMO
+        from elucida.app import demo_folder as DEMO
         on = bool(self.publication_dir and self.project_dir)
         orphan = bool(self.project_dir and not self.publication_dir and not DEMO.is_demo(self.project_dir))
         self.crumb_seps[0].setVisible(on or orphan or bool(path or cmp_))
@@ -4513,7 +4538,7 @@ class MainWindow(QMainWindow):
         return files[0]
 
     def recent(self):
-        from elucida.app import demo as DEMO
+        from elucida.app import demo_folder as DEMO
         try:
             return [r for r in json.loads(self.settings.value("recent_projects", "[]") or "[]") if not DEMO.is_demo(r)]
         except Exception:
@@ -5264,7 +5289,7 @@ class MainWindow(QMainWindow):
         state = json.loads(self._snap())
         name = (state.get("compound") or {}).get("name")
         state[key] = {"name": name} if key == "compound" and name else {}     # Verbindung: der Name bleibt
-        (state.get("text_tabs") or {}).pop("epsilon" if key == "eps" else self._tab_spec(key)[1].STATE_KEY, None)
+        (state.get("text_tabs") or {}).pop("epsilon" if key == "eps" else self._tab_class(key).STATE_KEY, None)
         self._restoring = True
         self._series_kept = None                       # ε: Serien-Einstellungen gehörten den vergessenen Messdaten
         self.set_state(state, partial=True)

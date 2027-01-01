@@ -9,6 +9,7 @@ import gc
 import importlib
 import json
 import os
+import sys
 import threading
 import time
 
@@ -35,6 +36,7 @@ def begin(main):
     main.warmer.rest.start()
     main.warmer.start()
     QTimer.singleShot(300, load_packages)
+    load_modules(main)
 
 
 def load_packages():
@@ -47,6 +49,28 @@ def load_packages():
                 pass
         gc.freeze()
     threading.Thread(target=work, name="packages", daemon=True).start()
+
+
+def load_modules(main):
+    """Die Module der Tabs, die beim Start fehlen (`main_window.TAB_MODULES`): einzeln im Hauptthread, solange niemand etwas tut. Nicht
+    im Thread daneben: sie laden sich gegenseitig, und zwei Ladevorgänge zugleich sähen halb geladene Module."""
+    from elucida.app import main_window as MW
+    from elucida.tabs import entry_panel as EP
+    names = ["elucida.tabs." + n for n in (*MW.TAB_MODULES, *dict.fromkeys(m for m, _c in EP._TABS.values()))]
+    timer = QTimer(main, interval=60)
+
+    def one():
+        if main.warmer.input.recent(0.4):
+            return
+        while names and names[0] in sys.modules:
+            names.pop(0)
+        if names:
+            importlib.import_module(names.pop(0))
+        else:
+            timer.stop()
+            timer.deleteLater()
+    timer.timeout.connect(one)
+    timer.start()
 
 
 def _stamp(key):

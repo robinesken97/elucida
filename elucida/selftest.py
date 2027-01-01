@@ -25696,7 +25696,7 @@ def _g_lanes(ctx):
             sys.excepthook = lambda t_, v_, tb_: errs_k3.append(f"{t_.__name__}: {v_}")
             try:
                 for key_ in ("overlay", "uvkin", "sec", "hcell", "epr"):
-                    tab_k3 = w._tab_spec(key_)[1](w, {})
+                    tab_k3 = w._tab_class(key_)(w, {})
                     SHB_k3.delete(tab_k3)
                 pump(0.3)
             finally:
@@ -25733,7 +25733,7 @@ def _g_lanes(ctx):
             pump(0.6)
             assert w.cv_tab is not old_tab_k1 and not w.cv_state.get("files")
             fresh_k1 = {}
-            tab_k1 = w._tab_spec("cv")[1](w, fresh_k1)          # frisch gebauter Tab derselben Verbindung, gezeichnet
+            tab_k1 = w._tab_class("cv")(w, fresh_k1)          # frisch gebauter Tab derselben Verbindung, gezeichnet
             tab_k1.ensure_rendered()
             pump(0.3)
             SHB_k1.delete(tab_k1)

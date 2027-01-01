@@ -7,7 +7,6 @@ Datenordner des Programms und wird bei jedem Öffnen ersetzt: Kopie der Vorlage 
 """
 from __future__ import annotations
 
-import functools
 import datetime as dt
 import os
 import re
@@ -20,6 +19,7 @@ import numpy as np
 
 from elucida.tabs import nmr as NMR
 from elucida.app import project as PRJ
+from elucida.app.demo_folder import DEMO_DIRS, TEMPLATE_DIR, is_demo  # noqa: F401
 from elucida.tabs import epr as EPR
 from elucida.core import images as IMG
 from elucida.tabs import sec as SEC
@@ -1435,8 +1435,6 @@ def load_product(w, inp, name, csv, samples, photo, m3, P):
                                  "polarizability Δf of the solvent).")
 
 
-TEMPLATE_DIR = "Beispielvorlage"      # fertiges Beispielprojekt je Version und Einstellungen: Öffnen = Kopie
-DEMO_DIRS = ("Beispielverbindung", "Beispielprojekt", "Beispielpublikation", TEMPLATE_DIR)   # im Datenordner (alte Namen mit)
 # Einstellungen, die der Bau nicht liest (Pfade, Listen, Fenster, Ansicht, Cluster): ändern die Vorlage nicht
 _KEY_SKIP = ("geometry", "last_dir", "last_img_dir", "last_project_dir", "recent_projects", "recent_publications",
              "quick_export_dir", "update_last", "update_skip", "update_auto", "datapack_dir", "ui/compound_geometry")
@@ -2324,20 +2322,6 @@ def lippert_png(path, em_thf=458.0, slope=9500.0):
 
 def demo_dir() -> Path:
     return IMG.app_data_dir() / "Beispielverbindung"
-
-
-@functools.lru_cache(maxsize=4)
-def _demo_roots(base):
-    return tuple((Path(base) / d).resolve() for d in DEMO_DIRS)
-
-
-def is_demo(path) -> bool:
-    """Liegt der Ordner in einem der Beispiele (Datenordner)? Die erscheinen nie in „Zuletzt geöffnet“."""
-    try:
-        p = Path(path).resolve()
-        return any(p == r or r in p.parents for r in _demo_roots(str(IMG.app_data_dir())))
-    except OSError:
-        return False
 
 
 def open_demo(w, folder=None, name="S3") -> Path:
