@@ -252,6 +252,32 @@ TEXTS = {
     "rd_xrdml": ("{name}: diese Art XRDML-Datei wird nicht gelesen ({what}).", "{name}: this kind of XRDML file is not read ({what})."),
     "rd_xrdml_scans": ("{n} Scans statt einem", "{n} scans instead of one"),
     "fixt_epr_gain": ("Empfängerverstärkung (linear)", "receiver gain (linear)"),
+    # Endenergie einer TD-DFT/CIS-Rechnung (`tabs/excited.py`)
+    "exc_tag_td": ("angeregter Zustand {n}", "excited state {n}"),
+    "exc_tag_soc": ("angeregter Zustand {n} mit Spin-Bahn-Kopplung", "excited state {n} with spin-orbit coupling"),
+    "exc_tag_sf": ("Spin-Flip-Zustand {n}", "spin-flip state {n}"),
+    "exc_tag_unclear": ("Zustand unklar", "state unclear"),
+    "exc_row": ("{name} ({tag})", "{name} ({tag})"),
+    "exc_w_td": ("⚠ Die Energie dieser Ausgabe gehört zum angeregten Zustand {n}, nicht zum Grundzustand. SCF-Energie des Grundzustands: {e} Eₕ.",
+                 "⚠ The energy in this output is that of excited state {n}, not of the ground state. SCF energy of the ground state: {e} Eₕ."),
+    "exc_w_soc": ("⚠ Die Energie dieser Ausgabe gehört zum angeregten Zustand {n} (mit Spin-Bahn-Kopplung), nicht zum Grundzustand. "
+                  "SCF-Energie des Grundzustands: {e} Eₕ.",
+                  "⚠ The energy in this output is that of excited state {n} (with spin-orbit coupling), not of the ground state. "
+                  "SCF energy of the ground state: {e} Eₕ."),
+    "exc_w_sf": ("⚠ Die Energie dieser Ausgabe gehört zu Zustand {n} der Spin-Flip-Rechnung (Zustand 1 ist ihr tiefster). "
+                 "SCF-Energie der Referenz: {e} Eₕ.",
+                 "⚠ The energy in this output is that of state {n} of the spin-flip calculation (state 1 is its lowest). "
+                 "SCF energy of the reference: {e} Eₕ."),
+    "exc_w_unclear": ("⚠ Diese Ausgabe enthält eine TD-DFT/CIS-Rechnung. Zu welchem Zustand die Endenergie gehört, ist nicht erkennbar: bitte prüfen.",
+                      "⚠ This output contains a TD-DFT/CIS calculation. The state the final energy belongs to cannot be identified: please check."),
+    "exc_profile": ("Energie aus einer TD-DFT/CIS-Rechnung: {names}.", "Energy from a TD-DFT/CIS calculation: {names}."),
+    "exc_mixed": ("Die übrigen Energien stammen nicht aus solchen Rechnungen: bitte prüfen, ob der Vergleich gewollt ist.",
+                  "The other energies are not from such calculations: please check that the comparison is intended."),
+    "cmp_i_excited": ("„{file}“ ({role}): Die Energie gehört zu einer TD-DFT/CIS-Rechnung ({state})",
+                      "“{file}” ({role}): the energy belongs to a TD-DFT/CIS calculation ({state})"),
+    "cmp_i_excited_mixed": ("Energien mit und ohne TD-DFT/CIS-Anregung gemischt: bitte prüfen, ob der Vergleich gewollt ist",
+                            "Energies with and without TD-DFT/CIS excitation are mixed: please check that the comparison is intended"),
+    "exc_cmp_tip": ("Energie nicht des Grundzustands: {tag}", "Not the ground-state energy: {tag}"),
     "rd_esp_pair": ("{name}: .par und .spc werden zusammen gebraucht.", "{name}: .par and .spc are needed together."),
     "rd_esp": ("{name}: diese Art WinEPR-Datei wird nicht gelesen ({what}).", "{name}: this kind of WinEPR file is not read ({what})."),
     "rd_ea_txt_head": ("{name}: Die Datei nennt nicht, welche Zahl zu welchem Element gehört. Gelesen werden PDF, Bilder und Textdateien mit "

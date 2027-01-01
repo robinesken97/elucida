@@ -281,6 +281,7 @@ def conf_sentence(pages):
 # -- Methodentext und SI ------------------------------------------------------------------------------------------------------------
 def methods_html(pages):
     """Methodenabsatz zum gezeigten Profil (englisch): woraus die Größe entsteht, Bezug, Summen, Konformere, Barrieren."""
+    from elucida.tabs import excited as EXC
     from elucida.tabs.dft_pages import KINDS, UNITS, calcs_of, label_html, level_of_theory
     rows, _p, notes = pages.levels_spec()
     if not rows or pages.prof["mode"] != "levels":
@@ -307,7 +308,7 @@ def methods_html(pages):
     out += f" Relative values are given in {UNITS[pages.unit()][1]} with respect to {label_html(pages.ref_row(rows)['label'])}."
     if pages.particles_change(rows) and y == "G" and not (comp and (comp.eq or {}).get("std")):
         out += f" The number of particles changes along the path; free energies refer to a standard state of {pages.standard_state().replace('mol/L', 'mol L<sup>−1</sup>')}."
-    out += conf_sentence(pages)
+    out += (EXC.profile_sentence(rows) if not comp else "") + conf_sentence(pages)
     if barrier_rows(pages, rows)[0]:
         out += " Barriers and differences marked by arrows are differences between the levels shown."
     return out.strip()

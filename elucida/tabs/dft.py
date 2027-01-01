@@ -20,6 +20,7 @@ from elucida.tabs import xray as XRAY
 from elucida.tabs import dft_acid as ACID
 from elucida.tabs import dft_orbpanel as ORP
 from elucida.tabs import dft_pages as PAGES
+from elucida.tabs import excited as EXC
 from elucida.formats.elements import element_of
 from elucida.app import jobs as JOBS
 from elucida.app.i18n import T
@@ -59,6 +60,8 @@ def imaginary(c):
 def calc_warnings(c):
     """Hinweise für die Anzeige (nicht für den SI-Text)."""
     w = []
+    if EXC.warning(c):
+        w.append(EXC.warning(c))
     if not c["normal"]:
         w.append(T("dft_w_abnormal"))
     if c["opt_requested"] and not c["opt_converged"]:
@@ -196,6 +199,8 @@ def si_parts(c, name, coord_lines, opts=None):
         if s.get("e_cds"):
             t += f"; SMD cavity/dispersion term: {mi(s['e_cds'])} Eh"
         extra.append((t + ".", _h.escape(t).replace("Eh", "E<sub>h</sub>").replace("E_el", "<i>E</i><sub>el</sub>") + "."))
+    if t := EXC.sentence(c):                               # Energie eines angeregten Zustands
+        extra.append((EXC.plain(t), XRAY.to_html(t)))
     conv = (["Item", "Value", "Threshold", "Conv."],
             [[CONV_NAMES.get(r[0], r[0]), mi(r[1]), r[2], r[3].lower()] for r in c["conv"]]) \
         if o["conv"] and c["conv"] else None
@@ -293,10 +298,10 @@ def empty_columns(rows):
     return [j for j in range(1, len(SI_TABLE_HEAD)) if rows and all(r[j] == DASH for r in rows)]
 
 
-def si_table_note(rows, prog):
-    """Notiz unter der Energietabelle; steht in der Spalte H_corr ein „–“ einer ORCA-Rechnung, sagt sie warum."""
+def si_table_note(rows, prog, items=()):
+    """Notiz unter der Energietabelle, mit items = [(Name, Rechnung)] auch zu Energien angeregter Zustände; steht in der Spalte H_corr ein „–“ einer ORCA-Rechnung, sagt sie warum."""
     orca = "ORCA" in prog and any(r[6] == DASH for r in rows) and 6 not in empty_columns(rows)
-    return SI_TABLE_NOTE + (SI_TABLE_NOTE_ORCA if orca else "")
+    return SI_TABLE_NOTE + (SI_TABLE_NOTE_ORCA if orca else "") + EXC.table_note(items)
 
 
 def program_note(items):
@@ -321,8 +326,8 @@ def collection_text(items):
     (ACS/Org. Lett.: maschinenlesbar in einer Datei): Atomzahl, Kommentar „Name  E_el = … Eh“, je Atom „El x y z“
     in Å; Ziffern wie in der Ausgabe (keine Rundung), ASCII-Minus für Leseprogramme."""
     out = []
-    for name, fr, order, e in items:
-        out += [str(len(order)), " ".join(str(name).split()) + (f"  E_el = {e} Eh" if e else "")]
+    for name, fr, order, e, *state in items:              # state: Zustand, wenn E_el nicht die des Grundzustands ist
+        out += [str(len(order)), " ".join(str(name).split()) + (f"  E_el = {e} Eh" if e else "") + "".join(f" ({s})" for s in state if s and e)]
         for k in order:
             x, y, z = fr["lines"][k].split()[1:4]
             out.append(f"{fr['els'][k]:<2s} {x:>18s} {y:>18s} {z:>18s}")
@@ -361,7 +366,8 @@ def collection_from_state(st, root=None):
         o = e.get("order")
         order = list(o) if o and sorted(o) == list(range(n)) else list(range(n))
         mr = bool(c and c.get("multireference"))
-        items.append((e.get("name") or p.stem, frames[-1], order, si_energy(c, mr) if c else None))
+        items.append((e.get("name") or p.stem, frames[-1], order, si_energy(c, mr) if c else None,
+                      EXC.tag_en(c["excited"]) if c and c.get("excited") else ""))
     return collection_text(items) if items else ""
 
 
@@ -2233,7 +2239,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
                 continue
             c = self.calc_of(e)
             out.append((e.get("name") or Path(e["file"]).stem, g[0][-1], self.order(e, len(g[1])),
-                        si_energy(c, bool(c.get("multireference"))) if c is not None else None))
+                        si_energy(c, bool(c.get("multireference"))) if c is not None else None,
+                        EXC.tag_en(c["excited"]) if c and c.get("excited") else ""))
         return out
 
     def update_si_table(self):
@@ -2244,7 +2251,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         miss = self.missing_inputs()
         progs = [method_line(c)[0] for _, _, c in items]
         inp = [", ".join(f.name for f in input_files(e["file"])) for e, _, _ in items]
-        STYLE.fill_summary(self.tbl_si, [[r[j] for j in (0, 1, 2, 4, 5)] for r in rows])
+        STYLE.fill_summary(self.tbl_si, [[EXC.named(r[0], c)] + [r[j] for j in (1, 2, 4, 5)] for r, (_, _, c) in zip(rows, items)])
         empty = empty_columns(rows)
         hidden2 = [k for k, j in ((1, 3), (2, 6), (3, 7)) if j in empty] + [4] * (len(set(progs)) == 1) + [5] * (not miss)
         STYLE.fill_summary(self.tbl_si2, [[r[0], r[3], r[6], r[7], pg, T("dft_si_inp_yes") if f else DASH]
@@ -2289,7 +2296,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             return
         from elucida.tabs.ir_ea import copy_rich
         head = [h for _, h in SI_TABLE_HEAD]
-        note = si_table_note(rows, prog)
+        note = si_table_note(rows, prog, [x[1:] for x in self.calc_items()])
         pl = ("\n".join("\t".join(r) for r in [head] + rows) + "\n" + XRAY.to_plain(note) + " " + prog
               ).replace("\u2212", "-")                    # Excel: ASCII-Minus (Entscheidung 170)
         ht = XRAY.table_html([m for m, _ in SI_TABLE_HEAD], [[XRAY.esc_markup(v) for v in r] for r in rows])
@@ -2677,9 +2684,11 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         rows, prog = self.si_table()
         if rows:                                         # Energietabelle maschinenlesbar (dieselben Zahlen wie die SI)
             from elucida.core import tables as TBL
+            any_exc = any(c.get("excited") for _, _, c in self.calc_items())      # Spalte nur, wenn sie etwas sagt
             files.append(TBL.write_csv(base.with_name(base.name + "_energies.csv"),
-                                       [h for _, h in SI_TABLE_HEAD] + ["Program"],
+                                       [h for _, h in SI_TABLE_HEAD] + ["Program"] + ["State"] * any_exc,
                                        [["" if v == DASH else v for v in r] + [method_line(c)[0]]   # fehlend = leer
+                                        + [EXC.tag_en(c["excited"]) if c.get("excited") else ""] * any_exc
                                         for r, (_, _, c) in zip(rows, self.calc_items())]))
         files += self.composite.export_csv(base.with_name(base.name + "_composite.csv"))
         from elucida.tabs import dft_pop as POP          # Ladungen/Spinpopulationen als CSV (gedruckte Werte)
@@ -2734,7 +2743,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             blocks += FLOW.tag([("columns", 1), ("tabcap", SI_TABLE_CAPTION, ""),
                                 ("params", [SI_TABLE_HEAD[j][0] for j in keep],
                                  [[XRAY.esc_markup(r[j]) for j in keep] for r in rows], {"fit": True}),
-                                ("note", si_table_note(rows, prog) + " " + XRAY.esc_markup(prog))], topic=FLOW.ENERGIES)
+                                ("note", si_table_note(rows, prog, [x[1:] for x in self.calc_items()]) + " " + XRAY.esc_markup(prog))], topic=FLOW.ENERGIES)
         comp = FLOW.tag(self.composite.si_blocks(""), topic=FLOW.ENERGIES)
         blocks += ([] if rows or not comp else [("columns", 1)]) + comp
         from elucida.tabs import dft_pop as POP          # Ladungstabellen der Rechnungen mit „In die SI“

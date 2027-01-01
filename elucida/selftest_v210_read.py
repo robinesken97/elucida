@@ -391,6 +391,166 @@ def more_formats(bench, report, d):
     report.append("German STARe export, XRDML diffractograms and WinEPR pairs: read as written, unknown variants refused, names removed from data packages: OK")
 
 
+# ---------------------------------------------------------------------------- Endenergie einer TD-DFT-Rechnung
+def td_block(scf, de, root=1, kind="td"):
+    """Block vor der Endenergie im Layout von ORCA 5.0 bis 7.0, Zahlen erfunden."""
+    if kind == "soc":
+        rows = [f"    E(SCF)        =   {scf} Eh", f"    E(SOC CIS)    =      {de} Eh (SOC Root  {root})"]
+    else:
+        rows = [f"    E(SCF)  =   {scf} Eh", f"    DE(CIS) =      {de} Eh (Root  {root})"]
+    head = "SOC CIS/TD-DFT TOTAL ENERGY" if kind == "soc" else "CIS/TD-DFT TOTAL ENERGY"
+    line = "-" * len(head)
+    return "\n".join((["(SPIN-FLIP GROUND STATE)", ""] if kind == "sf" else []) + [line, head, line, ""] + rows
+                     + ["    ----------------------------- ---------", "    E(tot)  =   (sum)", "", ""])
+
+
+def excited_parse(report, d):
+    from elucida.app import demo as DEMO
+    from elucida.app.i18n import T
+    from elucida.formats import calc
+    from elucida.tabs import dft as DFT
+    from elucida.tabs import excited as EXC
+    xyz = [(0.0, 0.0, 0.0), (0.0, 0.0, 1.2), (0.0, 0.9, -0.6), (0.0, -0.9, -0.6)]
+    f = DEMO.make_orca_sp(d / "sp.out", "sp", ["C", "O", "H", "H"], xyz, -99.85, "B3LYP def2-SVP")
+    s = f.read_text(encoding="utf-8")
+    mark = "-------------------------   --------------------\nFINAL SINGLE"
+
+    def job(block):
+        assert s.count(mark) == 1
+        return s.replace(mark, block + mark)
+    plain = calc.parse_orca(s)
+    assert "excited" not in plain and not EXC.warning(plain) and EXC.sentence(plain) == "" and EXC.named("A", plain) == "A"
+    for kind in ("td", "soc", "sf"):
+        c = calc.parse_orca(job(td_block("-100.000000000", "0.150000000", 2, kind)))
+        assert c["excited"] == dict(root="2", de="0.150000000", e_scf="-100.000000000", kind=kind, clear=True), c["excited"]
+        assert c["energy"] == plain["energy"] == "-99.850000000000"                       # kein Wert geändert
+        assert T("exc_w_" + kind, n="2", e="\u2212100.000000000") == DFT.calc_warnings(c)[0], DFT.calc_warnings(c)
+        t = DFT.si_plain(DFT.si_parts(c, "A", ["C 0 0 0"]))
+        assert "E_el refers to " in t and "\u2212100.000000000 Eh" in t and ("not to the ground state" in t) == (kind != "sf"), t
+        assert "ground state" not in DFT.si_plain(DFT.si_parts(plain, "A", ["C 0 0 0"]))
+    td = job(td_block("-100.000000000", "0.150000000"))
+    disp = "Dispersion correction           -0.020000000\n"
+    same = lambda a: (lambda c: c.get("excited") and c["excited"]["clear"])(calc.parse_orca(a))                   # noqa: E731
+    assert same(job(td_block("-99.980000000", "0.150000000") + disp)) is True               # Dispersion zählt, wenn die Summe aufgeht
+    assert same(job(td_block("-99.980000000", "0.150000000"))) is False                     # Summe geht nicht auf: unklar, nicht geraten
+    assert same(job(td_block("-99.850000000", "0.150000000"))) is None                      # Endenergie = SCF-Energie
+    assert same(job(td_block("-100.000000000", "0.15").replace("DE(CIS)", "DE(NEW)"))) is False
+    unclear = calc.parse_orca(job(td_block("-99.980000000", "0.150000000")))
+    assert EXC.warning(unclear) == T("exc_w_unclear") and "could not be identified" in EXC.sentence(unclear)
+    # es zählt der Block vor der LETZTEN Endenergie; mehrere Jobs: der gelesene Job
+    last = td.replace("****ORCA TERMINATED", "FINAL SINGLE POINT ENERGY     -100.000000000000\n\n****ORCA TERMINATED")
+    assert "excited" not in calc.parse_orca(last) and calc.parse_orca(last)["energy"] == "-100.000000000000"
+    assert "excited" not in calc.parse_orca(td + s) and calc.parse_orca(s + td)["excited"]["root"] == "1"
+    c = calc.parse_orca(td)
+    c["thermo"].update(H="-99.8", G="-99.9")
+    note = DFT.si_table_note([DFT.si_table_row("A*", c)], "ORCA", [("A*", c), ("B", plain)])
+    assert "*E*_{el}, *H* and *G* of A\\* refer to excited state 1" in note and "of B" not in note, note
+    assert DFT.si_table_note([DFT.si_table_row("B", plain)], "ORCA", [("B", plain)]) == DFT.si_table_note([DFT.si_table_row("B", plain)], "ORCA")
+    fr = dict(lines=["C 0 0 0"], els=["C"])
+    assert "E_el = -1 Eh (excited state 1)" in DFT.collection_text([("A", fr, [0], "-1", EXC.tag_en(c["excited"]))])
+    assert DFT.collection_text([("A", fr, [0], "-1")]) == DFT.collection_text([("A", fr, [0], "-1", "")])
+    report.append("ORCA TD-DFT total energies: state of the final energy from the printed numbers, last energy only, unclear cases said, plain single points unmarked: OK")
+
+
+def excited_views(bench, report, d):
+    """DFT-Tab mit Export, zusammengesetzte Energien, Energieprofil und Vergleichstabelle."""
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+    from elucida.app import demo as DEMO
+    from elucida.app.i18n import T
+    from elucida.tabs import dft_pages as PG
+    from elucida.tabs import profile_parts as PP
+    from elucida.app import reaction_paths as RP
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    m = Chem.AddHs(Chem.MolFromSmiles("C=C"))
+    AllChem.EmbedMolecule(m, randomSeed=7)
+    P, els = m.GetConformer().GetPositions(), [a.GetSymbol() for a in m.GetAtoms()]
+    ground = DEMO.make_orca(d / "eth.out", "eth", m, P, -78.5)
+    P2 = P.copy()
+    P2[2:] *= 1.05
+    other = DEMO.make_orca(d / "eth2.out", "eth2", m, P2, -78.4)
+    mark = "-------------------------   --------------------\nFINAL SINGLE"
+
+    def sp(name, pos, E, td):
+        f = DEMO.make_orca_sp(d / f"{name}.out", name, els, pos, E, "B3LYP def2-SVP")
+        if td:
+            s = f.read_text(encoding="utf-8")
+            f.write_text(s.replace(mark, td_block(f"{E - 0.15:.9f}", "0.150000000") + mark), encoding="utf-8")
+        return str(f)
+    exc, sp1, sp2 = sp("td", P, -78.3, True), sp("td_a", P, -78.3, True), sp("gs_b", P2, -78.45, False)
+    w.show_tab("dft")
+    pump(0.5)
+    t = w.dft_tab
+    keep = list(t.st["entries"])
+    t.st["entries"] = []
+    t.load_xyz(exc)
+    t.load_xyz(str(ground))
+    t.update_si()
+    pump(0.5)
+    tag = T("exc_tag_td", n="1")
+    assert [t.tbl_si.item(k, 0).text() for k in range(2)] == [f"td ({tag})", "eth"], [t.tbl_si.item(k, 0).text() for k in range(2)]
+    made = t.export_to(d / "x" / "P")
+    csv = next(Path(x) for x in made if str(x).endswith("_energies.csv")).read_text(encoding="utf-8-sig").splitlines()
+    assert csv[0].endswith("State") and csv[1].endswith("excited state 1") and "excited" not in csv[2], csv
+    txt = next(Path(x) for x in made if str(x).endswith("_SI.txt")).read_text(encoding="utf-8")
+    assert txt.count("refers to excited state 1") == 1 and txt.count("78.450000000") == 1, txt[:600]
+    import zipfile
+    with zipfile.ZipFile(next(x for x in made if str(x).endswith("_SI.docx"))) as z:
+        assert z.read("word/document.xml").decode("utf-8").count("excited state 1") == 2          # Block und Energietabelle
+    # zusammengesetzte Energie: Einzelpunkt im angeregten Zustand, Wert bleibt
+    t.st["entries"] = t.st["entries"][1:]
+    comp = t.composite
+    comp.set_template("sp")
+    comp.load_files([sp1])
+    rows, common, _ = comp.results()
+    assert rows[0][2]["value"] is not None and [i["code"] for i in rows[0][2]["issues"]].count("excited") == 1 and not common, (rows[0][2]["issues"], common)
+    assert tag in comp.lbl.text() and "TD-DFT/CIS calculations for eth (excited state 1)" in comp.methods_html(rows)
+    t.load_xyz(str(other))
+    comp.load_files([sp2])
+    assert "excited_mixed" in [i["code"] for i in comp.results()[1]]
+    t.st.pop("composite", None)
+    # Vergleichstabelle
+    t.st["entries"] = keep
+    t.load_xyz(exc)
+    t.st["entries"] = t.st["entries"][-1:] + keep
+    w.save_project()
+    # Energieprofil eines Reaktionspfads: gemischt, nur Hinweis
+    host = RP.PathHost(w, bench.pub, RP.create(bench.pub, "Zustand"))
+    try:
+        th = host.tab
+        th.load_xyz(str(ground))
+        th.load_xyz(str(other))
+        pg = th.pages
+        value = [r["value"] for r in pg.levels_spec()[0]]
+        assert not any("TD-DFT" in n for n in pg.levels_spec()[2])
+        pg.prof["sp"] += [sp1, sp2]
+        got, _p, notes = pg.levels_spec()
+        said = [n for n in notes if "TD-DFT" in n]
+        assert len(got) == 2 and said == [T("exc_profile", names=f"eth ({tag})") + " " + T("exc_mixed")] and isinstance(said[0], PG.Hint), notes
+        assert "TD-DFT/CIS calculations (eth: excited state 1)" in PP.methods_html(pg) and got[1]["value"] != value[1]
+        pg.prof["sp"] = [sp("gs_a", P, -78.45, False), sp2]
+        assert not any("TD-DFT" in n for n in pg.levels_spec()[2]) and "TD-DFT" not in PP.methods_html(pg)
+    finally:
+        host.dispose()
+    w.open_publication(bench.pub)
+    pump(0.5)
+    cp = w.pub_page.compare_page
+    w.pub_page.project_tabs.setCurrentWidget(cp)
+    pump(0.5)
+    cp.add("table")
+    tn = cp.tab
+    tn.add_auto("dft_eel")
+    pump(0.3)
+    tips = [tn.grid.item(i, j).toolTip() for i in range(tn.grid.rowCount()) for j in range(tn.grid.columnCount()) if tn.grid.item(i, j)]
+    assert tips.count(T("exc_cmp_tip", tag=tag)) == 1, tips
+    blocks = tn.si_blocks(None, tn.page.item)
+    assert blocks[-1][0] == "note" and "S3 (excited state 1)" in blocks[-1][1], blocks[-1]
+    made = tn.export_to(d / "x" / "table")
+    assert all(Path(x).exists() for x in made)
+    report.append("ORCA TD-DFT total energies: marked in the energy table, Word, CSV, composite energies, energy profile and comparison table, values unchanged: OK")
+
+
 def run(section, report, out, pub=None):
     b, d = None, Path(out) / "v210_read"
     d.mkdir(parents=True, exist_ok=True)
@@ -418,6 +578,12 @@ def run(section, report, out, pub=None):
         with section:
             # v210: STARe deutsch, XRDML, WinEPR
             more_formats(bench(), report, d)
+        with section:
+            # v210: Endenergie einer TD-DFT-Rechnung, Leser und Sätze
+            excited_parse(report, d)
+        with section:
+            # v210: Endenergie einer TD-DFT-Rechnung in den Ansichten
+            excited_views(bench(), report, d)
     finally:
         if b is not None:
             b.close()

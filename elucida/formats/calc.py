@@ -4,6 +4,7 @@ elucida/formats/calc.py - Geometrien und Rechnungen: xyz (auch Trajektorien, Ord
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from pathlib import Path
 import numpy as np
 from elucida.app.i18n import T
@@ -163,8 +164,37 @@ ORCA_KEYS = ("Program Version", "INPUT FILE", "Total Charge", "Multiplicity", "F
              "THE OPTIMIZATION HAS CONVERGED", "maximum number of optimization cycles", "CARTESIAN COORDINATES (ANGSTROEM)",
              "VIBRATIONAL FREQUENCIES", "CPCM SOLVATION MODEL", "SMD", "Solvent:", "Epsilon ", "CPCM Dielectric",
              "Free-energy (cav+disp)", "THERMOCHEMISTRY AT", "Temperature", "Pressure", "Point Group:", "Quasi RRHO",
-             "Nuclear Repulsion", "ORCA TERMINATED NORMALLY", "Number of atoms") + tuple(lab for _, lab in ORCA_THERMO)
+             "Nuclear Repulsion", "ORCA TERMINATED NORMALLY", "Number of atoms", "CIS/TD-DFT TOTAL ENERGY",
+             "Dispersion correction") + tuple(lab for _, lab in ORCA_THERMO)
+# Block „CIS/TD-DFT TOTAL ENERGY“ vor der Endenergie (gleich in ORCA 5.0, 6.0, 6.1 und 7.0; „SOC …“ geprüft an 7.0)
+_TD_SCF = re.compile(r"^\s*E\(SCF\)\s*=\s*(-?\d+\.\d+)\s+Eh\s*$")
+_TD_ROOT = re.compile(r"^\s*(?:DE\((?:CIS|TD-DFT|TDA)\)|E\((SOC CIS)\))\s*=\s*(-?\d+\.\d+)\s+Eh\s+\((?:SOC )?Root\s+(\d+)\)\s*$")
+_TD_FLIP = re.compile(r"(?m)^\s*(?:SF-TDA EXCITED STATES|\(SPIN-FLIP GROUND STATE\)|SPIN FLIP ABSORPTION SPECTRUM)")
 _NOT_CONV = re.compile("OPTIMIZATION DID NOT CONVERGE", re.I)          # Schreibweise wechselt
+
+
+def _td_total(rows):
+    """Zeilen des Blocks „CIS/TD-DFT TOTAL ENERGY“ -> dict(root, de, e_scf, kind) als gedruckte Texte; nicht lesbar: leere Texte."""
+    d = dict(root="", de="", e_scf="", kind="td")
+    for ln in rows:
+        if m := _TD_SCF.match(ln):
+            d["e_scf"] = m[1]
+        elif m := _TD_ROOT.match(ln):
+            d.update(de=m[2], root=m[3], kind="soc" if m[1] else "td")
+    return d
+
+
+def _excited(td, energy, disp):
+    """Gehört die Endenergie zu einem Zustand der CIS/TD-DFT-Rechnung? -> `td` mit `clear` (die Summe der gedruckten Zahlen
+    ergibt die Endenergie) oder None, wenn sie die SCF-Energie ist. Eine Dispersionskorrektur zählt nur, wenn sie aufgeht."""
+    if td is None or energy is None:
+        return None
+    near = lambda v: any(abs(Decimal(energy) - v - x) < Decimal("3e-8") for x in {Decimal(0), Decimal(disp or 0)})      # noqa: E731
+    if td["root"] and td["e_scf"] and near(Decimal(td["e_scf"]) + Decimal(td["de"])):
+        return dict(td, clear=True)
+    if td["e_scf"] and near(Decimal(td["e_scf"])):
+        return None
+    return dict(td, clear=False)
 
 
 def _key_lines(text, n):
@@ -182,6 +212,7 @@ def _key_lines(text, n):
 def _orca_job(text) -> dict:
     c = _calc()
     c["program"] = "ORCA"
+    td = disp = None                                     # CIS/TD-DFT-Block und Dispersion vor der nächsten Endenergie
     L = text.splitlines()
     n = len(L)
     in_input, input_done, solv = False, False, None
@@ -214,6 +245,15 @@ def _orca_job(text) -> dict:
         elif s.startswith("FINAL SINGLE POINT ENERGY"):
             m = re.search(_E, s)                 # danach evtl. „(Wavefunction not fully converged!)“
             c["energy"] = m.group(1) if m else c["energy"]
+            c.pop("excited", None)
+            if m and (got := _excited(td, c["energy"], disp)):
+                c["excited"] = got
+            td = disp = None
+        elif "CIS/TD-DFT TOTAL ENERGY" in s:
+            td = _td_total(L[i + 1:i + 8])
+        elif s.startswith("Dispersion correction"):
+            m = re.match(r"Dispersion correction\s+(-?\d+\.\d+)$", s)
+            disp = m.group(1) if m else disp
         elif "|Geometry convergence|" in ln:
             rows, j = [], i + 1
             while j < n and j < i + 15:
@@ -315,6 +355,8 @@ def _orca_job(text) -> dict:
     # Ergebnisse, die der Leser für diese Version nicht liest (`multireference.PROVEN`); ORCA 6: wie bisher keine Meldung
     c["mr_unread"] = not c["version"].startswith("6.") and bool(unread(text) if c["multireference"] else _ORCA_MR.search(text))
     c.pop("_natoms", None)
+    if c.get("excited") and _TD_FLIP.search(text):
+        c["excited"]["kind"] = "sf"                      # Zustand 1 ist der Spin-Flip-Grundzustand, die Referenz hat hohen Spin
     return c
 
 
@@ -409,7 +451,6 @@ def _gaussian_job(text) -> dict:
                  or re.search(r"E2\([^)]*\)\s*=\s*\S+\s+E\([^)]*\)\s*=\s*(-?\d*\.\d+D[+-]\d+)", s)
                  or re.search(r"^CCSD\(T\)=\s*(-?\d*\.\d+D[+-]\d+)", s))
             if m:
-                from decimal import Decimal
                 c["energy"] = format(Decimal(m.group(1).replace("D", "E")), "f")
         elif s.startswith("Item") and "Value" in s and "Threshold" in s:
             rows = []

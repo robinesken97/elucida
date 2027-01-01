@@ -19,6 +19,7 @@ from elucida.app import project as PRJ
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
 from elucida.core import composite as C
+from elucida.tabs import excited as EXC
 from elucida.tabs import xray as XRAY
 
 WIDE = P.CARD_W - 2 * P.CARD_PAD
@@ -72,7 +73,7 @@ def source(tab, p):
         lev = base + f"({solv[0]}{':' + solv[1] if solv[1] else ''})"
     return dict(file=Path(p).name, path=p, energy=c.get("energy"), thermo=c.get("thermo") or {}, charge=c.get("charge"),
                 mult=c.get("mult"), els=list(f["els"]), xyz=f["xyz"], normal=bool(c.get("normal")), mr=bool(c.get("multireference") or c.get("mr_unread")),
-                opt_ok=c.get("opt_converged"), solv=solv, base=base, level=lev)
+                opt_ok=c.get("opt_converged"), solv=solv, base=base, level=lev, excited=c.get("excited"))
 
 
 def role_name(role, eq):
@@ -87,6 +88,8 @@ def issue_text(i, eq):
     kw = {k: v for k, v in i.items() if k not in ("code", "level")}
     if "role" in kw:
         kw["role"] = role_name(kw["role"], eq)
+    if "state" in kw:
+        kw["state"] = EXC.tag(kw["state"])
     if "solv" in kw:
         kw["solv"] = ", ".join(x for x in kw["solv"] if x)
     if "shift" in kw:
@@ -673,6 +676,11 @@ class CompositePage:
             tp = next(iter(th))
             out += f" Thermal corrections refer to <i>T</i> = {html.escape(tp[0])} K and <i>p</i> = {html.escape(tp[1])} atm."
         for t in C.terms(self.eq):
+            exc = {sp["name"]: sp["files"][t["role"]]["excited"] for _e, sp, _r in rows if t["src"] == "calc" and C.QUANTITIES[t["qty"]][1]
+                   and (sp["files"].get(t["role"]) or {}).get("excited")}
+            if exc:
+                out += (f" The term {XRAY.to_html(C.term_markup(t))} comes from TD-DFT/CIS calculations for "
+                        + "; ".join(f"{html.escape(n)} ({EXC.tag_en(x)})" for n, x in exc.items()) + ".")
             if t["src"] == "std":
                 out += (" The change of standard state from an ideal gas at 1 atm to a solution of 1 mol L<sup>−1</sup>, "
                         "<i>RT</i> ln(<i>RT</i>/<i>p</i> · 1 mol L<sup>−1</sup>), is included as a separate term.")
