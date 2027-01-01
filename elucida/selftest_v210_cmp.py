@@ -380,7 +380,7 @@ def facts(cp, rec):
     pump(0.3)
     t = cp.tab
     foot = plain(" ".join(CMP_html(n) for n in t.foot_notes()))
-    assert all(w in foot for w in ("cyclic voltammetry", "vs. Fc", "mV s", "Lambert", "calculated at B3LYP", "Entered by hand: IR (CN)")), foot
+    assert all(w in foot for w in ("cyclic voltammetry", "vs. Fc", "mV s", "molar absorption coefficient", "calculated at B3LYP", "Entered by hand: IR (CN)")), foot
     assert not t.differences(), t.differences()
     next(r for r in cp.records.values() if r["name"] == "S4")["tabs"]["cv"]["cap"]["solvent"] = "MeCN"
     t.table_changed()
@@ -554,6 +554,17 @@ def together(bench, report):
     files, bad = bench.export("all", bench.pub)
     assert not bad and {".svg", ".pdf", ".png", ".pptx", ".docx"} <= {f.suffix for f in files}, (bad, files)
     items = [x for x in cp.items() if x["uid"] in {u for u, _ in made.values()} | {cp.item["uid"]}]
+    # dieselbe RMSD wie die Spalten „calc.“ im X-Ray-Tab (eigene Zuordnung dort)
+    from elucida.tabs import xray as XRAY
+    from elucida.app import compare_geo as GEO
+    cp.open(made["geo"][0])
+    pump(0.4)
+    t = cp.tab
+    (ra, sa), (rb, sb) = ((r, next(s for s in GEO.sources(t.main, r) if s["id"] == m["geo"])) for m in t.drawn() for r in [t.rec(m)])
+    ga, gb = GEO.geometry(t.main, ra, sa), GEO.geometry(t.main, rb, sb)
+    mol = ga["mol"]
+    got = XRAY.match_calc(mol, mol.atoms[sorted(ga["parts"][0])[0]]["frag"], [a["el"] for a in gb["mol"].atoms], [a["xyz"] for a in gb["mol"].atoms])
+    assert not got["mirror"] and got["n_heavy"] == 18 and abs(got["rmsd"] - t.data()["mols"][1]["fit"]["rmsd"]) < 1e-4, got["rmsd"]
     cp.save()
     out = bench.pub / ".elucida" / "v210_si"
     out.mkdir(parents=True, exist_ok=True)
@@ -564,6 +575,22 @@ def together(bench, report):
         assert "image" in kinds and "figcap" in kinds, (it["kind"], kinds)
         if it["kind"] != "panels":
             assert made[it["kind"]][1] in next(b[1] for b in blocks if b[0] == "figcap"), it["kind"]
+    # Gesamt-SI wie vom Nutzer: eingeschaltete Vergleiche stehen im Word-Dokument, Messkurven im Kapitel ihrer Messart
+    from elucida.app import publication as PUB
+    from elucida.si import publication_si as PSI
+    data = PUB.load(bench.pub)
+    for x in data["comparisons"]:
+        x["si"] = {"on": x["uid"] in {u for u, _ in made.values()}}
+    PUB.save(bench.pub, data)
+    cp._dirty = True
+    keys = [k for k, _, _ in PSI.SECTIONS]
+    from elucida.app import si_doc as SIDOC
+    listed = {u: k for k, _b, u, _n in SIDOC._comparisons(PUB.load(bench.pub))}
+    assert {listed[made[k][0]] for k in ("xy", "mo", "geo")} == {"new:" + x["name"] for x in items if x["kind"] in ("xy", "mo", "geo")} and listed[made["curves"][0]] == "hcell", listed
+    path = bench.win.export_publication_si(bench.pub, PUB.sync(bench.pub)[0], keys, path=Path(bench.out) / "v210.docx")
+    text = re.sub(r"\s+", "", words(path))
+    for kind, (_u, own) in made.items():
+        assert re.sub(r"\s+", "", plain(own))[:60] in text, (kind, plain(own))
     report.append("New comparisons together: four panels with their own captions, exports, SI of the whole project: OK")
 
 
@@ -603,9 +630,11 @@ def slides(bench, report):
     for cid, word in want.items():
         got = made(cid)
         assert got and all(word in g for g in got), (cid, got)
+        if cid == "other":
+            assert len(got) == sum(Path(e["file"]).exists() for e in w.other_tab.entries()), got
     if "xray:packing" in cids:
         got = made("xray:packing")
-        assert len(got) == 1 and "crystal" in got[0].lower() or "pack" in got[0].lower(), got
+        assert len(got) == 1 and any(k in got[0].lower() for k in ("pack", "crystal")), got
     both = made("xray:structure", "xray:pxrd")
     assert len(both) == 2 and len(made("xray:structure")) == 1, both
     for c, b in cids.items():

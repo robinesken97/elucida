@@ -27,14 +27,14 @@ def origin(key):
     if key.startswith("xr:"):
         return "single-crystal X-ray diffraction", ""
     return {"mw": ("calculated from the molecular formula", ""), "mp": ("melting point", ""), "uv_lam": ("UV–Vis absorption", "band maximum"),
-            "uv_eps": ("UV–Vis absorption", "slope of the Lambert–Beer regression"), "fl_abs": ("UV–Vis absorption", "band maximum"),
+            "uv_eps": ("UV–Vis absorption", "molar absorption coefficient at the band maximum"), "fl_abs": ("UV–Vis absorption", "band maximum"),
             "fl_em": ("photoluminescence", "emission maximum"), "fl_stokes": ("photoluminescence", "difference of absorption and emission maximum"),
             "fx_phi": ("photoluminescence", "quantum yield as entered"), "fx_tau": ("photoluminescence decay", ""),
-            "epr_g": ("EPR simulation", ""), "epr_D": ("EPR simulation", ""), "epr_ED": ("EPR simulation", ""),
-            "dft_eel": ("DFT", "electronic energy"), "dft_g": ("DFT", "Gibbs energy"), "dft_homo": ("DFT", "orbital energy"),
-            "dft_lumo": ("DFT", "orbital energy"), "dx_gap": ("DFT", "difference of the orbital energies, not an excitation energy"),
+            "epr_g": ("EPR spectroscopy", ""), "epr_D": ("EPR spectroscopy", ""), "epr_ED": ("EPR spectroscopy", ""),
+            "dft_eel": ("quantum-chemical calculation", "electronic energy"), "dft_g": ("quantum-chemical calculation", "Gibbs energy"), "dft_homo": ("quantum-chemical calculation", "orbital energy"),
+            "dft_lumo": ("quantum-chemical calculation", "orbital energy"), "dx_gap": ("quantum-chemical calculation", "difference of the orbital energies, not an excitation energy"),
             "syn_yield": ("synthesis", ""), "hrms_calc": ("HRMS", "calculated"), "hrms_found": ("HRMS", "measured"), "hrms_dev": ("HRMS", "deviation"),
-            "td_lam": ("TD-DFT", "strongest transition"), "td_f": ("TD-DFT", "strongest transition"), "td_E": ("TD-DFT", "strongest transition"),
+            "td_lam": ("calculated absorption spectrum", "strongest transition"), "td_f": ("calculated absorption spectrum", "strongest transition"), "td_E": ("calculated absorption spectrum", "strongest transition"),
             "uk_lam": ("UV–Vis kinetics", "wavelength evaluated"), "uk_rest": ("UV–Vis kinetics", ""), "uk_half": ("UV–Vis kinetics", "from the first-order fit"),
             "sec_e12": ("spectroelectrochemistry", "apparent potential"), "hx_cycle": ("cell cycling", ""), "hx_day": ("cell cycling", ""),
             "hx_r2": ("cell cycling", ""), **{k: ("cell cycling", "") for k in ("hc_q", "hc_first", "hc_last", "hc_ret", "hc_ce", "hc_n", "hc_h")}}.get(key, ("", ""))
@@ -90,6 +90,11 @@ def markup(kind, text):
     return LEAD[kind] + html.unescape(h)
 
 
+def said(cond):
+    """Nennen die Bedingungen das Verfahren schon?"""
+    return "voltammetry" in cond or "calculated at" in cond
+
+
 def phrase(key, rows, skip=()) -> str:
     """Bedingungen einer Größe über alle Verbindungen (Markup): gleiche einmal, abweichende je Verbindung.
     rows: [(Name als Markup, Stand, Mitglied)]."""
@@ -135,6 +140,6 @@ def table_notes(cols, rows, typed) -> list:
         if not mine or skip and not cond:
             continue
         src, what = origin(key)
-        groups.setdefault(", ".join(x for x in ("" if "voltammetry" in cond else src, cond) if x), []).append(head + (f" ({what})" if what else ""))
+        groups.setdefault(", ".join(x for x in ("" if said(cond) else src, cond) if x), []).append(head + (f" ({what})" if what else ""))
     out = [f"{', '.join(hs)}: {text}." for text, hs in groups.items() if text]
     return out + ([f"Entered by hand: {'; '.join(typed)}."] if typed else [])

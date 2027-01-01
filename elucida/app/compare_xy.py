@@ -385,7 +385,7 @@ class XYTab(CMP.CompareTab):
                 src, what = PROV.origin(key)
                 rows = [(CMP._esc(p["rec"]["name"]), p["rec"], p["m"]) for p in d["pts"]]
                 cond = CMP._html(PROV.phrase(key, rows, () if full else ("ref", "program")))
-                text = ", ".join(x for x in ((what if full else ""), ("" if "voltammetry" in cond else src), cond) if x)
+                text = ", ".join(x for x in ((what if full else ""), ("" if PROV.said(cond) else src), cond) if x)
             if text:
                 out.setdefault(text, []).append(head)
         return "; ".join(f"{' and '.join(hs)}: {t}" for t, hs in out.items())
