@@ -134,9 +134,13 @@ class TabWarmer(QTimer):
             self.project, self.skip, self.ready = w.project_dir, set(), None
         key = self.missing()
         tab = self.undrawn()
-        if key is None and tab is None:
+        if key is None and tab is None and w._eps_wait is None:
             return self.stop()
         if not self.quiet() or not memory.roomy():              # alle Tabs zusammen belegen mehrere Hundert MB
+            return
+        if w._eps_wait is not None:
+            w.eps_drawn()
+            self.input.last = time.monotonic() - PAUSE + BREAK
             return
         long = key == "dft" and self.ready == w.project_dir if tab is None else tab.STATE_KEY == "dft"
         if long and not self.quiet(max(PAUSE, LONG)):

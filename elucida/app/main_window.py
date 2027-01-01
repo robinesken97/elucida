@@ -378,6 +378,14 @@ class _EpsStyle:
     def timer(self):
         return self.main.timer
 
+def _drawn(name):
+    def get(self):
+        if self._eps_wait is not None:
+            self.eps_drawn()
+        return self.__dict__[name]
+    return property(get, lambda self, value: self.__dict__.__setitem__(name, value))
+
+
 class MainWindow(QMainWindow):
     log_signal = Signal(str)
 
@@ -404,6 +412,7 @@ class MainWindow(QMainWindow):
         self._eps_error = None         # (Datei, Ausnahme): gespeicherte Messdatei, die der Leser ablehnt
         self.series = {}               # je Serie: mw, structure, photo, bg, layout, assets
         self.current = None
+        self._eps_wait = None          # Auswertung, deren Bild noch aussteht (`render`, `eps_drawn`)
         self.F = None
         self.dragger = None
         self.hover = None
@@ -1345,8 +1354,16 @@ class MainWindow(QMainWindow):
         if b is not None:
             TABS.mark_dot(b, on)
 
+    # Bild der ε-Serie samt Maus: ein noch ausstehendes entsteht, sobald es jemand liest
+    F = _drawn("_eps_F")
+    dragger = _drawn("_eps_dragger")
+    hover = _drawn("_eps_hover")
+
     def show_tab(self, key):
-        self.main_tabs.setCurrentIndex(self._tab_keys.index(key))
+        i = self._tab_keys.index(key)
+        if i == self.main_tabs.currentIndex() and key in self._lazy:
+            self._tab_shown(i)                         # nach dem Schließen einer Verbindung noch nicht gebaut
+        self.main_tabs.setCurrentIndex(i)
 
     def loaded_in(self, key, n):
         """Nach Ablegen/Öffnen im Tab bleiben (Nutzerwunsch: nichts wechselt von selbst); die Einblendung nennt den Tab
@@ -1430,9 +1447,12 @@ class MainWindow(QMainWindow):
             # zeigt die Vorschaubilder; in der laufenden App kommen ausstehende einzeln nach, sobald die Seite steht
             self.extras_timer.start(0) if WARM.ON and self._extras else self.save_extras()
         if 0 <= i < len(self._tab_keys) and self._tab_keys[i] in self._lazy:
-            self._build_tab(self._tab_keys[i])
+            if not self.__dict__.get("_closing"):      # Verbindung schließt: den Tab sähe niemand (`close_project`)
+                self._build_tab(self._tab_keys[i])
         elif 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "eps" and self.__dict__.pop("_eps_stale", False):
             self.render()                              # Design gewechselt, während ε verborgen war (switch_theme)
+        elif 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "eps":
+            self.eps_drawn()
         elif 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "overlay" and \
                 any(e.get("link") for e in self.ov_state.get("entries") or []):
             self.ov_tab.show_details()                # verknüpfte ε-Serien: Änderungen im ε-Tab übernehmen
@@ -2545,6 +2565,7 @@ class MainWindow(QMainWindow):
         eps = state.get("eps") or {}
         old_series = self.series
         if eps_changed:
+            self._eps_wait = None                     # Bild der bisherigen Serie: wird nicht mehr gebraucht
             self.glob = dict(DEFAULT_GLOB, **(eps.get("glob") or {}))
             if eps.get("files") and "band_pos" not in (eps.get("glob") or {}):
                 self.glob.pop("band_pos")                  # ausgewertet, bevor es die Angabe gab: Werte bleiben, Hinweis im Tab
@@ -4124,8 +4145,11 @@ class MainWindow(QMainWindow):
         if not self.maybe_save():
             return False
         self.removal.settle(self.project_dir)          # entfernte Dateien in den Papierkorb
-        self.project_dir = None
-        self._load_state_into_ui({}, relazy=True)
+        self.project_dir, self._closing = None, True
+        try:
+            self._load_state_into_ui({}, relazy=True)
+        finally:
+            self._closing = False
         self.watch_chemdraw()                          # nichts mehr überwachen
         if self.publication_dir:                       # Karten und Zähler des Projekts auf den Stand dieser Verbindung
             self.pub_page.refresh()
@@ -4642,6 +4666,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ Plot
     def make_cfg(self, g):
+        self.eps_drawn()                               # die Bildgrößen im Zustand stehen erst nach dem Zeichnen fest
         gl = self.glob
         st = self.series[g]
         cfg = core.deep_merge(core.DEFAULTS, {})
@@ -4886,6 +4911,7 @@ class MainWindow(QMainWindow):
     def clear_results(self):
         """Ohne Messdaten: Ergebnistabelle, Kacheln, SI-Zeile, Bildunterschrift und Methodentext leeren. Sonst blieben in
         einer neuen oder leeren Verbindung die Zahlen der zuvor geöffneten stehen (grafische Sichtung 2026-11-11)."""
+        self._eps_wait = None
         if self.dragger:
             self.dragger.disconnect()
             self.dragger = None
@@ -4913,6 +4939,9 @@ class MainWindow(QMainWindow):
             pass
 
     def render(self):
+        """ε-Serie auswerten (Tabelle, SI-Zeile, Farbe) und zeichnen. Ist ein anderer Tab offen, wartet das Bild, bis es jemand
+        braucht (`_drawn`): beim Öffnen einer Verbindung kostete es 0,2–0,6 s, ohne dass man es sah."""
+        self._eps_wait = None
         has_data = bool(self.current and self.current in self.groups)
         self.preview_stack.setCurrentIndex(1 if has_data else 0)
         if not has_data:
@@ -4923,43 +4952,68 @@ class MainWindow(QMainWindow):
             cfg = self.make_cfg(g)
             core.setup_fonts(plt, cfg)
             cfg2, spectra, results = core.prepare_series(cfg, self.groups[g], g)
-            if self.dragger:
-                self.dragger.disconnect()
-                self.dragger = None
-            if self.hover:
-                self.hover.disconnect()
-                self.hover = None
-            before = self.follow_size(g)                   # neue Größe: verschobene Elemente bleiben an ihrem Platz
-            self.canvas_host.set_figure_size(*cfg2["figsize_in"])
-            self.F = self.eps_figure(cfg2, spectra, results, g, self.fig)
-            if before is not None:
-                self.F = self.follow_of(g).settle(self.series[g]["layout"], self.size_key(), self.F, before,
-                                                lambda: self.eps_figure(cfg2, spectra, results, g, self.fig))
-            self.dragger = GuiDragger(self.F, self.layout_changed, self.label_card.popup, self.label_card.popup_empty)
-            rows = getattr(self.F, "label_rows", [])
-            self.label_card.fill(TABS.card_rows(self.F))
-            notes = TABS.label_number_notes(rows)          # eigener Text mit Zahl: weicht von Tabelle/SI ab
-            acts = self._eps_notes()                       # nach früherer Regel ausgewertet, korrigiert gelesen
-            acc = STYLE.colors()["accent"]
-            self.lbl_eps_note.setText("\n".join("⚠ " + n for n in notes) if not acts else "<br>".join(
-                ["⚠ " + html.escape(n) for n in notes] +
-                [f'⚠ {html.escape(n)} <a href="{h}" style="color:{acc}; text-decoration:none">{html.escape(ln)}</a>'
-                 for n, h, ln in acts]))
-            self.lbl_eps_note.setVisible(bool(notes or acts))
-            curves = CURVES.eps_curves(self.F, cfg2, spectra, results, self.groups[g])
-            self.hover = CURVES.CurveHover(self.F, curves, self.show_hover, self.hover_text, self.pick_band)
-            self.sync_image_sizes(self.F.current_layout())
-            self.canvas.draw_idle()
-            self.notice_fixed()
+            args = (g, cfg2, spectra, results)
+            if self._tab_keys[self.main_tabs.currentIndex()] == "eps":
+                self._draw_eps(*args)
             self.fill_table(results, cfg2)
             self.update_si_line(results, cfg2)
             self._color_spectra = (spectra, cfg2)
             self.update_color()
             self._last = (cfg2, results)
+            if self._tab_keys[self.main_tabs.currentIndex()] != "eps":
+                self._eps_wait = args
         except Exception as e:
-            self.log_signal.emit(traceback.format_exc())
-            self.statusBar().showMessage(f"{T('err_title')}: {e}", 8000)
+            self._eps_failed(e)
         self.push_undo()                               # auch wenn das Bild scheitert: Änderung speichern/rückgängig
+        self._eps_synced()
+
+    def _eps_failed(self, e):
+        self.log_signal.emit(traceback.format_exc())
+        self.statusBar().showMessage(f"{T('err_title')}: {e}", 8000)
+
+    def _draw_eps(self, g, cfg2, spectra, results):
+        core.setup_fonts(plt, cfg2)
+        if self.dragger:
+            self.dragger.disconnect()
+            self.dragger = None
+        if self.hover:
+            self.hover.disconnect()
+            self.hover = None
+        before = self.follow_size(g)                   # neue Größe: verschobene Elemente bleiben an ihrem Platz
+        self.canvas_host.set_figure_size(*cfg2["figsize_in"])
+        self.F = self.eps_figure(cfg2, spectra, results, g, self.fig)
+        if before is not None:
+            self.F = self.follow_of(g).settle(self.series[g]["layout"], self.size_key(), self.F, before,
+                                              lambda: self.eps_figure(cfg2, spectra, results, g, self.fig))
+        self.dragger = GuiDragger(self.F, self.layout_changed, self.label_card.popup, self.label_card.popup_empty)
+        rows = getattr(self.F, "label_rows", [])
+        self.label_card.fill(TABS.card_rows(self.F))
+        notes = TABS.label_number_notes(rows)          # eigener Text mit Zahl: weicht von Tabelle/SI ab
+        acts = self._eps_notes()                       # nach früherer Regel ausgewertet, korrigiert gelesen
+        acc = STYLE.colors()["accent"]
+        self.lbl_eps_note.setText("\n".join("⚠ " + n for n in notes) if not acts else "<br>".join(
+            ["⚠ " + html.escape(n) for n in notes] +
+            [f'⚠ {html.escape(n)} <a href="{h}" style="color:{acc}; text-decoration:none">{html.escape(ln)}</a>'
+             for n, h, ln in acts]))
+        self.lbl_eps_note.setVisible(bool(notes or acts))
+        curves = CURVES.eps_curves(self.F, cfg2, spectra, results, self.groups[g])
+        self.hover = CURVES.CurveHover(self.F, curves, self.show_hover, self.hover_text, self.pick_band)
+        self.sync_image_sizes(self.F.current_layout())
+        self.canvas.draw_idle()
+        self.notice_fixed()
+
+    def eps_drawn(self):
+        """Das ausstehende Bild der ε-Serie jetzt zeichnen; was dabei an Vorgaben dazukommt, ist keine Änderung des Nutzers."""
+        args, self._eps_wait = self._eps_wait, None
+        if args is None or args[0] not in self.series or args[0] not in self.groups:
+            return
+
+        def draw():
+            try:
+                self._draw_eps(*args)
+            except Exception as e:
+                self._eps_failed(e)
+        self.warmer.silent(draw)
         self._eps_synced()
 
     @staticmethod
@@ -4969,7 +5023,7 @@ class MainWindow(QMainWindow):
     def _eps_synced(self):
         """Neue Oberfläche des ε-Tabs nach dem Zustand richten."""
         p = self.__dict__.get("eps_panel")
-        if p is not None:
+        if p is not None and self._eps_wait is None:   # sonst nach dem Zeichnen (`eps_drawn`)
             p.sync_soon()
 
     def set_extra_labels(self, extra):
