@@ -95,6 +95,9 @@ TEXTS = {
                            "Relaxation not checked: enter the repetition time and the longest T_1 of the signals."),
     "calc_relax_short": ("Relaxation unvollständig: {f} · T_1 bei {w}°-Puls ergeben nur {p} % des Signals (nötig: 99.3 %).",
                          "Relaxation incomplete: {f} · T_1 with a {w}° pulse gives only {p}% of the signal (99.3% needed)."),
+    "calc_spread": ("Die Signale ergeben {a} bis {b} %, mehr als {p} % auseinander. Im ± ist das nicht enthalten. Kernzahlen, Bereiche und "
+                    "Überlappung prüfen.", "The signals give {a} to {b}%, more than {p}% apart. The ± does not contain this. Check the numbers "
+                    "of nuclei, the ranges and overlap."),
     "calc_above_100": ("Ergebnis über 100 % ({v} %): Einwaagen, Integrale und Kernzahlen prüfen.",
                        "Result above 100% ({v}%): check masses, integrals and numbers of nuclei."),
     # DOSY
