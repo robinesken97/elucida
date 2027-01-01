@@ -31,12 +31,13 @@ FIG_TABS = ("irms", "hrms", "hplc", "eps", "overlay", "uvkin", "fluo", "cv", "se
 ORIGINS = ("char", "nmr") + FIG_TABS + ("calc", "methods", "xray", "dft")      # was einzeln erzeugt werden kann
 # Methodentexte (`MainWindow.si_methods_items`): Titel -> Tab
 METHOD_TABS = {"NMR spectroscopy": "nmr", "Chromatography and thermal analysis": "hplc", "UV-Vis absorption spectroscopy": "eps", "UV-Vis kinetics": "uvkin",
+               "Calculated absorption spectra": "overlay",
                "UV-Vis titration": "uvkin", "Fluorescence quantum yield": "fluo", "Fluorescence": "fluo",      # `methods_title` der Tabs
                "Time-resolved fluorescence": "fluo", "Cyclic voltammetry": "cv",
                "UV-Vis spectroelectrochemistry": "sec", "H-cell charge–discharge cycling": "hcell",
                "EPR spectroscopy": "epr"}
-METHOD_PLACE = {"nmr": "nmr", "hplc": "hplc", "eps": "uvvis", "uvkin": "uvvis", "fluo": "uvvis", "cv": "cv", "sec": "sec", "hcell": "hcell",
-                "epr": "epr"}
+METHOD_PLACE = {"nmr": "nmr", "hplc": "hplc", "eps": "uvvis", "overlay": "uvvis", "uvkin": "uvvis", "fluo": "uvvis", "cv": "cv", "sec": "sec",
+                "hcell": "hcell", "epr": "epr"}
 # Kapitel der Gesamt-SI (publication_si.SECTIONS) je Tab der Abbildungen
 TAB_PLACE = {"irms": "irms", "hrms": "irms", "hplc": "hplc", "eps": "uvvis", "overlay": "uvvis", "uvkin": "uvvis", "fluo": "uvvis",
              "cv": "cv", "sec": "sec", "hcell": "hcell", "epr": "epr"}
@@ -254,6 +255,7 @@ def items_from_state(state, legacy_off=(), setup=()):
     if (ov.get("nto") or {}).get("items"):
         add("overlay:nto", "figure", f"{_tab('overlay')} · NTO", "calc", "dft")
     for k, data in (("eps", g("eps").get("files")), ("hplc", g("hplc").get("entries")), ("uvkin", g("uvkin").get("entries") or g("uvkin").get("eyring")),
+                    ("overlay", any(e.get("kind") == "calc" and e.get("visible", True) for e in ov.get("entries") or [])),
                     ("fluo", fl.get("decay_file") or (fl.get("qy") or {}).get("x")),
                     ("cv", g("cv").get("files")), ("sec", g("sec").get("spec_files")), ("hcell", g("hcell").get("entries") or elys),
                     ("epr", ep.get("entries") or ep.get("calc"))):

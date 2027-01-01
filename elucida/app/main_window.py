@@ -5488,7 +5488,7 @@ class MainWindow(QMainWindow):
         except Exception as ex:
             self.skip_part(ex, part="NMR spectroscopy")
         for key, title, t in (("irms", "Raman spectroscopy", self.irms_tab), ("hplc", "Chromatography and thermal analysis", self.hplc_tab), ("uvvis", "UV-Vis kinetics", self.uvkin_tab),
-                              ("uvvis", "Time-resolved fluorescence", self.fl_tab), ("cv", "Cyclic voltammetry", self.cv_tab),
+                              ("uvvis", "Calculated absorption spectra", self.ov_tab), ("uvvis", "Time-resolved fluorescence", self.fl_tab), ("cv", "Cyclic voltammetry", self.cv_tab),
                               ("sec", "UV-Vis spectroelectrochemistry", self.sec_tab),
                               ("hcell", "H-cell charge–discharge cycling", self.hcell_tab),
                               ("epr", "EPR spectroscopy", self.epr_tab)):

@@ -10,6 +10,7 @@ import numpy as np
 from elucida.app.i18n import T
 from elucida.core import conformers as CONF
 from elucida.core import uvvis as core
+from elucida.tabs import level_texts as LT
 
 STRUCT_W = 18.0                                             # breiteste Struktur in % der Plotbreite
 # Zeichen eines Pfeils: der Nutzer wählt es, das Programm entscheidet nie, was ein Übergangszustand ist
@@ -290,7 +291,10 @@ def methods_html(pages):
     sym = {"G": "<i>G</i>", "H": "<i>H</i>", "E": "<i>E</i>"}[y]
     comp = pages.tab.composite if pages.prof.get("composite") else None
     if comp:
-        out = comp.methods_html([(None,) + x for x in map(comp.level, dict.fromkeys(m["uid"] for r in rows for m in calcs_of(r))) if x is not None])
+        sps = [x for x in map(comp.level, dict.fromkeys(m["uid"] for r in rows for m in calcs_of(r))) if x is not None]
+        out = comp.methods_html([(None,) + x for x in sps])
+        th = LT.thermo_sentence([(sp["files"].get("freq") or {}).get("thermo") for sp, _r in sps]) if y != "E" else ""
+        out += " " + LT.html(html.escape(th)) if th else ""
     else:
         lev = lambda xs: ", ".join(dict.fromkeys(html.escape(level_of_theory(c)) for c in xs if c is not None and level_of_theory(c)))  # noqa: E731
         opt, sp = lev(m["opt"] for r in rows for m in calcs_of(r)), lev(m["sp"] for r in rows for m in calcs_of(r))
@@ -305,6 +309,9 @@ def methods_html(pages):
         cond = pages.conditions(rows)
         if y != "E" and cond:
             out += " Thermal corrections refer to " + "; ".join(f"<i>T</i> = {t} K and <i>p</i> = {p} atm" for t, p in cond) + "."
+        if y != "E":
+            th = LT.thermo_sentence([m["opt"].get("thermo") for r in rows for m in calcs_of(r) if m["opt"] is not None])
+            out += " " + LT.html(html.escape(th)) if th else ""
     out += f" Relative values are given in {UNITS[pages.unit()][1]} with respect to {label_html(pages.ref_row(rows)['label'])}."
     if pages.particles_change(rows) and y == "G" and not (comp and (comp.eq or {}).get("std")):
         out += f" The number of particles changes along the path; free energies refer to a standard state of {pages.standard_state().replace('mol/L', 'mol L<sup>−1</sup>')}."
@@ -333,12 +340,19 @@ def level_table(pages):
     rows, _p, _n = pages.levels_spec()
     if not rows:
         return [], []
+    gaps = {it["uid"]: it for it in pages.no_thermo()}       # Stufen ohne G bzw. H: Zeile mit leeren Zellen an ihrem Platz
+    if gaps:
+        by = {r["uid"]: r for r in rows}
+        rows = [by.get(it["uid"]) or gaps[it["uid"]] for it in pages.items() if it["uid"] in by or it["uid"] in gaps]
     k = pages.prof["y"]
     unit = {"kcal": "kcal mol^{−1}", "kJ": "kJ mol^{−1}", "eV": "eV"}[pages.unit()]
     sums = any(pages.sum_text(r["uid"]) for r in rows)
     head = ["Level"] + (["Sum of"] if sums else []) + [f"*{k}* / E_{{h}}", f"Δ*{k}* / {unit}"]
     body = []
     for r in rows:
+        if r["uid"] in gaps:
+            body.append([to_markup(label_html(r["label"]))] + ["–"] * (len(head) - 1))
+            continue
         eh = f"{r['dec']:.8f}" if "dec" in r else f"{r['abs']:.8f}"
         body.append([to_markup(label_html(r["label"]))] + ([XRAY.esc_markup(pages.sum_text(r["uid"])) or "–"] if sums else [])
                     + [eh.replace("-", "−") + r.get("mark", ""), energy_text(r["value"], pages.unit()) + r.get("mark", "")])
@@ -360,6 +374,9 @@ def si_blocks(pages, name):
         if body:
             out += [("tabcap", f"Absolute and relative {KINDS[pages.prof['y']][1].replace('energy', 'energies').replace('enthalpy', 'enthalpies')} "
                                "of the levels of", name), ("params", head, body, {"fit": True})]
+            gaps = [to_markup(label_html(it["label"])) for it in pages.no_thermo()]
+            if gaps:
+                out.append(("note", f"–: no {LT.QUANTITY[pages.prof['y']]} for {LT.joined(gaps)}, because there is no frequency calculation."))
     if levels and si_on(pages, "conformers"):
         t = conf_table(pages)
         if t:

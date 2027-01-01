@@ -362,7 +362,7 @@ def uv_only_calc(bench, report):
     assert abs(float(np.max(t.F.curves[0]["y"])) - 1.0) < 1e-6
     assert any("268" in n for n in t._notes), t._notes
     assert e["label"] == "made_up_CASSCF (CASSCF)", e["label"]
-    assert t.si_caption("X") == "Calculated (CASSCF) UV-Vis spectra of <b>X</b>.", t.si_caption("X")
+    assert t.si_caption("X").startswith("Calculated (CASSCF) UV-Vis spectra of <b>X</b>. "), t.si_caption("X")
     blocks = t.si_table_blocks("X")
     assert blocks and blocks[0][1] == "CASSCF excitations of", blocks[:1]
     assert t.entry_sub(e)[0] == "CASSCF" and t.table.item(0, 3).text() == "CASSCF", (t.entry_sub(e), t.table.item(0, 3).text())

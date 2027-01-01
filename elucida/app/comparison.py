@@ -44,6 +44,7 @@ from elucida.core import tddft as X
 from elucida.core import uvvis as core
 from elucida.si import presets as PRE
 from elucida.tabs import base as TABS
+from elucida.tabs import td_texts as TD_TEXTS
 
 SNAP_FILE = "compare.json"
 SNAP_VERSION = 1
@@ -549,7 +550,7 @@ def _ov_entry(main):
             trans = [[_num(E_), _num(1239.84198 / E_) if E_ > 0 else None, _num(f_), m]
                      for E_, f_, m in zip(E, f, mult) if f_ > 0 or m == 3]
             method = " and ".join(tab.calc_methods([e]))
-            extra = {} if method == "TD-DFT" else {"method": method}
+            extra = dict({} if method == "TD-DFT" else {"method": method}, theory=TD_TEXTS.record(tab, e)["sources"])
             out.append(dict(base, x=x, y=y, fwhm=e.get("fwhm", 0.3), shift=e.get("shift", 0.0), trans=trans, **extra))
         elif e["kind"] == "esd":
             r = tab.esd_data(e)
@@ -2638,6 +2639,7 @@ class SpectraTab(CompareTab):
         spec = _quiet(self.figure_spec)
         if spec is None:
             return ""
+        from elucida.si.lines import chem_html
         names = [c["label"] for c in spec[1] if c.get("label")]
         if self.st["content"] == "sec":
             h = "Spectra of " + _join_names(names) + " at the end of the spectroelectrochemical series, normalized"
@@ -2645,7 +2647,10 @@ class SpectraTab(CompareTab):
             calcs = [td_calc(self.rec(m), m) for m in self.drawn()]
             methods = list(dict.fromkeys(c.get("method") or "TD-DFT" for c in calcs if c is not None)) or ["TD-DFT"]
             h = (f"Calculated ({' and '.join(methods)}) absorption spectra of " + _join_names(names)
-                 + ", broadened as in the overlay")
+                 + (" (stacked)" if self.st["stack"] and len(names) > 1 else "") + ".")
+            rows = [(self.rec(m)["name"], {"sources": c.get("theory"), "fwhm": c.get("fwhm", TD_TEXTS.FWHM), "shift": c.get("shift") or 0.0})
+                    for m, c in zip(self.drawn(), calcs) if c is not None]
+            return h + (" " + TD_TEXTS.sentences(rows, esc=chem_html) if rows else "")
         return h + (" (stacked)" if self.st["stack"] and len(names) > 1 else "") + "."
 
     def _epr_spec(self):

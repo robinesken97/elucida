@@ -3907,10 +3907,10 @@ TEXTS = {
                        "No single point, left out of the profile (never mixed): {names}"),
     "dft_prof_no_kind": ("{name}: {kind} fehlt (Frequenzrechnung nötig), nicht im Profil",
                          "{name}: {kind} missing (frequency calculation needed), left out"),
-    "dft_prof_mr_el": ("{name}: Multireferenz ohne Frequenzrechnung – nur die elektronische Energie statt {kind} "
-                       "(steht in der Unterschrift)",
-                       "{name}: multireference without frequency calculation – electronic energy instead of {kind} "
-                       "(stated in the caption)"),
+    "dft_prof_mr_el": ("{name}: Multireferenz ohne Frequenzrechnung, daher kein {kind} und keine Stufe im Bild. ΔE wählen oder zur "
+                       "Geometrie eine Frequenzrechnung laden.",
+                       "{name}: multireference without a frequency calculation, so there is no {kind} and no level in the figure. Choose ΔE "
+                       "or load a frequency calculation for the geometry."),
     "dft_prof_mixed": ("Spezies mit verschiedenen Methoden – Unterschrift nennt nur die erste.",
                        "Species with different methods – the caption names only the first."),
     "dft_prof_sp_solv": ("Einzelpunkt ohne Lösungsmittel, Geometrie mit SMD/CPCM: Solvatation ist in E(SP) nicht "
@@ -3927,7 +3927,7 @@ TEXTS = {
     "dft_irc_add": ("IRC hinzufügen …", "Add IRC …"),
     "dft_irc_up": ("↑", "↑"),
     "dft_irc_x": ("x-Achse", "x axis"),
-    "dft_irc_rc": ("Reaktionskoordinate [Å]", "Reaction coordinate [Å]"),
+    "dft_irc_rc": ("Reaktionskoordinate (Weg aller Atome) [Å]", "Reaction coordinate (path of all atoms) [Å]"),
     "dft_irc_ref": ("Bezug", "Reference"),
     "dft_irc_ref_first": ("Erster Punkt", "First point"),
     "dft_irc_ref_ts": ("Übergangszustand", "Transition state"),
@@ -10067,6 +10067,7 @@ TEXTS.update({                                      # Vergleichsart „NMR gesta
                       "No signal above the noise in the scaling range, therefore not shown: {names}. Choose another range or switch off the scaling."),
     "cmp_nmr_cut": ("Mindestens ein Signal ist höher als das Bild und oben abgeschnitten.", "At least one signal is higher than the figure and cut off at the top."),
 })
+from elucida.app.i18n_clear import TEXTS as _CLEAR  # noqa: E402  (Herkunft und Annahmen der Rechnungen: reine Daten)
 from elucida.app.i18n_lab import TEXTS as _LAB  # noqa: E402  (HPLC + TGA, Berichte, JCAMP-DX, mzML: reine Daten)
 TEXTS.update(_LAB)
 from elucida.app.i18n_folder import TEXTS as _FOLDER  # noqa: E402  (Projekt aus einem Ordner: reine Daten)
@@ -10077,3 +10078,4 @@ TEXTS.update(_CURVE)
 _UI_ONLY += ("cp_",)
 from elucida.app.i18n_nmrcalc import TEXTS as _NMRCALC  # noqa: E402  (Rechnungen im NMR-Tab, Raman-Leerwert: reine Daten)
 TEXTS.update(_NMRCALC)
+TEXTS.update(_CLEAR)

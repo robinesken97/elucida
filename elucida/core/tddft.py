@@ -214,6 +214,17 @@ def _orca_method(lines):
     return ""
 
 
+def _broken_symmetry(lines):
+    """Gehört die Tabelle hinter diesen Zeilen zu einer Broken-Symmetry-Lösung desselben Jobs (gedruckte Zeile „MS(BS) = …“)?"""
+    for ln in reversed(lines):
+        s = ln.strip()
+        if s.startswith("MS(BS)"):
+            return True
+        if s == "INPUT FILE":
+            return False
+    return False
+
+
 def _ev_nm_consistent(lines):
     """SORCI-Tabelle (Layout nur synthetisch geprüft): jede Zeile „a -> b  eV  cm-1  nm  fosc …“ muss E·λ = hc
     erfüllen, sonst ist die Spaltenfolge eine andere und nichts wird gelesen."""
@@ -296,6 +307,8 @@ def parse_tddft(path, variant=None) -> dict:
             if trip:
                 mult = [m or 1 for m in mult] + [3] * len(trip)
                 E, f = np.append(E, trip), np.append(f, np.zeros(len(trip)))
+        if _broken_symmetry(lines[:idx[-1]]):              # ⟨S²⟩ um 1: ORCA rundet auf „Mult 3“, kein spinverbotenes Triplett
+            mult = [None] * len(E)
         if len(E):
             method = _orca_method(lines[:idx[-1]])
             return {"program": "ORCA", "E": E, "f": f, "mult": mult, "variant": variant, "index": idx[-1],

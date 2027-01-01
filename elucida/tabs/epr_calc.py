@@ -28,6 +28,7 @@ from elucida.app import style as STYLE
 from elucida.app.canvas_theme import register as register_canvas
 from elucida.app.i18n import T
 from elucida.app.style import make_form
+from elucida.core import epr_couplings as HFC
 from elucida.core import orbitals as ORB
 from elucida.core import uvvis as core
 from elucida.formats.calc import ORCA_EPR_SPIN_ONLY, parse_epr, read_text
@@ -116,16 +117,16 @@ def hfc_items(d, groups, assign, unit, nuclei, a_min, signed=True):
     signed False: Beträge im Text (das Experiment liefert kein Vorzeichen); gemittelt wird immer mit Vorzeichen.
     -> [dict(atoms, group, value, text)]"""
     dec, items, used, bad = UNITS[unit], [], set(), bad_groups(d, groups, assign)
-    shown = (lambda v: v) if signed else abs
+    shown, hfc = (lambda v: v) if signed else abs, HFC.couplings(d)
     for gi, (_n, _name, exp) in enumerate(groups):
-        ats = [k for k in assign.get(str(gi), []) if k in d["fermi"]] if str(gi) not in bad else []
+        ats = [k for k in assign.get(str(gi), []) if k in hfc] if str(gi) not in bad else []
         if not ats:
             continue
-        v = float(np.mean([calc_value(d["fermi"][k], unit) for k in ats]))
+        v = float(np.mean([calc_value(hfc[k], unit) for k in ats]))
         items.append(dict(atoms=ats, group=gi, value=v, text=(
             f"{num(shown(v), dec)} {unit}" + (" avg." if len(ats) > 1 else "") + f"\n(exp. {exp} {unit})")))
         used |= set(ats)
-    for k, f in sorted(d["fermi"].items()):
+    for k, f in sorted(hfc.items()):
         if k in used or abs(f[1]) < a_min or (nuclei and d["els"][k] not in nuclei):
             continue
         v = calc_value(f, unit)
@@ -133,7 +134,11 @@ def hfc_items(d, groups, assign, unit, nuclei, a_min, signed=True):
     return items
 
 
-def easyspin_script(nuclei, g=None, g_from="", mw=None, rng=None, meas="", level="", source=""):
+ES_KIND = {"iso": "total isotropic values A(iso), including the orbital contribution,", "total": "total isotropic values A(iso)",
+           "fc": "Fermi contact terms A(FC) (no total A(iso) in the output)"}
+
+
+def easyspin_script(nuclei, g=None, g_from="", mw=None, rng=None, meas="", level="", source="", kind="fc"):
     """Startskript für EasySpin `garlic` (isotrope Lösung), reines ASCII, Zahlen mit Punkt.
     nuclei: [(Isotop '14N', n, A [MHz] mit Vorzeichen, [Atomnamen], n der Simulation oder None)]. g, mw (GHz), rng
     ((lo, hi) mT) None -> auskommentierter Platzhalter: garlic verlangt g ohne Standardwert, nie eine Zahl raten."""
@@ -141,7 +146,7 @@ def easyspin_script(nuclei, g=None, g_from="", mw=None, rng=None, meas="", level
         r = core.round_half_up(v, 2)
         return f"{0.0 if r == 0 else r:.2f}"
     head = ["% EasySpin start script: isotropic cw EPR spectrum in solution (garlic)",
-            "% Hyperfine couplings: Fermi contact terms from a DFT calculation"
+            f"% Hyperfine couplings: {ES_KIND[kind]} from a DFT calculation"
             + (f" ({level} level of theory)" if level else ""),
             f"% Source: {source}" if source else None,
             "% Isotropic couplings only; anisotropic tensors not exported.",
@@ -580,7 +585,7 @@ class SpinPages:
         if not its:
             return None
         groups, tab = self.exp_groups(), self.tab
-        nuclei = [(d["fermi"][it["atoms"][0]][0], len(it["atoms"]), it["value"],
+        nuclei = [(HFC.couplings(d)[it["atoms"][0]][0], len(it["atoms"]), it["value"],
                    [self.atom_name(d, k) for k in it["atoms"]], groups[it["group"]][0] if it["group"] is not None else None)
                   for it in its]
         e, g, mw, rng, meas = self.sim(), None, None, None, ""
@@ -595,7 +600,7 @@ class SpinPages:
                 B = B[np.isfinite(B)]
                 rng = (float(B.min()), float(B.max())) if len(B) else None
         src = Path(self.calc["file"]).name + self.program(d)
-        return easyspin_script(nuclei, g, e["label"] if e else "", mw, rng, meas, self.level(d), src)
+        return easyspin_script(nuclei, g, e["label"] if e else "", mw, rng, meas, self.level(d), src, HFC.kind(d))
 
     def save_easyspin(self, path=None):
         """EasySpin-Startskript speichern (Dateiauswahl wie die xyz-Sammlung des DFT-Tabs; der Export schreibt es mit)."""
@@ -843,7 +848,7 @@ class SpinPages:
             what = "Spin density" if surf == "spin" else "SOMO"
             return f"{what} of {nm} (isovalue ±{self.iso():g} a.u.) with {pop}."
         unit, items, surf = st["hfc_unit"], self.items(d), self.surface()
-        txt = f"Calculated isotropic hyperfine coupling constants (Fermi contact, in {unit}) of {nm}{at}"
+        txt = f"Calculated isotropic hyperfine coupling constants ({HFC.CAPTION[HFC.kind(d)]}, in {unit}) of {nm}{at}"
         if surf != "none":
             txt += (f", shown on the {'spin density' if surf == 'spin' else 'SOMO'} "
                     f"(isovalue ±{self.iso():g} a.u.)")
@@ -861,7 +866,7 @@ class SpinPages:
             return ""
         lev = self.level(d)
         pop = d["spin"] is not None
-        m = (("Mulliken spin populations and isotropic" if pop else "Isotropic") + " hyperfine coupling constants (Fermi contact terms) were taken "
+        m = (("Mulliken spin populations and isotropic" if pop else "Isotropic") + f" hyperfine coupling constants ({HFC.METHODS[HFC.kind(d)]}) were taken "
              "from a calculation" + (f" at the {lev} level of theory" if lev else "") + self.program(d)   # nie „a M06…“
              + ("; spin populations are given as percentage of the sum over all atoms." if pop else "."))
         if any(len(it["atoms"]) > 1 for it in self.items(d)):
@@ -878,13 +883,18 @@ class SpinPages:
     def atom_name(self, d, k):
         return f"{d['els'][k]}{k + 1}"
 
+    @staticmethod
+    def said(d):
+        """Welcher isotrope Wert im Bild und im Skript steht."""
+        return T("epr_a_" + HFC.kind(d))
+
     def rows(self, kind, d):
         """Tabellenzeilen (alle Atome, unabhängig von der Schwelle im Bild)."""
         if kind == "spin":
             pct = percents(d["spin"])
             rows = [[self.atom_name(d, k), num(v, 6), num(p, 0)] for k, (v, p) in enumerate(zip(d["spin"], pct))]
             return rows + [["Σ", num(sum(d["spin"]), 6), num(sum(pct), 0)]]
-        # eine Spalte A_iso in der gewählten Einheit; Dipol-Hauptwerte nur auf Wunsch (acht Spalten rollten quer)
+        # A_iso (falls gedruckt) und A_FC in der gewählten Einheit; Dipol-Hauptwerte nur auf Wunsch (acht Spalten rollten quer)
         st = self.tab.st
         unit, dip = st["hfc_unit"], st["hfc_dipole"]
         groups, rows = self.exp_groups(), []
@@ -894,7 +904,8 @@ class SpinPages:
             b = d["dipole"].get(k)
             gi = group_of.get(k)
             g = groups[int(gi)] if gi is not None and int(gi) < len(groups) else None
-            rows.append([self.atom_name(d, k), iso_text(f[0]), num(calc_value(f, unit), UNITS[unit])]
+            rows.append([self.atom_name(d, k), iso_text(f[0])]
+                        + [num(calc_value(x, unit), UNITS[unit]) for x in ([d["total"][k]] if HFC.has_total(d) else []) + [f]]
                         + (([num(calc_value(("", x[0], x[1]), unit), UNITS[unit]) for x in b] if b else ["", "", ""])
                            if dip else [])
                         + [f"{g[0]}\u2009×\u2009{iso_text(g[1])}" if g else ""])
@@ -905,7 +916,11 @@ class SpinPages:
             return [T("epr_calc_atom"), T("epr_calc_pop"), T("epr_calc_pct")]
         st = self.tab.st
         unit = st.get("hfc_unit", "MHz")                   # Zustand beim Schließen schon leer
-        return ([T("epr_calc_atom"), T("epr_calc_nucleus"), f"A_iso [{unit}]"]
+        try:
+            d = self.data() if kind == "hfc" else None
+        except (ValueError, OSError):                      # die Karte zeigt den Lesefehler
+            d = None
+        return ([T("epr_calc_atom"), T("epr_calc_nucleus")] + [f"A_iso [{unit}]"] * bool(d is not None and HFC.has_total(d)) + [f"A_FC [{unit}]"]
                 + ([f"B_aa [{unit}]", f"B_bb [{unit}]", f"B_cc [{unit}]"] if st.get("hfc_dipole") else [])
                 + [T("epr_calc_group")])
 
@@ -923,9 +938,10 @@ class SpinPages:
             rows = []
             for k, (iso, mhz, gauss) in sorted(d["fermi"].items()):
                 b = d["dipole"].get(k) or [("", "")] * 3
-                rows.append([k + 1, iso, f"{mhz:.5f}", f"{gauss:.5f}"] + [x[2] if len(x) > 2 else x[0] for x in b]
+                tot = [f"{x:.5f}" for x in d["total"][k][1:]] if HFC.has_total(d) else ["", ""]      # leer: nicht gedruckt
+                rows.append([k + 1, iso] + tot + [f"{mhz:.5f}", f"{gauss:.5f}"] + [x[2] if len(x) > 2 else x[0] for x in b]
                             + [int(group_of[k]) + 1 if k in group_of else ""])
-            TBL.write_csv(path, ["atom", "nucleus", "A_iso [MHz]", "A_iso [G]", "B_aa [MHz]", "B_bb [MHz]", "B_cc [MHz]",
+            TBL.write_csv(path, ["atom", "nucleus", "A_iso [MHz]", "A_iso [G]", "A_FC [MHz]", "A_FC [G]", "B_aa [MHz]", "B_bb [MHz]", "B_cc [MHz]",
                                  "assigned group"], rows)
         return Path(path)
 
@@ -1175,7 +1191,7 @@ class SpinPages:
             ats = [k for k in assign.get(str(i), []) if d is not None and k in d["fermi"]]
             if str(i) in bad:                              # Atome zeigen, Mittel nicht: Zuordnung gilt nicht
                 notes.append(T("fixt_epr_assign_bad", group=f"{n}\u2009×\u2009{iso_text(name)}"))
-            mean = (num(float(np.mean([calc_value(d['fermi'][k], unit) for k in ats])), UNITS[unit])
+            mean = (num(float(np.mean([calc_value(HFC.couplings(d)[k], unit) for k in ats])), UNITS[unit])
                     if ats and str(i) not in bad else "")
             cells = (f"{n}\u2009×\u2009{iso_text(name)}", exp, ", ".join(self.atom_name(d, k) for k in ats), mean)
             for j, v in enumerate(cells):
@@ -1247,7 +1263,8 @@ class SpinPages:
         txt = self.atom_name(d, k) + (f": {pct_label(percents(d['spin'])[k])}" if d["spin"] is not None else "")
         f = d["fermi"].get(k)
         if f:
-            txt += f", A_iso({iso_text(f[0])}) = {num(f[1], 2)} MHz"
+            tot = f"A_iso({iso_text(f[0])}) = {num(d['total'][k][1], 2)} MHz, " if HFC.has_total(d) else ""
+            txt += f", {tot}A_FC({iso_text(f[0])}) = {num(f[1], 2)} MHz"
         self.hints[kind].setText(txt, plain=True)
 
     def copy_table(self, kind):
@@ -1402,7 +1419,8 @@ class SpinPages:
                 notes.append(T("o7_epr_hfc", v=d["calc"]["version"]) if spin_only else T("epr_calc_orca_no_hfc"))
             elif self.tab.st["hfc_dipole"] and set(d["fermi"]) - set(d["dipole"]):
                 notes.append(T("epr_calc_orca_no_dipole"))
-        self.hints[kind].setText("\n".join("⚠ " + n for n in notes), plain=True)
+        said = [self.said(d)] if kind == "hfc" and d is not None and d["fermi"] else []
+        self.hints[kind].setText("\n".join(said + ["⚠ " + n for n in notes]), plain=True)
         self.hosts[kind].set_figure_size(*fig.get_size_inches())
         self.canvases[kind].draw_idle()
 

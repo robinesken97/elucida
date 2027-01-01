@@ -24,6 +24,7 @@ from elucida.core import uvvis as core
 from elucida.tabs import base as TABS
 from elucida.core import figtexts as FT
 from elucida.tabs import epr_calc as CALC
+from elucida.tabs import epr_texts as EPR_TEXTS
 from elucida.app.i18n import T
 from elucida.app import project as PRJ
 from elucida.app import removal as RM
@@ -1664,6 +1665,7 @@ class EPRTab(TABS.FigureTab):
                 parts.append("hyperfine coupling: " + "; ".join(hfc))
             h += " Fitting parameters" + (f" ({html.escape(e['label'])})" if len(isos) > 1 else "") + ": " + \
                 "; ".join(parts) + "."
+        h += EPR_TEXTS.caption(self)                       # geladene Simulationen: g, D, E, Feldverschiebung
         if dB:
             h += f" The magnetic field was referenced to a standard (<i>g</i> = {g_text(st['calib_g'])})."
         return h
@@ -2655,6 +2657,8 @@ class EPRTab(TABS.FigureTab):
         sims = [e for e in vis if e["kind"] in ("sim", "iso") and e.get("fit_to")]
         if any(e["kind"] == "sim" for e in sims):
             m.append("Spectra were simulated with EasySpin.[S. Stoll, A. Schweiger, J. Magn. Reson. 2006, 178, 42–55.]")
+        if txt := EPR_TEXTS.methods(self) if st["mode"] == "spectra" else "":
+            m.append(txt.strip())
         if sims:
             m.append("Simulations assigned to a measured spectrum were scaled to it by linear least squares, all "
                      "components of a spectrum simultaneously (one factor each); relative contributions were "

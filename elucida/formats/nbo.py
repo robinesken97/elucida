@@ -159,7 +159,7 @@ def parse_nbo(text) -> dict:
         raise ValueError(T("nbo_version", v=ver or "?"))
     keys, stem = nbo_keys(text)
     out = dict(program="ORCA", version=c["version"], nbo_version=ver, nbo_cite=cite, orca_cite=orca_citation(text),
-               keywords=c["keywords"], nbo_keys=keys, file_stem=stem, charge=c["charge"], mult=c["mult"],
+               keywords=c["keywords"], theory=c.get("theory"), solvation=c.get("solvation"), nbo_keys=keys, file_stem=stem, charge=c["charge"], mult=c["mult"],
                geometry=c["geometry"], normal=c["normal"], npa=[], nbos={}, lewis=[], e2=[], e2_thr="", nrt=None,
                wiberg=None, notes=[])
     parts = re.split(r"(?m)^\s*\*{7}\s+(Alpha|Beta)\s+spin orbitals\s+\*{7}\s*$", blk)

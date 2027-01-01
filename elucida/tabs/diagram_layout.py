@@ -47,6 +47,8 @@ def implied_edges(rows):
     for p in sorted({p for r in rows for p in r['paths']}):
         branch = [r for r in rows if p in r['paths']]
         for a, b in zip(branch, branch[1:]):
+            if p in b.get('gap_before', ()):                 # dazwischen fehlt eine Stufe (kein G oder H): keine Linie darüber
+                continue
             if (a['uid'], b['uid']) not in seen:
                 seen.add((a['uid'], b['uid']))
                 out.append(dict(a=a['uid'], b=b['uid'], path=p))
