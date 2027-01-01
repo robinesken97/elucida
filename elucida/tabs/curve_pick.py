@@ -161,12 +161,23 @@ class CurveHover:
         self.hit, self.text, self.chosen, self._said, self._scenes, self._boxes = None, "", None, False, {}, None
         c = F.fig.canvas
         self.canvas = c
-        self.layer = Layer.of(c)
+        self._layer = None
         self.layer.show_for(self)
         self.cids = [c.mpl_connect("draw_event", self.drawn),
                      c.mpl_connect("motion_notify_event", self.move),
                      c.mpl_connect("figure_leave_event", self.leave),
                      c.mpl_connect("button_press_event", self.press)]
+
+    @property
+    def layer(self):
+        """Die Lage über der Zeichenfläche. Beim Neubau der Oberfläche (Design, Sprache) geht sie mit ihrem Rahmen, die Fläche
+        der UV-Vis-Abbildung bleibt: dann entsteht eine neue."""
+        lay = Layer.of(self.canvas)
+        if lay is not self._layer:
+            self._layer = lay
+            if lay.hover is None:
+                lay.show_for(self)
+        return lay
 
     def drawn(self, _ev=None):
         self._boxes = None
@@ -183,7 +194,8 @@ class CurveHover:
         for cid in self.cids:
             self.canvas.mpl_disconnect(cid)
         self.hit, self.chosen, self.text = None, None, ""
-        self.layer.show_for(None, self)
+        if isValid(self.canvas):
+            self.layer.show_for(None, self)
         self.on_text("")
 
     # -- Wo ist die Maus? ----------------------------------------------------------------------------------
@@ -320,7 +332,8 @@ class CurveHover:
     def choose(self, hit):
         """Kurve mit Messpunkt hervorheben (nur auf dem Bildschirm), None = keine."""
         self.chosen = hit
-        self.layer.show_chosen()
+        if isValid(self.canvas):
+            self.layer.show_chosen()
 
 
 class Layer(QWidget):

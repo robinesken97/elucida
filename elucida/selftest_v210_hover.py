@@ -340,6 +340,27 @@ def untouched(b, report):
     report.append("Selected curve: not in the figure, its export or its artists; dragging and clicking a label work as before: OK")
 
 
+def rebuilt(b, report):
+    """Oberfläche neu gebaut (Design) mit gewählter Kurve: kein Absturz, die Auswahl bleibt und wird wieder hervorgehoben."""
+    w = b.win
+    mode = str(w.settings.value("ui/theme", "auto"))
+    for key in ("eps", "cv"):
+        t = _tab(w, key)
+        _click(t.canvas, _spot(t, 0, 0.5))
+        pump(0.4)
+        name = t.picker.chosen()[0]["name"]
+        for theme in ("dark", "light"):
+            w.switch_theme(theme)
+            pump(1.0)
+            t = _tab(w, key)
+            got = t.picker.chosen()
+            assert got is not None and got[0]["name"] == name and t.hover.layer.isVisible() and not t.hover.layer.halo.isEmpty(), (key, theme, got)
+        t.picker.clear()
+    w.switch_theme(mode)
+    pump(0.5)
+    report.append("Selected curve: kept and highlighted after the interface was rebuilt: OK")
+
+
 def own_bands(b, report):
     """IR: gesetzte Bande steht in Liste und SI-Zeile, mit der Lage des Maximums; weg heißt wieder weg."""
     w = b.win
@@ -414,6 +435,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210 hover: Ausgabe, Ziehen, Texte unverändert
             untouched(bench(), report)
+        with section:
+            # v210 hover: Neubau der Oberfläche
+            rebuilt(bench(), report)
         with section:
             # v210 hover: eigene Bande im IR
             own_bands(bench(), report)
