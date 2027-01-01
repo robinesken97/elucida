@@ -138,6 +138,31 @@ def charge_unit(report, out):
     report.append("H cell: charge in another unit than C is refused: OK")
 
 
+def texts(report):
+    """Methodentexte und Werte sagen, was gerechnet wurde, und nur, was angegeben ist (je mit Gegenprobe)."""
+    from elucida.core import lifetime as LT
+    from elucida.core import thermal as TH
+    from elucida.si import lines as SI
+    from elucida.tabs import ir_ea as IR
+    from elucida.tabs import xray as XR
+    assert "was retained" in SI.kept_text({"kept_slope": 0.1}) and "no contribution" in SI.kept_text({"kept_slope": 0.0})
+    x = np.linspace(100, 200, 2001)
+    area = TH.dsc_area(x, 0.5 + 1.5 * np.exp(-0.5 * ((x - 150) / 2) ** 2), 130, 170, "up", "W/g", rate_K_min=10)
+    with_mass, without = TH.dsc_text(area, None, "N2", 4.25), TH.dsc_text(area, None, "N2")
+    assert "sample mass of 4.25 mg" in with_mass and "sample mass" not in without and "largest deviation" in without, with_mass
+    cif = {"_refine_ls_structure_factor_coef": "Fsqd", "_refine_ls_matrix_type": "full"}
+    assert XR.crystal_values(cif)["method"] == "Full-matrix least-squares on *F*^{2}"
+    assert XR.crystal_values({"_refine_ls_structure_factor_coef": "Fsqd"})["method"] == "Least-squares on *F*^{2}"
+    assert XR.crystal_values({})["method"] == "" and XR.crystal_values({})["thr"] == ""
+    assert IR.ms_line("C18H18N2O", "M+H", 279.1496, "")[0].startswith("HR-MS(+) calc.")
+    assert IR.ms_line("C18H18N2O", "M+H", 279.1496, "ESI")[0].startswith("HR-MS-ESI(+) calc.")
+    t = np.arange(0.0, 50.0, 0.1)
+    y = np.round(1000 * np.exp(-t / 5.0) + 3)                     # ganze Zahlen, aber z. B. mV eines Oszilloskops
+    auto, no = LT.fit_decay(t, y), LT.fit_decay(t, y, counts=False)
+    assert auto["weighted"] and auto["chi2_red"] is not None and not no["weighted"] and no["chi2_red"] is None, (auto, no)
+    report.append("Texts state mass, baseline rule, refinement and ionization only as given; lifetime data as counts or not: OK")
+
+
 # ---------------------------------------------------------------------------- im Fenster
 def electrode(bench, report):
     """Bezugselektrode: neue Daten ohne Annahme, alte mit Hinweis und Bestätigen; Umkehrung des Stroms wird gesagt."""
@@ -424,6 +449,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210_clear_exp: Ausbeute je Produktmolekül
             yields(report)
+        with section:
+            # v210_clear_exp: Methodentexte nur mit Angaben
+            texts(report)
         with section:
             # v210_clear_exp: Ladung in anderer Einheit
             charge_unit(report, out)
