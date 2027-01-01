@@ -268,20 +268,20 @@ def excitation(bench, report):
     w.replace_tab("fluo")
     t = w.fl_tab
     t.render()
-    assert T("fl_ex_missing") in t.note and "ex</sub>" not in t.si_caption("X") and "350" not in t.si_caption("X"), (t.note, t.si_caption("X"))
+    assert T("fl_ex_missing") in t.lbl_note.text() and "ex</sub>" not in t.si_caption("X") and "350" not in t.si_caption("X"), (t.lbl_note.text(), t.si_caption("X"))
     t.sp_ex.setValue(380)
     t.collect()
     t.render()
-    assert T("fl_ex_missing") not in t.note and "= 380 nm" in t.si_caption("X"), t.si_caption("X")
+    assert T("fl_ex_missing") not in t.lbl_note.text() and "= 380 nm" in t.si_caption("X"), t.si_caption("X")
     for k in ("ex", "ex_named"):                                   # Stand einer früheren Version: Schlüssel fehlt
         w.fl_state.pop(k)
     w.replace_tab("fluo")
     t = w.fl_tab
     t.render()
-    assert t.st["ex"] == 350 and T("fl_ex_preset") in t.note and "= 350 nm" in t.si_caption("X"), t.note
+    assert t.st["ex"] == 350 and T("fl_ex_preset") in t.lbl_note.text() and "= 350 nm" in t.si_caption("X"), t.lbl_note.text()
     t.confirm_ex()
     t.render()
-    assert T("fl_ex_preset") not in t.note and t.st["ex"] == 350
+    assert T("fl_ex_preset") not in t.lbl_note.text() and t.st["ex"] == 350
     report.append("Fluorescence: excitation wavelength only as stated, earlier default kept with a note: OK")
 
 
@@ -339,14 +339,14 @@ def kinetics(bench, report):
     t = w.uvkin_tab
     t.render()
     f = next(iter(t.fits.values()))
-    assert "end" not in f and f["trend"] and T("kin_trend", what="20 µM") in t.note, (f, t.note)
+    assert "end" not in f and f["trend"] and T("kin_trend", what="20 µM") in t.lbl_note.text(), (f, t.lbl_note.text())
     assert "R" in t.methods_text() and "final absorbance" not in t.methods_text()
     t.cb_end.setChecked(True)
     t.collect()
     t.render()
     f = next(iter(t.fits.values()))
     assert abs(f["k"] * 86400 - 0.4) < 1e-3 or abs(f["k"] - 0.4) < 1e-3, f
-    assert abs(f["end"] - 0.25) < 1e-3 and "approaching a final absorbance" in t.methods_text() and "⚠" not in t.note, t.note
+    assert abs(f["end"] - 0.25) < 1e-3 and "approaching a final absorbance" in t.methods_text() and "⚠" not in t.lbl_note.text(), t.lbl_note.text()
     assert "final absorbance" in t.si_caption("X"), t.si_caption("X")
     report.append("UV-Vis kinetics: final value on request, R2 and a note on trends: OK")
 
