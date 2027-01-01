@@ -158,11 +158,12 @@ class TabWarmer(QTimer):
             self.project, self.skip, self.ready = w.project_dir, set(), None
         key = self.missing()
         tab = self.undrawn()
-        if key is None and tab is None and w._eps_wait is None:
+        eps = w._eps_wait is not None or bool(w.project_dir and w.csv_paths) and "eps_panel" not in w.__dict__
+        if key is None and tab is None and not eps:
             return self.stop()
         if not self.quiet() or not memory.roomy():              # alle Tabs zusammen belegen mehrere Hundert MB
             return
-        if w._eps_wait is not None:
+        if eps:
             if "eps_panel" not in w.__dict__:                   # zuerst die Karten, das Bild im nächsten Schritt
                 self.silent(lambda: w.eps_panel)
             else:

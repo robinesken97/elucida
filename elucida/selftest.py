@@ -987,6 +987,7 @@ def _g_uvvis(ctx):
             assert w_k24.series["S 1mm cell"]["solvent"] == "THF" and w_k24.series["T"]["solvent"] == "MeCN"
             assert [s_["c"] for s_ in w_k24.groups["S 1mm cell"]] == [100, 50, 25] and [
                 s_["c"] for s_ in w_k24.groups["T"]] == [1, 0.5, 0.25]
+            assert w_k24.F is not None                                            # zeichnet: die Hinweise stehen beim Bild
             note_k24 = w_k24.lbl_eps_note.text()
             assert not w_k24.lbl_eps_note.isHidden() and "S 1mm cell 100uM" in note_k24 and "T 1mM 10mM" in note_k24, note_k24
             assert w_k24.save_project() and PRJ.load(p_k24)["eps"]["fixes"] == {"names": "new"}      # Stapellauf: Hinweis bleibt
@@ -1046,6 +1047,7 @@ def _g_uvvis(ctx):
             PRJ.save(p_k26, st_k26)
             assert w_k26.open_project(p_k26, ask=False)
             pump(0.3)
+            assert w_k26.F is not None
             assert w_k26.table.rowCount() == 1 and T("eps_fixed_comma")[:30] in w_k26.lbl_eps_note.text(), w_k26.lbl_eps_note.text()
             assert not err_k26, err_k26
             _drop_window(w_k26)
@@ -1082,6 +1084,7 @@ def _g_uvvis(ctx):
             assert w_k27.open_project(p_k27, ask=False)
             pump(0.3)
             old_k27 = eps_k27()
+            assert w_k27.F is not None
             assert abs(old_k27 - 880) < 0.5, old_k27                              # Median, c-proportionaler Anteil bleibt
             assert not w_k27.lbl_eps_note.isHidden() and T("rule_again") in w_k27.lbl_eps_note.text(), w_k27.lbl_eps_note.text()
             txt_k27 = w_k27.eps_methods_text(marked=True)
@@ -1548,6 +1551,7 @@ def _g_uvvis(ctx):
         with section:
             # Schultern, Zusatzbande, Cutoff und Ausblenden pro Bande
             w.open_csv(csv, ask=False)
+            assert w.F is not None                                                # gezeichnet, bevor der Zustand unter den Feldern wechselt
             w.glob.update(shoulders=True, bands_add=True, bands="600")
             w.series["TEST-A"]["band_cutoff"] = {"484": 2.0}
             w.series["TEST-A"]["band_hidden"] = [600]
@@ -2474,6 +2478,7 @@ def _g_uvvis(ctx):
                 assert ORB_bg.same_view(art_bg._key, art_bg._key[:2] + art_bg._key[2:])
                 for R_new_, same_ in ((F_bg.R.copy(), True), (R_bg, False)):
                     del calls_bg[:]
+                    ORB_bg._VIEWS.clear()                     # sonst käme die schon gezeigte Ansicht fertig aus dem Speicher
                     fig_bg.clear()
                     F2_bg, _ = v_bg._orbital_figure(list(cub_bg["els"]), np.asarray(cub_bg["xyz"], float), vol_bg,
                                                     ORB_bg.iso_for_fraction(vol_bg.data, ORB_bg.ISO_FRACTION), R_new_, fig_bg)
@@ -29799,6 +29804,7 @@ def _g_nmr_own(ctx):
             core.Figure._label_near = near_l130
             try:
                 w.render()
+                assert w.F is not None                              # ε ist nicht der offene Tab: gezeichnet, sobald es jemand liest
             finally:
                 core.Figure._label_near = keep_l130
             assert any(h_ is not None for h_ in hits_l130), hits_l130
@@ -33790,7 +33796,7 @@ def _g_nmr_own(ctx):
                 assert w.create_project(out / "nmr_web")
                 pump(0.3)
                 _until(lambda: not w._restoring, pump)
-                assert w._tab_spec("nmr")[1] is NMR_nw.NMRTab and type(w.nmr_tab) is NMR_nw.NMRTab     # ausgeschaltet: wie bisher
+                assert w._tab_class("nmr") is NMR_nw.NMRTab and type(w.nmr_tab) is NMR_nw.NMRTab     # ausgeschaltet: wie bisher
                 NW_nw.WebPage = Page_nw
                 os.environ["ELUCIDA_NMRWEB"] = "1"
                 w.show_tab("nmr")

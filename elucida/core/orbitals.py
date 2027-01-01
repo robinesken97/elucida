@@ -1338,6 +1338,10 @@ def _keep(store, key, img):
     on = np.flatnonzero(flat.any(axis=1)).astype(np.int32)
     store.pop(key, None)
     store[key] = (img.shape, on, flat[on])
+    _trim(store)
+
+
+def _trim(store):
     most = (SAVED_MB if store is _SAVED else VIEWS_MB) * 2 ** 20
     while store and sum(p.nbytes + v.nbytes for _, p, v in store.values()) > most:
         store.pop(next(iter(store)))
@@ -1348,6 +1352,7 @@ def _kept(store, key):
     if hit is None:
         return None
     store[key] = hit                                              # zuletzt benutzt steht hinten
+    _trim(store)
     img = np.zeros(hit[0], np.float32)
     img.reshape(-1, 4)[hit[1]] = hit[2]
     return img

@@ -1167,6 +1167,7 @@ class MainWindow(QMainWindow):
             split.hide()
             split.setParent(self.eps_page)
         else:
+            self.__dict__.pop("_eps_parts", None)
             self.eps_page, self.eps_panel = split, None
         # Tabs erst bei Bedarf bauen (sichtbar oder Zugriff auf self.<x>_tab, siehe __getattr__): beim Öffnen nur
         # der angezeigte; die übrigen sind Platzhalter
@@ -1186,7 +1187,7 @@ class MainWindow(QMainWindow):
             self._tab_keys.append(key)
         if self._tab_key in self._lazy and self.project_dir:    # ohne Verbindung zu sehen: nichts (gebaut in `update_title`)
             self._build_tab(self._tab_key)
-        elif self._tab_key == "eps" and self.project_dir:
+        elif self._tab_key == "eps" and self.project_dir and "eps_panel" not in self.__dict__:
             self._build_eps()
         self.main_tabs.setCurrentIndex(self._tab_keys.index(self._tab_key) if self._tab_key in self._tab_keys else 0)
         self.main_tabs.currentChanged.connect(self._tab_shown)
