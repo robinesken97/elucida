@@ -437,7 +437,7 @@ class Segment(Parts, QWidget):
             f = QFont(self.font())
             f.setWeight(QFont.DemiBold)
             ws = [QFontMetrics(f).horizontalAdvance(x) for x in items or [""]]
-            self.cells = [w + 26 for w in ws] if len(ws) > 5 else [max(ws) + 30] * len(ws)   # viele Seiten: je nach Text
+            self.cells = [w + 26 for w in ws] if len(ws) > 4 else [max(ws) + 30] * len(ws)   # viele Seiten: je nach Text
             self.setFixedWidth(sum(self.cells) + 6)
             self._parts_now()
             self.update()
@@ -1962,6 +1962,8 @@ class Stage(QWidget):
         """Neben der Abbildung bleibt der Platz der Karte frei (nichts springt), eine Ergebnisseite nutzt ihn mit."""
         side = not self.empty and (self.figure or self.card.topic is not None)
         self.side.setVisible(side)
+        # auf der Abbildung schwebt die Karte mit etwas Luft, neben einer Ergebnisseite steht sie auf deren Höhe (mehr Platz)
+        self.side.layout().setContentsMargins(0, 16 if self.figure else 0, 0, 0)
         a, b = 14 if self.figure else 0, 14 if side else 0    # andere Seiten bringen ihren Rand selbst mit
         self.h.setContentsMargins(0, 0, 16 if side else 0, 0)
         self.parentWidget().layout().setContentsMargins(a, 0, b, 12)
@@ -2096,8 +2098,7 @@ class Chips(QScrollArea):
         return QSize(sum(c.sizeHint().width() + 8 for c in self.chips), CHIP_H)
 
     def minimumSizeHint(self):
-        one = min(max((c.sizeHint().width() for c in self.chips), default=0), 130)       # ein Name passt immer ganz hinein
-        return QSize(one + (2 * self.ARROW if len(self.chips) > 1 else 0), CHIP_H)
+        return QSize(60 + 2 * self.ARROW if len(self.chips) > 1 else 60 if self.chips else 0, CHIP_H)
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)

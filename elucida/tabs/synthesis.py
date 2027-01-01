@@ -728,7 +728,7 @@ class SynthTab(QWidget):
             elif M:
                 self.tbl.item(r, 1).setToolTip(f"M = {M:.2f} g mol⁻¹")
             if self.compact:
-                button = QPushButton(STYLE.icon("more"), "", accessibleName=f"{row.get('name') or T('acc_entry', n=r + 1)}: {T('draw_reagent_options')}")
+                button = QPushButton(STYLE.icon("more", lone=True), "", accessibleName=f"{row.get('name') or T('acc_entry', n=r + 1)}: {T('draw_reagent_options')}")
                 button.setProperty("cellcss", "flat")          # tidy: keine Feldhöhe, bleibt in der Zeile
                 button.setStyleSheet("padding: 0px; min-width: 24px; min-height: 0px; border: none; background: transparent;")
                 button.setToolTip(T("draw_reagent_options"))

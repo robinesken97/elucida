@@ -519,6 +519,7 @@ class CalcPart:
         notes = "\n".join(self.notes(k))
         self.lbl.setText(STYLE.sci(notes or ("" if r is not None else T("nc_empty_" + k))).replace("\n", "<br>"))
         self.lbl.setStyleSheet(STYLE.NOTE_CSS if notes else STYLE.HINT_CSS)
+        self.lbl.setAlignment(Qt.AlignLeft | Qt.AlignVCenter if r is not None else Qt.AlignCenter)      # Anleitung direkt unter dem Titel: mittig
         self.lbl.setVisible(bool(self.lbl.text()))
         self.g_in.setVisible(r is not None)
         self.said.setVisible(r is not None)

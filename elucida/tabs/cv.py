@@ -1017,7 +1017,7 @@ class CVTab(TABS.FigureTab):
         g = super().caption_box()
         f = g.layout()
         r, _ = f.getWidgetPosition(self.lbl_cap)
-        self.cb_cap_start = QCheckBox(T("cv_cap_start"))
+        self.cb_cap_start = STYLE.HeadSwitch(T("cv_cap_start"), row=True)
         self.cb_cap_start.setToolTip(T("cv_cap_start_long"))
         self.cb_cap_start.setChecked(bool(self.st.get("cap_start")))
         f.insertRow(r, self.cb_cap_start)

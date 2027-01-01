@@ -1333,6 +1333,7 @@ class _CardActions(QObject):
                 t.fit(taken=self.box.width() + RuleTitle.AIR)
         lay = self.card.layout()
         if isinstance(self.card, QGroupBox) and lay is not None:
+            center_lead(self.card)
             # Ergebnisseiten nehmen ihrer Karte den Titel (der Reiter nennt ihn schon). Mit Knöpfen bekommt sie die
             # Titelzeile zurück – sonst stünden die Knöpfe im Inhalt –, und der Inhalt beginnt wie in allen Karten darunter.
             bare = not self.card.title() and bool(self.title_text)
@@ -1376,7 +1377,64 @@ def card_actions(card, *buttons):
 HEAD_BTN_H = 28           # Knöpfe auf Titel- und Kopfzeilen: genug Höhe für Unterlängen („Kopieren“, „Word speichern …“)
 
 
+class HeadSwitch(QCheckBox):
+    """Ein/Aus auf der Titelzeile einer Ergebnisseite („In die SI“): Rahmen und Höhe wie „Kopieren“ daneben, darin Text und
+    Schiebeschalter. Ein loses Kästchen über der Tabelle war kaum zu sehen und gehörte zu nichts (Nutzerwunsch 2027-01-01).
+    Bleibt eine QCheckBox: Zustand, Signale und Tastatur wie bisher."""
+    SW, SH, PAD, AIR = 30, 18, 12, 8
+
+    def __init__(self, text, tip="", parent=None, row=False):
+        """row: steht in einem Formular (SI-Text), dort sammelt `tidy` die Schalter in der Zeile „Optionen“."""
+        super().__init__(text, parent)
+        if not row:
+            self.setProperty("nochip", True)
+        self.setToolTip(tip)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setAttribute(Qt.WA_Hover)
+        self.focus_radius = 8
+        # Höhe im Stylesheet selbst (siehe _head_button); das Kästchen zeichnet der Schalter selbst
+        self.setStyleSheet(f"QCheckBox {{ min-height: {HEAD_BTN_H}px; max-height: {HEAD_BTN_H}px; padding: 0px; }} "
+                           "QCheckBox::indicator { width: 0px; }")
+
+    def _font(self):
+        f = QFont(self.font())
+        f.setWeight(QFont.Medium)
+        return f
+
+    def sizeHint(self):
+        w = QFontMetrics(self._font()).horizontalAdvance(self.text())
+        return QSize(w + self.SW + self.AIR + 2 * self.PAD, HEAD_BTN_H)
+
+    minimumSizeHint = sizeHint
+
+    def hitButton(self, pos):                                # die ganze Fläche schaltet, nicht nur das Kästchen
+        return self.rect().contains(pos)
+
+    def paintEvent(self, _ev):
+        c, on, p = colors(), self.isChecked(), QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        hot = self.underMouse() and self.isEnabled()
+        p.setPen(QPen(QColor(c["check_border" if hot else "border_strong" if self.isEnabled() else "border"]), 1))
+        p.setBrush(QColor(c["hover" if hot else "button"]) if self.isEnabled() else Qt.NoBrush)
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 8, 8)
+        p.setFont(self._font())
+        p.setPen(QColor(c["text" if self.isEnabled() else "disabled"]))
+        p.drawText(self.rect().adjusted(self.PAD, 0, 0, 0), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+        p.setOpacity(1.0 if self.isEnabled() else 0.45)
+        x, y = self.width() - self.PAD - self.SW, (self.height() - self.SH) / 2
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(c["accent" if on else "control"]))
+        p.drawRoundedRect(QRectF(x, y, self.SW, self.SH), self.SH / 2, self.SH / 2)
+        p.setBrush(QColor(c["on_accent"]))
+        d = self.SH - 4
+        p.drawEllipse(QRectF(x + (self.SW - d - 2 if on else 2), y + 2, d, d))
+        p.end()
+
+
 def _head_button(b):
+    if isinstance(b, HeadSwitch):                            # zeichnet sich selbst
+        b.setFixedHeight(HEAD_BTN_H)
+        return
     b.setProperty("cellcss", "head")                         # tidy: nicht auf die Feldhöhe setzen
     # Höhe im Stylesheet selbst: dessen min-/max-height überstimmt setFixedHeight (die Knöpfe waren sonst nur 18 hoch)
     b.setStyleSheet(f"min-height: {HEAD_BTN_H - 2}px; max-height: {HEAD_BTN_H - 2}px; padding: 0px 12px; "
@@ -2360,6 +2418,22 @@ class SciLabel(QLabel):
         return getattr(self, "_plain", QLabel.text(self))
 
 
+class FullLabel(SciLabel):
+    """Umbrechender Hinweis zwischen Bild und Tabelle: bekommt immer seine ganze Höhe, das Bild gibt nach (sonst fehlten ihm
+    bei kleinem Fenster Zeilen)."""
+
+    def minimumSizeHint(self):
+        s = super().minimumSizeHint()
+        if self.width() > 0 and QLabel.text(self):
+            s.setHeight(max(s.height(), self.heightForWidth(self.width())))
+        return s
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        if ev.oldSize().width() != ev.size().width():
+            self.updateGeometry()
+
+
 class RuleTitle(SciLabel):
     """Überschrift einer Karte oder Tabelle: Linie, Wort, Linie, überall wie die Zwischenüberschriften der Karten rechts
     (`panel.Head`, Nutzerwunsch 2027-01-01). Das Wort steht mittig über der ganzen Zeile, auch wenn rechts Knöpfe sitzen;
@@ -2428,6 +2502,20 @@ class RuleTitle(SciLabel):
             p.fillRect(QRect(x + word + self.AIR, y, end - x - word - self.AIR, 1), c)
 
 
+def center_lead(card):
+    """Die Zeile direkt unter der Überschrift (Formel, Erklärung zur Tabelle) steht mittig wie die Überschrift (Nutzerwunsch
+    2027-01-01), aber nur über einer Tabelle oder Abbildung: Texte für die SI bleiben Absätze."""
+    from PySide6.QtWidgets import QTableWidget
+    lay = card.layout()
+    if lay is None or isinstance(lay, QFormLayout):
+        return
+    ws = [w for w in (item_at(lay, i).widget() for i in range(lay.count())) if w is not None and not w.isHidden() and not isinstance(w, RuleTitle)]
+    lead = ws[0] if len(ws) > 1 and isinstance(ws[0], QLabel) else None
+    if lead is not None and lead.text() and (isinstance(ws[1], QTableWidget) or type(ws[1]).__name__ == "CanvasHost"):
+        if not lead.alignment() & Qt.AlignHCenter:
+            lead.setAlignment(Qt.AlignHCenter | Qt.AlignVCenter)
+
+
 class _GroupTitles(QObject):
     """Titel der Karten (QGroupBox) als `RuleTitle`: liegt auf der Titelzeile, der Titel selbst bleibt (Zugangsname,
     `title()`), das Stylesheet zeichnet ihn durchsichtig. Ein Filter für alle Karten, angelegt erst beim ersten Zeigen."""
@@ -2454,6 +2542,7 @@ class _GroupTitles(QObject):
         lb.setVisible(bool(text))
         lb.setGeometry(CARD_PAD, 9, g.width() - 2 * CARD_PAD, 22)        # Mitte der Titelzeile wie die Knöpfe rechts
         lb.fit(taken=acts.box.width() + RuleTitle.AIR if acts is not None else 0)
+        center_lead(g)
 
 
 _group_titles = None

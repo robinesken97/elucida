@@ -2,7 +2,7 @@
 import html
 import re
 from decimal import Decimal
-from PySide6.QtWidgets import (QGroupBox, QVBoxLayout, QHBoxLayout, QComboBox, QCheckBox, QLabel, QTextBrowser, QFormLayout,
+from PySide6.QtWidgets import (QGroupBox, QVBoxLayout, QComboBox, QLabel, QTextBrowser, QFormLayout,
                                QStackedWidget)
 from elucida.app.i18n import T
 from elucida.app import style as STYLE
@@ -59,7 +59,7 @@ def display_lines(r, entry):
 
 class MultireferencePage(QGroupBox):
     def __init__(self, tab):
-        super().__init__(tab)
+        super().__init__(T('rp_multireference'), tab)
         self.tab, self.loading, self.enabled = tab, False, True   # enabled: Pfad-Arbeitsbereich schaltet die Karte ab
         # Auswertung (Ergebnis, Zustände, Vorzeichen) links als Karte `card` im Schritt Auswertung (new-views.md, Robin
         # 2026-11-22); rechts nur der Text und der Chip „in SI“ (SI-Option, Ausnahme der Regel)
@@ -67,8 +67,7 @@ class MultireferencePage(QGroupBox):
         self.card = QGroupBox(T("mr_card"))
         form = STYLE.make_form(self.card)
         self.choice = QComboBox()
-        self.si = QCheckBox(T('rp_include_selected_result_in_si'))
-        self.si.setProperty("chip", True)
+        self.si = STYLE.HeadSwitch(T("dft_pop_si"), T('rp_include_selected_result_in_si'))
         self.singlet, self.triplet, self.sign = QComboBox(), QComboBox(), QComboBox()
         self.sign.addItem("ΔE_ST = E(S) − E(T)", "S-T")
         self.sign.addItem("ΔE_ST = E(T) − E(S)", "T-S")
@@ -90,10 +89,6 @@ class MultireferencePage(QGroupBox):
         hint.setStyleSheet(STYLE.HINT_CSS)
         form.addRow(hint)
         STYLE.sci_widgets(self.card)                         # ΔE_ST in der Auswahlliste wie im Satz
-        row = QHBoxLayout()                                  # Chip in natürlicher Breite wie auf der Seite „Ladungen“
-        row.addWidget(self.si)
-        row.addStretch(1)
-        v.addLayout(row)
         self.text = QTextBrowser()
         # ohne gewähltes Ergebnis: Platzhalter groß in der Mitte statt eines leeren Textfelds (wie die anderen Seiten)
         self.none = STYLE.SciLabel("", T('rp_no_multireference_result_selected_supported_orca_6_casscf_sc_nevpt2_an'))
@@ -102,6 +97,7 @@ class MultireferencePage(QGroupBox):
         self.stack.addWidget(self.none)
         self.stack.addWidget(self.text)
         v.addWidget(self.stack, 1)
+        STYLE.card_actions(self, self.si)                    # auf der Titelzeile wie auf der Seite „Ladungen“
         self.choice.currentIndexChanged.connect(self.changed)
         self.si.toggled.connect(self.changed)
 

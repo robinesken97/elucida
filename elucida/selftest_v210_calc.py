@@ -265,6 +265,18 @@ def nmr_tab(bench, report, out):
         assert abs(lb.word_x() + lb.word_width() / 2 - 250) <= 1
         lb.resize(lb.word_width() + 30, 22)
         assert 0 <= lb.word_x() <= 15
+        # Zeile direkt unter dem Titel mittig; Schalter der Titelzeile: die ganze Fläche schaltet
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QLabel
+        lead = [x for x in t.calc.g_in.findChildren(QLabel) if x.isVisible() and not isinstance(x, STYLE.RuleTitle)][0]
+        assert lead.alignment() & Qt.AlignHCenter, lead.text()
+        sw = STYLE.HeadSwitch("In die SI")
+        sw.resize(sw.sizeHint())
+        for at in (QPoint(4, 4), QPoint(sw.width() - 20, 14)):
+            was = sw.isChecked()
+            QTest.mouseClick(sw, Qt.LeftButton, Qt.NoModifier, at)
+            assert sw.isChecked() != was and sw.height() == STYLE.HEAD_BTN_H, at
         # SI und Methodentext, einzeln abschaltbar
         heads = [b[1] for b in t.docx_blocks(out / "v210_img") if b[0] == "heading"]
         assert [h for h in heads if "NMR" in h or "Evans" in h][-3:] == list(__import__("elucida.core.nmr_calc_eval", fromlist=["HEADS"]).HEADS.values()), heads

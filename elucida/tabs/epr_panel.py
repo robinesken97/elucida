@@ -467,10 +467,9 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
         cp, on, part = self.calc_pages, self.calc_pages.has_data(), self.calc_page()
         self.seg_calc.setVisible(on)
         self.seg_calc.set_current(CALC_PARTS.index(part), tell=False)
-        for k, w in self.calc_parts.items():
-            if w.isVisibleTo(self.topics["calc"]) != (k == part):
-                w.setVisible(k == part)
-                QTimer.singleShot(0, w, lambda w=w: P.refit(w))    # Höhe der Tabelle steht erst danach
+        new = [w for k, w in self.calc_parts.items() if w.isVisibleTo(self.topics["calc"]) != (k == part)]
+        for w in new:
+            w.setVisible(w is self.calc_parts[part])
         tb = cp.tbl_groups
         tb.setFixedHeight(tb.horizontalHeader().height() + sum(tb.rowHeight(i) for i in range(min(6, tb.rowCount()))) + 4)
         for b, ed in ((self.b_calc, cp.ed_file), (self.b_orb, cp.ed_orb)):
@@ -486,6 +485,8 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
         self._es.setVisible(cp.btn_es.isEnabled())
         c = cp.calc
         self._turn.setVisible(part != "file" and bool(c["view"] or c["zoom"] != 1.0 or any(c["pan"])))
+        if new:                                              # Höhe der Tabelle steht jetzt: die Karte wächst im selben Zug
+            P.refit(self.calc_parts[part])
 
     # -- Achsen, Texte, Klicks ----------------------------------------------------------------------------
     def look_axis(self, k, t):

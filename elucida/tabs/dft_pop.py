@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtWidgets import QCheckBox, QGroupBox, QStackedWidget, QVBoxLayout
+from PySide6.QtWidgets import QGroupBox, QStackedWidget, QVBoxLayout
 
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
@@ -99,21 +99,14 @@ def write_csv(tab, path):
 
 
 class PopulationPage(QGroupBox):
-    """Ergebnisseite „Ladungen“ der gewählten Rechnung: Tabelle über `STYLE.FitGrid`, Chip „In die SI“, Kopieren."""
+    """Ergebnisseite „Ladungen“ der gewählten Rechnung: Tabelle über `STYLE.FitGrid`, auf der Titelzeile Schalter „In die SI“ und Kopieren."""
 
     def __init__(self, tab):
         super().__init__(T("dft_pop_tab"))
         self.tab, self.loading = tab, False
         v = QVBoxLayout(self)
-        self.si = QCheckBox(T("dft_pop_si"))
-        self.si.setProperty("chip", True)
-        self.si.setToolTip(T("dft_pop_si_tip"))
+        self.si = STYLE.HeadSwitch(T("dft_pop_si"), T("dft_pop_si_tip"))
         self.si.toggled.connect(self.changed)
-        from PySide6.QtWidgets import QHBoxLayout
-        row = QHBoxLayout()                                  # Chip in natürlicher Breite (nicht über die ganze Karte)
-        row.addWidget(self.si)
-        row.addStretch(1)
-        v.addLayout(row)
         self.grid = STYLE.name_table(STYLE.FitGrid(0, 1), "charges", "Atomic charges")   # Rohwerte: _charges.csv
         self.grid.verticalHeader().setVisible(False)
         from PySide6.QtWidgets import QAbstractItemView
@@ -130,7 +123,7 @@ class PopulationPage(QGroupBox):
         self.btn_copy = STYLE.copy_button(T("dft_pop_copy_tip"))
         self.btn_copy.setProperty("tablecopy", True)
         self.btn_copy.clicked.connect(self.copy)
-        STYLE.card_actions(self, self.btn_copy)
+        STYLE.card_actions(self, self.si, self.btn_copy)
 
     def sync(self):
         from PySide6.QtWidgets import QTableWidgetItem

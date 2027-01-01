@@ -2277,9 +2277,9 @@ TEXTS = {
     "cv_acs_n_area": ("Fläche der Arbeitselektrode (Diffusion und k⁰)", "working electrode area (Diffusion and k⁰)"),
     "cv_acs_n_polish": ("Politur", "polishing"),
     "cv_fit_head": ("Scanraten-Analyse", "Scan-Rate Analysis"),
-    "cv_fit_title": ("i_p gegen √v (Steigung, Achsenabschnitt, R²) und Steigung von log i_p gegen log v; "
+    "cv_fit_title": ("Steigung, Achsenabschnitt und R² für i_p gegen √v, dazu die Steigung von log i_p gegen log v; "
                      "± = 95-%-Intervall",
-                     "i_p vs. √v (slope, intercept, R²) and slope of log i_p vs. log v; "
+                     "Slope, intercept and R² for i_p vs. √v, and the slope of log i_p vs. log v; "
                      "± = 95% interval"),
     "cv_fit_couple": ("Paar", "Couple"),
     "cv_fit_peak": ("Peak", "Peak"),

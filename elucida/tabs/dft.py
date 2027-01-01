@@ -958,7 +958,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         f.addRow(T("dft_si_with").rstrip(":"), self.cmb_method)
         self.cb_si = {}
         for k in ("conv", "freq", "zpe"):
-            cb = QCheckBox(T("dft_si_" + k))
+            cb = STYLE.HeadSwitch(T("dft_si_" + k), row=True)
             cb.setChecked(self.st.get("si_" + k, SI_DEFAULTS[k]))
             cb.toggled.connect(self.si_opts_changed)
             self.cb_si[k] = cb

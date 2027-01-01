@@ -1101,9 +1101,9 @@ class SpinPages:
         fig = self.figs[kind] = MplFigure(figsize=(6.3, 4.3), dpi=TABS.PREVIEW_DPI)
         canvas = self.canvases[kind] = register_canvas(FigureCanvasQTAgg(fig))
         host = self.hosts[kind] = TABS.CanvasHost(canvas, fig, margin=0)
-        host.setMinimumHeight(260)
+        host.setMinimumHeight(220)                         # Hinweis und vier Zeilen bleiben auch bei 800 px Fensterhöhe ganz
         cv.addWidget(host, 4)                              # das Bild hat Vorrang, die Tabelle rollt
-        hint = self.hints[kind] = STYLE.SciLabel("")
+        hint = self.hints[kind] = STYLE.FullLabel("")
         hint.setWordWrap(True)
         hint.setStyleSheet(STYLE.HINT_CSS)
         cv.addWidget(hint)

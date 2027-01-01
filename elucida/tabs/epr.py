@@ -1708,7 +1708,7 @@ class EPRTab(TABS.FigureTab):
             self.cmb_hfc_unit.addItem(u, u)
         self.cmb_hfc_unit.setCurrentIndex(max(0, self.cmb_hfc_unit.findData(self.st.get("cap_hfc", "MHz"))))
         self.cmb_hfc_unit.setToolTip(T("epr_acq_unit_tip"))
-        self.cb_cap_acq = QCheckBox(T("epr_acq_cap"))
+        self.cb_cap_acq = STYLE.HeadSwitch(T("epr_acq_cap"), row=True)
         self.cb_cap_acq.setToolTip(T("epr_acq_cap_tip"))
         self.cb_cap_acq.setChecked(bool(self.st.get("cap_acq")))
         f.insertRow(r, self.cb_cap_acq)
