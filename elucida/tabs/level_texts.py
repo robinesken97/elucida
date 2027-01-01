@@ -53,6 +53,18 @@ def averaged_sentence(rows, label):
     return " The CASSCF orbitals were state-averaged over " + "; ".join(f"{t} ({', '.join(n)})" for t, n in by.items()) + "."
 
 
+def mark_gaps(rows, missing):
+    """Stufen hinter einer fehlenden kennzeichnen (`gap_before`: Pfade), damit kein Verbinder die Lücke überspringt."""
+    for it in missing:
+        for p in it["paths"]:
+            on = [r for r in rows if p in r["paths"]]
+            later = [r["step"] for r in on if r["step"] > it["step"]]
+            if later and all(r["step"] != it["step"] for r in on):
+                for r in on:
+                    if r["step"] == min(later):
+                        r["gap_before"] = set(r.get("gap_before") or ()) | {p}
+
+
 def missing_sentence(names, kind):
     """Satz zu Stufen ohne G bzw. H (Multireferenz ohne Frequenzrechnung); names als HTML."""
     if not names:

@@ -917,8 +917,8 @@ class SpinPages:
         st = self.tab.st
         unit = st.get("hfc_unit", "MHz")                   # Zustand beim Schließen schon leer
         try:
-            d = self.data()
-        except ValueError:                                 # die Karte zeigt den Lesefehler
+            d = self.data() if kind == "hfc" else None
+        except (ValueError, OSError):                      # die Karte zeigt den Lesefehler
             d = None
         return ([T("epr_calc_atom"), T("epr_calc_nucleus")] + [f"A_iso [{unit}]"] * bool(d is not None and HFC.has_total(d)) + [f"A_FC [{unit}]"]
                 + ([f"B_aa [{unit}]", f"B_bb [{unit}]", f"B_cc [{unit}]"] if st.get("hfc_dipole") else [])

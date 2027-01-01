@@ -1772,6 +1772,7 @@ class DftPages:
         if early and self.prof["y"] != "E":
             notes.append(Hint(T("dft_si_early_hess", names=", ".join(dict.fromkeys(early)))))
         notes += self.lower_notes(rows)
+        LT.mark_gaps(rows, self.no_thermo())
         paths = sorted({p for r in rows for p in r["paths"]})
         lev, mixed = self.level_text(rows)
         if mixed:                                            # die Unterschrift nennt nur eine Methode: keine fertige Abbildung
@@ -2068,7 +2069,7 @@ class DftPages:
             return ""
         meth = curves[0]["method"]
         xk = self.prof["irc_x"]
-        xs = ("the reaction coordinate, given as the cumulative Cartesian displacement of all atoms, not mass-weighted" if xk == "rc"
+        xs = ("the reaction coordinate, given as the path length in the Cartesian coordinates of all atoms, not mass-weighted" if xk == "rc"
               else html.escape(xk))
         return (f"Intrinsic reaction coordinate (IRC) of <b>{html.escape(name)}</b> (ΔE in {UNITS[self.unit()][1]} along {xs}; "
                 f"ΔE‡ forward/reverse at the transition state)"

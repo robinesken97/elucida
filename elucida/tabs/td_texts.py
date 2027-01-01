@@ -3,6 +3,8 @@ Spin-Bahn-Kopplung, Gewichte kombinierter Rechnungen, Verbreiterung und Verschie
 Ausgabe steht; ältere Vergleichsdaten ohne diese Angaben lassen die Teile weg."""
 from __future__ import annotations
 
+import re
+
 from elucida.core import tddft as X
 
 FWHM, SHIFT = 0.3, 0.0                                     # Voreinstellung der Einträge (wie beim Zeichnen)
@@ -22,14 +24,32 @@ def variant(path, v, cache):
         return ""
 
 
-def level(path, method, cache):
+def level(path, v, method, cache):
     """Rechenniveau der Ausgabe oder "" (nicht lesbar, kein Kopf)."""
     from elucida.core import theory_level as TL
-    from elucida.tabs.dft import read_calc
-    try:
-        return TL.level(cache(("ntocalc", path), lambda: read_calc(path)), "" if method in ("", "TD-DFT") else method)
-    except Exception:
-        return ""
+
+    def read():
+        try:
+            return TL.level(_job(path, v), "" if method in ("", "TD-DFT") else method)
+        except Exception:                                  # gemerkt: sonst läse jedes Zeichnen die Datei erneut
+            return ""
+    return cache(("tdlevel", path, v, method), read)
+
+
+def _job(path, v):
+    """Die Rechnung, zu der die Absorptionstabelle gehört (mehrere Jobs in einer Ausgabe: nicht einfach die letzte)."""
+    from elucida.formats import calc as CALC
+    text = CALC.read_text(path)
+    L = text.splitlines()
+    if CALC.is_orca(text):
+        at, starts = X.parse_tddft(path, v)["index"], [i for i, ln in enumerate(L) if ln.strip() == "INPUT FILE"]
+        if len(starts) < 2:
+            return CALC.parse_orca(text)
+        a = max([s for s in starts if s <= at], default=0)
+        return CALC.parse_orca("\n".join(L[a:next((s for s in starts if s > at), len(L))]))
+    at = max(i for i, ln in enumerate(L) if re.match(r"\s*Excited State\s+\d+:", ln))
+    end = next((i for i, ln in enumerate(L) if i > at and ln.strip().startswith(("Initial command:", "Link1:"))), len(L))
+    return CALC.parse_gaussian("\n".join(L[:end]))
 
 
 def record(tab, e):
@@ -40,7 +60,7 @@ def record(tab, e):
             m = tab.cache(("tddft", s["file"], s.get("variant")), lambda s=s: X.parse_tddft(s["file"], s.get("variant"))).get("method") or "TD-DFT"
         except Exception:
             m = ""
-        out.append({"method": m, "level": level(s["file"], m, tab.cache), "soc": variant(s["file"], s.get("variant"), tab.cache),
+        out.append({"method": m, "level": level(s["file"], s.get("variant"), m, tab.cache), "soc": variant(s["file"], s.get("variant"), tab.cache),
                     "weight": float(s.get("weight", 1.0))})
     return {"sources": out, "fwhm": float(e.get("fwhm", FWHM)), "shift": float(e.get("shift", SHIFT))}
 
@@ -122,8 +142,8 @@ def caption(tab):
 def methods(tab):
     """Methodentext der gerechneten Spektren (Größen in Backticks); "" ohne Rechnung im Bild."""
     rows = [(X.bare_label(e["label"]), record(tab, e)) for e in _visible(tab, "calc")]
-    if not rows:
-        return _esd(tab, str)
+    if not rows:                                           # nur ESD: die Verschiebung steht in der Unterschrift
+        return ""
     m = ["Calculated absorption spectra were obtained from the excitation energies and oscillator strengths of the calculations.",
          sentences(rows, name=True),
          "Each transition contributes ε(ν) = `C`·(`f`/`s`)·exp(−((ν − ν₀)/`s`)²) with the wavenumber ν, `C` = 1.306 × 10⁸ L mol⁻¹ cm⁻², "

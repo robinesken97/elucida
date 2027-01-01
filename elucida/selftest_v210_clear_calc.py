@@ -75,6 +75,7 @@ def profile(bench, report, d):
     from elucida.app import reaction_paths as RP
     from elucida.app.i18n import T
     from elucida.tabs import dft_pages as PG
+    from elucida.tabs import diagram_layout as DL
     from elucida.tabs import profile_parts as PP
     w = bench.win
     assert w.open_project(bench.prj, ask=False, recent=False)
@@ -119,6 +120,18 @@ def profile(bench, report, d):
         assert lines[0].endswith(",note") and lines[3].endswith("no frequency calculation: no H and G"), lines
         cells = lines[3].split(",")
         assert cells[2] and cells[5] and not any(cells[k] for k in (3, 4, 6, 7)), cells          # E ja, H und G leer
+        # fehlende Stufe in der Mitte: kein Verbinder über die Lücke; am Ende bleibt der Verbinder davor
+        assert len(DL.edges_of(pg.prof, rows)) == 1
+        uids = [it["uid"] for it in pg.items()]
+        for uid, step in zip(uids, (1, 3, 2)):
+            pg.prof["species"].setdefault(uid, {})["step"] = step
+        rows = pg.levels_spec()[0]
+        assert [r["step"] for r in rows] == [1, 3] and DL.edges_of(pg.prof, rows) == [], rows
+        pg.prof["y"] = "E"
+        assert len(DL.edges_of(pg.prof, pg.levels_spec()[0])) == 2
+        pg.prof["y"] = "G"
+        for uid in uids:
+            pg.prof["species"][uid].pop("step")
         # Bezug ohne G: kein Profil statt eines falschen Nullpunkts
         pg.prof["ref"] = pg.items()[2]["uid"]
         assert not pg.levels_spec()[0]
@@ -322,6 +335,11 @@ def overlay(bench, report, d):
         sig = 0.25 * X.EV_TO_CM / (2 * np.sqrt(np.log(2)))
         k = int(np.argmin(np.abs(lam - 420)))
         assert abs(eps[k] / (1.306e8 * 0.1 / sig * np.exp(-((1e7 / lam[k] - 3.0 * X.EV_TO_CM) / sig) ** 2)) - 1) < 1e-3
+        # zwei Jobs in einer Ausgabe: das Niveau der Rechnung, aus der die Tabelle stammt
+        one = Path(calc("j1", "PBE0 def2-SVP", state_table(rows))).read_text(encoding="utf-8")
+        p = d / "jobs.out"
+        p.write_text(one + Path(calc("j2", "BP86 def2-TZVP")).read_text(encoding="utf-8"), encoding="utf-8", newline="")
+        assert TD.level(str(p), None, "TD-DFT", t.cache) == "PBE0/def2-SVP", TD.level(str(p), None, "TD-DFT", t.cache)
         # mit und ohne Spin-Bahn-Kopplung, zwei Rechnungen gewichtet, verschiedene Einstellungen
         t.add_calc([calc("zwei", "B3LYP def2-SVP", state_table(rows), soc)])
         pump(0.2)
