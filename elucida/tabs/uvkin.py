@@ -880,7 +880,7 @@ class UVKinTab(TABS.FigureTab):
     def hover_note(self, c, i):
         """Punkte eines Verlaufs: wie A bei dieser Wellenlänge aus dem Spektrum kommt (`value_at`)."""
         if self.view() not in ("trace", "titr_trace") or c.get("fitted"):
-            return ""
+            return T("cp_h_eval") if self.view() in (EYRING, BIND) and not c.get("fitted") else ""
         lam, win, out = self.lam_used, self.st["win"], []
         rows = self.titr_data if self.view() == "titr_trace" else [r for r in self.series_rows().get(c.get("label")) or [] if r["time"] is not None]
         if win > 0:

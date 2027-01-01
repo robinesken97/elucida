@@ -25,6 +25,7 @@ TEXTS = {
     "cp_file": ("in der Datei {v}", "in the file {v}"),
     "cp_up": ("im Bild versetzt", "shifted in the figure"),
     "cp_cycle": ("Zyklus {n}", "cycle {n}"),
+    "cp_file_one": ("einer davon in der Datei: {v}", "one of them in the file: {v}"),
     "cp_fit": ("Fit", "Fit"),
     "cp_h_fitted": ("berechnete Kurve, kein Messwert", "calculated curve, not a measured value"),
     "cp_outside_calc": ("nächster berechneter Punkt liegt außerhalb des Bilds", "nearest calculated point is outside the figure"),

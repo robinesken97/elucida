@@ -96,6 +96,7 @@ def geometry(report):
             assert lay.rect().contains(b.toAlignedRect()), (b, lay.rect())        # Wertefeld ganz in der Fläche …
             assert not seen[i] or not b.contains(lay.point(px[k][i])), (b, q)     # … und nicht auf dem Punkt
     assert tried > 120, tried
+    report.append(f"Hover geometry: {tried} positions compared")
     # Ein Symbol zählt als Fläche: Messpunkt vor der Geraden, die knapp daneben durchläuft; zwischen den Punkten die Gerade
     sc = CP.Scene([dict(x=np.array([400.0, 600.0]), y=np.array([0.3, 0.7]), ls="none"), dict(x=np.array([300.0, 800.0]), y=np.array([0.105, 1.105]), ls="--")], ax, ())
     p = sc.px[0][0]
@@ -221,7 +222,7 @@ def _undo(w, before):
 
 # Tab, Kurve, Stelle auf der Kurve, Textschlüssel des Befehls (None: keiner an dieser Stelle)
 CASES = (("eps", 0, 0.4, "cp_band_add"), ("cv", 0, 0.9, "cp_cv_add"), ("fluo", 1, 0.3, "cp_fl_max"), ("irms", 1, 0.4, "cp_ir_add"), ("overlay", 0, 0.3, None),
-         ("uvkin", 0, 0.5, "cp_uv_off"), ("hcell", 5, 0.0, "cp_hc_in"), ("epr", 0, 0.4, "cp_epr_g"), ("sec", -1, 0.3, "cp_sec_band"))
+         ("uvkin", 0, 0.5, "cp_uv_off"), ("hcell", "single", 0.0, "cp_hc_in"), ("epr", 0, 0.4, "cp_epr_g"), ("sec", -1, 0.3, "cp_sec_band"))
 
 
 def select(b, report):
@@ -233,6 +234,8 @@ def select(b, report):
     w.resize(1400, 900)
     for key, k, fx, want in CASES:
         t = _tab(w, key)
+        if k == "single":                                      # Zyklus außerhalb der Mittelwerte: eigene Kurve aus einem Punkt
+            k = max(n for n, c in enumerate(t.hover.curves) if len(c["x"]) == 1)
         q, n0 = _spot(t, k, fx), len(w._undo)
         _click(t.canvas, q)
         pump(0.5)
@@ -263,6 +266,21 @@ def select(b, report):
             assert _settle(w, n0) == 1, (key, "color")
             t = _tab(w, key)
             assert t.picker.chosen()[0]["color"] == "#123456", (key, t.picker.chosen()[0]["color"])
+            _undo(w, before)
+            t = _tab(w, key)
+        if "width" in t.picker.tools:                           # eigene Breite je Kurve (sonst gilt das Feld für alle)
+            n0, before, lw = len(w._undo), w._snap(), t.picker.tools["width"][0]
+            t.picker.run("width", 3.5)
+            assert _settle(w, n0) == 1 and abs(_tab(w, key).picker.tools["width"][0] - 3.5) < 1e-6 and abs(lw - 3.5) > 0.5, (key, "width", lw, _tab(w, key).picker.tools["width"][0])
+            _undo(w, before)
+            t = _tab(w, key)
+            done.append("width")
+        if key in ("eps", "cv"):
+            n0, before, was, n_c = len(w._undo), w._snap(), t.picker.chosen()[0], len(t.hover.curves)
+            t.picker.run("hide")
+            assert _settle(w, n0) == 1, (key, "hide")
+            t = _tab(w, key)
+            assert t.picker.chosen() is None and was["name"] not in [c["name"] for c in t.hover.curves] and len(t.hover.curves) < n_c, (key, "hide")
             _undo(w, before)
             t = _tab(w, key)
         # Esc: zuerst die Auswahl, dann die Karte; ein Klick neben die Kurven hebt auch auf

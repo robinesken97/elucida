@@ -2381,7 +2381,7 @@ class EPRTab(TABS.FigureTab):
                 ci = r["fit"]["ci_k"]
                 if ci and ci[0] > 0:
                     curves.append({"x": np.array([xv, xv]), "y": np.log(np.array(ci)), "color": "#000000",
-                                   "label": None, "ls": "-", "lw": 0.8})
+                                   "label": None, "ls": "-", "lw": 0.8, "fitted": True, "hover_name": "95 %"})
             pad = 0.08 * (np.ptp(xa) or 0.1 * xa[0])
             xl = np.array([xa.min() - pad, xa.max() + pad])
             curves.append({"x": xa, "y": ya, "color": "#000000", "label": "data", "ls": "none", "lw": 0.8,
@@ -2467,7 +2467,7 @@ class EPRTab(TABS.FigureTab):
         curves = [{"x": np.array([c for _, c, _ in refs]), "y": np.array([v for _, _, v in refs]), "color": "#000000",
                    "label": "reference", "ls": "none", "lw": 0.8, "marker": "o"},
                   {"x": xs, "y": cal["m"] * xs + cal["b"], "color": TABS.role_color(self.st, "col_fit", FIT_COLOR), "label": "calibration", "ls": "-",
-                   "lw": 1.4}]
+                   "lw": 1.4, "fitted": True}]
         if samples:
             curves.append({"x": np.array([c for _, _, c in samples]), "y": np.array([v for _, v, _ in samples]),
                            "color": "#c0392b", "label": "sample", "ls": "none", "lw": 0.8, "marker": "s"})
@@ -2536,11 +2536,11 @@ class EPRTab(TABS.FigureTab):
                     # an den Messpunkten: das Integral des Modells läuft über genau diese Punkte (wie im Fit)
                     self.roles_idle = {}
                     fits.append({"x": xs_, "y": decay_model(xs_, r["A"], r["Ea"], beta, tm), "color": TABS.role_color(self.st, "col_fit", FIT_COLOR),
-                                 "label": "fit", "ls": "-", "lw": 1.6})
+                                 "label": "fit", "ls": "-", "lw": 1.6, "fitted": True})
                     if np.isfinite(r["cov"]).all():
                         for yb, lab in zip(decay_band(xs_, r, beta, tm), (T("epr_kin_band"), None)):
                             fits.append({"x": xs_, "y": yb, "color": TABS.role_color(self.st, "col_fit", FIT_COLOR), "label": lab, "ls": ":",
-                                         "lw": 0.9})
+                                         "lw": 0.9, "fitted": True, "hover_name": T("epr_kin_band")})
                     self.kin_result = dict(r, beta=beta)
         curves = [{"x": x[o], "y": y[o], "color": "#000000", "label": "data" if kin else None,
                    "ls": "-" if not kin else "none", "lw": 0.8, "marker": "o"}] + fits
@@ -2901,7 +2901,10 @@ class EPRTab(TABS.FigureTab):
             j = i * n + (n - 1) // 2                          # mittlerer der gemittelten Messpunkte
             if st["normalize"]:
                 out.append(T("cp_h_norm"))
-            return T("cp_file", v=f"B = {s['B'][j]:.2f} mT, I = {s['I'][j]:.4g}") + "; " + T("cp_in_fig", how=", ".join(out)) if out and j < len(s["B"]) else ""
+            if not out or j >= len(s["B"]):
+                return ", ".join(out)
+            v, how = f"B = {s['B'][j]:.2f} mT, I = {s['I'][j]:.4g}", T("cp_in_fig", how=", ".join(out))
+            return T("cp_file", v=v) + "; " + how if n == 1 else how + "; " + T("cp_file_one", v=v)
         return ", ".join(out + ([T("cp_h_norm")] if st["normalize"] else []))
 
     def field_moved(self, e):
