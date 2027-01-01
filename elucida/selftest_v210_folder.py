@@ -76,6 +76,8 @@ def messy(root):
     _epr(root / "EPR/K3 X-Band 298K")
     DEMO.cary_csv(root / "K3 stability.csv", [(f"K3 {k} h", np.arange(700.0, 300.0, -2.0), np.exp(-((np.arange(700.0, 300.0, -2.0) - 420) / 20) ** 2) * (1 - 0.1 * k),
                                               f"5/3/2026 {8 + k}:00:00 AM") for k in range(4)])
+    (root / "DFT/K3_tddft.out").write_text("".join(f" Excited State {k:3d}:      Singlet-A      {3.0 + 0.3 * k:.4f} eV  {1239.84 / (3.0 + 0.3 * k):.2f} nm  f=0.{k}234  <S**2>=0.000\n"
+                                                   for k in range(1, 5)), encoding="utf-8")
     DFT.make_test_orca(root / "DFT/K1_opt.out")
     (root / "DFT/K1_opt.inp").write_text("! B3LYP def2-SVP Opt\n", encoding="utf-8")
     (root / "DFT/K1_opt.gbw").write_bytes(b"\0\1\2" * 50)
@@ -141,7 +143,7 @@ def names(report):
     from elucida.app import folder_names as FN
     for s, want in {"AB-12_UV-Vis_THF": "AB-12", "2026-05-03 AB-12 CV 100 mVs": "AB-12", "260503_K1-13C": "K1", "3a_UV": "3a", "Ferrocen CV": "Ferrocen",
                     "Probe 3 NMR": "Probe 3", "AB-1-234_IR": "AB-1-234", "10mM_K3_abs": "K3", "Messung 3": None, "CV2": None, "Scan1": None,
-                    "UV-Vis": None, "2026-05-03": None, "B3LYP_opt": None, "CD2Cl2": None, "1H NMR": None, "100 mVs": None}.items():
+                    "UV-Vis": None, "2026-05-03": None, "B3LYP_opt": None, "CD2Cl2": None, "1H NMR": None, "orca_h2o": None, "scan_C02": None, "casscf_nevpt2": None, "100 mVs": None}.items():
         got = FN.folder_name(s)
         assert (got.label if got else None) == want or got and FN.runs(s)[0].label == want, (s, got)
     assert FN.contains("AB-12 x", ("ab12",)) and not FN.contains("AB-12 x", ("ab1",)) and not FN.contains("AB-1-2", ("ab1",))
@@ -160,7 +162,8 @@ def recognise(d, report):
     want = {"K1/UV-Vis/K1 Verdünnungsreihe THF.csv": "eps", "K1/NMR/K1-1H/10": "nmr_fid", "K1/Zyklovoltammetrie/K1 CV 100 mVs.DTA": "ec_cv",
             "K2 Messungen/K2_HRMS Bericht.docx": "hrms_report", "K2 Messungen/MS final.pdf": "hrms_report", "K2 Messungen/K2.cdxml": "structure",
             "NMR/K3_1H.svg": "nmr_svg", "IR/K1.0": "ir", "IR/K3_Raman.txt": "raman", "Electrochemistry (old)/K3/cell 1/K3_cycling.DTA": "hcell",
-            "Electrochemistry (old)/K3/K3_electrolysis.mpt": "ec_ca", "EPR/K3 X-Band 298K.DSC": "epr", "DFT/K1_opt.out": "dft", "HPLC/K2_purity.txt": "chrom"}
+            "Electrochemistry (old)/K3/K3_electrolysis.mpt": "ec_ca", "EPR/K3 X-Band 298K.DSC": "epr", "DFT/K1_opt.out": "dft", "HPLC/K2_purity.txt": "chrom",
+            "DFT/K3_tddft.out": "tddft"}
     for k, v in want.items():
         assert kinds[k][0] == v, (k, kinds[k], u[k].why)
     assert kinds["K3 stability.csv"][1] == ("eps", "uvkin") and kinds["Spektrum.csv"][1] == ("eps", "uvkin"), kinds
@@ -322,7 +325,7 @@ def by_hand(w, place, root):
                        w.cv_tab.load_files([str(r / "K2 Messungen/K1_CV_falsch abgelegt.DTA")])),
         "K2": lambda: (w.comp_tab.set_structure(str(r / "K2 Messungen/K2.cdxml")), w.hrms_tab.load_ms(str(r / "K2 Messungen/K2_HRMS Bericht.docx")),
                        w.cv_tab.load_files([str(r / "2026-05-03/scan 3.DTA")]), w.hplc_tab.load_files([str(r / "HPLC/K2_purity.txt")])),
-        "K3": lambda: (w.uvkin_tab.load_files([str(r / "K3 stability.csv")]), w.nmr_tab.load_svg(str(r / "NMR/K3 13C.svg")), w.nmr_tab.load_svg(str(r / "NMR/K3_1H.svg")),
+        "K3": lambda: (w.ov_tab.add_calc([str(r / "DFT/K3_tddft.out")]), w.uvkin_tab.load_files([str(r / "K3 stability.csv")]), w.nmr_tab.load_svg(str(r / "NMR/K3 13C.svg")), w.nmr_tab.load_svg(str(r / "NMR/K3_1H.svg")),
                        w.irms_tab.set_raman(str(r / "IR/K3_Raman.txt")), *(w.cv_tab.load_files([str(p)]) for p in sorted(r.glob("Unterordner*/*/*/*.DTA"))),
                        w.hcell_tab.load_files([str(r / "Electrochemistry (old)/K3/cell 1/K3_cycling.DTA")]),
                        w.hcell_tab.load_files([str(r / "Electrochemistry (old)/K3/K3_electrolysis.mpt")]),
@@ -332,7 +335,7 @@ def by_hand(w, place, root):
         FL._opened(w)
         load()
         FL._settle_tabs(w, {"K1": ("nmr", "dft", "irms", "cv"), "K2": ("compound", "hrms", "cv", "hplc"),
-                            "K3": ("uvkin", "nmr", "irms", "cv", "hcell", "epr")}[n])
+                            "K3": ("overlay", "uvkin", "nmr", "irms", "cv", "hcell", "epr")}[n])
         pump(0.3)
         w._flush_edits()
         w.save_project()

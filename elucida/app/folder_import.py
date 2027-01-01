@@ -29,7 +29,7 @@ DRAWN = (".svg", ".pdf", ".png", ".tif", ".tiff", ".cdx", ".emf")           # Ex
 KINDS = {"structure": ("compound", "structure"), "scheme": ("syn", "scheme"), "eps": ("eps", None), "uvkin": ("uvkin", None),
          "fluo_em": ("fluo", "fluo_em"), "fluo_exc": ("fluo", "fluo_exc"), "fluo_decay": ("fluo", "fluo_decay"),
          "fluo_irf": ("fluo", "fluo_irf"), "sec": ("sec", "sec"), "sec_abs": ("sec", "sec"), "sec_raw": ("sec", "sec"), "cif": ("xray", None),
-         "nmr_svg": ("nmr", None), "nmr_mnova": ("nmr", None), "nmr_fid": ("nmr", None), "dft": ("dft", None),
+         "nmr_svg": ("nmr", None), "nmr_mnova": ("nmr", None), "nmr_fid": ("nmr", None), "dft": ("dft", None), "tddft": ("overlay", None),
          "hrms_report": ("hrms", "hrms_report"), "hrms_raw": ("hrms", "hrms_raw"), "ir": ("irms", "ir"), "ir_pdf": ("irms", "ir_pdf"),
          "raman": ("irms", "raman"), "ea_doc": ("irms", "ea_doc"), "ec_cv": ("cv", None), "hcell": ("hcell", None), "ec_ca": ("hcell", None),
          "epr": ("epr", None), "chrom": ("hplc", None), "thermal": ("hplc", None), "hplc_report": ("hplc", None), "other": ("other", None),
@@ -220,7 +220,7 @@ def _recognize(p):
     elif ext in {".csv", ".txt", ".mpt"} | core.BINARY_EXT:
         ks = SK.kinds(p)
     elif ext in (".out", ".log") and _tddft(p):
-        return _bad("fi_tddft")
+        return "tddft", (), ("fi_tddft", {})
     elif ext in (".xy", ".xye"):
         return _bad("fi_pxrd")
     else:

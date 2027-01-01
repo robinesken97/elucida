@@ -46,7 +46,7 @@ GENERIC -= {"ferrocen", "ferrocene", "fc", "do", "so"}       # kann die Verbindu
 _LEAD = r"(?:verbindung|compound|cmpd|probe|sample|substanz|produkt|product|edukt|komplex|complex|ligand)"
 _UNIT = (r"\d+(?:[.,]\d+)?[ _]?(?:mm|um|µm|μm|nm|pm|mol|mmol|umol|mv|mvs|mvps|mv-s|mv_s-1|v|ma|ua|k|c|°c|h|hr|min|sec|s|ms|us|ns|ps|mg|g|ug|ml|ul|"
          r"ppm|eq|aeq|equiv|hz|khz|mhz|ghz|cm|cm-1|m|x|w|mw|db|g|mt|scans?|d|days?|tage?|wt|%)(?![A-Za-zÄÖÜäöüß0-9])")
-_DATE = r"(?:\d{4}[-_.]\d{1,2}[-_.]\d{1,2}|\d{1,2}[-_.]\d{1,2}[-_.]\d{2,4}|(?:19|20)\d{6}|(?<!\d)2\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?!\d)"
+_DATE = r"(?:\d{4}[-_.]\d{1,2}[-_.]\d{1,2}|\d{1,2}[-_.]\d{1,2}[-_.]\d{2,4}|(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])|(?<!\d)2\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))(?!\d)"
 _NUC = r"\d{1,3}(?:H|D|B|C|N|O|F|P|Al|Si|Se|Sn|Pt|Te|Cd|Li|Rh|V)(?:\{1?H\})?(?![A-Za-z0-9])"
 _TOKEN = re.compile(rf"(?P<date>{_DATE})|(?P<nuc>{_NUC})|(?P<unit>(?i:{_UNIT}))"
                     rf"|(?P<lead>(?i:{_LEAD})[-_ ]?(?:\d+[a-z]?|[A-Za-z])(?![A-Za-zÄÖÜäöüß0-9]))"
@@ -76,7 +76,9 @@ def tokens(name) -> list[Token]:
         kind, text = m.lastgroup, m.group()
         if kind == "code":
             lead = re.match(r"[^\W\d_]+", text)[0]
-            if plain(lead) in GENERIC and not re.fullmatch(r"[A-Z]{1,2}", lead):       # „Messung 3“, „CV2“; „S3“, „CA1“ sind Kürzel
+            if plain(text) in GENERIC or re.fullmatch(r"C0\d", text):       # „H2O“, „NEVPT2“; Kanal eines Potentiostaten
+                kind = "junk"
+            elif plain(lead) in GENERIC and not re.fullmatch(r"[A-Z]{1,2}", lead):       # „Messung 3“, „CV2“; „S3“, „CA1“ sind Kürzel
                 kind = "junk"
             elif plain(lead) in GENERIC and len(lead) == 2:
                 kind = "junk"

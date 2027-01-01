@@ -159,6 +159,8 @@ def load(main, kind, units, svgs=False):
         main.nmr_tab.import_topspin(p)
     elif kind == "dft":
         main.dft_tab.open_files(paths)
+    elif kind == "tddft":
+        main.ov_tab.add_calc(paths)
     elif kind == "hrms_report":
         main.hrms_tab.load_ms(p)
     elif kind == "hrms_raw":
