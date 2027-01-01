@@ -3606,6 +3606,18 @@ def load_font(app):
         app.setFont(f)
 
 
+def _scroll_back(app):
+    """Stellung aller Bildlaufleisten merken -> Funktion, die sie wiederherstellt: ohne Stylesheet ist der Inhalt kurz niedriger."""
+    from shiboken6 import isValid
+    bars = [(x, x.value()) for x in app.allWidgets() if isinstance(x, QScrollBar) and x.value() != x.minimum()]
+
+    def back():
+        for bar, v in bars:
+            if isValid(bar) and bar.value() != v:
+                bar.setValue(v)
+    return back
+
+
 def apply(mode, cache_dir: Path):
     """Fusion, Palette und Stylesheet für die ganze Anwendung setzen."""
     global _mode, _look, base_style
@@ -3662,9 +3674,14 @@ def apply(mode, cache_dir: Path):
         own = (f"QAbstractItemView, QHeaderView, QMenuBar, QMenu, QToolTip {{ font-family: '{UI_FONT}'; font-size: {UI_PX}px; }}\n")
     css = own + stylesheet(c, arrows)
     if app.styleSheet() != css:                            # poliert jedes Widget neu (~0,7 ms je Widget): weiteres
-        if app.styleSheet():                               # Fenster oder Sprachwechsel im selben Design braucht es nicht.
-            app.setStyleSheet("")                          # Erst leeren: ein Wechsel von Text zu Text poliert jedes Widget samt
-        app.setStyleSheet(css)                             # allen Kindern, also bei 16 Ebenen vielfach (5,6 statt 2,5 s)
+        back = None                                        # Fenster oder Sprachwechsel im selben Design braucht es nicht.
+        if app.styleSheet():                               # Erst leeren: ein Wechsel von Text zu Text poliert jedes Widget samt
+            back = _scroll_back(app)                       # allen Kindern, also bei 16 Ebenen vielfach (5,6 statt 2,5 s)
+            app.setStyleSheet("")
+        app.setStyleSheet(css)
+        if back is not None:
+            back()
+            QTimer.singleShot(0, back)                     # was erst mit dem neuen Layout wieder so weit rollt
     return _mode
 
 

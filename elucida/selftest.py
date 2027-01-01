@@ -23275,7 +23275,8 @@ def _g_lanes(ctx):
             real_ss_ti = QApplication.setStyleSheet
 
             def ss_ti(self_, css_):
-                calls_ti.append(len(QApplication.allWidgets()))
+                if css_:                                           # vorher wird das alte geleert (schneller)
+                    calls_ti.append(len(QApplication.allWidgets()))
                 real_ss_ti(self_, css_)
             QApplication.setStyleSheet = ss_ti
             try:
