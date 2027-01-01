@@ -328,12 +328,13 @@ _USER_RES = (re.compile(r"^##OWNER=[ \t]*([^\s<>]+)[ \t]*$", re.M),             
              re.compile(r'\b(?:creator|owner)="([^"]+)"'),                           # peaklist.xml
              re.compile(r"^OPER\s+(\S.*?)\s*$", re.M),                               # BES3T .dsc
              re.compile(r"(?:^|[\r\n])JON[ \t]+([^\r\n]*[^\s])"),                       # WinEPR .par (Zeilenende CR)
+             re.compile(r"^Acq\. Operator[ \t]*:[ \t]*(\S+(?: \S+)*)", re.M),                  # ChemStation-Bericht
              re.compile(r"<author>\s*<name>([^<>]+)</name>"), re.compile(r"\bOwner=([^,<>]+),"),      # XRDML
              # Windows-Benutzerordner, auch „Vorname Nachname“, mit „/“ und mit verdoppeltem „\\“ (JSON)
              re.compile(r'(?i)[A-Z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/)([^\\/:*?"<>|\r\n\t\x00]{1,60})[\\/]'),
              re.compile(r"/(?:Users|home)/([^/\s]+)/"),
              re.compile(r"/data/([^/\s]+)/nmr/"))                                   # TopSpin-Datenpfad
-_NOT_USERS = {"bruker biospin gmbh", "user", "public", "shared", "default", "all users"}
+_NOT_USERS = {"bruker biospin gmbh", "system", "user", "public", "shared", "default", "all users"}
 _USER_LINE = re.compile(r"^(User\s*:\s*)\S.*$", re.M)                                # „nmrsu (NMR Administrator …)“
 _OPUS_OPERATOR = re.compile(rb"CNM\x00\x02\x00(.)\x00", re.S)                       # OPUS: Operator (Text, n Wörter)
 

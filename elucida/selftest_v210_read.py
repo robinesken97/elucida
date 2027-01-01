@@ -79,14 +79,22 @@ def orca_casscf(report):
     report.append("CASSCF of ORCA 5.0 and 7.0: states, averaged occupations marked, truncated and unproven parts reported: OK")
 
 
-def orca_release(report):
-    from elucida.formats import calc
+def orca_release(report, d):
+    from elucida.app import demo as DEMO
+    from elucida.formats import calc, nbo
     for v in ("5.0.3", "6.0.1", "7.0.0", "12.10.3"):
         for line in (f"                         Program Version {v}  -   RELEASE  -", f"Program Version {v} -  RELEASE  -"):
             assert calc.is_orca("leer\n" + line + "\n"), line
     for bad in ("Program Version 7.0.0", "We used Program Version 7.0.0 - RELEASE - of it", "Program Version 7 - RELEASE -", "Entering Gaussian System"):
         assert not calc.is_orca(bad), bad
-    report.append("ORCA outputs are recognised by the release line: OK")
+    m, P = DEMO.mol_3d(DEMO.COMPOUNDS["S3"]["smiles"], DEMO.COMPOUNDS["S3"].get("twist"))
+    s = calc.read_text(DEMO.make_nbo(d / "nbo.out", "nbo", m, P))
+    a = nbo.parse_nbo(s)
+    b = nbo.parse_nbo(s.replace("Program Version 6.0.0", "Program Version 7.0.0"))       # gleicher NBO-Teil, belegt für 7.0
+    assert (a["version"], b["version"]) == ("6.0.0", "7.0.0") and a["npa"] == b["npa"] and a["nbos"] == b["nbos"] and a["e2"] == b["e2"]
+    for v in ("7.1.0", "5.0.4", "70.0.0"):
+        refused(nbo.parse_nbo, s.replace("Program Version 6.0.0", "Program Version " + v), word=v)
+    report.append("ORCA outputs are recognised by the release line, NBO of ORCA 7.0 is read, other versions refused: OK")
 
 
 # ---------------------------------------------------------------------------- Textberichte
@@ -98,7 +106,7 @@ SIGNALS = (("DAD1 A, Sig=254,4 Ref=off", [(2.005, "BV", 0.1, "150.00000", "12.50
 def area_report(path, signals=SIGNALS, enc="utf-16", change=lambda s: s):
     """Erfundener „Area Percent Report“ der ChemStation."""
     bar = "=" * 69
-    L = ["Data File C:\\CHEM32\\1\\DATA\\TEST.D", "Sample Name: probe", "", bar, "                         Area Percent Report                         ", bar,
+    L = ["Data File C:\\CHEM32\\1\\DATA\\TEST.D", "Sample Name: probe", "", bar, "Acq. Operator   : operator7                      Seq. Line :   1", bar, "                         Area Percent Report                         ", bar,
          "", "Sorted By             :      Signal", "Multiplier:                   :      1.0000", "", ""]
     for i, (name, rows, area, height) in enumerate(signals, 1):
         L += [f"Signal {i}: {name}", "", "Peak RetTime Type  Width     Area      Height     Area  ", "  #   [min]        [min]   [mAU*s]     [mAU]        %",
@@ -332,8 +340,8 @@ def more_formats(bench, report, d):
     (d / "allein.spc").write_bytes(b"\0" * 800)
     assert not EPR.is_esp(d / "allein.spc")
     refused(EPR.read_any, d / "allein.spc")
-    texts = [x.read_text(encoding="latin-1") for x in (d / "pulver.xrdml", f)]
-    assert DP.find_users(texts[:1]) == DP.find_users(texts[1:]) == ["operator7"] and "2030" not in DP.scrub_text(texts[1], {}, True)
+    texts = [x.read_text(encoding="latin-1") for x in (d / "pulver.xrdml", f)] + [area_report(d / "flaeche_n.txt").read_text(encoding="utf-16")]
+    assert all(DP.find_users([x]) == ["operator7"] for x in texts) and "2030" not in DP.scrub_text(texts[1], {}, True)
     w = bench.win
     assert w.open_project(bench.prj, ask=False, recent=False)
     errors = []
@@ -376,7 +384,7 @@ def run(section, report, out, pub=None):
             orca_casscf(report)
         with section:
             # v210: ORCA an der Versionszeile erkannt
-            orca_release(report)
+            orca_release(report, d)
         with section:
             # v210: Textberichte ChemStation und Elementaranalyse
             text_reports(report, d)
