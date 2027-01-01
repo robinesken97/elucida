@@ -31,9 +31,11 @@ from elucida.app.i18n import T
 from elucida.app.style import HINT_CSS
 from elucida.core import composite as COMP
 from elucida.core import figtexts as FT
+from elucida.core import theory_level as TL
 from elucida.formats.calc import parse_irc, parse_nics, read_text, read_xyz
 from elucida.tabs import base as TABS
 from elucida.tabs import excited as EXC
+from elucida.tabs import level_texts as LT
 
 HARTREE_KCAL = 627.5094740631            # kcal/mol je Hartree (CODATA 2018)
 LEVEL_W = 0.35                           # halbe Stufenbreite (Schritte)
@@ -59,12 +61,6 @@ NICS_GRID_MIN = 200                      # ab so vielen Bq in einer Datei: Teil 
 NICS_DEFAULT = dict(files=[], geom="", show="3d", iso_pos=5.0, iso_neg=15.0, color_pos="#d62728", color_neg="#1f77b4",
                     alpha_pos=0.9, alpha_neg=0.45, view=None, zoom=1.0, pan=[0.0, 0.0])
 
-# Schlüsselwörter der Eingabezeile, die keine Methode sind (Job, Konvergenz, Gitter, Ausgabe, Hilfsbasen)
-_JOB_KW = re.compile(r"(?i)^(\w*opt\w*|\w*freq|\w*scf|\w*pno|\w*conv|irc|sp|nmr|raman|nearir|hirshfeld|mbis|usesym|engrad|moread|\w*print\w*|"
-                     r"(def|final)?grid\d*|pal\d+|ri|rijcosx|rijk|nori|autoaux|keepdens|noautostart|\S+/(c|j|jk))$")
-_SOLV_KW = re.compile(r"(?i)^(smd|cpcm|cpcmc|alpb|ddcosmo)\(([^)]*)\)$")
-_DISP_KW = re.compile(r"(?i)^d3(bj|zero)?$|^d4$")
-
 
 def kcal(v) -> str:
     """Wert in kcal/mol mit einer Nachkommastelle und echtem Minus („−0.0“ -> „0.0“)."""
@@ -78,6 +74,9 @@ def kcal(v) -> str:
 UNITS = {"kcal": ("kcal mol$^{-1}$", "kcal mol<sup>−1</sup>", 1.0, 1),
          "kJ": ("kJ mol$^{-1}$", "kJ mol<sup>−1</sup>", 4.184, 1),
          "eV": ("eV", "eV", 4.184 / 96.485332, 2)}
+
+
+UNIT_PLAIN = {"kcal": "kcal/mol", "kJ": "kJ/mol", "eV": "eV"}          # Hinweise (Klartext)
 
 
 def energy_text(v, unit="kcal") -> str:
@@ -99,40 +98,9 @@ def label_plain(s) -> str:
     return str(s) if t is None else t
 
 
-# Gaussian: Wörter der Route, die keine Methode oder Basis sind (für Routen ohne „Methode/Basis“)
-_G_JOB_KW = frozenset("opt freq sp nmr td tda irc scan pop gfinput gfprint nosymm symm force stable polar volume test geom "
-                      "guess scf int integral counterpoise density output cphf punch prop field scrf "
-                      "empiricaldispersion temperature pressure sparse trackio archive symmetry".split())
-
-
 def level_of_theory(c) -> str:
-    """Rechnung -> Methode wie in Veröffentlichungen: ORCA „! CAM-B3LYP D4 def2-TZVPP … SMD(Toluene)“ ->
-    „CAM-B3LYP-D4/def2-TZVPP(SMD:Toluene)“; Gaussian: Token mit „/“ der Route. Schreibweise wie in der Eingabe."""
-    if c is None:
-        return ""
-    words = " ".join(c.get("keywords") or []).replace("!", " ").split()
-    solv = ""
-    if c.get("program") == "Gaussian":
-        # „#b3lyp/6-31g*“ (Methode direkt am #) zählt, „iop(10/93=1)“ und andere Optionen mit „/“ nicht
-        meth = [w for w in (re.sub(r"^#[pntPNT]?", "", x) for x in words)
-                if "/" in w and "=" not in w.split("/")[0] and "(" not in w.split("/")[0]][:1]
-        if not meth:                                     # „#p opt freq b3lyp def2svp …“: Methode und Basis getrennt
-            rest = [w for w in (re.sub(r"^#[pntPNT]?", "", x) for x in words)
-                    if w and "=" not in w and "(" not in w and w.lower() not in _G_JOB_KW]
-            meth = ["/".join(rest)] if len(rest) == 2 else []   # nur wenn genau zwei Wörter bleiben, sonst nichts raten
-        s = c.get("solvation") or {}
-        solv = f"({s['model']}:{s['solvent']})" if s.get("solvent") else ""
-        return (meth[0] + solv) if meth else ""
-    parts = []
-    for w in words:
-        m = _SOLV_KW.match(w)
-        if m:
-            solv = f"({m.group(1).upper()}:{m.group(2)})" if m.group(2) else f"({m.group(1).upper()})"
-        elif _DISP_KW.match(w) and parts:
-            parts[-1] += "-" + w
-        elif not _JOB_KW.match(w) and not w.startswith("%"):
-            parts.append(w)
-    return "/".join(parts) + solv if parts else ""
+    """Rechenniveau einer Rechnung (`core.theory_level`): „CAM-B3LYP-D4/def2-TZVPP(SMD:Toluene)“."""
+    return TL.level(c)
 
 
 def mr_results(c):
@@ -252,6 +220,12 @@ def set_reference(rows, first, ref=None, ref_name=""):
     return rows, [Hint(T("rp_ref_now", old=label_plain(first), new=label_plain(base["label"])))] if rows and ref is None and base["label"] != first else []
 
 
+def el_only(it, kind):
+    """Multireferenz-Stufe ohne Frequenzrechnung: nur E bekannt, kein H und kein G."""
+    en = level_energies(it)
+    return kind not in en and bool(it.get("mr")) and "E" in en and not it.get("parts")
+
+
 def profile_rows(items, kind, ref=None, ref_name=""):
     """items = [dict(label, step, paths, opt, sp)] -> (Zeilen mit „value“ [kcal/mol relativ zum Bezug], Hinweise).
     Mit Einzelpunkten fallen Spezies ohne weg; ohne Größe (z. B. G ohne Frequenzen) ebenso."""
@@ -272,8 +246,8 @@ def profile_rows(items, kind, ref=None, ref_name=""):
         notes += said
         if blocking(said):                                   # Konformere passen nicht zusammen: kein Wert, nie eine Teilsumme
             continue
-        if kind not in en and it.get("mr") and "E" in en and not it.get("parts"):     # Multireferenz ohne Frequenzrechnung: nur E, gemeldet
-            rows.append(dict(it, abs=en["E"], el_only=True))
+        if el_only(it, kind):                                # E stünde sonst als G oder H im Bild und in den Differenzen
+            notes.append(Hint(T("dft_prof_mr_el", name=label_plain(it["label"]), kind=KINDS[kind][0])))
             continue
         if kind not in en:
             notes.append(T("dft_prof_no_kind", name=label_plain(it["label"]), kind=KINDS[kind][0]))
@@ -1746,8 +1720,7 @@ class DftPages:
         e = r["states"][k]["energy"].replace("D", "E").replace("d", "e")
         n, m = r.get("active_electrons"), r.get("active_orbitals")
         lev = r["method"] + (f"({n},{m})" if n is not None and m is not None else "")
-        base = level_of_theory(c)
-        c = dict(c, energy=e, mr_level=lev + ("/" + base if base else ""))
+        c = dict(c, energy=e, mr_level=TL.level(c, lev) or lev)
         if key == "opt":                                       # eigene Thermochemie auf die Zustandsenergie beziehen
             th = dict(c.get("thermo") or {})
             if th.get("E_el"):
@@ -1756,7 +1729,25 @@ class DftPages:
                         th[q] = repr(float(e) + float(th[q]) - float(th["E_el"]))
             th["E_el"] = e
             c["thermo"] = th
-        return dict(it, **{key: c}, mr=mr_state_text(r, k))
+        return dict(it, **{key: c}, mr=mr_state_text(r, k), mr_avg=LT.averaged(c, r), mr_low=(r["states"][k], LT.lower_state(r, k)))
+
+    def lower_notes(self, rows):
+        """Hinweis je Multireferenz-Stufe, wenn ein anderer Zustand derselben Rechnung tiefer liegt als der gewählte."""
+        out = []
+        for r in rows:
+            for p in calcs_of(r):
+                s, low = p.get("mr_low") or (None, None)
+                if low:
+                    unit = self.unit()
+                    out.append(Hint(T("lvl_lower", name=label_plain(r["label"]), root=s["root"], mult=s["multiplicity"], root2=low[0]["root"],
+                                      mult2=low[0]["multiplicity"], de=energy_text(low[1] * HARTREE_KCAL, unit), unit=UNIT_PLAIN[unit])))
+        return out
+
+    def no_thermo(self):
+        """Stufen, die im Profil fehlen, weil zur Multireferenzrechnung G bzw. H fehlt (nur ohne zusammengesetzte Energien)."""
+        if self.prof["y"] == "E" or self.prof.get("composite"):
+            return []
+        return [it for it in map(self.mr_level, self.items()) if all(p["opt"] is not None for p in calcs_of(it)) and el_only(it, self.prof["y"])]
 
     def levels_spec(self):
         """-> (Zeilen, Pfade, Hinweise) für das Stufenbild."""
@@ -1780,7 +1771,7 @@ class DftPages:
         early = [label_plain(it["label"]) for it in items if any(p["opt"] and p["opt"].get("early_hessian") for p in parts_of(it))]
         if early and self.prof["y"] != "E":
             notes.append(Hint(T("dft_si_early_hess", names=", ".join(dict.fromkeys(early)))))
-        notes += [Hint(T("dft_prof_mr_el", name=label_plain(r["label"]), kind=KINDS[self.prof["y"]][0])) for r in rows if r.get("el_only")]
+        notes += self.lower_notes(rows)
         paths = sorted({p for r in rows for p in r["paths"]})
         lev, mixed = self.level_text(rows)
         if mixed:                                            # die Unterschrift nennt nur eine Methode: keine fertige Abbildung
@@ -2068,10 +2059,8 @@ class DftPages:
                     "all levels." if len(mr) == len(rows) else ", ".join(lb for lb, _ in mr) + ".")
             else:
                 txt += " Multireference energies: " + "; ".join(f"{lb}, {d}" for lb, d in mr) + "."
-        el = [label_html(r["label"]) for r in rows if r.get("el_only")]
-        if el:
-            txt += f" For {', '.join(el)}, the electronic energy is shown (no frequency calculation)."
-        return txt
+        txt += LT.averaged_sentence(rows, label_html)
+        return txt + LT.missing_sentence([label_html(it["label"]) for it in self.no_thermo()], y)
 
     def irc_caption(self, name):
         curves, _ = self.irc_data()
@@ -2079,7 +2068,8 @@ class DftPages:
             return ""
         meth = curves[0]["method"]
         xk = self.prof["irc_x"]
-        xs = "the reaction coordinate" if xk == "rc" else html.escape(xk)
+        xs = ("the reaction coordinate, given as the cumulative Cartesian displacement of all atoms, not mass-weighted" if xk == "rc"
+              else html.escape(xk))
         return (f"Intrinsic reaction coordinate (IRC) of <b>{html.escape(name)}</b> (ΔE in {UNITS[self.unit()][1]} along {xs}; "
                 f"ΔE‡ forward/reverse at the transition state)"
                 + (f" calculated at the {html.escape(meth)} level of theory." if meth else "."))
@@ -2694,10 +2684,10 @@ class DftPages:
         for k, d in enumerate(scans):
             pts = d["pts"]
             s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(pts["xyz"], axis=0), axis=1))])
-            h = float(np.median(np.abs(pts["h"])))
+            at = LT.nics_where(nics_geometry(pts), k + 1, len(scans))
             ls = ("-", "--", ":", "-.")[k % 4]
-            curves += [dict(x=s, y=pts["nics"], color="black", ls=ls, lw=1.2, label=f"NICS({h:.1f})"),
-                       dict(x=s, y=pts["zz"], color="#c0392b", ls=ls, lw=1.2, label=f"NICSzz({h:.1f})")]
+            curves += [dict(x=s, y=pts["nics"], color="black", ls=ls, lw=1.2, label=f"NICS({at})" if at else "NICS"),
+                       dict(x=s, y=pts["zz"], color="#c0392b", ls=ls, lw=1.2, label=f"NICSzz({at})" if at else "NICSzz")]
             ys += [pts["nics"], pts["zz"]]
             xs.append(s)
         y = np.concatenate(ys)
@@ -2907,6 +2897,7 @@ class DftPages:
             if self.prof.get("composite"):                 # eigene Spalten: die einfachen Größen stehen weiter daneben
                 comp = {r_["uid"]: r_ for r_ in self.levels_spec()[0]}
             sums = any(self.sum_text(it["uid"]) for it in items)
+            gaps = {id(it) for it in items if el_only(it, "G")}      # leere Zellen für H und G mit Grund
             more = [f"Δ{self.prof['y']}(composite) [kcal mol^-1]", f"{self.prof['y']}(composite) [Eh]", "sum of"] if comp or sums else []
             out = []
             for it in items:
@@ -2915,11 +2906,12 @@ class DftPages:
                 if any(vals) or c:
                     out.append([label_plain(it["label"]), it.get("step")] + [v["value"] if v else None for v in vals]
                                + [v["abs"] if v else None for v in vals]
-                               + ([c["value"] if c else None, c["abs"] if c else None, self.sum_text(it["uid"])] if comp or sums else []))
+                               + ([c["value"] if c else None, c["abs"] if c else None, self.sum_text(it["uid"])] if comp or sums else [])
+                               + (["no frequency calculation: no H and G" if id(it) in gaps else ""] if gaps else []))
             if out:
                 files.append(TBL.write_csv(base.with_name(base.name + "_profile.csv"),
                                            ["species", "step", "ΔE [kcal mol^-1]", "ΔH [kcal mol^-1]", "ΔG [kcal mol^-1]",
-                                            "E [Eh]", "H [Eh]", "G [Eh]"] + more, out))
+                                            "E [Eh]", "H [Eh]", "G [Eh]"] + more + ["note"] * bool(gaps), out))
         files += self.path_files(base)
         rows = self.nics_rows()
         if rows:                                          # Rohwerte (Tabelle zeigt gerundet)

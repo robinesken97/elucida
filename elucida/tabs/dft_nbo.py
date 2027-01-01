@@ -959,8 +959,7 @@ class NboPage:
 
     def level(self, d):
         from elucida.tabs.dft_pages import level_of_theory
-        kw = [" ".join(w for w in k.split() if w.upper().lstrip("!") not in ("NBO", "NPA")) for k in d["keywords"]]
-        return level_of_theory(dict(program="ORCA", keywords=kw))
+        return level_of_theory(d)
 
     def caption(self, d, name):
         st, parts = self.st, []

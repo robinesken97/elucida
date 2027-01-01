@@ -21,6 +21,7 @@ from elucida.tabs import dft_acid as ACID
 from elucida.tabs import dft_orbpanel as ORP
 from elucida.tabs import dft_pages as PAGES
 from elucida.tabs import excited as EXC
+from elucida.tabs import level_texts as LT
 from elucida.formats.elements import element_of
 from elucida.app import jobs as JOBS
 from elucida.app.i18n import T
@@ -92,7 +93,8 @@ def calc_notes(c):
     """Hinweise ohne Fehler (Solvatationsmodell): Hinweisfarbe statt Warnrot (unslop #10)."""
     s, ms = c.get("solvation"), EXC.broken(c)
     return ([T("bs_note", ms=ms, m=c["mult"])] if ms else []) + \
-        ([T("dft_w_solv_smd" if s["model"] == "SMD" else "dft_w_solv_cpcm")] if s else [])
+        ([T("dft_w_solv_smd" if s["model"] == "SMD" else "dft_w_solv_cpcm")] if s else []) + \
+        ([LT.temps_note(c)] if LT.temps_note(c) else [])
 
 
 CONV_NAMES = {"Energy change": "Energy change", "RMS gradient": "RMS gradient", "MAX gradient": "Max. gradient",
@@ -198,6 +200,8 @@ def si_parts(c, name, coord_lines, opts=None):
             t = t[:-1] + f"; thermochemistry at {th['T']} K" + (f" and {th['P']} atm" if th.get("P") else "") + \
                 (" (quasi-RRHO)" if th.get("qrrho") else "") + "."
         extra.append((t, _h.escape(t).replace("cm-1", "cm<sup>-1</sup>")))
+        if t := LT.thermo_sentence([th]):                 # Parameter, soweit gedruckt, Skalierung
+            extra.append((t, LT.html(_h.escape(t))))
     if o["method"] != "off" and s and s.get("e_diel"):
         t = f"{s['model'] if s['model'] == 'CPCM' else 'CPCM/SMD'} dielectric energy (included in E_el): " \
             f"{mi(s['e_diel'])} Eh"

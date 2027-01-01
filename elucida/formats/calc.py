@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 import numpy as np
 from elucida.app.i18n import T
+from elucida.formats import thermo_info
 from elucida.formats.elements import ELEMENTS, element_of
 
 
@@ -425,6 +426,9 @@ def _orca_job(text) -> dict:
     c["freq_requested"] = bool(re.search(r"\b(NUM|AN)?FREQ\b", kw)) or c["freqs"] is not None
     from elucida.formats.multireference import parse_orca_mr, unread
     c["multireference"] = parse_orca_mr(text)
+    from elucida.core.theory_level import read_orca
+    c["theory"] = read_orca(text)                        # Basissätze und Methode, wie gedruckt (`theory_level`)
+    thermo_info.add(c, text)                             # Skalierung, kleine Schwingungen, mehrere Temperaturen
     m = _ORCA_MOIST.search(text)                         # ORCA 7: eigene Tabelle, nur gemeldet (o7_w_moist)
     if m:
         c["moist"] = list(dict.fromkeys(_ORCA_MOIST_PART.findall(text, m.end())))
@@ -594,6 +598,7 @@ def _gaussian_job(text) -> dict:
     if c["energy"] is not None:
         c["thermo"].setdefault("E_el", c.get("_e_th") or c["energy"])
     c["nuc_rep"] = c.get("_n_th") or c["nuc_rep"]
+    thermo_info.add(c, text)                             # Skalierung, mehrere Temperaturen
     for k in ("_orient", "_fjob", "_e_th", "_n_th", "_natoms"):
         c.pop(k, None)
     return c
@@ -685,6 +690,8 @@ _ORCA_NUC = {"istp": re.compile(r"^\s*Nucleus\s+(\d+)\s*([A-Z][a-z]?)\s*:\s*A:IS
              "isotope": re.compile(r"^\s*Nucleus\s+(\d+)\s*([A-Z][a-z]?)\s*:\s*A\s+:\s*Isotope=\s*(\d+)\s")}
 _ORCA_A = re.compile(r"^\s*A\((FC|SD|ORB)\)\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s*(?:$|A\(PC\))")
 _ORCA_POP = re.compile(r"^\s*(\d+)\s+([A-Z][a-z]?)\s*:\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s*$")
+# A(iso) des Gesamttensors (mit A(ORB), falls gerechnet), steht am Ende der Zeile „A(Tot)“ in 5.0 und 6.0
+_ORCA_TOT = re.compile(r"^\s*A\(Tot\)((?:\s+-?\d+\.\d+){3})\s+A\(iso\)=\s*(-?\d+\.\d+)\s*$")
 MHZ_PER_G = 2.00231930436 * 1.3996245                  # g_e · µ_B/h (MHz/G), wie die Gauss-Spalte von Gaussian
 
 
@@ -692,7 +699,7 @@ def parse_orca_epr(text) -> dict:
     """ORCA (4.0–4.2, 5.0, 6.0, 6.1 ungeprüft, 7.0 nur Spin; offenschalig): Spinpopulationen (letzter Block „MULLIKEN ATOMIC CHARGES AND SPIN
     POPULATIONS“, Löwdin als `spin_loewdin`) und je Kern des letzten Hyperfeinblocks A(FC) (Fermi-Kontakt, MHz wie
     gedruckt, Gauss mit g_e) sowie A(SD) als Dipol-Hauptwerte, nur ohne A(ORB) (sonst Diagonale im Achsensystem
-    des Gesamttensors). Gleiche Struktur wie `parse_gaussian_epr`; ohne `%eprnmr` bleibt fermi leer. Mit „NoPop“ druckt ORCA
+    des Gesamttensors), dazu A(iso) als `total` (`core.epr_couplings`). Gleiche Struktur wie `parse_gaussian_epr`; ohne `%eprnmr` bleibt fermi leer. Mit „NoPop“ druckt ORCA
     keine Populationen (öffentliche Ausgaben von 6.0.0): dann ist `spin` None, die Kopplungen gelten."""
     if not is_orca(text):
         raise ValueError(T("epr_calc_orca_not_supported"))
@@ -707,7 +714,7 @@ def parse_orca_epr(text) -> dict:
     nuc_re, head = _ORCA_NUC[layout], _ORCA_HEAD[layout]
     c = parse_orca(text)
     L = text.splitlines()
-    pops, fermi, dipole, inputs, hfc_input = {}, {}, {}, [], None
+    pops, fermi, dipole, inputs, hfc_input, total = {}, {}, {}, [], None, {}
     i, n, in_hfc, cur, hfc_seen = 0, len(L), False, None, False
 
     def close(cur):
@@ -716,6 +723,8 @@ def parse_orca_epr(text) -> dict:
         if cur and "FC" in cur["A"]:
             mhz = cur["A"]["FC"][0]
             fermi[cur["k"]] = (cur["iso"], mhz, mhz / MHZ_PER_G)
+            if "tot" in cur:
+                total[cur["k"]] = (cur["iso"], cur["tot"], cur["tot"] / MHZ_PER_G)
             if "SD" in cur["A"] and "ORB" not in cur["A"]:
                 dipole[cur["k"]] = [(v, v / MHZ_PER_G) for v in sorted(cur["A"]["SD"])]
 
@@ -737,6 +746,7 @@ def parse_orca_epr(text) -> dict:
         if s.startswith("ELECTRIC AND MAGNETIC HYPERFINE STRUCTURE"):
             close(cur)
             fermi, dipole, in_hfc, cur = {}, {}, True, None     # nur der letzte Block gilt
+            total = {}
             hfc_seen = True
             hfc_input = inputs[-1] if inputs else None
         elif in_hfc and s.startswith("Nucleus"):
@@ -755,6 +765,11 @@ def parse_orca_epr(text) -> dict:
             cur["head"] = True
         elif cur is not None and (mm := _ORCA_A.match(L[i])):
             cur["A"].setdefault(mm.group(1), [float(mm.group(g)) for g in (2, 3, 4)])
+        elif cur is not None and (mm := _ORCA_TOT.match(L[i])):
+            main = [float(v) for v in mm.group(1).split()]
+            if abs(sum(main) / 3 - float(mm.group(2))) > 0.001:       # A(iso) ist ein Drittel der Spur: sonst anderes Layout
+                raise ValueError(T("epr_calc_orca_layout", v=ver, line=i + 1))
+            cur["tot"] = float(mm.group(2))
         i += 1
     close(cur)
     if not c["normal"] and (hfc_seen or re.search(r"(?im)^\|\s*\d+>.*%eprnmr", text)):   # abgeschnitten: nie wie
@@ -777,11 +792,15 @@ def parse_orca_epr(text) -> dict:
                 kw.append(mm.group(1).split("#")[0].strip())
             j += 1
         c["keywords"] = kw or c["keywords"]
+        if kw:                                                # auch Basis und Methode dieses Jobs, nicht die des letzten
+            from elucida.core.theory_level import read_orca
+            k = next((x for x in inputs if x > hfc_input), n)
+            c["theory"] = read_orca("\n".join(L[hfc_input:k]))
     lw = pops.get("LOEWDIN")
     if any(k >= len(els) or nucleus != els[k] for k, nucleus in
            ((k, re.sub(r"^\d+", "", f[0])) for k, f in fermi.items())):
         raise ValueError(T("epr_calc_orca_layout", v=ver, line="?"))
-    return dict(calc=c, els=els, spin=spin, fermi=fermi, dipole=dipole, unchecked=ver in ORCA_EPR_UNCHECKED,
+    return dict(calc=c, els=els, spin=spin, fermi=fermi, dipole=dipole, total=total, unchecked=ver in ORCA_EPR_UNCHECKED,
                 spin_loewdin=[v for _, v in lw] if lw and len(lw) == len(spin) else None)
 
 
