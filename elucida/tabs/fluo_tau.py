@@ -459,6 +459,7 @@ class TauPart:
         if self.res is not None and self.res["n_exp"] == 2 and not row[4]:
             notes.append(T("fluo_tau_neg_amp"))
         self.prop_notes = notes
+        self.lbl_props.empty = "" if any_ else T("fluo_tau_props_empty")      # der Platzhalter gehört nur zur leeren Tabelle
         if any_:
             self.lbl_props.setText(" ".join(notes), plain=True)
             self.lbl_props.setStyleSheet(STYLE.WARN_CSS if self.st.get("phi") and phi is None else HINT_CSS)

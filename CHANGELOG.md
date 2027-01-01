@@ -47,6 +47,10 @@
 - **Export with progress:** "Export all", the SI and the complete SI show what they are working on and can be cancelled. New files replace the old ones only when all of them are ready. After cancelling, everything is as it was before.
 
 ### Changed
+- **First start:** The empty start page offers three ways in: new compound, folder with data, example project. Project and first compound are created in one window.
+- **Dropped files reach the right tab:** A structure file applies to the whole compound, even without measurements. On the **TD-DFT** tab, measurement and calculation stay there; on **SEC**, a Gamry file is the potential; on **Synthesis**, a CDXML is the scheme. On **Fluorescence**, Elucida asks whether a file is absorption or emission.
+- **SI Text in IR + EA and HRMS:** the page now also shows the finished line with **Copy**.
+- **Crystal structure:** the first CIF of a compound is named after the compound instead of the file. You can still change the name.
 - **ε: band position.** A band is still found on the smoothed curve, but λ and ε are now taken at the maximum of the measured, unsmoothed curve. For asymmetric bands both were slightly off (example with invented data: 452 nm and 11940 instead of 450 nm and 12000). Compounds already evaluated keep their values. If something would change, the tab shows a note with the old and new values and the link “Determine again”; this can be undone. The methods text says how the position was found.
 - **CV and SEC:** the reference electrode is no longer preset. Without an entry the axis says “reference electrode (not specified)”. Older projects keep Ag/AgNO₃; a note asks you to confirm or change it.
 - **CV:** “at rt” appears in the caption only if it was entered. An entered shift to the Fc scale is given with its value in the caption and methods text. If the current is drawn with reversed sign, the methods text says so.
@@ -73,6 +77,8 @@
 - **Tables in the SI:** more space between the header and the first row.
 
 ### Fixed
+- **After the SI export** the message says when NMR data are loaded but not confirmed yet. Before, it called them missing.
+- **Project page:** a new compound appears right after you close it.
 - **Tab “Other” open:** PDF, SVG and PNG files dropped while the tab “Other” was open ended up as structure, NMR spectrum or photo instead of in that tab.
 - **ORCA energies with TD-DFT:** ORCA prints the energy of an excited state as its final energy as soon as the calculation contains `%tddft`, even in a plain single point. The DFT tab, the SI, the energy table, composite energies, energy profiles and the comparison table now say so and, in the DFT tab and the SI, give the SCF energy. The values themselves are unchanged.
 - **Other excited-state methods in ORCA:** the same applies to ADC(2), EOM-CCSD, STEOM-CCSD and STEOM-DLPNO-CCSD, and with ROCIS the final energy is not the SCF energy. Which state the final energy belongs to is worked out from the printed numbers.

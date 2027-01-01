@@ -47,6 +47,10 @@
 - **Export mit Fortschritt:** „Alles exportieren“, die SI und die Gesamt-SI zeigen, woran sie gerade arbeiten, und lassen sich abbrechen. Die neuen Dateien ersetzen die alten erst, wenn alle fertig sind. Nach einem Abbruch liegt noch alles da wie vorher.
 
 ### Geändert
+- **Erster Start:** Die leere Startseite zeigt drei Wege hinein: neue Verbindung, Ordner mit Messdaten, Beispielprojekt. Projekt und erste Verbindung legst du in einem Fenster an.
+- **Ablegen trifft den richtigen Tab:** Eine Strukturdatei gilt für die ganze Verbindung, auch ohne Messdaten. Auf dem Tab **TD-DFT** bleiben Messung und Rechnung dort, auf **SEC** ist eine Gamry-Datei das Potential, auf **Synthese** ist eine CDXML das Schema. Auf **Fluoreszenz** fragt Elucida, ob eine Datei Absorption oder Emission ist.
+- **SI-Text in IR + EA und HRMS:** Die Seite zeigt jetzt auch die fertige Zeile mit **Kopieren**.
+- **Kristallstruktur:** Die erste CIF-Datei einer Verbindung heißt wie die Verbindung, nicht mehr wie die Datei. Der Name lässt sich wie bisher ändern.
 - **ε: Lage der Banden.** Das Programm findet eine Bande weiter auf der geglätteten Kurve, nimmt als λ und für ε aber jetzt das Maximum der gemessenen, ungeglätteten Kurve. Bei unsymmetrischen Banden lagen λ und ε bisher etwas daneben (Beispiel mit erfundenen Daten: 452 nm und 11940 statt 450 nm und 12000). Schon ausgewertete Verbindungen behalten ihre Werte. Würde sich etwas ändern, steht im Tab ein Hinweis mit alten und neuen Werten und dem Link „Neu bestimmen“; rückgängig machen geht. Der Methodentext sagt, wie die Lage bestimmt wurde.
 - **CV und SEC:** Die Referenzelektrode ist nicht mehr voreingestellt. Ohne Eintrag steht „reference electrode (not specified)“ an der Achse. In älteren Projekten bleibt Ag/AgNO₃ stehen; ein Hinweis bittet einmal, es zu bestätigen oder zu ändern.
 - **CV:** „at rt“ steht nur noch in der Unterschrift, wenn es eingetragen ist. Eine eingegebene Verschiebung auf die Fc-Skala steht mit Wert in Unterschrift und Methodentext. Ist der Strom umgekehrt gezeichnet, sagt das der Methodentext.
@@ -73,6 +77,8 @@
 - **Tabellen in der SI:** mehr Abstand zwischen Kopf und erster Zeile.
 
 ### Behoben
+- **Nach dem SI-Export** steht in der Meldung, wenn NMR-Daten geladen, aber noch nicht bestätigt sind. Bisher hieß es, sie seien nicht vorhanden.
+- **Projektseite:** Eine neue Verbindung erscheint gleich nach dem Schließen.
 - **„Weitere“ offen:** PDF, SVG und PNG, die bei offenem Reiter „Weitere“ ins Fenster gezogen wurden, landeten als Struktur, NMR-Spektrum oder Foto statt in diesem Reiter.
 - **ORCA-Energien mit TD-DFT:** Enthält eine Rechnung `%tddft`, gibt ORCA als Endenergie die eines angeregten Zustands aus, auch bei einem einfachen Einzelpunkt. DFT-Tab, SI, Energietabelle, zusammengesetzte Energien, Energieprofile und Vergleichstabelle weisen jetzt darauf hin, DFT-Tab und SI nennen dazu die SCF-Energie. Die Werte selbst bleiben gleich.
 - **Weitere Methoden für angeregte Zustände in ORCA:** Dasselbe gilt für ADC(2), EOM-CCSD, STEOM-CCSD und STEOM-DLPNO-CCSD, und bei ROCIS ist die Endenergie nicht die SCF-Energie. Zu welchem Zustand die Endenergie gehört, ergibt sich aus den gedruckten Zahlen.

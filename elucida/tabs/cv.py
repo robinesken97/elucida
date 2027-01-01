@@ -2588,9 +2588,11 @@ class CVTab(TABS.FigureTab):
                 if on:
                     self.tbl_dk.item(i, j).setForeground(Qt.darkYellow)
             self.tbl_dk.item(i, 3).setToolTip(dk_tips[i] or dk_rows[i][3])
-        for x, on in ((self.head_fit, rows), (self.lbl_fit, rows), (self.lbl_dk, dk_rows), (self.lbl_res, getattr(self, "note", ""))):
+        below = {x.lstrip("⚠ ") for x in self.__dict__.get("_notes", ())}     # steht schon in der Hinweiszeile unten
+        note = "\n".join(x for x in (getattr(self, "note", "") or "").split("\n") if x.lstrip("⚠ ") not in below)
+        for x, on in ((self.head_fit, rows), (self.lbl_fit, rows), (self.lbl_dk, dk_rows), (self.lbl_res, note)):
             x.setVisible(bool(on))
-        self.lbl_res.setText(getattr(self, "note", "") or "")
+        self.lbl_res.setText(note)
         for k, (cnt, tips) in warn.items():
             lb_ = self.warn_lbls[k]
             lb_.setText("⚠ " + T("cv_w_" + k, n=cnt) if cnt else "")

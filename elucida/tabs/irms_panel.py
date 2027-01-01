@@ -94,6 +94,11 @@ class IRMSPanel(BlankRows, EaReport, SlotPanelTab, IRMSTab):
 
     def _sync_pages(self):
         super()._sync_pages()
+        have = bool(self.filled())
+        if have and not self.__dict__.get("_had_file", have) and self.pview["open"] == "ea" and not getattr(self, "_ea_rows", None):
+            self.pview["open"] = self.pview["opens"][""] = "bands"     # erstes Spektrum: seine Banden, nicht die leere Elementaranalyse
+            self.show_topic("bands", save=False)
+        self._had_file = have
         self.btn_files.setVisible(bool(self.filled()))        # leer: der große Knopf der Anleitung genügt
 
     def _stored(self, page):

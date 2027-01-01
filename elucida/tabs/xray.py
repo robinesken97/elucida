@@ -5388,10 +5388,11 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         except Exception as e:
             self.main.error(f"{Path(p).name}: {e}")
             return
-        last = None
+        last, own = None, str((getattr(self.main, "compound", None) or {}).get("name") or "") if not self.entries() else ""
         for b in blocks:
-            # Name: bei einem Block der Dateiname (Datenblöcke heißen oft nach dem Messlauf, z. B. „…sadabs“)
-            name = Path(p).stem if len(blocks) == 1 else b.name
+            # Name: bei einem Block der Dateiname (Datenblöcke heißen oft nach dem Messlauf, z. B. „…sadabs“); die erste Struktur
+            # einer Verbindung heißt wie sie, sonst stünde der Name des Messlaufs in Unterschrift und Tabelle
+            name = (own or Path(p).stem) if len(blocks) == 1 else b.name
             e = dict(uid=uuid.uuid4().hex[:8], file=p, block=b.name, name=name, ref="", ccdc="", view=None,
                      zoom=1.0, pan=[0.0, 0.0], layout={}, hidden_frags=[], params=[], hidden_atoms=[],
                      label_on={}, wire=[], wire_name="")

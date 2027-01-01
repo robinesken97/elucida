@@ -27946,6 +27946,7 @@ def _panels_nmr(ctx):
             other_ = {id(x_) for x_ in (t_.tbl, t_.cb_si_use, t_.cb_rng, *t_.sp_rng, *t_.row_size2d.sp, t_.tbl_count, t_.txt_line, t_.ed_cmp_label)}
             # kann die Auswertungsseite: Basislinie, Fenster, Punkte, ¹⁵N-Skala, Muster, J, H-Zahl, Zuordnung, Normierung, Signalliste
             other_ |= {id(getattr(t_, k_)) for k_ in ("cmb_baseline", "sp_lb", "cmb_si", "cmb_xi15", "ed_cls", "ed_j", "sp_nh", "ed_assign", "sp_norm", "tbl_raw_sig")}
+            other_ |= {id(x_) for x_ in t_.page_calc.findChildren(QTableWidget)}        # eigene Seite „Rechnungen“
             kinds_ = (QAbstractSpinBox, QCheckBox, QComboBox, QLineEdit, QTableWidget, QTextEdit)
             names_ = {id(v_): k_ for o_ in (t_._cards, t_) for k_, v_ in vars(o_).items() if isinstance(v_, QWidget)}
             names_.update({id(x_): f"{n_}[{k_}]" for n_ in ("_w2d", "_c2d") for k_, x_ in getattr(t_, n_).items()})
@@ -34271,6 +34272,20 @@ def _g_v210_clear_exp(ctx):
             w.show()
 
 
+def _g_v210_flow(ctx):
+    """Selbsttest-Gruppe „v210_flow“: erste Schritte, Ablegen, Zeilen für die SI (eigene Datei, eigenes Fenster)."""
+    from elucida import selftest_v210_flow
+    w = ctx.get("w")
+    shown = w is not None and w.isVisible()
+    if shown:
+        w.hide()
+    try:
+        selftest_v210_flow.run(ctx["section"], ctx["report"], ctx["out"], ctx["demo_pub"])
+    finally:
+        if shown:
+            w.show()
+
+
 def _g_orbpanel(ctx):
     """Selbsttest-Gruppe „orbpanel“: Orbitalübersicht des DFT-Tabs (eigene Datei, eigenes Fenster)."""
     from elucida import selftest_orbpanel
@@ -34285,7 +34300,7 @@ def _g_orbpanel(ctx):
             w.show()
 
 
-_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_v210_folder, _g_v210s, _g_v210_hover, _g_v210_calc, _g_v210_read, _g_v210_clear_calc, _g_v210_cmp, _g_v210_clear_exp, _g_nmr_own)
+_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_v210_folder, _g_v210s, _g_v210_hover, _g_v210_calc, _g_v210_read, _g_v210_clear_calc, _g_v210_cmp, _g_v210_clear_exp, _g_v210_flow, _g_nmr_own)
 # Frühere Gruppen, die eine Gruppe allein braucht (still als Fixture): aus der Namensanalyse (Dateien, Namen) und aus
 # Einzelläufen (Zustand des Fensters, den die Namen nicht zeigen; Selbsttest Stufe 2, Bericht „Hebel 6“). Unklare
 # Zustandsabhängigkeit = alle früheren Gruppen (konservativ).
@@ -34318,6 +34333,7 @@ GROUP_NEEDS = {
     'v210_clear_calc': (),
     'v210_cmp': (),
     'v210_clear_exp': (),
+    'v210_flow': (),
     'nmrstack': (),
     'orbpanel': (),
     'access': ('start',),

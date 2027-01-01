@@ -59,7 +59,7 @@ Elucida has two levels. A **compound** is a folder with all data of one substanc
 
 Just want to look around? Click **Example project** at the bottom left. The first time it is built (progress at the bottom), afterwards it opens at once. Otherwise:
 
-1. **Create a compound.** **New → New compound**. The first time, choose **New project …**, pick an empty folder and then name the compound (e.g. 3a).
+1. **Create a compound.** **New → New compound** or the **New compound** card on the start page. The first time, a window asks for the project name, the compound name (e.g. 3a) and the location.
 2. **Enter the structure.** The **Compound** tab opens. Check **Name / sample** (the number used in the SI) and draw the structure. Formula and molar mass appear by themselves.
 3. **Load data.** Drag your data files into the window. Elucida puts them into the right tab and asks if a file is ambiguous. An empty tab shows what it needs and can load files itself.
 4. **Evaluate.** Open the tab. The figure is in the middle, the topics below it, the settings on the right. You can drag labels with the mouse.
@@ -70,7 +70,7 @@ Everything is saved automatically. **Ctrl+Z** (**⌘Z** on macOS) undoes changes
 
 ## Quick start: a project with several compounds
 
-1. **Create a project.** **New → New project …** and choose a folder. Compounds already inside it are added.
+1. **Create a project.** **New → New project …**, then enter a name and location. **Use an existing folder …** turns an existing folder into the project; compounds inside it are added.
 2. **Fill in the details.** Tab **Details**: title, authors, affiliation, DOI, license. They appear on the SI title page and in the dataset's README.
 3. **Fill the compounds.** In the tab **Compounds**, click **New compound**. Work as above. The path at the top left takes you back.
 4. **Write the complete SI.** **Complete SI** at the top right. Word file and PDF go into the project's `SI/` folder.

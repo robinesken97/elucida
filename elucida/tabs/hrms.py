@@ -211,6 +211,10 @@ class HRMSTab(TABS.FigureTab):
     GUIDE, GUIDE_ACTION = "hrms", ("guide_add", "choose_ms")
     MAIN_SI = True                                       # Ergebnis ist die HR-MS-Zeile der SI (Nutzerwunsch)
     SI_CAPTION = "HR-MS spectrum of {name}."
+    SI_LINES = (("line_ms", "_ms_line"),)
+
+    def has_caption(self):
+        return self.F is not None or self.report_image() is not None
     X_RANGE = (10.0, 5000.0, 2, 0.5)
     XRANGE_TEXT = "ms_xrange"
     RESET_KEEP = ("ms_ionis", "ms_file", "ms_raw", "ms_rt", "adduct", "ms_part", "found", "found_pick", "found_pdf", "found_manual", "ms_img",

@@ -13,6 +13,7 @@ from elucida.tabs.panel_tab import PanelTab
 
 class CVPanelTab(PanelTab, CVTab):
     MORE = ("diffusion", "electrons", "setup", "size")
+    OPEN = "couples"
     DISPLAY_EXTRA = {"axes": {}}                              # eigene Achsenvorgaben: Vorlagen tragen sie, Zurücksetzen leert
 
     # -- Messungen ------------------------------------------------------------------------------------

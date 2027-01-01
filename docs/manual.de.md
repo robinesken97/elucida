@@ -59,7 +59,7 @@ Elucida hat zwei Ebenen. Eine **Verbindung** ist ein Ordner mit allen Daten eine
 
 Erst nur anschauen? Klick unten links auf **Beispielprojekt**. Beim ersten Mal wird es angelegt (Fortschritt unten), danach öffnet es sofort. Sonst:
 
-1. **Verbindung anlegen.** **Neu → Neue Verbindung**. Beim ersten Mal **Neues Projekt …** wählen, einen leeren Ordner angeben und dann die Verbindung benennen (z. B. 3a).
+1. **Verbindung anlegen.** **Neu → Neue Verbindung** oder die Karte **Neue Verbindung** auf der Startseite. Beim ersten Mal fragt ein Fenster nach dem Namen des Projekts, dem Namen der Verbindung (z. B. 3a) und dem Speicherort.
 2. **Struktur eingeben.** Es öffnet sich der Tab **Verbindung**. Prüfe **Name / Probe** (die Nummer in der SI) und zeichne die Struktur. Summenformel und Molmasse erscheinen von selbst.
 3. **Daten laden.** Zieh deine Messdateien ins Fenster. Elucida legt sie in den passenden Tab und fragt, wenn eine Datei nicht eindeutig ist. Ein leerer Tab zeigt, was er braucht, und lädt Dateien auch selbst.
 4. **Auswerten.** Öffne den Tab. Die Abbildung steht in der Mitte, die Themen darunter, die Einstellungen rechts. Beschriftungen kannst du mit der Maus verschieben.
@@ -70,7 +70,7 @@ Gespeichert wird automatisch. **Strg+Z** (macOS **⌘Z**) macht Änderungen rüc
 
 ## Schnellstart: Projekt mit mehreren Verbindungen
 
-1. **Projekt anlegen.** **Neu → Neues Projekt …** und einen Ordner wählen. Verbindungen, die schon darin liegen, werden aufgenommen.
+1. **Projekt anlegen.** **Neu → Neues Projekt …**, Namen und Speicherort angeben. Mit **Vorhandenen Ordner verwenden …** wird ein vorhandener Ordner zum Projekt; Verbindungen darin werden aufgenommen.
 2. **Angaben ausfüllen.** Reiter **Angaben**: Titel, Autoren, Adresse, DOI, Lizenz. Sie erscheinen auf dem Titelblatt der SI und in der README des Datensatzes.
 3. **Verbindungen füllen.** Im Reiter **Verbindungen** auf **Neue Verbindung**. Gearbeitet wird wie oben. Zurück kommst du über den Pfad oben links.
 4. **Gesamt-SI schreiben.** **Gesamt-SI** oben rechts. Word-Datei und PDF liegen im Ordner `SI/` des Projekts.

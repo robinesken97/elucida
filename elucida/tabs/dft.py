@@ -2279,7 +2279,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
                 self.tbl_si2.item(i, 5).setToolTip(f)
         n_geo = len(self.structure_items())
         bits = ([T("dft_si_prog", p=progs[0])] if len(set(progs)) == 1 else []) + \
-            [T("dft_si_xyz_note", n=n_geo)] + ([T("dft_si_inp_all")] if not miss else [])
+            [T("dft_si_xyz_note", n=n_geo) if n_geo != 1 else T("dft_si_xyz_note_1")] + ([T("dft_si_inp_all")] if not miss else [])
         early = [n for _, n, c in items if c.get("early_hessian")]         # warum H, G und N_imag fehlen
         bits += [T("dft_si_early_hess", names=", ".join(early))] if early else []
         self.lbl_si_tbl.setText(" ".join(bits) if rows else "", plain=bool(rows))

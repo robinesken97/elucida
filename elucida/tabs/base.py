@@ -2969,6 +2969,21 @@ class FigureTab(OwnRanges, QWidget):
         """Ergebnis auf einen Blick: höchstens zwei (Bezeichnung, Wert) aus den aktuellen Ergebnissen."""
         return []
 
+    SI_LINES = ()                      # ((Titel, Attribut mit (Text, HTML)), …): fertige Zeilen oben auf der Seite „SI-Text“
+
+    def copy_si_line(self, attr):
+        from elucida.tabs.ir_ea import copy_rich
+        line = getattr(self, attr, ("", ""))
+        if line[0]:
+            copy_rich(*line)
+            self.main.statusBar().showMessage(T("nmrw_copied"), 4000)
+
+    def _show_si_lines(self):
+        for g, lb, attr in getattr(self, "si_line_cards", ()):
+            line = getattr(self, attr, None) or ("", "")
+            lb.setText(line[1] if line[0] else "")
+            STYLE.set_shown(g, bool(line[0]))
+
     def _build_si_page(self):
         """Reiter „SI-Text“: Bildunterschrift mit ihren Feldern und der Methodentext der Fits, je mit „Kopieren“."""
         self.si_page = self.lbl_methods = None
@@ -2991,6 +3006,17 @@ class FigureTab(OwnRanges, QWidget):
         b.clicked.connect(self.copy_caption)
         page = QWidget()
         v = QVBoxLayout(page)
+        self.si_line_cards = []                            # fertige Zeilen für die SI (IR, EA, HRMS) zuerst
+        for key, attr in self.SI_LINES:
+            g = QGroupBox(T(key))
+            lb = STYLE.SiText()
+            QVBoxLayout(g).addWidget(lb)
+            cb = STYLE.copy_button()
+            cb.clicked.connect(lambda _=False, a=attr: self.copy_si_line(a))
+            STYLE.card_actions(g, cb)
+            g.hide()
+            v.addWidget(g)
+            self.si_line_cards.append((g, lb, attr))
         v.addWidget(cap)
         if type(self).methods_text is not FigureTab.methods_text:
             g = QGroupBox(T("si_methods_title"))
@@ -3075,6 +3101,7 @@ class FigureTab(OwnRanges, QWidget):
     def refresh_summary(self):
         """Rechenweg, Kacheln und SI-Text nach dem Zeichnen auf den aktuellen Stand bringen."""
         self.sync_result_tabs()
+        self._show_si_lines()
         if getattr(self, "kpi_box", None) is None:
             return
         try:
@@ -3483,11 +3510,15 @@ class FigureTab(OwnRanges, QWidget):
         self.show_caption()
         self.main.push_undo()
 
+    def has_caption(self):
+        """Gibt es eine Abbildung, zu der eine Unterschrift gehört?"""
+        return True
+
     def show_caption(self):
         if getattr(self, "lbl_cap", None) is not None:
             name = (getattr(self.main, "compound", None) or {}).get("name") or "X"
             try:
-                self.lbl_cap.setText("<b>Figure Sn</b>: " + self.si_caption(name))
+                self.lbl_cap.setText("<b>Figure Sn</b>: " + self.si_caption(name) if self.has_caption() else "")
             except Exception:
                 self.lbl_cap.setText("")
 

@@ -2900,6 +2900,13 @@ class MainWindow(QMainWindow):
         self.add_compound = add_card(T("pub_new_compound"), T("welcome_add_hint"), WEL.CARD_H)
         self.add_compound.clicked.connect(lambda: self.new_project())
         self.add_compound.hide()
+        self.start_cards = []                                # leere Übersicht: die drei Wege hinein
+        for key, ic, fn in (("new", "add", self.new_project), ("folder", "open", lambda: self.folder_import("new")),
+                            ("demo", "flask", self.open_demo_publication)):
+            b = add_card(T("pub_new_compound" if key == "new" else f"start_{key}"), T(f"start_{key}_hint"), WEL.CARD_H, ic)
+            b.clicked.connect(lambda _=False, f=fn: f())
+            b.hide()
+            self.start_cards.append(b)
         # Werkzeugleiste
         self.ed_recent = QLineEdit(objectName="searchField", accessibleName=T("acc_search"))   # Suche über alle Verbindungen aller bekannten Projekte
         self.ed_recent.setPlaceholderText(T("welcome_search_ph"))
@@ -2985,8 +2992,12 @@ class MainWindow(QMainWindow):
         table = not gallery and bool(infos)
         self.recent_box.set_single(table)
         STYLE.set_shown(self.list_head, table)
+        start = self.start_cards if add and self._nothing_yet else []
+        for b in self.start_cards:
+            STYLE.set_shown(b, bool(start))
+        add = add and not start
         STYLE.set_shown(self.add_compound, add)
-        self.recent_box.set_items(([self.list_head] if table else []) + self.recent_rows + ([self.add_compound] if add else []))
+        self.recent_box.set_items(([self.list_head] if table else []) + self.recent_rows + start + ([self.add_compound] if add else []))
 
     def fill_recent_list(self):
         """Übersicht neu füllen: Projekte und Zähler der Seitenleiste, Verbindungen des gewählten Filters."""
@@ -3028,11 +3039,12 @@ class MainWindow(QMainWindow):
             b.count.setText(str(counts[b.property("filter")]))
         self._sync_side()
         infos = self.compound_infos(self._recent_filter, index)
+        self._nothing_yet = not self.pub_rows and not any(counts.values())
         self._show_recent(infos[:self._recent_limit])
         self.btn_more.setVisible(len(infos) > self._recent_limit)
         self.lbl_recent.setText(T("welcome_f_" + self._recent_filter))
-        self.lbl_recent_sub.setText(T("welcome_count", n=len(infos)) if infos else "")
-        self.lbl_recent_empty.setVisible(not infos)
+        self.lbl_recent_sub.setText(T("welcome_count" if len(infos) != 1 else "welcome_count_1", n=len(infos)) if infos else T("start_sub") if self._nothing_yet else "")
+        self.lbl_recent_empty.setVisible(not infos and not self._nothing_yet)
         self._filter_recent(self.ed_recent.text())
 
     def focus_search(self):
@@ -3764,15 +3776,35 @@ class MainWindow(QMainWindow):
         return True
 
     def new_project(self):
-        """Neue Verbindung – immer in einem Projekt (Nutzerwunsch): im offenen Projekt, sonst Projekt wählen/anlegen."""
+        """Neue Verbindung – immer in einem Projekt (Nutzerwunsch): im offenen Projekt, sonst Projekt wählen/anlegen; beim
+        allerersten Mal Projekt und Verbindung zusammen (`first_project`)."""
+        from elucida.app import publication as PUB
         if not self.maybe_save():
             return False
         if not self.publication_dir:
+            if not any(PUB.is_publication(p) is not None for p in self.recent_publications()):
+                return self.first_project()
             pub = self.choose_publication(T("choose_pub_new"))
             if pub is None:
                 return False
             self.open_publication(pub)
         return self.new_compound_in_publication()
+
+    def first_project(self, compound=True, dlg=None):
+        """Projekt und (compound) erste Verbindung in einem Fenster anlegen. dlg: schon ausgefüllt (Selbsttest). -> angelegt?"""
+        if dlg is None:
+            from elucida.app.first_project import FirstProject
+            dlg = FirstProject(self, compound)
+            if dlg.exec() != QDialog.Accepted:
+                return False
+        try:
+            d = dlg.create()
+        except (OSError, ValueError) as e:
+            self.error(str(e))
+            return False
+        if self.open_publication(d) is False:
+            return False
+        return self.new_compound_in_publication(dlg.compound) if compound else True
 
     def choose_publication(self, title, exclude=None):
         """Projekt wählen: zuletzt geöffnete, „Anderes Projekt öffnen …“ oder „Neues Projekt …“. -> Ordner oder None."""
@@ -4004,21 +4036,9 @@ class MainWindow(QMainWindow):
         self.settings.setValue("recent_publications", json.dumps(rec[:10]))
 
     def new_publication(self):
-        """Ordner wählen (leer oder mit vorhandenen Verbindungsprojekten) und zur Publikation machen."""
-        from elucida.app import publication as PUB
-        d = QFileDialog.getExistingDirectory(self, T("act_new_publication"),
-                                             self.settings.value("last_project_dir", str(Path.home())))
-        if not d:
+        """Name und Speicherort eingeben oder einen vorhandenen Ordner (auch mit Verbindungen) zum Projekt machen."""
+        if not self.first_project(compound=False):
             return False
-        if PRJ.is_project(d):
-            self.error(T("pub_is_project"))
-            return False
-        try:
-            PUB.create(d)
-        except (OSError, ValueError) as e:
-            self.error(str(e))
-            return False
-        self.open_publication(d)
         if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
             self.pub_page.edit_info()
         return True
@@ -4047,6 +4067,8 @@ class MainWindow(QMainWindow):
         self.project_dir = None
         self._load_state_into_ui({}, relazy=True)
         self.watch_chemdraw()                          # nichts mehr überwachen
+        if self.publication_dir:                       # Karten und Zähler des Projekts auf den Stand dieser Verbindung
+            self.pub_page.refresh()
         self.update_title()
 
     def close_publication(self):
@@ -5735,7 +5757,7 @@ class MainWindow(QMainWindow):
             missing.append("m.p.")
         nmr = self.nmr_tab.nmr_lines_by_nucleus()        # wie in der SI: m.p.; ¹H NMR …; ¹³C NMR …; IR …
         if not nmr:
-            missing.append("NMR")
+            missing.append(T("si_nmr_open") if self.nmr_tab.spectra() else "NMR")
         parts += [("nmr_" + nuc, *line) for nuc, line in nmr]
         ir_ms_ea = self.irms_tab.si_parts() + self.hrms_tab.si_parts()
         kinds = [p_[0].split(" ")[0] for p_ in ir_ms_ea]
@@ -6393,8 +6415,31 @@ class MainWindow(QMainWindow):
                 files = [p for p in files if p not in figs]
                 if not files:
                     return
-        # SEC: Spektren haben kein eigenes Dateiformat-Kennzeichen außer der ersten Zeile
+        here = self._tab_keys[self.main_tabs.currentIndex()]
         secs = [p for p in files if Path(p).is_file() and (SECMOD.is_bwspec(p) or SECMOD.is_merged(p))]
+        # Tab „TD-DFT“: Messung und Rechnung gehören in seine Abbildung, auch wenn ein anderer Tab sie ebenfalls lesen kann
+        if here == "overlay" and hasattr(self.ov_tab, "add_paths"):
+            mine = [p for p in files if p not in secs and Path(p).is_file() and not DFT.is_cube(p) and not DFT.is_molden(p)
+                    and (".spectrum" in Path(p).name.lower() or Path(p).suffix.lower() in {".csv", ".txt", ".out", ".log"} | core.BINARY_EXT)]
+            if mine and self.ensure_project():
+                n_ = len(self.ov_tab.st["entries"])
+                self.ov_tab.add_paths(mine)
+                n_ = len(self.ov_tab.st["entries"]) - n_
+                if n_:
+                    self.loaded_in("overlay", n_)
+                files = [p for p in files if p not in mine]
+                if not files:
+                    return
+        # Tab „SEC“: eine Gamry-Datei ist das Potential zur Serie, keine CV-Messung
+        if here == "sec":
+            from elucida.formats.gamry import gamry_tag
+            dta = [p for p in files if Path(p).suffix.lower() == ".dta" and Path(p).is_file() and not (gamry_tag(p) or "PWR800").startswith("PWR800")]
+            if len(dta) == 1 and self.ensure_project():
+                self.sec_tab._set("dta", self.import_file(dta[0], PRJ.data_sub("sec")))
+                files = [p for p in files if p not in dta]
+                if not files:
+                    return self.loaded_in("sec", 1)
+        # SEC: Spektren haben kein eigenes Dateiformat-Kennzeichen außer der ersten Zeile
         if secs and self.ensure_project():
             self.sec_tab.load_spectra(secs)
             self.loaded_in("sec", len(secs))
@@ -6491,7 +6536,6 @@ class MainWindow(QMainWindow):
             files = [p for p in files if p not in cvs and p not in cells and p not in bes]
             if not files:
                 return
-        here = self._tab_keys[self.main_tabs.currentIndex()]
         files = self._drop_devices(files, here)
         if not files:
             return
@@ -6514,11 +6558,19 @@ class MainWindow(QMainWindow):
             ext = Path(p).suffix.lower()
             if p in data:
                 continue
-            if not self.current:
-                self.error(T("load_first"))
+            if here == "syn" and ext == ".cdxml":     # Reaktionsschema
+                if self.ensure_project():
+                    self.syn_tab.set_scheme(p)
+                    self.loaded_in("syn", 1)
+            elif ext in IMG.CHEM_EXT | IMG.VECTOR_EXT and (not self.current or not self.compound.get("structure")):
+                if self.ensure_project():             # noch keine Struktur: sie gehört der Verbindung und gilt in jedem Tab
+                    self.comp_tab.set_structure(p)
+                    self.loaded_in("compound", 1)
             elif ext in IMG.CHEM_EXT | IMG.VECTOR_EXT:
                 self.set_structure(p)
                 self.loaded_in("eps", 1)
+            elif ext in IMG.RASTER_EXT and not self.current:
+                self.error(T("drop_photo_first", name=Path(p).name))
             elif ext in IMG.RASTER_EXT:
                 self.set_photo(p)
                 self.loaded_in("eps", 1)
@@ -6561,7 +6613,10 @@ class MainWindow(QMainWindow):
             elif own and ks == ("eps",) and not SK.says_absorption(p):
                 ks = (own, "eps")
             if here == "fluo" and "eps" in ks:                # Absorption oder Emission? nicht raten, nie still nach ε
-                return self.error(T("drop_fluo_choose", a=T("fl_abs"), e=T("fl_em")))
+                k = "fluo_abs" if SK.says_absorption(p) else self._ask_kind(Path(p).name, ("fluo_abs", "fluo_em"))
+                if k:
+                    groups.setdefault(k, []).append(p)
+                continue
             (groups.setdefault(ks[0], []).append(p) if len(ks) == 1 else ask.append((p, ks)))
         eps = groups.pop("eps", [])                           # mehrere Messdateien = ein Datensatz oder eine Zeitreihe
         together = SK.kinds_together(eps) if len(eps) > 1 else ("eps",)

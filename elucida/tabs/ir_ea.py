@@ -871,6 +871,10 @@ def read_ir_checked(p):
 class IRMSTab(BlankPart, TABS.FigureTab):
     """Tab „IR + EA“ (der MS-Teil steht seit 1.21 im Tab HRMS, tabs/hrms.py)."""
     LABEL_CARD = True                    # Karte „Beschriftungen im Bild“
+    SI_LINES = (("line_ir", "_ir_line"), ("line_raman", "_ram_line"), ("line_ea", "_ea_line"))
+
+    def has_caption(self):
+        return self.F is not None                            # die Elementaranalyse allein hat keine Abbildung
 
     def label_view(self):
         return self.st.get("ram_view", "ir")

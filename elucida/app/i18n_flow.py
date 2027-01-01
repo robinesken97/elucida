@@ -1,0 +1,53 @@
+"""elucida/app/i18n_flow.py - Texte DE/EN für die ersten Schritte: erstes Projekt, leere Übersicht, Ablegen von Dateien,
+Zeilen für die SI. Nur Daten; `i18n.py` übernimmt sie am Ende (gleichnamige Einträge dort gelten nicht mehr)."""
+
+TEXTS = {
+    # Erstes Projekt (app/first_project.py)
+    "fp_title": ("Neue Verbindung", "New Compound"),
+    "fp_title_pub": ("Neues Projekt", "New Project"),
+    "fp_lead": ("Ein Projekt ist ein Ordner, zum Beispiel für eine Veröffentlichung. Jede Verbindung bekommt darin ihren eigenen Ordner mit "
+                "allen Messungen.",
+                "A project is a folder, for example for one paper. Each compound gets its own folder inside it with all its measurements."),
+    "fp_project": ("Name des Projekts", "Project name"),
+    "fp_project_ph": ("Z. B. Farbstoffe 2027", "E.g. Dyes 2027"),
+    "fp_compound": ("Name der Verbindung", "Compound name"),
+    "fp_compound_ph": ("Z. B. AB-101 oder 2a", "E.g. AB-101 or 2a"),
+    "fp_where": ("Speicherort", "Location"),
+    "fp_change": ("Ändern …", "Change …"),
+    "fp_makes": ("Wird angelegt: {p}", "Will be created: {p}"),
+    "fp_exists": ("Diesen Ordner gibt es schon. Er wird zum Projekt, die Dateien darin bleiben unverändert.",
+                  "This folder already exists. It becomes the project; the files inside stay unchanged."),
+    "fp_is_compound": ("Dieser Ordner ist schon eine Verbindung. Bitte einen anderen Namen oder Speicherort wählen.",
+                       "This folder is already a compound. Please choose another name or location."),
+    "fp_is_project": ("Dieses Projekt gibt es schon. Die Verbindung kommt dort dazu.",
+                      "This project already exists. The compound is added to it."),
+    "fp_create": ("Anlegen", "Create"),
+    "fp_existing": ("Vorhandenen Ordner verwenden …", "Use an existing folder …"),
+    # Leere Übersicht
+    "start_sub": ("Womit möchtest du anfangen?", "Where would you like to start?"),
+    "start_new_hint": ("Name eingeben, Struktur zeichnen, Messdateien ins Fenster ziehen",
+                       "Enter a name, draw the structure, drop measurement files into the window"),
+    "start_folder": ("Ordner mit Messdaten", "Folder With Data"),
+    "start_folder_hint": ("Vorhandene Dateien erkennen und nach Verbindungen ordnen; nichts wird verschoben",
+                          "Recognize existing files and sort them by compound; nothing is moved"),
+    "start_demo": ("Beispielprojekt", "Example Project"),
+    "start_demo_hint": ("Fertig ausgewertet ansehen, was am Ende herauskommt", "See a finished evaluation and what comes out at the end"),
+    "welcome_count_1": ("1 Verbindung", "1 compound"),
+    # Ablegen
+    "sk_fluo_abs": ("Absorptionsspektrum", "Absorption spectrum"),
+    "drop_photo_first": ("{name}: Ein Küvettenfoto gehört zu einer Messreihe. Bitte zuerst die Messdaten im Tab „UV-Vis (ε)“ öffnen.",
+                         "{name}: a cuvette photo belongs to a measurement series. Please open the data in the UV-Vis (ε) tab first."),
+    "load_first": ("Hier ist noch keine Messung geladen. Bitte zuerst im Tab „UV-Vis (ε)“ Messdaten öffnen.",
+                   "No measurement is loaded yet. Please open data in the UV-Vis (ε) tab first."),
+    # SI-Text
+    "si_methods_none": ("Kein Methodentext: Bisher wurde hier nichts berechnet oder angepasst, das die SI beschreiben muss.",
+                        "No methods text: nothing has been calculated or fitted here yet that the SI would have to describe."),
+    "si_nmr_open": ("NMR (geladen, aber noch nicht bestätigt: im Tab „NMR“ dem Hinweis „Als Nächstes“ folgen)",
+                    "NMR (loaded but not confirmed yet: follow the “Next” hint in the NMR tab)"),
+    "results_none": ("Noch keine Ergebnisse. Sie entstehen mit einer Simulation oder einer Auswertung (Knöpfe unten).",
+                     "No results yet. They appear with a simulation or an evaluation (buttons below)."),
+    "dft_si_xyz_note_1": ("Export und Datenpaket enthalten die Struktur als xyz-Datei.",
+                          "Export and data package contain the structure as an xyz file."),
+    "line_raman": ("Raman-Zeile für die SI", "Raman line for the SI"),
+    "pan_epr_add": ("Dateien", "Files"),
+}
