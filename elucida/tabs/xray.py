@@ -6868,12 +6868,12 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         e = self.entry()
         if e is not None and self.pack(e)["on"]:
             self.pack(e)["zoom"] = round(float(z), 4)
-            self.timer.start()
+            self.timer.later()
             return
         if e is not None:
             remember_view(self, e, "zoom")
             e["zoom"] = round(float(z), 4)
-            self.timer.start()
+            self.timer.later()
 
     def labels_moved(self, layout):
         """Nur tatsächlich verschobene Labels speichern; die übrigen bleiben automatisch platziert."""

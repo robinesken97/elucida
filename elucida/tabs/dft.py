@@ -2423,7 +2423,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         if e is not None:
             XRAY.remember_view(self, e, "zoom")
             e["zoom"] = round(float(z), 4)
-            self.timer.start()
+            self.timer.later()
 
     def labels_moved(self, layout):
         e = self.entry()
