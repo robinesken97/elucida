@@ -11,6 +11,7 @@ Bild:    Raycasting auf dem Gitter (trilinear), je Pixel bis zu 4 Vorderseiten v
 """
 from __future__ import annotations
 
+import contextlib
 import functools
 import math
 import os
@@ -1328,6 +1329,21 @@ def saved_image(fn, args, kw):
     return img
 
 
+_SCALED = None                                                    # während `scaled_once`: je Bild das zuletzt auf die Datei gebrachte
+
+
+@contextlib.contextmanager
+def scaled_once():
+    """SVG und PDF einer Abbildung betten dasselbe Orbitalbild ein: matplotlib bringt es nur einmal auf deren Auflösung (0,3-1 s je
+    Bild). Behalten wird es nur bis zur zweiten Datei, höchstens bis zum Ende des Blocks."""
+    global _SCALED
+    keep, _SCALED = _SCALED, {}
+    try:
+        yield
+    finally:
+        _SCALED = keep
+
+
 class OrbitalImage(AxesImage):
     """Orbital als Bild über den Atomen. Gerechnet wird erst beim Zeichnen, in der Auflösung des Ziels (Vorschau:
     Bildschirmpixel, Export: dpi, höchstens ORB_MAX_DPI) und neu nur, wenn Ansicht oder Größe sich ändern.
@@ -1410,6 +1426,22 @@ class OrbitalImage(AxesImage):
         q = q.convertToFormat(QImage.Format.Format_RGBA8888)
         out = np.frombuffer(q.constBits(), np.uint8).reshape(h, q.bytesPerLine() // 4, 4)[:, :w].copy()
         return out, bb.x0, bb.y0, None                            # Zeile 0 unten wie bei origin="lower"
+
+    def _make_image(self, A, in_bbox, out_bbox, clip_bbox, magnification=1.0, unsampled=False, round_to_pixel_border=True):
+        def make():
+            return super(OrbitalImage, self)._make_image(A, in_bbox, out_bbox, clip_bbox, magnification, unsampled, round_to_pixel_border)
+        tr = self.get_transform()
+        if _SCALED is None or magnification == 1.0 or not tr.is_affine or np.ndim(self.get_alpha() or 0):
+            return make()
+        state = (*(tuple(b.extents) for b in (in_bbox, out_bbox, clip_bbox)), tr.get_matrix().tobytes(), magnification, unsampled,
+                 round_to_pixel_border, self.origin, self.get_interpolation(), self.get_interpolation_stage(), self.get_filternorm(),
+                 self.get_filterrad(), self.get_resample(), self.get_alpha())
+        hit = _SCALED.pop(id(self), None)
+        if hit is not None and hit[0] is A and hit[1] == state:
+            return hit[2]
+        got = make()
+        _SCALED[id(self)] = A, state, got
+        return got
 
     def _request(self, W, H, key):
         """Bild W×H für key anfordern (`_job`); MeshImage rechnet das Dreiecksnetz. Die Verdeckung durch die Atome rechnet

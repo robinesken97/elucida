@@ -3484,7 +3484,7 @@ class XrayFigure:
         kw = dict(dpi=self.cfg["dpi"], bbox_inches=Bbox.from_bounds(0, 0, W, H), facecolor=self.bg_face,
                   transparent=self.bg_transparent)
         from elucida.core import images as IMG
-        with PNGT.packing() as save_png:                        # PNG zuerst: gepackt wird nebenher
+        with ORB.scaled_once(), PNGT.packing() as save_png:    # PNG zuerst: gepackt wird nebenher
             for p in sorted(dict.fromkeys(paths), key=lambda p: p.suffix.lower() != ".png"):
                 progress.tick()
                 if p.suffix.lower() == ".tif":
