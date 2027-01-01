@@ -863,7 +863,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         self.fold(self.group_titled("xr_align"), "align")
         # Reihenfolge: Abbildung, Auswertungen, Tabellen und Text für die SI zuletzt; Auswertungen ohne Daten erscheinen
         # nicht als Reiter (result_empty), was dann nicht passt, steht unter „Mehr ▾“ (ResultTabs)
-        self.to_right(self.pages.prof_group, T("dft_profile"))
+        if not getattr(self.main, "EXPORT_TAB", False):                # nur im Reaktionspfad, siehe `show_profile_tab`
+            self.to_right(self.pages.prof_group, T("dft_profile"))
         self.to_right(self.orbpanel.group, T("orp_page"))
         self.to_right(self.pages.nics_group, T("dft_nics"))
         self.to_right(self.acid_page.group, T("acid"))
@@ -913,14 +914,14 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         self.sync_result_tabs()
 
     def _profile_column(self, *_):
-        self._split.widget(0).setVisible(self.right_tabs.currentWidget() is not self.pages.prof_group)
+        self._split.widget(0).setVisible(self.right_tabs.currentWidget() is not (self.pages.profile_page() or 0))
 
     def show_profile_tab(self):
         """Ein Energieprofil vergleicht mehrere Verbindungen und gehört in den Reaktionspfad des Projekts (Nutzerwunsch
         2026-11-11): im DFT-Tab einer Verbindung steht der Reiter nur noch, wenn sie schon ein Profil gespeichert hat
         (nichts geht verloren, nichts wird umgeräumt)."""
         rt = getattr(self, "right_tabs", None)
-        i = rt.indexOf(self.pages.prof_group) if rt is not None else -1
+        i = rt.indexOf(self.pages.profile_page()) if rt is not None and self.pages.profile_page() is not None else -1
         if i >= 0:                                           # nie mehr im DFT-Tab einer Verbindung (Nutzerwunsch): gespeicherte
             rt.removeTab(i)                                  # Profildaten bleiben in der Projektdatei, nur der Reiter fehlt
             # (herausgenommen statt verborgen: eine verborgene Seite zählt weiter zur Mindestbreite des Fensters)
@@ -1248,7 +1249,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         self.update_num_status()
 
     def sync_widgets(self, orbital_only=False):
-        """orbital_only: nur ein anderes Orbital gewählt; NICS, ACID und NBO hängen nicht daran und bleiben stehen."""
+        """orbital_only: nur ein anderes Orbital oder eine andere Geometrie gewählt; NICS, ACID und NBO (eigene Dateien) hängen
+        nicht daran und bleiben stehen."""
         self._loading = True
         st = self.st
         self.cmb_bg.sync()
@@ -1290,8 +1292,28 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             self.pages.sync_nics()
             self.acid_page.sync()
             self.nbo.sync()
+        else:
+            for late in self.late_pages():                 # offene Seite: nur neu, wenn sich das Aussehen geändert hat
+                if late.page.isVisible():
+                    late.again()
         self.orbpanel.sync()
         self.pages.refresh()
+
+    # -- Ergebnisseiten, die erst beim Zeigen entstehen (`late_page`) ------------------------------------------------------
+    def late_pages(self):
+        return [*self.nbo.late.values(), *self.pages.late.values()]
+
+    def page_look(self):
+        """Fingerabdruck dessen, was die Bilder der Ergebnisseiten außer ihren eigenen Einstellungen aus dem Tab übernehmen."""
+        cfg = {k: v for k, v in self.base_cfg().items() if not k.startswith("_")}
+        return repr((cfg, [self.st.get(k) for k in ("radius", "bond_w", "style", "label_pt", "cartoon_color", "bg", "text_over")],
+                     (getattr(self.main, "compound", None) or {}).get("name")))
+
+    def ensure_rendered(self):
+        """Auch die Ergebnisseiten: wer danach Tabellen des Tabs sucht (Excel, CSV, Word), findet sie gefüllt."""
+        super().ensure_rendered()
+        for late in self.late_pages():
+            late.now()
 
     # -- Atomlabels -----------------------------------------------------------------------
     def labels_on(self, e=None):
@@ -1943,7 +1965,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             self.stop_numbering()
             self.sel = []
             self.update_measure()
-            self.sync_widgets()
+            self.sync_widgets(orbital_only=True)
             self.render()
 
     # -- Modell ---------------------------------------------------------------------------
@@ -2679,7 +2701,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
 
     def copy_pages(self):
         pg = self.pages
-        return [(pg.prof_group, lambda tmp: self.copy_built(tmp, lambda fig: pg.build(fig)[0])),
+        return [(w, lambda tmp: self.copy_built(tmp, lambda fig: pg.build(fig)[0])) for w in [pg.profile_page()] if w is not None] + [
                 (pg.nics_group, lambda tmp: self.copy_built(tmp, pg.nics_copy)),
                 (self.orbpanel.group, lambda tmp: self.copy_built(tmp, self.orbpanel.build)),
                 (self.acid_page.group, lambda tmp: self.copy_built(tmp, lambda fig: self.acid_page.build(fig, False)[0]))]

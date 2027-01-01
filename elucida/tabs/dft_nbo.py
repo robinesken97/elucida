@@ -36,6 +36,7 @@ from elucida.formats.calc import read_text
 from elucida.si import presets as PRE
 from elucida.tabs import base as TABS
 from elucida.tabs import xray as XRAY
+from elucida.tabs.late_page import Filled, Late
 
 NBO_DEFAULT = dict(files=[], current=None, atoms="charge", bonds="nrt", thr=0.10, dec=2, els="", show_h=True,
                    h_labels=False, e2_min=5.0, rs_max=12, color_q="#000000", color_bo="#1f3a93", view=None, zoom=1.0,
@@ -280,7 +281,15 @@ class _Mouse:
 
 
 class NboPage:
-    """Karten (links) und Ergebnisseite (rechts) des Reiters NBO; `page` kommt über `to_right` in den Tab."""
+    """Karten (links) und Ergebnisseite (rechts) des Reiters NBO; `page` kommt über `to_right` in den Tab. Jeder Unterreiter wird
+    erst beim Zeigen gefüllt (`late_page`)."""
+    F, mouse, rs_fig = Filled("fig"), Filled("fig"), Filled("rs")
+    tbl_npa, lbl_npa = Filled("npa"), Filled("npa")
+    tbl_lewis, tbl_nbo, lbl_nbo = Filled("nbo"), Filled("nbo"), Filled("nbo")
+    tbl_e2, lbl_e2 = Filled("e2"), Filled("e2")
+    tbl_rs, tbl_bo, lbl_nrt = Filled("nrt"), Filled("nrt"), Filled("nrt")
+    tbl_wb, tbl_wbt, lbl_wb = Filled("wb"), Filled("wb"), Filled("wb")
+    txt_si = Filled("si")
 
     def __init__(self, tab):
         self.tab, self._loading, self.F, self.mouse = tab, False, None, None
@@ -312,12 +321,8 @@ class NboPage:
         d = self.data(cur)[0] if cur else None
         if d is None:
             return self.changed()
-        self._figure(d)
-        structs = self.structures(cur, d)[0]
-        if structs:
-            self.build_rs(self.rs_fig, d, structs)
-            self.rs_host.set_figure_size(*self.rs_fig.get_size_inches())
-            self.rs_canvas.draw_idle()
+        for k in ("fig", "rs") if self.structures(cur, d)[0] else ("fig",):
+            self.late[k].due()
         self.tab.main.push_undo()
 
     def entry(self):
@@ -590,6 +595,9 @@ class NboPage:
                       (self.pg_nbo, "NBO"), (self.pg_e2, "E(2)"), (self.pg_nrt, "NRT"), (self.pg_wb, "Wiberg"),
                       (self.pg_si, "nbo_sub_si")]
         self.sub.currentChanged.connect(lambda *_: self.host.set_figure_size(*self.fig.get_size_inches()))
+        self.late = {k: Late(self.tab, page, lambda k=k: self._fill(k), self.tab.page_look) for k, page in (
+            ("fig", self.pg_fig), ("rs", self.pg_rs), ("npa", self.pg_npa), ("nbo", self.pg_nbo), ("e2", self.pg_e2),
+            ("nrt", self.pg_nrt), ("wb", self.pg_wb), ("si", self.pg_si))}
 
     def _show_pages(self, keep):
         """Unterreiter mit Inhalt in fester Reihenfolge; die übrigen herausgenommen (nicht nur verborgen)."""
@@ -859,7 +867,7 @@ class NboPage:
             self.display.setVisible(self.enabled and d is not None)
             self.lbl_files.setText("\n".join(self.notes(cur, d, structs, cml_note)) if d else
                                    (self.data(cur)[1] if cur else ""))
-            self._fill(d, structs)
+            self._show(d, structs)
         finally:
             self._loading = False
 
@@ -879,65 +887,95 @@ class NboPage:
         self.host.set_figure_size(*self.fig.get_size_inches())
         self.canvas.draw_idle()
 
-    def _fill(self, d, structs):
+    def _show(self, d, structs):
+        """Unterreiter nach den Daten; ihr Inhalt entsteht beim Zeigen (`_fill`)."""
+        for late in self.late.values():
+            late.drop()
         if self.mouse is not None:
             self.mouse.disconnect()
             self.mouse = None
         self.F = None
         self.stack.setCurrentIndex(1 if d is not None else 0)
+        vs = views(d, self.st["spin"]) if d is not None else []
+        keep = {k for k, on in (("fig", d), ("npa", d), ("si", d), ("rs", structs), ("nbo", any(v["nbos"] for _, v in vs)),
+                                ("e2", any(v["e2"] for _, v in vs)), ("nrt", d and d["nrt"]),
+                                ("wb", d and (wiberg_of(d, self.st["spin"]) or d["wiberg"]))) if on}
+        for k, tables in (("npa", (self.tbl_npa,)), ("nbo", (self.tbl_lewis, self.tbl_nbo)), ("e2", (self.tbl_e2,)),
+                          ("nrt", (self.tbl_rs, self.tbl_bo)), ("wb", (self.tbl_wb, self.tbl_wbt))):
+            if k not in keep:                                # entfernte Datei: nie mit alten Zeilen in die Excel-Datei
+                for t in tables:
+                    t.setRowCount(0)
         if d is None:
             self.txt_si.setText("")
             return
-        st = self.st
-        keep = {self.pg_fig, self.pg_npa, self.pg_si}
+        self._show_pages({self.late[k].page for k in keep})
+        for k in keep:
+            self.late[k].due()
+
+    def _fill(self, k):
+        """Inhalt eines Unterreiters für die gewählte Datei."""
+        cur = self.entry()
+        d = self.data(cur)[0] if cur else None
+        if d is None:
+            return
+        was, self._loading = self._loading, True
+        try:
+            getattr(self, "_fill_" + k)(d, self.structures(cur, d)[0])
+        finally:
+            self._loading = was
+
+    def _fill_fig(self, d, structs):
         self._figure(d)
-        if structs:
-            keep.add(self.pg_rs)
-            self.build_rs(self.rs_fig, d, structs)
-            self.rs_host.set_figure_size(*self.rs_fig.get_size_inches())
-            self.rs_canvas.draw_idle()
+
+    def _fill_rs(self, d, structs):
+        self.build_rs(self.rs_fig, d, structs)
+        self.rs_host.set_figure_size(*self.rs_fig.get_size_inches())
+        self.rs_canvas.draw_idle()
+
+    def _fill_npa(self, d, structs):
         rows = [(f"{a['el']}{a['num']}", fmt(a["charge"], 5), a["core"], a["valence"], a["rydberg"], a["total"],
                  minus(a.get("spin", ""))) for a in d["npa"]]
         self._set(self.tbl_npa, rows, hide=() if d.get("spin") else (6,))
         self.lbl_npa.setText(T("nbo_npa_note"), plain=True)
-        vs = views(d, st["spin"])
-        sp_hide = () if d.get("spin") else (0,)          # Spalte Spin nur offenschalig
-        if any(v["nbos"] for _, v in vs):
-            keep.add(self.pg_nbo)
-            STYLE.fill_summary(self.tbl_lewis, [(lab, T("nbo_lewis_" + k.split()[0].lower()), v, p_)
-                                                for lab, sec in vs for k, v, p_ in sec["lewis"]], hidden=sp_hide)
-            self._set(self.tbl_nbo, [(lab,) + r_ for lab, sec in vs for r_ in nbo_rows(sec)], hide=sp_hide)
-            self.lbl_nbo.setText(T("nbo_list_note"), plain=True)
-        if any(v["e2"] for _, v in vs):
-            keep.add(self.pg_e2)
-            rows = [(lab,) + r_ for lab, sec in vs for r_ in e2_rows(sec, st["e2_min"])]
-            self._set(self.tbl_e2, [(lab, a, b, e, minus(de), minus(f_)) for lab, a, b, e, de, f_ in rows],
-                      hide=sp_hide)
-            self.lbl_e2.setText(T("nbo_e2_note", n=len(rows), m=sum(len(v["e2"]) for _, v in vs),
-                                  thr=f"{st['e2_min']:.1f}", out=vs[0][1]["e2_thr"] or "?"), plain=True)
-        if d["nrt"]:
-            keep.add(self.pg_nrt)
-            nrt = d["nrt"]
-            rs = [(str(r["rs"]), r["weight"], compact(r["change"]) or "–") for r in nrt["rs"]]
-            if nrt["others"]:
-                rs.append((T("nbo_others"), nrt["others"], ""))
-            self._set(self.tbl_rs, rs)
-            self._set(self.tbl_bo, [(f"{d['nrt']['els'].get(a, '')}{a}–{d['nrt']['els'].get(b, '')}{b}", t, c, i)
-                                    for a, b, t, c, i in NBO.nrt_bonds(nrt, st["thr"])])
-            self.lbl_nrt.setText(T("nbo_nrt_note", thr=f"{st['thr']:.2f}",
-                                   par="; ".join(f"{k}: {v}" for k, v in nrt["settings"])), plain=True)
+
+    def _fill_nbo(self, d, structs):
+        vs, sp_hide = views(d, self.st["spin"]), () if d.get("spin") else (0,)      # Spalte Spin nur offenschalig
+        STYLE.fill_summary(self.tbl_lewis, [(lab, T("nbo_lewis_" + k.split()[0].lower()), v, p_)
+                                            for lab, sec in vs for k, v, p_ in sec["lewis"]], hidden=sp_hide)
+        self._set(self.tbl_nbo, [(lab,) + r_ for lab, sec in vs for r_ in nbo_rows(sec)], hide=sp_hide)
+        self.lbl_nbo.setText(T("nbo_list_note"), plain=True)
+
+    def _fill_e2(self, d, structs):
+        vs, low = views(d, self.st["spin"]), self.st["e2_min"]
+        rows = [(lab,) + r_ for lab, sec in vs for r_ in e2_rows(sec, low)]
+        self._set(self.tbl_e2, [(lab, a, b, e, minus(de), minus(f_)) for lab, a, b, e, de, f_ in rows],
+                  hide=() if d.get("spin") else (0,))
+        self.lbl_e2.setText(T("nbo_e2_note", n=len(rows), m=sum(len(v["e2"]) for _, v in vs),
+                              thr=f"{low:.1f}", out=vs[0][1]["e2_thr"] or "?"), plain=True)
+
+    def _fill_nrt(self, d, structs):
+        nrt, thr = d["nrt"], self.st["thr"]
+        rs = [(str(r["rs"]), r["weight"], compact(r["change"]) or "–") for r in nrt["rs"]]
+        if nrt["others"]:
+            rs.append((T("nbo_others"), nrt["others"], ""))
+        self._set(self.tbl_rs, rs)
+        self._set(self.tbl_bo, [(f"{nrt['els'].get(a, '')}{a}–{nrt['els'].get(b, '')}{b}", t, c, i)
+                                for a, b, t, c, i in NBO.nrt_bonds(nrt, thr)])
+        self.lbl_nrt.setText(T("nbo_nrt_note", thr=f"{thr:.2f}",
+                               par="; ".join(f"{k}: {v}" for k, v in nrt["settings"])), plain=True)
+
+    def _fill_wb(self, d, structs):
+        st = self.st
         w = wiberg_of(d, st["spin"]) or d["wiberg"]
-        if w:
-            keep.add(self.pg_wb)
-            self._set(self.tbl_wb, [(f"{w['els'][a]}{a}–{w['els'][b]}{b}", v) for a, b, v in NBO.wiberg_bonds(w, st["thr"])])
-            self._set(self.tbl_wbt, [(f"{w['els'][k]}{k}", w["totals"][k]) for k in sorted(w["els"])])
-            self.lbl_wb.setText(T("nbo_wb_note", thr=f"{st['thr']:.2f}")
-                                + (" " + T("nbo_wb_spin_" + st["spin"]) if d.get("spin") else "")
-                                + (" " + T("nbo_wb_spin_missing") if w is not wiberg_of(d, st["spin"]) else ""),
-                                plain=True)
-        self._show_pages(keep)
-        name = self.compound_name()
-        self.txt_si.setText(re.sub(r"<[^>]+>", "", "\n\n".join(x for x in self.si_texts(d, structs, name) if x)))
+        self._set(self.tbl_wb, [(f"{w['els'][a]}{a}–{w['els'][b]}{b}", v) for a, b, v in NBO.wiberg_bonds(w, st["thr"])])
+        self._set(self.tbl_wbt, [(f"{w['els'][k]}{k}", w["totals"][k]) for k in sorted(w["els"])])
+        self.lbl_wb.setText(T("nbo_wb_note", thr=f"{st['thr']:.2f}")
+                            + (" " + T("nbo_wb_spin_" + st["spin"]) if d.get("spin") else "")
+                            + (" " + T("nbo_wb_spin_missing") if w is not wiberg_of(d, st["spin"]) else ""),
+                            plain=True)
+
+    def _fill_si(self, d, structs):
+        self.txt_si.setText(re.sub(r"<[^>]+>", "", "\n\n".join(x for x in self.si_texts(d, structs, self.compound_name()) if x)))
 
     @staticmethod
     def _set(t, rows, hide=()):

@@ -38,6 +38,7 @@ from elucida.si import presets as PRE
 from elucida.tabs import base as TABS
 from elucida.tabs import excited as EXC
 from elucida.tabs import level_texts as LT
+from elucida.tabs.late_page import Filled, Late
 
 HARTREE_KCAL = 627.5094740631            # kcal/mol je Hartree (CODATA 2018)
 LEVEL_W = 0.35                           # halbe Stufenbreite (Schritte)
@@ -407,8 +408,32 @@ class DftPages:
         self.tab = tab
         self._loading = False
         self.view = None                                   # neue Oberfläche des Reaktionspfads (`profile_panel`): zeichnet selbst
-        self.prof_group = self._profile_group()
+        self.prof                                          # noqa: B018 – Vorgaben jetzt eintragen, nicht erst beim Anschauen
         self.nics_group = self._nics_group()
+
+    # Die Seite „Energieprofil“ zeigt nur der Reaktionspfad; in einer Verbindung bleibt sie ungebaut, bis jemand eines ihrer
+    # Bedienelemente anfasst (`__getattr__`: nur fehlende Attribute kommen hier an).
+    _NOT_PROFILE = ("profile_dragger", "profile_linker", "nics_enabled")
+    tbl_nics, lbl_nics, nics_mouse = Filled("nics"), Filled("nics"), Filled("nics")
+
+    def __getattr__(self, name):
+        if name.startswith("__") or name in self._NOT_PROFILE or "nics_group" not in self.__dict__ or self.profile_built:
+            raise AttributeError(name)
+        self.__dict__["prof_group"] = None                 # läuft
+        self.prof_group = self._profile_group()
+        was = self._loading
+        self.sync()
+        self.refresh()
+        self._loading = was
+        return getattr(self, name)
+
+    @property
+    def profile_built(self):
+        return "prof_group" in self.__dict__
+
+    def profile_page(self):
+        """Die Seite, falls es sie schon gibt (baut sie nicht)."""
+        return self.__dict__.get("prof_group")
 
     # -- Zustand -----------------------------------------------------------------------
     @property
@@ -2251,6 +2276,8 @@ class DftPages:
     def sync(self):
         """Bedienelemente nach dem Zustand (Tabelle der Spezies, IRC-Liste, Auswahlfelder, Farben)."""
         p = self.prof
+        if not self.profile_built:
+            return
         self._loading = True
         for w, value in zip((self.profile_width, self.profile_height), p.get("size_cm") or [16., 11.]):
             w.setValue(value)
@@ -2377,6 +2404,8 @@ class DftPages:
         """Vorschau des gewählten Modus neu zeichnen (Exportgröße des Tabs, maßstabsgetreu verkleinert)."""
         if self.view is not None:
             return self.view.redraw()
+        if not self.profile_built:
+            return
         dragger = getattr(self, "profile_dragger", None)
         if dragger:
             dragger.disconnect()
@@ -2570,6 +2599,8 @@ class DftPages:
         self.nics_stack.addWidget(self.lbl_nics_none)
         self.nics_stack.addWidget(content)
         v.addWidget(self.nics_stack, 1)
+        self.nics_mouse = None
+        self.late = {"nics": Late(self.tab, g, self._fill_nics, self.tab.page_look)}
         return g
 
     def nics_data(self):
@@ -2805,6 +2836,23 @@ class DftPages:
         self.sp_nics_neg.setValue(st["iso_neg"])
         self.sp_nics_alpha.setValue(st["alpha_pos"])
         self.sp_nics_alpha_neg.setValue(st["alpha_neg"])
+        self._loading = False
+        self.late["nics"].drop()
+        if self.nics_mouse:
+            self.nics_mouse.disconnect()
+            self.nics_mouse = None
+        grid, scan = any(d["grid"] for d in data), any(d["scan"] for d in data)
+        self._nics_form.setRowVisible(self.cmb_nics_show, grid and scan)
+        self.lbl_nics_show.setText(T("dft_nics_show_hint") if grid and scan else "")
+        self.nics_card.setVisible(self.nics_enabled)
+        self.nics_display.setVisible(self.nics_enabled and grid)   # Scan allein hat nichts einzustellen
+        self.nics_stack.setCurrentIndex(1 if self.nics["files"] else 0)
+        self.btn_nics_rm.setEnabled(bool(self.nics["files"]))
+        self.late["nics"].due()
+
+    def _fill_nics(self):
+        """Inhalt der Seite: Abbildung, Tabelle der Einzelpunkte, Hinweise (`late_page`: erst beim Zeigen)."""
+        data, st = self.nics_data()[0], self.nics
         rows = self.nics_rows()
         self.tbl_nics.setRowCount(len(rows))
         for i, r in enumerate(rows):
@@ -2816,17 +2864,11 @@ class DftPages:
         self.tbl_nics.setMaximumHeight(self.tbl_nics.horizontalHeader().sizeHint().height()
                                        + sum(self.tbl_nics.rowHeight(i) for i in range(len(rows))) + 4)
         self.tbl_nics.fit()
-        self._loading = False
-        mouse = getattr(self, "nics_mouse", None)
-        if mouse:
-            mouse.disconnect()
+        self.tbl_nics.setVisible(bool(rows))
+        if self.nics_mouse:
+            self.nics_mouse.disconnect()
             self.nics_mouse = None
         grid, scan = any(d["grid"] for d in data), any(d["scan"] for d in data)
-        self._nics_form.setRowVisible(self.cmb_nics_show, grid and scan)
-        self.lbl_nics_show.setText(T("dft_nics_show_hint") if grid and scan else "")
-        self.nics_card.setVisible(self.nics_enabled)
-        self.nics_display.setVisible(self.nics_enabled and grid)   # Scan allein hat nichts einzustellen
-        self.tbl_nics.setVisible(bool(rows))
         try:
             if grid and (st["show"] == "3d" or not scan):
                 F, notes = self.build_nics3d(self.nics_fig)
@@ -2844,8 +2886,6 @@ class DftPages:
             self.nics_fig.clear()
             self.nics_fig.text(0.5, 0.5, T("dft_nics_empty"), ha="center", va="center", color="gray")
         self.nics_host.setVisible(F is not None or not rows)  # ohne Abbildung gehört der Platz der Tabelle
-        self.nics_stack.setCurrentIndex(1 if self.nics["files"] else 0)
-        self.btn_nics_rm.setEnabled(bool(self.nics["files"]))
         self.lbl_nics.setText("\n".join("⚠ " + n for n in notes))
         self.nics_host.set_figure_size(*self.nics_fig.get_size_inches())
 

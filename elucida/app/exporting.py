@@ -739,7 +739,7 @@ class TabSource(Source):
             return built(nm + "_pxrd", lambda fig: t.build_pxrd(fig, e))
         if hasattr(t, "nbo") and hasattr(t, "pages"):
             pg = t.pages
-            if on(pg.prof_group):
+            if on(pg.profile_page()):
                 k = "IRC" if pg.prof.get("mode") == "irc" else "profile"
                 return built("_" + k, lambda fig: pg.build(fig)[0])
             if on(pg.nics_group) and pg.nics_data()[0]:

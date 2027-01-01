@@ -55,6 +55,9 @@ class DftPanel(MolPanel, DFT.DFTTab):
     def item_switched(self):
         self.stop_numbering()
 
+    def sync_item(self):
+        self.sync_widgets(orbital_only=True)
+
     def move_item(self, src, dst):
         es = self.entries()
         if 0 <= src < len(es) and 0 <= dst < len(es) and src != dst:

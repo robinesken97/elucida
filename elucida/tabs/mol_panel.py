@@ -76,6 +76,10 @@ class MolPanel(AutoPanelTab):
     def item_switched(self):
         """Andere Struktur gewählt (vor dem Zeichnen)."""
 
+    def sync_item(self):
+        """Bedienelemente nach dem Wechsel der Struktur."""
+        self.sync_widgets()
+
     def chip_current(self):
         """Bei mehreren immer die gezeigte."""
         return self.items_current if len(self.entries()) > 1 else super().chip_current()
@@ -85,7 +89,7 @@ class MolPanel(AutoPanelTab):
         if not same:
             self.st["current"], self.sel = self.entries()[i]["uid"], []
             self.item_switched()
-            self.sync_widgets()
+            self.sync_item()
             self.render()
         self.show_topic(None if same and self.pview["open"] == "item" else "item")
 
