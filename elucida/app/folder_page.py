@@ -3,6 +3,7 @@ die Liste der Messungen nach Verbindungen, rechts Karten wie in den Tabs: Ziel, 
 zugeordnet wird, steht in `folder_import`, das Anlegen in `folder_load`; hier wird nichts geraten und nichts geladen."""
 from __future__ import annotations
 
+import html
 import re
 from collections import Counter
 from pathlib import Path
@@ -25,9 +26,12 @@ from elucida.app import welcome as WEL
 from elucida.app.i18n import T
 from elucida.core import orbitals as ORB
 
-IN, ROW_H = STYLE.COL_PAD, 48
+IN = STYLE.COL_PAD
+HEAD_H, ROW_H, ROW_2 = 36, 31, 50                              # Kopf einer Verbindung, Zeile, Zeile eines Vorschlags
+W_BOX, W_KIND, W_TAB, WIDE = 44, 226, 96, 930                 # feste Spalten der Tabelle; ab WIDE ist Platz für den Ordner
 UNIT = Qt.UserRole + 1
 FIELD_W = P.WIDE_W
+SIDE_BAR = 10                                                 # Platz für den Rollbalken neben den Karten
 NEW = "new"
 
 
@@ -53,7 +57,7 @@ def count_text(k, n):
 
 def tab_text(main, kind):
     key = FI.KINDS[kind][0]
-    return T("fi_to_tab", t=T("tab_eps") if key == "eps" else T(main._tab_spec(key)[3]))
+    return T("tab_eps") if key == "eps" else T(main._tab_spec(key)[3])
 
 
 def reason(u):
@@ -61,6 +65,36 @@ def reason(u):
     if u.state == "bad" or u.state == "ask" and not u.kind and u.gid is not None:
         return cap(say(u.why))
     return cap(say(u.note or u.gwhy or u.why))
+
+
+HINTS = {"fi_g_conflict": "fi_x_or", "fi_g_two": "fi_x_or", "fi_g_known_two": "fi_x_or", "fi_dup": "fi_x_dup", "fi_dup_other": "fi_x_dup_other",
+         "fi_slot": "fi_x_slot", "fi_eps_set": "fi_x_set", "fi_full": "fi_x_full", "fi_photo_eps": "fi_x_photo", "fi_eps_time": "fi_x_time",
+         "fi_g_content": "fi_x_content", "fi_g_number": "fi_x_number", "fi_g_nick": "fi_x_nick", "fi_g_folder_more": "fi_x_more", "fi_g_none": "fi_pick_group"}
+
+
+def remark(u):
+    """Spalte „Hinweis“: kurz, was zu klären oder nicht am Namen zu sehen ist. Der ganze Satz steht im Tooltip und in der Karte „Auswahl“."""
+    if u.state == "bad":
+        return reason(u)
+    for pair in (u.note, u.gwhy):
+        if pair and pair[0] in HINTS:
+            return T(HINTS[pair[0]], **pair[1])
+    return T("fi_pick_group") if u.state == "ask" and u.gid is None else ""
+
+
+def columns(w, folders, hints):
+    """Spalten der Tabelle bei Breite w -> {Name: (x, Breite)}; der Kopf über der Liste nimmt dieselben. Ordner nur mit genug Platz."""
+    room = w - W_BOX - W_KIND - W_TAB
+    share = dict(name=1.3, **({"folder": 1.0} if folders and w >= WIDE else {}))
+    if hints:
+        share["hint"] = 1.0
+    part = {k: round(room * x / sum(share.values())) for k, x in share.items()}
+    out, x = {}, W_BOX
+    for k, b in (("name", part["name"]), ("folder", part.get("folder")), ("kind", W_KIND), ("tab", W_TAB), ("hint", part.get("hint"))):
+        if b:
+            out[k] = (x, b)
+            x += b
+    return out
 
 
 def missing(u):
@@ -76,23 +110,25 @@ class Rows(QAbstractListModel):
 
     def __init__(self, page):
         super().__init__(page)
-        self.page, self.rows, self.closed = page, [], set()
+        self.page, self.rows, self.closed, self.folders, self.hints = page, [], set(), False, False
 
     def rebuild(self, plan, show):
         rows, units = [], [u for u in plan.units if show == "all" or u.state == show]
 
         def part(key, us):
-            if us or key not in (None, "bad", "have") and show == "all":
+            if us or key not in (None, "bad", "have", "like") and show == "all":
                 rows.append(("group", key))
                 if getattr(key, "gid", key) not in self.closed:
-                    rows.extend(("have" if key == "have" else "unit", u) for u in us)
+                    rows.extend((key if key in ("have", "like") else "unit", u) for u in us)
+        part("like", [g for g in plan.groups if plan.hint(g) is not None] if show == "all" else [])
         part(None, [u for u in units if u.gid is None and u.state != "bad"])
         for g in plan.groups:
             part(g, [u for u in units if u.gid == g.gid and u.state != "bad"])
         part("have", list(plan.scan.compounds) if show == "all" and plan.one is None else [])
         part("bad", [u for u in units if u.state == "bad"])
         self.beginResetModel()
-        self.rows = rows
+        self.rows, self.folders = rows, any(u.dirs for u in plan.units)
+        self.hints = any(remark(u) for u in plan.units if u.state != "bad") or any(g.shown() for g in plan.groups)
         self.endResetModel()
 
     def rowCount(self, parent=QModelIndex()):
@@ -109,11 +145,13 @@ class Rows(QAbstractListModel):
                 return self.page.head_text(x)
             if what == "have":
                 return Path(x).name
+            if what == "like":
+                return self.page.like_text(x)
             return ", ".join(t for t in (u_name(x), T("sk_" + x.kind) if x.kind else missing(x), reason(x)) if t)
         if role == Qt.ToolTipRole and what == "unit":
             return f"{x.rel}\n{reason(x)}"
-        if role == Qt.ToolTipRole and what == "group":
-            return self.page.like_text(x) or None
+        if role == Qt.ToolTipRole and what == "like":
+            return self.page.like_text(x)
         return None
 
     def flags(self, ix):
@@ -160,18 +198,15 @@ def u_name(u):
 
 
 class Painter(QStyledItemDelegate):
+    """Zeilen wie in den Tabellen der App (`STYLE._CellDelegate`): Zellen mittig, feine Linie darunter, gewählt grau mit Akzentstrich."""
     BOX = 18
 
     def __init__(self, page):
         super().__init__(page)
         self.page = page
 
-    def sizeHint(self, _opt, _ix):
-        return QSize(200, ROW_H)
-
-    @staticmethod
-    def box(rect):
-        return QRect(rect.x() + 16, rect.y() + (ROW_H - Painter.BOX) // 2, Painter.BOX, Painter.BOX)
+    def sizeHint(self, _opt, ix):
+        return QSize(200, {"group": HEAD_H, "like": ROW_2}.get(ix.data(UNIT)[0], ROW_H))
 
     def paint(self, p, opt, ix):
         c, r = STYLE.colors(), opt.rect
@@ -179,99 +214,96 @@ class Painter(QStyledItemDelegate):
         p.save()
         p.setRenderHint(p.RenderHint.Antialiasing)
         on, hot = bool(opt.state & QStyle.State_Selected), bool(opt.state & QStyle.State_MouseOver)
-        field = QRectF(r).adjusted(2, 1, -2, -1)
-        p.setPen(Qt.NoPen)
+        if on or what == "group" or hot and what == "unit":
+            p.fillRect(r, QColor(c["sel"]) if on else P.tint("note", t=0.2) if what == "group" and x in (None, "like") else
+                       QColor(c["hover"]) if what == "unit" else P.tint("text", t=0.12 if hot else 0.085))
+        p.fillRect(QRect(r.x(), r.bottom(), r.width(), 1), QColor(c["border"]))
         if on:
-            p.setBrush(P.tint("accent", t=0.16))
-            p.drawRoundedRect(field, 8, 8)
-        elif hot and what != "have":
-            p.setBrush(QColor(c["hover"]))
-            p.drawRoundedRect(field, 8, 8)
+            p.fillRect(QRect(r.x(), r.y(), STYLE._CellDelegate.SEL_BAR, r.height()), QColor(c["accent"]))
         if opt.state & QStyle.State_HasFocus and self.parent().list.property("keys"):
             p.setPen(QPen(QColor(c["focus"]), 1.5))
             p.setBrush(Qt.NoBrush)
-            p.drawRoundedRect(field.adjusted(1, 1, -1, -1), 7, 7)
-        (self.group if what == "group" else self.have if what == "have" else self.unit)(p, opt.widget, r, x, c)
+            p.drawRoundedRect(QRectF(r).adjusted(2, 2, -2, -3), 5, 5)
+        {"group": self.group, "have": self.have, "like": self.like, "unit": self.unit}[what](p, opt.widget, r, x, c)
         p.restore()
 
-    def text(self, p, w, rect, text, px, role, weight=QFont.Normal, align=Qt.AlignLeft, mode=Qt.ElideRight):
+    def cells(self, r):
+        return {k: QRect(r.x() + x + 6, r.y(), w - 12, r.height()) for k, (x, w) in self.page.columns(r.width()).items()}
+
+    def text(self, p, w, rect, text, px, role, weight=QFont.Normal, mode=Qt.ElideRight):
         p.setFont(C.font(w, px, weight))
         p.setPen(QColor(STYLE.colors()[role]))
-        p.drawText(rect, align | Qt.AlignVCenter, p.fontMetrics().elidedText(text, mode, rect.width()))
+        p.drawText(rect, Qt.AlignCenter, p.fontMetrics().elidedText(text, mode, rect.width()))
 
     def group(self, p, w, r, x, c):
-        if r.y() > 0:
-            p.setPen(QPen(QColor(c["border"]), 1))
-            p.drawLine(r.x() + 12, r.y(), r.right() - 12, r.y())
-        shut = getattr(x, "gid", x) in self.page.model.closed
-        P.draw_icon(p, w, "right" if shut else "chevron", QColor(c["text2"]), QRect(r.x() + 16, r.y(), 18, ROW_H), 15)
-        name, sub = self.page.head(x)
-        like, acts = self.page.like_text(x), self.actions(w, r, x)
-        right = acts[0][0].x() - 12 if acts else r.right() - 16
-        y, high = (r.y() + 6, 19) if like else (r.y(), ROW_H)
-        fm = QFontMetrics(C.font(w, 14, QFont.DemiBold))
-        wide = min(fm.horizontalAdvance(name) + 2, r.width() - 260)
-        self.text(p, w, QRect(r.x() + 44, y, wide, high), name, 14, "note" if x is None else "text", QFont.DemiBold)
-        self.text(p, w, QRect(r.x() + 44 + wide + 12, y + 1, right - r.x() - wide - 56, high), sub, 12, "text2")
-        if like:
-            self.text(p, w, QRect(r.x() + 44, r.y() + 25, right - r.x() - 44, 17), like, 12, "note")
+        """Kopf einer Verbindung in denselben Spalten: Name unter „Datei“, Anzahl unter „Messung“."""
+        shut, cell = getattr(x, "gid", x) in self.page.model.closed, self.cells(r)
+        P.draw_icon(p, w, "right" if shut else "chevron", QColor(c["text2"]), QRect(r.x() + (W_BOX - 16) // 2, r.y(), 16, r.height()), 14)
+        name, known, more, n = self.page.head_parts(x)
+        role = "note" if x in (None, "like") else "text"
+        self.text(p, w, cell["name"], name, 14, role, QFont.Bold)
+        self.text(p, w, cell["kind"], n, 13, "text", QFont.Medium)
+        self.text(p, w, cell.get("hint") or cell["tab"], " · ".join(t for t in (known, more) if t), 13, "text", QFont.Medium)
+
+    def like(self, p, w, r, g, c):
+        """Vorschlag: zwei ähnliche Nummern, darunter der Unterschied, rechts die Antworten."""
+        acts = self.actions(w, r, g)
+        room = QRect(r.x() + W_BOX, r.y(), acts[0][0].x() - 12 - r.x() - W_BOX, r.height())
+        pair, why = self.page.like_pair(g)
+        self.text(p, w, QRect(room.x(), r.y() + 6, room.width(), 19), pair, 13, "text", QFont.Medium)
+        self.text(p, w, QRect(room.x(), r.y() + 25, room.width(), 17), why, 12, "text2")
         for box, yes, text in acts:
             hot = box.contains(w.mapFromGlobal(w.cursor().pos())) if w is not None else False
-            p.setPen(Qt.NoPen)
-            p.setBrush(P.tint("accent", t=0.34 if hot else 0.22) if yes else QColor(c["hover"] if hot else c["field"]))
-            p.drawRoundedRect(QRectF(box), 7, 7)
+            p.setPen(Qt.NoPen if yes else QPen(QColor(c["border"]), 1))
+            p.setBrush(P.tint("accent", t=0.34 if hot else 0.22) if yes else QColor(c["hover"] if hot else c["card"]))
+            p.drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7)
             p.setFont(C.font(w, 12, QFont.Medium))            # Schriftfarbe wie `P.TextButton`
-            p.setPen(P.tint("text", "accent", 0.45 if QColor(c["card"]).lightness() < 128 else 0.25) if yes else QColor(c["text2"]))
+            p.setPen(P.tint("text", "accent", 0.45 if QColor(c["card"]).lightness() < 128 else 0.25) if yes else QColor(c["text"]))
             p.drawText(box, Qt.AlignCenter, text)
 
     def actions(self, w, r, x):
-        """Antworten auf einen Vorschlag rechts in der Zeile: [(Fläche, zusammenlegen, Text)]."""
+        """Antworten auf einen Vorschlag rechts in der Zeile: [(Fläche, zusammenlegen, Text)], in jeder Zeile an derselben Stelle."""
         h = self.page.hint(x)
         if h is None:
             return []
         fm, out, right = QFontMetrics(C.font(w, 12, QFont.Medium)), [], r.right() - 14
         for yes, key in ((False, "fi_like_no"), (True, "fi_like_yes")):
-            if yes and len(h.to) != 1:
-                continue
             wide = fm.horizontalAdvance(T(key)) + 24
-            out.insert(0, (QRect(right - wide, r.y() + (ROW_H - 28) // 2, wide, 28), yes, T(key)))
+            if not yes or len(h.to) == 1:
+                out.insert(0, (QRect(right - wide, r.y() + (r.height() - 28) // 2, wide, 28), yes, T(key)))
             right -= wide + 8
         return out
 
     def have(self, p, w, r, x, c):
-        self.text(p, w, QRect(r.x() + 44, r.y() + 6, r.width() - 64, 19), Path(x).name, 13, "text", QFont.Medium)
-        self.text(p, w, QRect(r.x() + 44, r.y() + 25, r.width() - 64, 17), self.page.rel(x), 12, "text2", mode=Qt.ElideMiddle)
+        cell = self.cells(r)
+        self.text(p, w, cell["name"], Path(x).name, 13, "text")
+        rest = cell["name"].right() + 9
+        self.text(p, w, QRect(rest, r.y(), r.right() - rest - 8, r.height()), self.page.rel(x), 12, "text2", mode=Qt.ElideMiddle)
 
     def unit(self, p, w, r, u, c):
-        b = self.box(r)
-        if u.state != "bad":
-            full = u.state == "use"
-            p.setPen(Qt.NoPen if full else QPen(QColor(c["note" if u.state == "ask" else "check_border"]), 1.4))
-            p.setBrush(QColor(c["accent"]) if full else QColor(c["field"]))
-            p.drawRoundedRect(QRectF(b).adjusted(0.7, 0.7, -0.7, -0.7), 5, 5)
-            if full:
-                P.draw_icon(p, w, "check", QColor(c["on_accent"]), b, 14)
-            elif u.state == "ask":
-                self.text(p, w, b, "?", 12, "note", QFont.DemiBold, Qt.AlignCenter)
-        right = 0 if u.state == "bad" else min(250, r.width() // 3)
-        left = QRect(r.x() + 44, r.y() + 6, r.width() - 44 - right - (28 if right else 14), 19)
-        dim = u.state in ("off", "bad")
-        self.text(p, w, left, u.name, 13, "text2" if dim else "text", QFont.Medium, mode=Qt.ElideMiddle)
-        why = reason(u)
-        place = "/".join(u.dirs)
-        fm = QFontMetrics(C.font(w, 12))
-        room = left.width() - fm.horizontalAdvance(why) - fm.horizontalAdvance(" · ")
-        if place and room > 60:                               # der Grund geht vor, der Ordner bekommt den Rest
-            why = f"{fm.elidedText(place, Qt.ElideMiddle, room)} · {why}" if why else fm.elidedText(place, Qt.ElideMiddle, room)
-        self.text(p, w, left.translated(0, 19).adjusted(0, 0, 0, -2), why, 12, "note" if u.state == "ask" else "text2")
-        if right:
-            at = QRect(r.right() - right - 14, r.y() + 6, right, 19)
-            if u.state == "ask" and not u.kind:
-                self.text(p, w, at, missing(u), 13, "note", QFont.Medium)
-            elif u.kind:
-                self.text(p, w, at, T("sk_" + u.kind), 13, "text2" if dim else "text")
-                sub = missing(u) if u.state == "ask" else ""
-                self.text(p, w, at.translated(0, 19).adjusted(0, 0, 0, -2), sub or tab_text(self.page.main, u.kind), 12, "note" if sub else "text2")
+        cell, dim = self.cells(r), u.state in ("off", "bad")
+        self.text(p, w, cell["name"], u.name, 13, "text2" if dim else "text", mode=Qt.ElideMiddle)
+        if u.dirs and "folder" in cell:
+            self.text(p, w, cell["folder"], "/".join(u.dirs), 13, "text2", mode=Qt.ElideMiddle)
+        if u.state == "bad":                                  # ohne Messung: der Grund nimmt den Platz
+            at = cell["kind"].x()
+            return self.text(p, w, QRect(at, r.y(), r.right() - at - 8, r.height()), remark(u), 13, "text2")
+        b = QRect(r.x() + (W_BOX - self.BOX) // 2, r.y() + (r.height() - self.BOX) // 2, self.BOX, self.BOX)
+        full, ask = u.state == "use", u.state == "ask"
+        p.setPen(Qt.NoPen if full else QPen(QColor(c["note" if ask else "check_border"]), 1.4))
+        p.setBrush(QColor(c["accent"]) if full else QColor(c["field"]))
+        p.drawRoundedRect(QRectF(b).adjusted(0.7, 0.7, -0.7, -0.7), 5, 5)
+        if full:
+            P.draw_icon(p, w, "check", QColor(c["on_accent"]), b, 14)
+        elif ask:
+            self.text(p, w, b, "?", 12, "note", QFont.DemiBold)
+        pick = ask and (not u.kind or u.gid is not None)
+        self.text(p, w, cell["kind"], T("fi_pick_kind") if pick else T("sk_" + u.kind), 13, "note" if pick else "text2" if dim else "text")
+        if u.kind:
+            self.text(p, w, cell["tab"], tab_text(self.page.main, u.kind), 13, "text2" if dim else "text")
+        if "hint" in cell:
+            self.text(p, w, cell["hint"], remark(u), 13, "note" if ask else "text2")
+        return None
 
 
 class List(QListView):
@@ -280,7 +312,6 @@ class List(QListView):
         self.page = page
         self.setModel(page.model)
         self.setItemDelegate(Painter(page))
-        self.setUniformItemSizes(True)
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setDragDropMode(QAbstractItemView.DragDrop)
         self.setDefaultDropAction(Qt.MoveAction)
@@ -299,13 +330,14 @@ class List(QListView):
         if ev.button() == Qt.LeftButton and ix.isValid():
             what, x = ix.data(UNIT)
             at = ev.position().x() - self.visualRect(ix).x()
-            if what == "group":
+            if what == "like":
                 yes = next((y for box, y, _t in self.itemDelegate().actions(self, self.visualRect(ix), x) if box.contains(ev.position().toPoint())), None)
                 if yes is not None:
                     return self.page.answer(x, yes)
-            if what == "group" and (at < 40 or not ix.flags() & Qt.ItemIsSelectable):
+                return self.page.pick(x)
+            if what == "group" and (at < W_BOX or not ix.flags() & Qt.ItemIsSelectable):
                 return self.page.fold(x)
-            if what == "unit" and at < 42 and x.state in ("use", "off") and x.kind:
+            if what == "unit" and at < W_BOX and x.state in ("use", "off") and x.kind:
                 mine = self.page.picked_units()
                 return self.page.set_use(mine if x in mine else [x], x.state != "use")
         super().mousePressEvent(ev)
@@ -313,9 +345,9 @@ class List(QListView):
     def mouseMoveEvent(self, ev):
         ix, at = self.indexAt(ev.position().toPoint()), ev.position().toPoint()
         what, x = ix.data(UNIT) if ix.isValid() else ("", None)
-        on = what == "group" and any(box.contains(at) for box, _y, _t in self.itemDelegate().actions(self, self.visualRect(ix), x))
+        on = what == "like" and any(box.contains(at) for box, _y, _t in self.itemDelegate().actions(self, self.visualRect(ix), x))
         self.viewport().setCursor(Qt.PointingHandCursor if on else Qt.ArrowCursor)
-        if what == "group" and self.page.hint(x) is not None:
+        if what == "like":
             self.viewport().update(self.visualRect(ix))
         super().mouseMoveEvent(ev)
 
@@ -410,6 +442,7 @@ class FolderPage(QWidget):
     def _header(self):
         h = QHBoxLayout()
         h.setSpacing(12)
+        h.setContentsMargins(0, 0, SIDE_BAR, 0)               # Knöpfe enden an der Kante der Karten
         t = QVBoxLayout()
         t.setSpacing(3)
         self.lbl_title = QLabel(objectName="pageTitle")
@@ -417,12 +450,14 @@ class FolderPage(QWidget):
         P.ink(self.lbl_from, "text2")
         self.lbl_from.set_full(T("fi_from_files", n=len(self.paths)) if self.paths and len(self.paths) > 1 else str(self.paths[0] if self.paths else self.root))
         t.addWidget(self.lbl_title)
-        t.addWidget(self.lbl_from)
-        h.addLayout(t, 1)
         self.lbl_sum = QLabel()
-        self.lbl_sum.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        P.ink(self.lbl_sum, "text2")
-        h.addWidget(self.lbl_sum, 0, Qt.AlignVCenter)
+        P.ink(self.lbl_sum, "text")
+        line = QHBoxLayout()
+        line.setSpacing(0)
+        line.addWidget(self.lbl_sum)
+        line.addWidget(self.lbl_from, 1)
+        t.addLayout(line)
+        h.addLayout(t, 1)
         self.b_close, self.b_go = C.Button(T("fi_back")), C.Button(T("fi_go_new"), main=True)
         self.b_close.clicked.connect(self.cancel)
         self.b_go.clicked.connect(lambda: self.go())
@@ -451,25 +486,21 @@ class FolderPage(QWidget):
 
     def _preview(self):
         w = QWidget()
-        h = QHBoxLayout(w)
-        h.setContentsMargins(0, 0, 0, 0)
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(12)
+        self.seg, self.filters = P.Segment([""]), ["all"]
+        self.seg.changed.connect(lambda i: self.filter(self.filters[i]))
+        v.addWidget(self.seg, 0, Qt.AlignLeft)
+        h = QHBoxLayout()
         h.setSpacing(14)
-        left = QVBoxLayout()
-        left.setSpacing(10)
-        top = QHBoxLayout()
-        top.setSpacing(12)
-        self.seg = P.Segment([""])
-        self.seg.changed.connect(lambda i: self.filter(("all", "ask", "off", "bad")[i]))
-        top.addWidget(self.seg)
-        top.addStretch(1)
-        left.addLayout(top)
+        v.addLayout(h, 1)
         self.list = List(self)
         self.none = P.label("", "text2")
         self.none.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
         self.none.setContentsMargins(0, 80, 0, 0)
         self.sheet = ListSheet(self.list, self.none)
-        left.addWidget(self.sheet, 1)
-        h.addLayout(left, 1)
+        h.addWidget(self.sheet, 1)
         side = QWidget()
         side.setMaximumWidth(P.CARD_W)
         sv = QVBoxLayout(side)
@@ -479,7 +510,7 @@ class FolderPage(QWidget):
             sv.addWidget(box)
         sv.addStretch(1)
         self.side = C.scroll(side)
-        self.side.setFixedWidth(P.CARD_W + 10)
+        self.side.setFixedWidth(P.CARD_W + SIDE_BAR)
         h.addWidget(self.side)
         self.list.selectionModel().selectionChanged.connect(lambda *_: self.sync_pick())
         return w
@@ -490,11 +521,12 @@ class FolderPage(QWidget):
         self.sel_target.set_items([(T("fi_t_" + t), t) for t in self.targets])
         self.sel_target.show_data(self.target)
         self.sel_target.picked.connect(self.set_target)
-        self.row_target = b.row(T("fi_c_target"), self.sel_target)
+        self.row_target = b.row(T("fi_into"), self.sel_target)
         self.ed_name = P.Line.on(lambda: self.name, self._set_name, FIELD_W, grow=False)
         self.ed_name.textEdited.connect(self._set_name)
         self.row_name = b.row(T("fi_name"), self.ed_name)
-        self.b_place = P.TextButton(T("fi_place_pick"), "open")
+        self.b_place = P.TextButton(T("fi_place_pick"), "open", soft=True)
+        self.b_place.setFixedWidth(FIELD_W)
         self.b_place.clicked.connect(self.choose_place)
         self.row_place = b.row(T("fi_place"), self.b_place)
         self.lbl_place, self.lbl_bad, self.lbl_copy = b.line(), b.line("warn"), b.line()
@@ -686,6 +718,8 @@ class FolderPage(QWidget):
         plan = self.plan
         if x is None:
             return T("fi_h_open"), count_text(n := sum(u.gid is None and u.state != "bad" for u in plan.units), n)
+        if x == "like":
+            return T("fi_h_like"), str(sum(plan.hint(g) is not None for g in plan.groups))
         if x == "bad":
             return T("fi_h_bad"), str(sum(u.state == "bad" for u in plan.units))
         if x == "have":
@@ -695,8 +729,18 @@ class FolderPage(QWidget):
         parts = ([T("fi_h_known")] if x.known is not None else []) + ([", ".join(x.shown())] if x.shown() else []) + [n]
         return x.name, " · ".join(parts)
 
+    def head_parts(self, x):
+        """Kopf einer Verbindung -> (Name, „vorhanden“, weitere Nummern, Anzahl)."""
+        name, sub = self.head(x)
+        if not isinstance(x, FI.Group):
+            return name, "", "", sub
+        return name, T("fi_h_known") if x.known is not None else "", ", ".join(x.shown()), sub.split(" · ")[-1]
+
+    def columns(self, w):
+        return columns(w, self.model.folders, self.model.hints)
+
     def head_text(self, x):
-        return ", ".join(t for t in (*self.head(x), self.like_text(x)) if t)
+        return ", ".join(t for t in (*self.head(x), self.like_text(x) if isinstance(x, FI.Group) else "") if t)
 
     def hint(self, x):
         return self.plan.hint(x) if isinstance(x, FI.Group) else None
@@ -706,8 +750,25 @@ class FolderPage(QWidget):
         h = self.hint(x)
         if h is None:
             return ""
-        names = [t.name if FN.key_of(t.name) == k else T("fi_like_name", n=t.name, k=k[0].upper()) for t, k in zip(h.to, h.keys)]
+        names = self._like_names(h)
         return T("fi_like" if len(names) == 1 else "fi_like_two", n=names[0], m=names[-1], w=T("fi_like_" + h.why))
+
+    @staticmethod
+    def _like_names(h):
+        return [t.name if FN.key_of(t.name) == k else T("fi_like_name", n=t.name, k=k[0].upper()) for t, k in zip(h.to, h.keys)]
+
+    def like_pair(self, g):
+        """Vorschlag als Zeile -> (beide Nummern, Unterschied)."""
+        h = self.hint(g)
+        names = self._like_names(h)
+        return T("fi_like_pair" if len(names) == 1 else "fi_like_pair2", a=g.name, n=names[0], m=names[-1]), cap(T("fi_like_" + h.why))
+
+    def pick(self, g):
+        """Verbindung in der Liste zeigen und wählen."""
+        i = next((i for i, (what, x) in enumerate(self.model.rows) if what == "group" and x is g), None)
+        if i is not None:
+            self.list.setCurrentIndex(self.model.index(i))
+            self.list.scrollTo(self.model.index(i))
 
     def answer(self, g, yes):
         self.plan.answer(g, yes)
@@ -733,9 +794,10 @@ class FolderPage(QWidget):
         self.list.verticalScrollBar().setValue(at)
         self.list.viewport().update()
         n = self.plan.counts()
-        keys = ("all", "ask", "off", "bad")
+        keys = self.filters = [k for k in ("all", "ask", "off", "bad") if k in ("all", self.show_only) or n[k]]     # leere Filter fehlen
         self.seg.set_items([T("fi_f_" + k, n=len(self.plan.units) if k == "all" else n[k]) for k in keys], keys.index(self.show_only),
                            (1,) if n["ask"] else ())
+        STYLE.set_shown(self.seg, len(keys) > 1)
         text = "" if self.model.rows else T("fi_nothing" if self.show_only == "all" else "fi_empty_filter")
         self.none.setText(text)
         self.sheet.show_none(bool(text))
@@ -750,11 +812,11 @@ class FolderPage(QWidget):
         for w in (self.row_name, self.row_place):
             STYLE.set_shown(w, new)
         self.ed_name.pull()
-        b.put(self.lbl_place, self.place if new else Path(self.home[1]).name if self.target == "add" and self.home[1] else self.plan.one or "")
+        b.put(self.lbl_place, self.place if new else T("fi_in_add", n=Path(self.home[1]).name) if self.target == "add" and self.home[1] else
+              T("fi_in_one", n=self.plan.one) if self.plan.one else "")
         ren = [T("fi_note_renamed", a=g.name, b=self.plan.renamed(g)) for g in self.plan.groups if self.plan.renamed(g)]
         skip = self.scan.skipped
-        like = len(self.plan.hints)
-        notes = ([T("fi_note_like_1") if like == 1 else T("fi_note_like", n=like)] if like else []) + ren + [say(n) for n in self.scan.notes] + ([T("fi_note_skip_1") if skip == 1 else T("fi_note_skip", n=skip)] if skip else [])
+        notes = ren + [say(n) for n in self.scan.notes] + ([T("fi_note_skip_1") if skip == 1 else T("fi_note_skip", n=skip)] if skip else [])
         self.lbl_notes.setText(brk("\n\n".join(notes)))
         STYLE.set_shown(self.box_note, bool(notes))
         self.box_note.fit()
@@ -780,7 +842,7 @@ class FolderPage(QWidget):
         if have:
             parts.append(T("fi_sum_have_1") if have == 1 else T("fi_sum_have", n=have))
         text = " · ".join(parts) or T("fi_sum_0")
-        self.lbl_sum.setText(text + (f"\n{T('fi_sum_ask_1') if n['ask'] == 1 else T('fi_sum_ask', n=n['ask'])}" if n["ask"] else ""))
+        self.lbl_sum.setText(text + (f" · {T('fi_sum_ask_1') if n['ask'] == 1 else T('fi_sum_ask', n=n['ask'])}" if n["ask"] else "") + " · ")
         self.b_go.setText(T("fi_go_" + self.target))
         self.b_go.updateGeometry()
         self.b_go.setEnabled(bool(m or have) and not bad)
@@ -979,10 +1041,12 @@ class FolderPage(QWidget):
         self.result = (value, Counter(u.tab for u in log.loaded))
         if not log.bad and not log.hints:
             return self.leave()
-        text = lambda rows: "\n\n".join(dict.fromkeys(  # noqa: E731
-            " · ".join(x for x in ((w if not one else ""), f) if x) + "\n" + re.sub(r"<[^>]+>", "", t) for w, f, t in rows))
+        text = lambda rows: "<br>".join(dict.fromkeys(  # noqa: E731
+            f"<p style='margin:0 0 8px 0'><b>{html.escape(brk(' · '.join(x for x in ((w if not one else ''), f) if x)))}</b><br>"
+            f"{html.escape(brk(re.sub(r'<[^>]+>', '', t)))}</p>" for w, f, t in rows)).replace("</p><br>", "</p>")
         for box, lb, rows in ((self.box_bad, self.lbl_r_bad, log.bad), (self.box_hint, self.lbl_r_hint, log.hints)):
-            lb.setText(brk(text(rows)))
+            lb.setTextFormat(Qt.RichText)
+            lb.setText(text(rows))
             STYLE.set_shown(box, bool(rows))
         self._show(2)
         for box in (self.box_bad, self.box_hint):
@@ -1065,26 +1129,42 @@ class FolderPage(QWidget):
 
 
 class ListSheet(QWidget):
-    """Weiße Karte um die Liste."""
+    """Weiße Karte um die Liste, oben der Kopf wie bei den übrigen Tabellen."""
+    TOP = 34
 
     def __init__(self, lst, none):
         super().__init__()
         v = QVBoxLayout(self)
-        v.setContentsMargins(6, 6, 6, 6)
+        v.setContentsMargins(1, self.TOP + 1, 1, 10)
         self.lst, self.none = lst, none
         v.addWidget(lst, 1)
         v.addWidget(none, 1)
         none.hide()
+        lst.verticalScrollBar().rangeChanged.connect(lambda *_: self.update())     # Rollbalken da oder weg: die Spalten rücken
 
     def show_none(self, on):
         STYLE.set_shown(self.none, on)
         STYLE.set_shown(self.lst, not on)
+        self.update()
 
     def paintEvent(self, _ev):
         c, p = STYLE.colors(), P._painter(self)
         p.setPen(QPen(QColor(c["border"]), 1))
         p.setBrush(QColor(c["card"]))
         p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
+        if self.lst.isHidden():
+            return
+        p.save()                                              # Kopf auf eigener Fläche, oben mit den Ecken der Karte
+        p.setClipRect(QRect(1, 1, self.width() - 2, self.TOP - 1))
+        p.setPen(Qt.NoPen)
+        p.setBrush(P.tint("text", t=0.17))
+        p.drawRoundedRect(QRectF(1, 1, self.width() - 2, self.TOP + 30), 13, 13)
+        p.restore()
+        p.fillRect(QRect(1, self.TOP, self.width() - 2, 1), QColor(c["control"]))
+        p.setFont(C.font(self, 13, QFont.Bold))
+        p.setPen(QColor(c["text"]))
+        for k, (x, w) in self.lst.page.columns(self.lst.viewport().width()).items():
+            p.drawText(QRect(1 + x, 1, w, self.TOP), Qt.AlignCenter, T("fi_col_" + k))
 
 
 # ------------------------------------------------------------------------------------------------- Wege hierher
