@@ -732,7 +732,7 @@ class UVKinTab(TABS.FigureTab):
                 tf = np.linspace(0.0, float(d["t"].max()), 200)
                 yf = FO.curve(f, tf)
                 if f["trend"]:
-                    self.add_note("⚠ " + T("kin_trend_end" if "end" in f else "kin_trend", what=name))
+                    self.add_note(T("kin_trend_end" if "end" in f else "kin_trend", what=name))
                 if rel:
                     yf = 100.0 * yf / d["A"][0]
                 curves.append({"x": tf / UNIT_S[unit], "y": yf, "color": col, "label": None, "ls": "--", "lw": 1.2})
