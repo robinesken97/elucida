@@ -93,6 +93,35 @@ def raster_threads(report):
     report.append("ACID picture does not depend on the number of threads: OK")
 
 
+def orbital_zones(report):
+    """Orbitalbild: übersprungene Zellen (sicher innen oder außen) ändern kein Byte gegenüber der Rechnung an jeder Stützstelle."""
+    from elucida.core import orbitals as ORB
+    r = np.random.default_rng(5)
+    g = [np.linspace(-4, 4, n) for n in (34, 38, 42)]
+    X, Y, Z = np.meshgrid(*g, indexing="ij")
+    full, saved = ORB.Volume.zones, []
+    for i in range(6):
+        d = sum(r.choice([-1, 1]) * np.exp(-0.6 * ((X - a) ** 2 + (Y - b) ** 2 + (Z - c) ** 2)) * (Z - c + 0.3)
+                for a, b, c in r.uniform(-2, 2, (5, 3)))
+        axes = np.diag([8 / (len(x) - 1) for x in g])
+        axes[0, 1] = 0.02 * (i % 2)
+        R, _ = np.linalg.qr(r.standard_normal((3, 3)))
+        occ = np.where(r.random((120, 120)) < 0.3, 0.2, -np.inf).astype(np.float32) if i % 3 == 0 else None
+        pics = []
+        for zones in (full, lambda self, iso: np.ones(self.data.size, np.int8)):
+            ORB.Volume.zones = zones
+            try:
+                v = ORB.Volume(d + 0.05 * (i == 4) * r.standard_normal(d.shape) if zones is full else v.data, [-4] * 3, axes)
+                pics.append(ORB.render(v, (0.05, 0.2, 0.4)[i % 3], R, np.zeros(3), 0.2, (-5, 5), (-5, 5), 120, 120, (1, 0.2, 0.1, 1),
+                                       (0.1, 0.3, 1, 1), occ=occ))
+            finally:
+                ORB.Volume.zones = full
+        assert pics[0].tobytes() == pics[1].tobytes() and pics[0].any(), i
+        saved.append(float((v.zones(0.2) != 1).mean()))
+    assert min(saved) > 0.5, saved
+    report.append("Orbital picture: cells skipped as surely inside or outside change no byte: OK")
+
+
 def png_bytes(report, out):
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
@@ -391,6 +420,8 @@ def run(section, report, out, demo_pub):
         couple_copies(report)
     with section:
         raster_threads(report)
+    with section:
+        orbital_zones(report)
     with section:
         png_bytes(report, out)
     with section:
