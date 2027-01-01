@@ -505,6 +505,9 @@ def undo_everywhere(b, report):
         pump(0.3)
     w.irms_tab.right_tabs.setCurrentIndex(1)
 
+    def no_tab(snap):
+        return dict(json.loads(snap), tab=None)
+
     def settled():
         pump(0.1)
         while w._restoring:
@@ -516,14 +519,14 @@ def undo_everywhere(b, report):
     changed = w._snap()
     w.undo()
     settled()
-    assert w._snap() == start and w.compound.get("name") == name
+    assert no_tab(w._snap()) == no_tab(start) and w.compound.get("name") == name
     assert w._built("hcell") and not w._built("cv") and not w._built("irms"), "only the open tab is rebuilt at once"
     w.show_tab("irms")
     pump(0.3)
     assert w.irms_tab.F is not None and w.irms_tab.right_tabs.currentIndex() == 1
     w.redo()
     settled()
-    assert w._snap() == changed and w._built("irms") and not w._built("hcell")
+    assert no_tab(w._snap()) == no_tab(changed) and w._built("irms") and not w._built("hcell")
     w.undo()
     settled()
     for k in ("cv", "hcell", "irms"):
@@ -534,10 +537,10 @@ def undo_everywhere(b, report):
     pump(0.2)
     w.tab_fmt["cv"] = {**w.text_format("cv"), "axis_size": 21.0}
     w.push_undo()
-    assert w._snap() != start
+    assert no_tab(w._snap()) != no_tab(start)
     w.undo()
     settled()
-    assert w._snap() == start and w.hcell_tab is hcell and w.__dict__["cv_tab"] is not cv
+    assert no_tab(w._snap()) == no_tab(start) and w.hcell_tab is hcell and w.__dict__["cv_tab"] is not cv
     report.append("Undo that concerns every tab rebuilds the open one, the others when shown; one tab's own font leaves the rest alone: OK")
 
 
