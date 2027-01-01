@@ -2504,8 +2504,8 @@ class XrayFigure:
             self.rods["fog"] = np.array([self._fog(zb.get(sp["bond"], 0.0)) for sp in self.rods["specs"]])
         self._rings()
         self._elem_labels(colors)
-        self.set_view(self.R)
-        if self.orb_art is None:
+        self.set_view(R)                                       # nicht self.R: noch einmal orthonormiert wäre es in der letzten Stelle
+        if self.orb_art is None:                               # anders, und das Orbital derselben Ansicht würde neu gerechnet
             self._attach_orbital()
         for a in self.order:
             a.set_animated(False)
@@ -4160,6 +4160,7 @@ from elucida.app import project as PRJ  # noqa: E402
 from elucida.app import removal as RM  # noqa: E402
 from elucida.si import presets as PRE  # noqa: E402
 from elucida.tabs import base as TABS  # noqa: E402
+from elucida.tabs.late_page import Filled, Late  # noqa: E402
 from elucida.tabs.layout_follow import follow_entries  # noqa: E402
 from elucida.app.i18n import T, T_en  # noqa: E402
 from elucida.tabs.ir_ea import copy_rich  # noqa: E402
@@ -6250,6 +6251,12 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         return out
 
     # -- Pulverdiffraktogramm (1.2.0) ------------------------------------------------------
+    pxrd_fig, lbl_pxrd_res, txt_pxrd_cap = Filled("pxrd"), Filled("pxrd"), Filled("pxrd")
+
+    def ensure_rendered(self):
+        super().ensure_rendered()
+        self.late["pxrd"].now()
+
     def build_pxrd_cards(self):
         """Karten „Pulverdiffraktogramm (PXRD)“ (Auswertung: Messung, Strahlung, Profil, Bereich, Nullpunkt, Hinweis) und
         „PXRD-Abbildung“ (Darstellung: gestapelt/überlagert, Reflexmarken, Farben, SI); Seite „PXRD“ rechts."""
@@ -6361,6 +6368,7 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         self.pxrd_stack.addWidget(none)
         self.pxrd_stack.addWidget(content)
         v.addWidget(self.pxrd_stack, 1)
+        self.late = {"pxrd": Late(self, self.grp_pxrd_res, self._fill_pxrd)}
         b = STYLE.copy_button()
         b.clicked.connect(lambda: copy_rich(*self.pxrd_caption()))
         STYLE.card_actions(self.grp_pxrd_res, b)
@@ -6553,25 +6561,25 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         return F
 
     def show_pxrd(self):
-        """Seite „PXRD“ und linke Karten auf den Stand bringen (nach jedem Zeichnen)."""
+        """Seite „PXRD“ und linke Karten auf den Stand bringen (nach jedem Zeichnen); die Seite selbst entsteht beim Zeigen
+        (`_fill_pxrd`)."""
         if getattr(self, "pxrd_host", None) is None:
             return
         self.sync_pxrd_widgets()
         e = self.entry()
-        F = None
-        if e is not None and self.structure(e) is not None:
-            self.pxrd_host.set_figure_size(*self.base_cfg()["figsize_in"])
-            F = self.build_pxrd(self.pxrd_fig, e)
-        self.pxrd_stack.setCurrentIndex(0 if F is None else 1)
-        self.pxrd_texts.fill(F)
-        self.pxrd_texts.box.setVisible(F is not None)      # nur mit Diffraktogramm
-        if F is None:
+        refl = self.pxrd_calc(e) if e is not None and self.structure(e) is not None else None
+        ok = isinstance(refl, list)
+        self.pxrd_stack.setCurrentIndex(1 if ok else 0)
+        self.pxrd_texts.box.setVisible(ok)                 # nur mit Diffraktogramm
+        late = self.late["pxrd"]
+        late.drop()
+        if not ok:
+            self.pxrd_texts.fill(None)
             self.pxrd_fig.clear()
-            self.lbl_pxrd_note.setText(getattr(self, "_pxrd_err", "") if e is not None else "")
+            self.lbl_pxrd_note.setText(refl or "")
             self.lbl_pxrd_note.setStyleSheet(HINT_CSS)
             self.txt_pxrd_cap.setText("")
             return
-        self.pxrd_canvas.draw_idle()
         S = self.structure(e)
         from elucida.core import pxrd as PX
         tk = PX.temperature(S.block)
@@ -6584,6 +6592,15 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
             notes.insert(0, T("fixx_pxrd_no_u", n=len(miss), atoms=", ".join(miss[:8]) + (" …" if len(miss) > 8 else "")))
         self.lbl_pxrd_note.setText("\n".join(notes))
         self.lbl_pxrd_note.setStyleSheet(STYLE.WARN_CSS if miss else HINT_CSS)
+        late.due()
+
+    def _fill_pxrd(self):
+        e = self.entry()
+        if e is None or self.structure(e) is None:
+            return
+        self.pxrd_host.set_figure_size(*self.base_cfg()["figsize_in"])
+        self.pxrd_texts.fill(self.build_pxrd(self.pxrd_fig, e))
+        self.pxrd_canvas.draw_idle()
         lo, hi = self.pxrd_range(e)
         n_ = sum(1 for r in self.pxrd_calc(e) or [] if lo <= r["tth"] <= hi)
         self.lbl_pxrd_res.setText(T("pxrd_res_note", n=n_, src=_f0_citation()), plain=True)

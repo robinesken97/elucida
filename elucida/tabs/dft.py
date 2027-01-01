@@ -10,6 +10,7 @@ Nummerierung: `order` = Atomindizes der Datei in der aktuellen Reihenfolge (None
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 import uuid
 from pathlib import Path
@@ -768,6 +769,10 @@ class FileReader:
 
 def read_all(r, p, step):
     """Alles aus der Datei p lesen, was der Tab zum Zeigen braucht (r: FileReader im Hintergrund)."""
+    if isinstance(p, _Extra):
+        with contextlib.suppress(Exception):                # meldet der Tab selbst
+            p.read(r)
+        return
     if Path(p).suffix.lower() in CUBE_EXT:
         r.cube_of(p)
     elif is_molden(p):
@@ -781,23 +786,39 @@ def read_all(r, p, step):
     r.cache(("xyzbonds", p), lambda: bonds_of(last["els"], last["xyz"]))
 
 
+class _Extra(str):
+    """Datei einer Ergebnisseite mit ihrem Leser: read(FileReader)."""
+
+
+def page_files(st):
+    """Was der Tab neben den Strukturen liest und rechnet, als `_Extra`: Dateien von NICS, NBO und ACID, Schattierung der Kugeln."""
+    from elucida.formats import aicd, calc, nbo
+
+    def one(kind, p, parse):
+        x = _Extra(p)
+        x.read = lambda r: r.cache((kind, p), lambda: parse(calc.read_text(p)))
+        return x
+    st = st or {}
+    inc, es = (st.get("acid") or {}).get("inc"), st.get("entries") or []
+    out = [one("nics", p, calc.parse_nics) for p in (st.get("nics") or {}).get("files") or []]
+    out += [one("nbo", f["file"], nbo.parse_nbo) for f in (st.get("nbo") or {}).get("files") or [] if f.get("file")]
+    out += [one("acid_inc", inc, aicd.read_isoober)] if inc else []
+    if es and (any(e.get("orbitals") for e in es) or
+               XRAY.allowed_style(st.get("style", "mercury"), XRAY.DFT_STYLES, "depth") == "iboview"):       # mit Orbital immer so
+        x = _Extra(es[0]["file"])
+        x.read = lambda r: [ORB.ibo_sphere_layers((st.get("colors") or {}).get(el) or XRAY.default_color(el, "iboview"))
+                            for el in sorted({el for e in es for el in r.frames_of(e["file"])[-1]["els"]})]
+        out.append(x)
+    return out
+
+
 def read_ahead(r, st, step):
     """Alles lesen, was ein DFT-Tab mit diesem Zustand beim Aufbau und ersten Zeichnen braucht (Vorarbeit in Pausen, `warm`); was
     sich nicht lesen lässt, meldet der Tab selbst."""
-    from elucida.formats import aicd, calc, nbo
     st = st or {}
     todo = [lambda p=p: read_all(r, p, step) for e in st.get("entries") or []
             for p in (e.get("file"), e.get("molden"), *(o.get("file") for o in e.get("orbitals") or [])) if p]
-    todo += [lambda p=p: r.cache(("nics", p), lambda: calc.parse_nics(calc.read_text(p))) for p in (st.get("nics") or {}).get("files") or []]
-    todo += [lambda p=f["file"]: r.cache(("nbo", p), lambda: nbo.parse_nbo(calc.read_text(p)))
-             for f in (st.get("nbo") or {}).get("files") or [] if f.get("file")]
-    inc = (st.get("acid") or {}).get("inc")
-    if inc:
-        todo.append(lambda: r.cache(("acid_inc", inc), lambda: aicd.read_isoober(calc.read_text(inc))))
-    if XRAY.allowed_style(st.get("style", "mercury"), XRAY.DFT_STYLES, "depth") == "iboview":
-        els = lambda: {x for k, v in r.got.items() if k[0] == "calc" and isinstance(v, dict) for x in v.get("els") or ()}      # noqa: E731
-        todo.append(lambda: [ORB.ibo_sphere_layers((st.get("colors") or {}).get(x) or XRAY.default_color(x, "iboview")) for x in sorted(els())])
-    for fn in todo:
+    for fn in todo + [lambda p=p: p.read(r) for p in page_files(st)]:
         step()
         with contextlib.suppress(Exception):
             fn()
@@ -813,7 +834,7 @@ def unread_files(st, cache):
             kind = "cube" if Path(p).suffix.lower() in CUBE_EXT else "molden" if is_molden(p) else "calc"
             if (kind, p) not in cache:
                 out.append(p)
-    return out
+    return out + page_files(st) if out else []                # gewartet wird ohnehin: dann auch der Rest nicht im Hauptthread
 
 
 def new_entry(p):
@@ -1298,6 +1319,49 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
                     late.again()
         self.orbpanel.sync()
         self.pages.refresh()
+
+    # -- Rückgängig ohne Neuaufbau ------------------------------------------------------------------------------------------
+    # Was `sync_widgets(orbital_only=True)` und das Zeichnen vollständig aus dem Zustand nachziehen; jede andere Änderung baut den Tab neu
+    TAKES = {"current", "size", "w_cm", "h_cm", "style", "radius", "bond_w", "label_pt", "label_style", "show_h", "h_labels", "labels",
+             "zero_based", "cartoon_color", "orb_iso_mode", "orb_frac", "orb_abs", "orb_alpha", "orb_scheme", "orb_labels", "entries"}
+    TAKES_ENTRY = {"view", "zoom", "pan", "layout", "label_on", "labels", "orb_cur"}
+
+    def take_back(self, new):
+        """Rückgängig/Wiederholen: unterscheidet sich der Zustand new nur in Ansicht, Auswahl und Darstellung, übernimmt ihn der
+        gezeigte Tab. -> False: geht so nicht (nichts geändert), der Aufrufer baut den Tab neu auf."""
+        st, gone = self.st, object()
+        old = json.loads(json.dumps(st, default=str))
+        diff = lambda a, b: {k for k in a.keys() | b.keys() if a.get(k, gone) != b.get(k, gone)}          # noqa: E731
+        ch, was, now = diff(old, new), old.get("entries") or [], new.get("entries") or []
+        if not ch or ch - self.TAKES or self.F is None or not self.isVisible() or len(was) != len(now) or \
+                any(a.get("uid") != b.get("uid") or diff(a, b) - self.TAKES_ENTRY for a, b in zip(was, now)):
+            return False
+
+        def put(cur, src, keys):
+            for k in keys:
+                if k in src:
+                    cur[k] = src[k]
+                else:
+                    cur.pop(k, None)
+        put(st, new, ch - {"entries"})
+        for e, a, b in zip(st["entries"], was, now):           # die Einträge bleiben dieselben Objekte
+            put(e, b, diff(a, b))
+        self.timer.stop()
+        self.item_taken("current" in ch)
+        self._loading = True
+        self.cmb_size.setCurrentIndex(max(0, self.cmb_size.findData(st["size"])))
+        self.sp_w.setValue(st["w_cm"])
+        self.sp_h.setValue(st["h_cm"])
+        self._sync_common()
+        self._loading = False
+        self.sync_widgets(orbital_only=True)
+        self.render()
+        return True
+
+    def item_taken(self, other):
+        """Auswahl der Atome wie in einem neuen Tab."""
+        self.sel = []
+        self.update_measure()
 
     # -- Ergebnisseiten, die erst beim Zeigen entstehen (`late_page`) ------------------------------------------------------
     def late_pages(self):

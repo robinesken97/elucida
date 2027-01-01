@@ -1326,18 +1326,31 @@ def fingerprint(x):
 _AHEAD = {}                                     # Fingerabdruck -> Vorlauf: dict(on: begonnen, end: Event, img)
 
 
-def _keep_saved(key, img):
-    """Fertiges Bild merken: nur die Pixel mit Inhalt, zusammen höchstens SAVED_MB."""
+_VIEWS = {}                                     # dasselbe für die Vorschau: zurück zur vorigen Struktur, Rückgängig
+VIEWS_MB = 48
+
+
+def _keep(store, key, img):
+    """Fertiges Bild merken: nur die Pixel mit Inhalt, zusammen höchstens SAVED_MB (Vorschau: VIEWS_MB), die ältesten gehen zuerst."""
+    if img.dtype != np.float32:
+        return
     flat = img.reshape(-1, 4)
     on = np.flatnonzero(flat.any(axis=1)).astype(np.int32)
-    if img.dtype == np.float32:
-        _SAVED[key] = (img.shape, on, flat[on])
-        _trim_saved()
+    store.pop(key, None)
+    store[key] = (img.shape, on, flat[on])
+    most = (SAVED_MB if store is _SAVED else VIEWS_MB) * 2 ** 20
+    while store and sum(p.nbytes + v.nbytes for _, p, v in store.values()) > most:
+        store.pop(next(iter(store)))
 
 
-def _trim_saved():
-    while _SAVED and sum(p.nbytes + v.nbytes for _, p, v in _SAVED.values()) > SAVED_MB * 2 ** 20:
-        _SAVED.pop(next(iter(_SAVED)))
+def _kept(store, key):
+    hit = store.pop(key, None)
+    if hit is None:
+        return None
+    store[key] = hit                                              # zuletzt benutzt steht hinten
+    img = np.zeros(hit[0], np.float32)
+    img.reshape(-1, 4)[hit[1]] = hit[2]
+    return img
 
 
 def save_ahead(art, dpi):
@@ -1370,7 +1383,7 @@ def save_ahead(art, dpi):
 
         def done(_, key=key, box=box):
             if _AHEAD.pop(key, None) is box and box["img"] is not None:
-                _keep_saved(key, box["img"])
+                _keep(_SAVED, key, box["img"])
         background(art, work, done, pool="load")
 
 
@@ -1385,17 +1398,12 @@ def saved_image(fn, args, kw):
     if ahead is not None and ahead["on"]:
         ahead["end"].wait()
         if ahead["img"] is not None:
-            _keep_saved(key, ahead["img"])
+            _keep(_SAVED, key, ahead["img"])
             return ahead["img"]
-    hit = _SAVED.pop(key, None)
-    if hit is None:
+    img = _kept(_SAVED, key)
+    if img is None:
         img = fn(*args, **kw)
-        _keep_saved(key, img)
-        return img
-    img = np.zeros(hit[0], np.float32)
-    img.reshape(-1, 4)[hit[1]] = hit[2]
-    _SAVED[key] = hit                                             # zuletzt benutzt steht hinten
-    _trim_saved()
+        _keep(_SAVED, key, img)
     return img
 
 
@@ -1594,6 +1602,18 @@ class OrbitalImage(AxesImage):
             else:
                 self.show(key, timed())
             return
+        try:
+            fp = fingerprint((fn, args, kw))
+        except TypeError:
+            fp = None
+        img = None if fp is None else _kept(_VIEWS, fp)
+        if img is not None:                                       # schon einmal gezeigt: gleich wieder da
+            for a in (self, self._before(canvas)):
+                if a is not None:
+                    drop(a)
+            self.renewed, self._want = False, None
+            self.show(key, img)
+            return
         self._adopt(canvas, key)
         self._want = key
 
@@ -1601,6 +1621,8 @@ class OrbitalImage(AxesImage):
             import shiboken6
             if not shiboken6.isValid(canvas) or self.axes is None:  # Tab ersetzt oder Bild aus der Figur entfernt
                 return
+            if fp is not None and isinstance(res, np.ndarray):
+                _keep(_VIEWS, fp, res)
             if isinstance(res, Exception):                        # Rückfall: beim nächsten Zeichnen sofort rechnen
                 self._bg_failed = True
                 self._want = None
@@ -1639,9 +1661,8 @@ class OrbitalImage(AxesImage):
             if self._seen is None or not same_view(self._seen, key):
                 self._coarse()
             return
-        prev = canvas.__dict__.get("_orb_shown")
-        if prev is None or prev is self or (prev.axes is not None and prev.axes in self.figure.axes
-                                            and prev in prev.axes.images):
+        prev = self._before(canvas)
+        if prev is None:
             return
         drop(prev)
         canvas.__dict__.pop("_orb_shown", None)
@@ -1651,6 +1672,14 @@ class OrbitalImage(AxesImage):
                 self.set_extent(prev.get_extent())
             else:
                 self._coarse()
+
+    def _before(self, canvas):
+        """Zuletzt gezeigtes Bild der Zeichenfläche, wenn es nicht mehr zur Abbildung gehört."""
+        prev = canvas.__dict__.get("_orb_shown")
+        if prev is None or prev is self or (prev.axes is not None and prev.axes in self.figure.axes
+                                            and prev in prev.axes.images):
+            return None
+        return prev
 
     def _coarse(self):
         """Platzhalter in Ziehqualität, synchron (ein Ziehbild: wenige ms); das volle Bild kommt im Hintergrund."""
