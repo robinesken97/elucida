@@ -406,10 +406,10 @@ def band_note(bench, report):
     from elucida.app.i18n import T
     w, PRJ = bench.win, bench.PRJ
 
-    def csv(name, left, right):
+    def csv(name, left, right, top=1.0):                            # top: Faktor der konzentriertesten Lösung (gesättigt)
         rows = ["".join(f"Q {c}uM,," for c in (80, 60, 40, 20)), "Wavelength (nm),Abs," * 4]
         for i in range(len(X) - 1, -1, -1):
-            rows.append("".join(f"{X[i]:.1f},{12000 * c * 1e-6 * _band(left, right)[i]:.6f}," for c in (80, 60, 40, 20)))
+            rows.append("".join(f"{X[i]:.1f},{12000 * c * 1e-6 * _band(left, right)[i] * (top if c == 80 else 1):.6f}," for c in (80, 60, 40, 20)))
         f = bench.out / "input" / name
         f.parent.mkdir(exist_ok=True)
         f.write_text("\r\n".join(rows), encoding="utf-8", newline="")
@@ -457,6 +457,16 @@ def band_note(bench, report):
     w.redo()
     pump(0.6)
     assert shown() == [(450, 12000)] and w.lbl_eps_note.isHidden()
+    prj = bench.out / "eps_cut"                                    # eigene Grenze 0.8 nimmt die gesättigte Lösung heraus
+    assert w.create_project(prj) and w.open_files([csv("bent.csv", 6, 20, 0.9)]) and w.save_project()
+    w.show_tab("eps")
+    assert shown()[0][1] < 11500, shown()
+    age(prj)
+    g = next(iter(w.groups))
+    w.series[g]["band_cutoff"] = {"452": 0.8}
+    assert shown() == [(452, 11940)] and [r[3].split(" ")[0] for _g, _s, rows in w.band_changes() for r in rows] == ["12000"], w.band_changes()
+    w.lbl_eps_note.linkActivated.emit("band_pos")                   # angekündigt = danach gezeigt
+    assert shown() == [(450, 12000)] and w.series[g]["band_cutoff"] == {"450": 0.8}, (shown(), w.series[g])
     prj = bench.out / "eps_same"                                   # symmetrische Bande: nichts zu melden
     assert w.create_project(prj) and w.open_files([csv("even.csv", 15, 15)]) and w.save_project()
     age(prj)

@@ -2328,17 +2328,24 @@ class MainWindow(QMainWindow):
         core.LOG = lambda *a: None
         try:
             for g, spectra in self.groups.items():
-                cfg = self.make_cfg(g)
-                show = lambda r, c=cfg: " ± ".join(x for x in core.fmt_ve(r["eps"], r["eps_err"], max_decimals=core.eps_max_decimals(c))
-                                                   if x) if r["fit"] else "–"       # noqa: E731
-                old, new = (core.prepare_series(dict(cfg, band_pos=k), spectra, g) for k in ("smooth", "raw"))
-                rows = BPOS.changes((old[0], old[2]), (new[0], new[2]), show)
-                if rows:
-                    out.append((g, "ε" if core.conc_factor(cfg) else "a", rows))
-                if move:
-                    BPOS.move_keys(self.series[g], (new[0].get("_band_pos") or {}).get("at") or {})
-        except Exception:                                  # eine Serie ohne Auswertung: ihre Meldung steht schon im Tab
-            self.log_signal.emit(traceback.format_exc())
+                try:
+                    cfg = self.make_cfg(g)
+                    show = lambda r, c=cfg: " ± ".join(x for x in core.fmt_ve(r["eps"], r["eps_err"], max_decimals=core.eps_max_decimals(c))
+                                                       if x) if r["fit"] else "–"       # noqa: E731
+                    old, new = (core.prepare_series(dict(cfg, band_pos=k), spectra, g) for k in ("smooth", "raw"))
+                    own_ = {k: copy.deepcopy(cfg[k]) for k in ("band_cutoff", "band_hidden") if cfg.get(k)}
+                    if own_:                                 # eigene Grenze einer Bande wandert mit: gleich so rechnen
+                        BPOS.move_keys(own_, (new[0].get("_band_pos") or {}).get("at") or {})
+                        if "band_cutoff" in own_:
+                            own_["band_cutoff"] = {int(k): v for k, v in own_["band_cutoff"].items()}
+                        new = core.prepare_series(dict(cfg, band_pos="raw", **own_), spectra, g)
+                    rows = BPOS.changes((old[0], old[2]), (new[0], new[2]), show)
+                    if rows:
+                        out.append((g, "ε" if core.conc_factor(cfg) else "a", rows))
+                    if move:
+                        BPOS.move_keys(self.series[g], (new[0].get("_band_pos") or {}).get("at") or {})
+                except Exception:                                  # eine Serie ohne Auswertung: ihre Meldung steht schon im Tab
+                    self.log_signal.emit(traceback.format_exc())
         finally:
             core.LOG = quiet
         self._band_changes = (key, out)
