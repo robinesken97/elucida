@@ -2694,7 +2694,7 @@ class DftPages:
         y = np.concatenate(ys)
         span = float(y.max() - y.min()) or 10.0
         cfg["xlim"] = [0.0, float(max(x[-1] for x in xs))]
-        cfg["ylim"] = [float(y.min()) - 0.08 * span, float(y.max()) + 0.08 * span]
+        cfg["ylim"] = [float(y.min()) - 0.08 * span, float(y.max()) + (0.08 + (.1 * len(curves) if len(scans) > 1 else 0)) * span]  # Platz der Legende
         cfg["legend"] = len(scans) > 1
         F = TABS.X.SimpleFigure(TABS.plt, cfg, curves, [], {}, fig=fig, legend=len(scans) > 1)
         F.ax.axhline(0.0, color="gray", lw=0.6)

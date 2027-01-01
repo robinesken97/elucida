@@ -271,7 +271,8 @@ def epr_simulation(bench, report, d):
     try:
         e = t._new("sim", str(f))
         e.update(label="Modell", params=str(par))
-        t.st["entries"].append(e)
+        own = [x for x in keep if x["kind"] == "iso" and x["visible"]]
+        t.st["entries"][:] = [x for x in keep if x not in own] + [e]
         cap, text = t.si_caption("X"), t.methods_text()
         assert ("Simulation parameters: <i>S</i> = 1; <i>g</i> = 2.0031, 2.0027; <i>D</i> = −0.1000 cm<sup>−1</sup>; "
                 "|<i>E</i>| = 0.0100 cm<sup>−1</sup>; <i>E</i>/<i>D</i> = 0.100.") in cap and "shifted" not in cap, cap
@@ -279,6 +280,10 @@ def epr_simulation(bench, report, d):
         e["shift"] = -0.35
         assert "The simulated spectrum was shifted by −0.350 mT along the field axis." in t.si_caption("X"), t.si_caption("X")
         assert "shifted by −0.350 mT" in t.methods_text()
+        t.st["entries"] += own                               # neben einer eigenen Simulation: mit Namen
+        cap = t.si_caption("X")
+        assert own and "Simulation parameters (Modell): <i>S</i>" in cap and "field axis: Modell by −0.350 mT." in cap, cap
+        t.st["entries"][:] = [x for x in t.st["entries"] if x not in own]
         e["params"] = None                                   # ohne Datei keine Angabe, die Verschiebung bleibt
         assert "Simulation parameters" not in t.si_caption("X") and "shifted by" in t.si_caption("X")
         t.st["entries"].append(dict(t._new("sim", str(f)), label="Zwei", shift=0.0))

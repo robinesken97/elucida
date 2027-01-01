@@ -11,6 +11,11 @@ def sims(tab):
     return [e for e in tab.st["entries"] if e["visible"] and e["kind"] == "sim"]
 
 
+def _named(tab):
+    """Mehr als eine Simulation in der Abbildung (geladen oder eigene): jede Angabe nennt ihre."""
+    return sum(bool(e["visible"]) and e["kind"] in ("sim", "iso") for e in tab.st["entries"]) > 1
+
+
 def parameters(e):
     """[(Zeichen, Wert)] der Parameterdatei: S, g (ein bis drei Hauptwerte), D und |E| in cm⁻¹, E/D."""
     from elucida.tabs import epr as EPR
@@ -46,15 +51,15 @@ def caption(tab):
     for e in es:
         p = "; ".join(f"{sym[k]} = {v}".replace("cm-1", "cm<sup>−1</sup>") for k, v in parameters(e))
         if p:
-            out += " Simulation parameters" + (f" ({html.escape(e['label'])})" if len(es) > 1 else "") + f": {p}."
-    return out + _moved(es, html.escape)
+            out += " Simulation parameters" + (f" ({html.escape(e['label'])})" if _named(tab) else "") + f": {p}."
+    return out + _moved(es, _named(tab), html.escape)
 
 
-def _moved(es, esc=str):
+def _moved(es, named, esc=str):
     got = [(e, _shift(e)) for e in es if _shift(e)]
     if not got:
         return ""
-    if len(es) == 1:
+    if not named:
         return f" The simulated spectrum was shifted by {got[0][1]} along the field axis."
     return " Simulated spectra were shifted along the field axis: " + ", ".join(f"{esc(e['label'])} by {s}" for e, s in got) + "."
 
@@ -64,4 +69,4 @@ def methods(tab):
     es = sims(tab)
     sym = {"S": "`S`", "g": "`g`", "D": "`D`", "|E|": "|`E`|", "E/D": "`E`/`D`"}
     out = [f"{e['label']}: " + ", ".join(f"{sym[k]} = {v}" for k, v in parameters(e)) for e in es if parameters(e)]
-    return ((" Simulation parameters: " + "; ".join(out) + ".") if out else "") + _moved(es)
+    return ((" Simulation parameters: " + "; ".join(out) + ".") if out else "") + _moved(es, _named(tab))
