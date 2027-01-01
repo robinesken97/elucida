@@ -254,7 +254,8 @@ def slots(state) -> dict:
 
 
 def _numbers(text) -> list:
-    return [x.strip() for x in re.split(r"[,;\n]", text) if x.strip()]
+    """Nummern im Feld „Laborbuch-Nr.“; freier Text dazwischen („siehe Ordner 4“) ordnet nichts zu."""
+    return [x.strip() for x in re.split(r"[,;\n]", text) if FN.notebook(x.strip())]
 
 
 def compounds(pub) -> list:

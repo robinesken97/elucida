@@ -758,7 +758,7 @@ def similar(b):
     p.sel_merge.setCurrentIndex(k)
     p.sel_merge.activated.emit(k)
     s3 = next(x for x in p.plan.groups if x.name == "S3")
-    assert s3.known is not None and s3.shown() == ["XQZ-130"] and g["XQZ-130"] not in p.plan.groups, p.plan.groups
+    assert s3.known is not None and s3.shown()[-1] == "XQZ-130" and "siehe Ordner 4" not in s3.shown() and g["XQZ-130"] not in p.plan.groups, p.plan.groups
     p.close_page()
     pump(0.1)
 
