@@ -251,6 +251,7 @@ TEXTS = {
     "eax_sample": ("Probe laut Datei: {s}", "Sample in the file: {s}"),
     "rd_xrdml": ("{name}: diese Art XRDML-Datei wird nicht gelesen ({what}).", "{name}: this kind of XRDML file is not read ({what})."),
     "rd_xrdml_scans": ("{n} Scans statt einem", "{n} scans instead of one"),
+    "fixt_epr_gain": ("Empfängerverstärkung (linear)", "receiver gain (linear)"),
     "rd_esp_pair": ("{name}: .par und .spc werden zusammen gebraucht.", "{name}: .par and .spc are needed together."),
     "rd_esp": ("{name}: diese Art WinEPR-Datei wird nicht gelesen ({what}).", "{name}: this kind of WinEPR file is not read ({what})."),
     "rd_ea_txt_head": ("{name}: Die Datei nennt nicht, welche Zahl zu welchem Element gehört. Gelesen werden PDF, Bilder und Textdateien mit "

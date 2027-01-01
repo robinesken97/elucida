@@ -144,7 +144,7 @@ def read_esp(path) -> list:
             raise bad(key)
     B = (lo + np.arange(len(y)) * width / (len(y) - 1)) / 10.0
     meta = {"mw_GHz": _f(h, "MF"), "T_K": None, "mod_mT": (_f(h, "RMA") or 0) / 10.0 or None, "power_mW": _f(h, "MP"),
-            "n_scans": int(_f(h, "JSD") or 0) or None, "gain_dB": None, "conv_ms": _f(h, "RCT"), "date": h.get("JDA", ""), "time": h.get("JTM", ""),
+            "n_scans": int(_f(h, "JSD") or 0) or None, "gain_dB": None, "gain": _f(h, "RRG"), "conv_ms": _f(h, "RCT"), "date": h.get("JDA", ""), "time": h.get("JTM", ""),
             "title": p.stem, "device": "Bruker WinEPR"}
     return [{"B": B, "I": y, "meta": meta}]
 

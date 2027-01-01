@@ -265,10 +265,24 @@ def epr_nopop(bench, report, d):
         cp.show_page(page)
         pump(0.8)
     assert T("epr_calc_nopop") in cp.hints["spin"].text() and cp.tables["spin"].rowCount() == 0 and cp.tables["hfc"].rowCount() == 6
+    cp.copy_table("spin")                                    # leere Tabelle: nichts zu kopieren, kein Fehler
+    for lang in ("en", "de"):
+        bench.win.switch_lang(lang)                          # baut die Seiten neu
+        pump(0.5)
+    t, cp = w.epr_tab, w.epr_tab.calc_pages
+    cp.show_page("hfc")
+    pump(0.8)
     cp.hover("hfc", 2)
     assert cp.hints["hfc"].text().startswith("H3") and "%" not in cp.hints["hfc"].text(), cp.hints["hfc"].text()
     m = cp.methods_text()
     assert m.startswith("Isotropic hyperfine coupling constants") and "population" not in m
+    from elucida.app import exporting as EXP
+    for scope in ("view", "all"):                            # Ansicht und Tab, alle Formate samt Excel und Word
+        src = EXP.source(w)
+        if scope == "all" or src.view():
+            made, bad = bench.export(scope, f"nopop_{scope}")
+            assert made and not bad and not any("_spin." in str(x) for x in made), (scope, bad, made)
+    assert [x[0] for x in cp.si_figures(d, "P")] == ["image", "figcap"]
     files = [Path(x).name for x in cp.export_to(d / "nopop_x")]
     assert any("_hfc" in x for x in files) and not any("_spin" in x for x in files), files
     report.append("EPR calculation with NoPop: couplings shown, no spin populations invented, reason given: OK")
@@ -341,7 +355,14 @@ def more_formats(bench, report, d):
     assert not EPR.is_esp(d / "allein.spc")
     refused(EPR.read_any, d / "allein.spc")
     texts = [x.read_text(encoding="latin-1") for x in (d / "pulver.xrdml", f)] + [area_report(d / "flaeche_n.txt").read_text(encoding="utf-16")]
-    assert all(DP.find_users([x]) == ["operator7"] for x in texts) and "2030" not in DP.scrub_text(texts[1], {}, True)
+    assert [DP.find_users([x]) for x in texts] == [[], ["operator7"], ["operator7"]]
+    import zipfile
+    for group, src in (("pxrd", d / "pulver.xrdml"), ("epr", f)):            # einzeln: jede Datei muss ihren Namen selbst verlieren
+        DP.write_zip([DP.Item(group, src, f"{group}/{src.name}")], d / "paket.zip", "P", {}, {})
+        with zipfile.ZipFile(d / "paket.zip") as z:
+            packed = [z.read(n).decode("latin-1") for n in z.namelist() if n.endswith(src.name)]
+        assert len(packed) == 1 and "operator7" not in packed[0] and "user" in packed[0], (group, packed)
+    assert X.read_powder(f.with_name("pulver.xrdml"))["y"][1] == 107 and "2030" not in DP.scrub_text(texts[1], {}, True)
     w = bench.win
     assert w.open_project(bench.prj, ask=False, recent=False)
     errors = []

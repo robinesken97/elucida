@@ -395,7 +395,7 @@ class HplcPanel(SpanPanelTab, HplcTab):
     # Bericht: Zeilen der Peaktabelle bestätigen
     def _build_rows(self):
         t = self.topic("rows", T("lab_rows"))
-        self.sel_rep_signal = P.Select(None, P.CARD_W)
+        self.sel_rep_signal = P.Select(None, P.WIDE_W)
         self.sel_rep_signal.setToolTip(T("lab_rep_signal_tip"))
         self.sel_rep_signal.picked.connect(self.pick_rep_signal)
         self.row_rep_signal = t.field(T("lab_signal"), self.sel_rep_signal)

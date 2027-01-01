@@ -41,8 +41,10 @@ def read(tab, path, reader):
 
 
 def signals(d):
-    """Gedruckte Signale eines Textberichts mit mehreren Tabellen -> [(Text, Nummer der Tabelle)], sonst []."""
+    """Signale eines Textberichts mit mehreren Tabellen -> [(„DAD1 A, 254 nm“, Nummer der Tabelle)], sonst []. Gleich benannte: wie gedruckt."""
     names = [t.get("signal") for t in d["tables"]] if d else []
+    short = [f"{t['detector']}, {t['wavelength']:g} nm" if t["wavelength"] else s for t, s in zip(d["tables"], names)] if all(names) and names else []
+    names = short if len(set(short)) == len(names) else names
     return [(s, i) for i, s in enumerate(names)] if len(names) > 1 and all(names) else []
 
 

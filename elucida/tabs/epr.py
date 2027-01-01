@@ -591,6 +591,7 @@ def spin_calibration(c, di):
 SPIN_COND = (("mod_mT", "modulation amplitude", None), ("power_mW", "microwave power", None),
              ("T_K", "temperature", None), ("mw_GHz", "microwave frequency", 0.01))   # 1 %: Abstimmung je Probe
 SPIN_SCALE = (("n_scans", "number of scans", None), ("gain_dB", "receiver gain", None),
+              ("gain", "receiver gain (linear)", None),                # WinEPR nennt den Faktor, nicht dB
               ("conv_ms", "conversion time", None))
 
 

@@ -13,9 +13,9 @@ TEXTS = {
     "nbo_add": ("ORCA-Ausgabe mit NBO-Analyse hinzufügen …", "Add ORCA output with NBO analysis …"),
     "nbo_file": ("Datei", "File"),
     "nbo_sections": ("Abschnitte", "Sections"),
-    "nbo_start": ("ORCA-6-Ausgabe mit NBO 7 laden", "Load an ORCA 6 output with NBO 7"),
-    "nbo_empty": ("Keine NBO-Rechnung: eine ORCA-6-Ausgabe mit NBO 7 unter „NBO“ laden.",
-                  "No NBO calculation: load an ORCA 6 output with NBO 7 under “NBO”."),
+    "nbo_start": ("ORCA-Ausgabe mit NBO 7 laden", "Load an ORCA output with NBO 7"),
+    "nbo_empty": ("Keine NBO-Rechnung: eine ORCA-Ausgabe mit NBO 7 unter „NBO“ laden.",
+                  "No NBO calculation: load an ORCA output with NBO 7 under “NBO”."),
     "nbo_atoms": ("Atome", "Atoms"),
     "nbo_atoms_charge": ("Natürliche Ladung (NPA)", "Natural charge (NPA)"),
     "nbo_atoms_spin": ("Natürliche Spindichte (NPA)", "Natural spin density (NPA)"),
@@ -127,9 +127,9 @@ TEXTS = {
     "nbo_program": ("Nur ORCA-Ausgaben mit NBO werden gelesen (Gaussian/GENNBO-Layout ungeprüft).",
                     "Only ORCA outputs with NBO are read (Gaussian/GENNBO layout unchecked)."),
     "nbo_orca_version": ("ORCA {v}: nur ORCA 6 und 7.0 werden gelesen.", "ORCA {v}: only ORCA 6 and 7.0 are read."),
-    "nbo_open_shell": ("Offenschalige NBO-Ausgabe (Multiplizität {m}): nur Dubletts im Layout von ORCA 6 + NBO 7.0 "
+    "nbo_open_shell": ("Offenschalige NBO-Ausgabe (Multiplizität {m}): nur Dubletts im Layout von ORCA + NBO 7.0 "
                        "(Gesamtteil, dann „Alpha/Beta spin orbitals“) werden gelesen.",
-                       "Open-shell NBO output (multiplicity {m}): only doublets in the layout of ORCA 6 + NBO 7.0 (total "
+                       "Open-shell NBO output (multiplicity {m}): only doublets in the layout of ORCA + NBO 7.0 (total "
                        "part, then “Alpha/Beta spin orbitals”) are read."),
     "nbo_nrt_open": ("NRT einer offenschaligen Rechnung: an keiner echten Ausgabe geprüft, nicht gelesen.",
                      "NRT of an open-shell calculation: not checked against a real output, not read."),
@@ -7195,7 +7195,7 @@ TEXTS.update({                                      # Vergleichsart „Zusammens
     "pan_acid_shaft": ("Farbe der Schäfte", "Shaft colour"),
     "pan_acid_head": ("Farbe der Spitzen", "Head colour"),
     "pan_nbo_add": ("NBO-Ausgabe laden …", "Load NBO output …"),
-    "pan_nbo_none": ("ORCA-6-Ausgabe mit NBO 7.", "ORCA 6 output with NBO 7."),
+    "pan_nbo_none": ("ORCA-Ausgabe mit NBO 7.", "ORCA output with NBO 7."),
     "pan_nbo_charge": ("Ladung (NPA)", "Charge (NPA)"),
     "pan_nbo_spin": ("Spindichte (NPA)", "Spin density (NPA)"),
     "pan_nbo_nrt": ("NRT gesamt", "NRT total"),
