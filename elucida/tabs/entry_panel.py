@@ -151,19 +151,3 @@ class EntryPanelTab(AutoPanelTab):
                 self.sw_color.color = d["color"]
                 self.sw_color.update()
             self._quiet(self.sw_vis, d["visible"])
-
-
-class ListPanelTab(EntryPanelTab):
-    """Tab mit vielen Zeilen (Spektren einer Reihe): die Liste bleibt eine Tabelle und ist ein eigenes Thema."""
-
-    def is_empty(self):
-        return not self.listed()
-
-    def item_rows(self):
-        return [], -1
-
-    def item_head(self, t):
-        pass
-
-    item_foot = item_head
-

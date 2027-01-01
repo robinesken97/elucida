@@ -2,6 +2,96 @@
 
 # Änderungen
 
+## 2.1.0 – 2027-01-02
+
+### Highlights
+- **Projekt aus einem Ordner:** einen Ordner mit gemischten Messdaten ins Fenster ziehen. Elucida ordnet die Dateien Verbindungen zu, auch nach Laborbuchnummern, und legt erst nach deiner Bestätigung etwas an.
+- **Alles mit allem vergleichen:** Messkurven aller Art in einem Bild, Größe gegen Größe, HOMO und LUMO, überlagerte Strukturen.
+- **Rechnungen im NMR-Tab:** qNMR, Evans-Methode und DOSY mit Formel, allen Eingaben und deren Herkunft.
+- **Kurven ablesen und anklicken:** Die Maus zeigt den nächsten Messpunkt, ein Klick bietet an, was sich dort tun lässt.
+- **Klar, was jede Zahl ist:** Unterschriften und Methodentexte nennen nur, was angegeben oder gemessen ist, und jede Umrechnung mit ihrem Wert.
+- **Schneller:** Start, Öffnen, Tabs, Zeichnen und Export.
+
+### Neu
+- **Projekt aus einem Ordner:** „Datei → Messdaten aus einem Ordner …“, „Neu → Projekt aus einem Ordner …“ oder den Ordner ins Fenster ziehen. Elucida erkennt Messdateien am Inhalt, ordnet sie Verbindungen zu (Unterordner, Dateiname, Angaben in der Datei), nennt zu jeder Zuordnung den Grund und legt erst nach der Bestätigung etwas an. Umbenennen, Verschieben, Zusammenlegen, Aufteilen und Auslassen geht vorher in der Liste. Der gewählte Ordner bleibt unverändert.
+- **Laborbuchnummern:** Dateien wie „ABC-123_IR“, „ABC-2-045 1H“ oder „ABC II 045“ werden nach ihrer Nummer zusammengefasst, auch wenn die Nummer nur im Titel der Messung steht. Ansätze und Fraktionen bleiben getrennt. Sieht eine Nummer aus wie vertippt, bietet Elucida das Zusammenlegen an. Die Nummern stehen danach im Feld „Laborbuch-Nr.“ der Verbindung, und spätere Dateien finden darüber zu ihr.
+- **Mehrere Dateien auf einmal** in die offene Verbindung: „Datei → Mehrere Dateien laden …“ oder ins Fenster ziehen. Jede geht in ihren Reiter, alles zusammen ist ein Schritt für „Rückgängig“.
+- **Vergleich „Messkurven“:** Lade-/Entladekurven, Elektrolysen, Chromatogramme, TGA, DSC, Raman, Isotopenmuster, Pulverdiffraktogramme, Abklingkurven, Anregungsspektren und SEC (Absorbanz gegen Potential), gestapelt oder überlagert. Je Kurve einstellbar: Reihenfolge, Farbe, Name, Faktor, Versatz und Maßstabsbalken. Was nicht auf dieselbe Achse passt (andere Referenz, Ionisierung, Strahlung), bleibt draußen, und ein Hinweis nennt den Grund.
+- **Vergleich „Größe gegen Größe“:** ein Punkt je Verbindung, zum Beispiel E½ gegen HOMO-Energie, oder gegen eigene Werte wie Hammett-Konstanten. Auf Wunsch mit Gerade ab drei Punkten; Steigung und Achsenabschnitt mit Standardfehler, R² und die Zahl der Punkte stehen in der Bildunterschrift.
+- **Vergleich „HOMO und LUMO“:** Energien mehrerer Verbindungen auf einer Achse, auf Wunsch mit Abstand und Orbitalbildern. Verschiedene Methoden, Basissätze oder Programme werden angemahnt.
+- **Vergleich „Strukturen überlagern“:** Kristallstruktur gegen Rechnung oder zwei Verbindungen übereinander, mit RMSD. Die Unterschrift nennt die Zahl der Atome und ob H-Atome eingerechnet sind. Ist die Zuordnung der Atome nicht eindeutig, wird nichts überlagert.
+- **Eigenschaftstabelle:** neue Spalten für Quantenausbeute, Lebensdauer, HOMO-LUMO-Abstand und Kapazitätsverlust (je Zyklus, je Tag, R² und Art des Fits).
+- **Herkunft der Werte:** Neue Eigenschaftstabellen nennen in einer Fußnote Verfahren, Bedingungen und von Hand Eingetragenes (abschaltbar). Entstanden Werte einer Spalte oder Achse unter verschiedenen Bedingungen (Lösungsmittel, Methode, Referenz, Fit …), steht ein Hinweis darunter.
+- **Folien aus Auswahl:** Packung, PXRD, Orbitalbilder, NTO und die Abbildungen aus „Weitere“ kommen jetzt auch auf Folien.
+- **NMR, neue Seite „Rechnungen“:**
+  - **qNMR:** Reinheit oder NMR-Ausbeute gegen einen internen Standard. Die Flächen kommen aus einem eigenen Spektrum oder werden eingetippt; die Molmasse kommt aus der Verbindung. Hinweise bei ungeprüfter Relaxation, überlappenden Bereichen und Werten über 100 %.
+  - **Evans-Methode:** Suszeptibilität und µ_eff aus zwei angeklickten Linien oder aus Δν, mit Vergleich zum Spin-only-Wert. Feldrichtung und Herkunft der diamagnetischen Korrektur wählst du selbst, beides steht im Methodentext.
+  - **DOSY:** Diffusionskoeffizienten aus einer eingefügten Tabelle oder direkt aus einer TopSpin-Messung (ser und difflist). Der hydrodynamische Radius erscheint nur mit Viskosität und Temperatur.
+  - Zu jedem Ergebnis stehen Formel, alle Eingaben mit Einheit und Herkunft (Messdatei, Spektrum, Verbindung, eingetragen, Konstante), jede Korrektur mit „angewendet“ oder „nicht angewendet“ und alle Annahmen.
+  - Jede Rechnung geht in Tabelle, SI, Methodentext, Excel und CSV und lässt sich einzeln aus der SI nehmen.
+- **Raman, Leerwert:** Spektrum von Lösungsmittel, Küvette oder Fenster laden, im Bild zeigen und auf Wunsch abziehen (Faktor 1, von Hand oder aus einem Bereich). Banden, die auch der Leerwert zeigt, sind gekennzeichnet. Rohdaten und negative Werte bleiben, der Faktor steht in Bildunterschrift und Methodentext.
+- **Werte ablesen:** Die Maus trifft jetzt die nächste gezeichnete Kurve, auch an steilen Flanken, bei Hin- und Rücklauf im CV, im Inset, auf der zweiten Achse und an Strichen (HRMS, berechnete Übergänge). Der Wert steht direkt neben dem Messpunkt. Bei normierten, geglätteten, korrigierten oder verschobenen Kurven steht der Wert aus der Datei dabei. Fits, Simulationen und Rechnungen sind als berechnet bezeichnet.
+- **Kurve anklicken:** Ein Klick wählt eine Kurve. In der Karte stehen dann ihr Wert und was sich an dieser Stelle tun lässt: Wert kopieren, Farbe, Linienbreite, ausblenden und je nach Tab z. B. Bande beschriften (UV-Vis), Bande in die Liste (IR, Raman), Paar auswerten oder Basislinie (CV), Grenzen eines Peaks (HPLC, DSC) oder einer Stufe (TGA), Spektrum hervorheben (SEC), Maximum (Fluoreszenz), g-Wert (EPR), Verlauf bei dieser Wellenlänge (Kinetik). Esc oder ein Klick daneben hebt die Auswahl auf. Die Hervorhebung steht nie in Export oder SI.
+- **IR und Raman:** eigene Banden lassen sich aus der Kurve in Liste und SI-Zeile aufnehmen.
+- **Zerfall erster Ordnung (UV-Vis-Kinetik, EPR): „Mit Endwert“.** Für Kurven, die nicht auf null fallen. Ausgeschaltet wie bisher. R² steht jetzt immer in der Tabelle, und ein Hinweis erscheint, wenn die Gleichung die Punkte nicht gut beschreibt.
+- **Synthese: „Bezugsstoff je Produktmolekül“** (Vorgabe 1). Für Dimere und ähnliche Produkte: mit 2 stimmt die Ausbeute.
+- **Mehr ORCA-Versionen:** CASSCF-Ergebnisse aus ORCA 5.0 und 7.0 und NBO-Ergebnisse aus ORCA 7.0 werden gelesen. Besetzungen, die zu einem Zustandsmittel gehören, sind so bezeichnet. NEVPT2, SORCI und MC-PDFT dieser Versionen werden nicht gelesen, der DFT-Tab weist darauf hin.
+- **ChemStation-Berichte als Text:** Der Tab HPLC + TGA liest den „Area Percent Report“ (`*_Report.TXT`), eine Tabelle je Detektorsignal. Die Zeilen kreuzt du an wie bei einem PDF.
+- **Elementaranalyse als Text:** **Aus Bericht …** im Tab IR + EA liest auch Textdateien mit Zeilen wie `C [%]: …`.
+- **Weitere Messdateien:** Bruker WinEPR (`.par` + `.spc`) im Tab EPR, PANalytical `.xrdml` für Pulverdiffraktogramme und der deutsche Textexport von Mettler-Toledo STARe.
+- **PowerPoint:** Das Schema des Tabs **Synthese** ist auf der Folie ein bearbeitbares ChemDraw-Objekt, wie schon in Word. Das Bearbeiten per Doppelklick braucht ChemDraw und geht nur unter Windows.
+- **Word und PowerPoint ohne .cdx:** Eine geladene ChemDraw-Datei (CDXML) wird ein bearbeitbares Objekt, ohne dass du sie vorher im Zeicheneditor speicherst. Kann der Zeicheneditor nicht alles darin lesen, bleibt das Schema ein Vektorbild. Deine Datei wird nicht verändert.
+- **Beispielprojekt:** Die Vorstufe hat jetzt auch Daten in den Tabs **TD-DFT**, **CV** (eine irreversible Oxidation: Die Ergebnistabelle zeigt sie rot, weil die Rückwelle fehlt) und **DFT** (mit Orbitalübersicht). Alles ist erfunden.
+- **Dateien finden:** Rechtsklick auf einen Eintrag → **Im Ordner zeigen**. Der Pfeil am Ordner-Knopf führt zu Messdaten, Abbildungen, Tabellen, SI oder Projekt.
+- **README.txt im Projektordner:** Exporte legen sie an; sie erklärt den Aufbau und benennt die Reaktionspfade. Eine eigene Datei wird nie überschrieben.
+- **Export mit Fortschritt:** „Alles exportieren“, die SI und die Gesamt-SI zeigen, woran sie gerade arbeiten, und lassen sich abbrechen. Die neuen Dateien ersetzen die alten erst, wenn alle fertig sind. Nach einem Abbruch liegt noch alles da wie vorher.
+
+### Geändert
+- **ε: Lage der Banden.** Das Programm findet eine Bande weiter auf der geglätteten Kurve, nimmt als λ und für ε aber jetzt das Maximum der gemessenen, ungeglätteten Kurve. Bei unsymmetrischen Banden lagen λ und ε bisher etwas daneben (Beispiel mit erfundenen Daten: 452 nm und 11940 statt 450 nm und 12000). Schon ausgewertete Verbindungen behalten ihre Werte. Würde sich etwas ändern, steht im Tab ein Hinweis mit alten und neuen Werten und dem Link „Neu bestimmen“; rückgängig machen geht. Der Methodentext sagt, wie die Lage bestimmt wurde.
+- **CV und SEC:** Die Referenzelektrode ist nicht mehr voreingestellt. Ohne Eintrag steht „reference electrode (not specified)“ an der Achse. In älteren Projekten bleibt Ag/AgNO₃ stehen; ein Hinweis bittet einmal, es zu bestätigen oder zu ändern.
+- **CV:** „at rt“ steht nur noch in der Unterschrift, wenn es eingetragen ist. Eine eingegebene Verschiebung auf die Fc-Skala steht mit Wert in Unterschrift und Methodentext. Ist der Strom umgekehrt gezeichnet, sagt das der Methodentext.
+- **Fluoreszenz:** λex ist nicht mehr mit 350 nm voreingestellt. Ohne Angabe fehlt sie in der Unterschrift, und ein Hinweis erscheint. Die Unterschrift nennt auch den Normierungsbereich der Absorption und ausgelassenes Streulicht.
+- **HRMS:** Nennt die Datei die Ionisierung nicht, steht „HR-MS(+)“ statt „HR-MS-ESI(+)“. Die Ionisierung lässt sich jetzt wählen. Die Unterschrift sagt, aus wie vielen Scans das Spektrum gemittelt ist und dass das untere Muster berechnet ist.
+- **H-Zelle:** Die Achse heißt „capacity [% of theoretical]“, bei Zellspannung „cell voltage [V]“. „Symmetric“ steht nicht mehr in der Unterschrift. Dateien mit Ladung in einer anderen Einheit als C werden abgelehnt.
+- **Röntgen:** Schwelle, Lösungsmethode und GooF heißen so, wie sie in der CIF stehen. Die Unterschrift des Pulverdiffraktogramms nennt Untergrund und Skalierung.
+- **IR, Raman, DSC, Quantenausbeute, Lebensdauer:** Unterschriften und Methodentexte nennen Basislinie, Skalierung, Einwaage und weitere Rechenschritte mit ihren Werten. Bei der Lebensdauer lässt sich wählen, ob die Werte gezählte Photonen sind.
+- **Rechenniveau:** Unterschriften und Methodentexte nennen Dispersion, Lösungsmittel aus dem Eingabeblock und weitere Basissätze. Wörter, die keine Methode sind (z. B. `NoUseSym`), stehen nicht mehr darin.
+- **Berechnete UV-Vis-Spektren:** Die Unterschrift nennt Rechenniveau, Spin-Bahn-Kopplung, Gewichte, Bandenbreite und Verschiebung. Neu ist ein Methodentext mit der Formel der Verbreiterung, auch in der Word-SI. Der Projektvergleich nennt dieselben Angaben.
+- **EPR-Rechnungen:** A(iso) und A(FC) stehen nebeneinander. Abbildung und EasySpin-Skript verwenden den gedruckten Gesamtwert A(iso). Fehlt er, wird A(FC) verwendet, und der Reiter sagt es. Bei Metallen ändern sich dadurch die gezeigten Kopplungen.
+- **EPR-Simulationen:** Unterschrift und Methodentext nennen S, g, D und E aus der Parameterdatei und die Feldverschiebung.
+- **Energieprofil in G oder H:** Eine Multireferenzstufe ohne Frequenzrechnung hat keine Stufe im Bild (auch keine Linie über die Lücke) und leere Zellen in SI und CSV. Bisher stand dort die elektronische Energie.
+- **Multireferenz im Energieprofil:** Die Unterschrift nennt die gemittelten Wurzeln. Ein Hinweis erscheint, wenn ein anderer Zustand tiefer liegt als der gewählte.
+- **Thermochemie:** Die Texte nennen quasi-RRHO mit den gedruckten Parametern und den Skalierungsfaktor der Frequenzen. Bei mehreren Temperaturen sagt der Reiter, welche gilt.
+- **NMR-Temperatur:** 298 K ist als „angenommen, bitte prüfen“ gekennzeichnet, solange die Datei keine Temperatur nennt. Bestätigen oder Ändern entfernt den Hinweis.
+- **IRC und NICS:** Die Unterschrift sagt, was die Reaktionskoordinate ist. Die Legende eines NICS-Scans entlang der Normalen nennt den Bereich.
+- **EPR-Rechnung ohne Populationsanalyse:** ORCA-Ausgaben mit `NoPop` zeigen jetzt ihre Hyperfeinkopplungen. Die Seite „Spindichte“ nennt den Grund, warum sie leer ist.
+- **Reaktionspfade, Frei zeichnen:** Mit gewähltem **Bildstil** bekommt das zusammengesetzte Bild Breite, Schriften und Linienstärken des Verlags, im Export und in der SI. Strukturen und Bilder schrumpfen mit. Die Zeichnung selbst und ihre CDXML/CDX bleiben, wie sie gezeichnet sind.
+- **Tab Export, SI-Aufbau einer Verbindung:** Eine Zeile nennt, wo die Gesamt-SI des Projekts steht.
+- **Ein Name:** In der englischen Oberfläche heißt die Gesamt-SI überall „Complete SI“.
+- **Tempo:** Das Programm startet schneller, öffnet Tabs schneller und zeichnet nach einem Klick sofort. Beim Tippen wartet es wie bisher, bis du kurz innehältst. In Pausen bereitet es die Tabs mit Daten vor. Der erste Klick auf einen Tab zeigt ihn dann schneller. Der Wechsel zwischen hell und dunkel, das Zoomen in 3D-Bildern und das Lesen großer Cube-, AICD- und NICS-Dateien gehen schneller. Zahlen und Abbildungen sind dabei unverändert.
+- **Aussehen:** Überschriften stehen in allen Tabs mittig zwischen zwei Linien, Tabellenköpfe sind grau und fett, „In die SI“ ist ein Schalter in der Titelzeile, und Karten nutzen die volle Höhe.
+- **Tabellen in der SI:** mehr Abstand zwischen Kopf und erster Zeile.
+
+### Behoben
+- **„Weitere“ offen:** PDF, SVG und PNG, die bei offenem Reiter „Weitere“ ins Fenster gezogen wurden, landeten als Struktur, NMR-Spektrum oder Foto statt in diesem Reiter.
+- **ORCA-Energien mit TD-DFT:** Enthält eine Rechnung `%tddft`, gibt ORCA als Endenergie die eines angeregten Zustands aus, auch bei einem einfachen Einzelpunkt. DFT-Tab, SI, Energietabelle, zusammengesetzte Energien, Energieprofile und Vergleichstabelle weisen jetzt darauf hin, DFT-Tab und SI nennen dazu die SCF-Energie. Die Werte selbst bleiben gleich.
+- **Weitere Methoden für angeregte Zustände in ORCA:** Dasselbe gilt für ADC(2), EOM-CCSD, STEOM-CCSD und STEOM-DLPNO-CCSD, und bei ROCIS ist die Endenergie nicht die SCF-Energie. Zu welchem Zustand die Endenergie gehört, ergibt sich aus den gedruckten Zahlen.
+- **Frequenzen der falschen Geometrie:** Bei ORCA-Optimierungen mit `Calc_Hess` oder `Recalc_Hess` ohne `Freq` am Ende standen H, G und die Frequenzen einer früheren Geometrie neben den endgültigen Koordinaten. Sie werden nicht mehr gezeigt, *E*_el ist jetzt die Endenergie, und der DFT-Tab nennt den Grund. In solchen Projekten ändern sich dadurch Zahlen.
+- **Broken Symmetry und ⟨S²⟩:** Der SI-Text offenschaliger ORCA-Rechnungen nennt ⟨S²⟩ wie gedruckt. Eine Broken-Symmetry-Rechnung heißt auch so, mit *M*_S, und trägt nicht mehr die Multiplizität ihres High-Spin-Starts.
+- **Methode berechneter Spektren:** Spektren aus EOM-CCSD, STEOM-CCSD, ADC(2), ROCIS und QD-NEVPT2 heißen in Unterschrift, Tabelle und im Namen neuer Einträge nicht mehr „TD-DFT“.
+- **Natürliche Orbitale** (`.uno`, `.unso`) zeigen nur ihre Besetzung. Die Energien in diesen Dateien gehören zu anderen Orbitalen.
+- **Zweiatomige Moleküle** wie O₂ wurden im DFT-Tab nicht gezeichnet („float division by zero“), wenn sie längs der z-Achse liegen, wie es die meisten Programme ausgeben. Jetzt siehst du sie von der Seite.
+- **Verbindung aus dem MS-Bericht:** Beim Übernehmen der Formel im HRMS-Tab gingen Laborbuchnummer, Notiz und weitere Angaben der Verbindung verloren. Sie bleiben jetzt.
+- **ORCA-Ausgaben ohne Kopfbild** werden an der Versionszeile erkannt.
+- **Konvergenz bei CASSCF:** Viele konvergierte Rechnungen galten als „convergence not confirmed“, auch im SI-Text, und hatten keinen Diradikalindikator. Beides ist korrigiert.
+- **Tabelle der Anregungen:** sie brach ab, wenn eine ROCIS-Ausgabe eine Zeile mit 0 eV enthielt und die Schwelle für f aus war.
+- **TD-DFT auf einer Broken-Symmetry-Lösung:** Zustände sind nicht mehr als Triplett gekennzeichnet. Die gedruckte Multiplizität ist dort nur ein gerundeter Wert.
+- **Zeicheneditor auf Deutsch:** Meldungen nach einem Klick, etwa wenn ein Ring nicht passt, erschienen auf Englisch.
+- **Hinweise mit falschen Namen:** Einige Texte nannten Knöpfe oder Felder, die anders heißen, und einer sagte „unten rechts“ für den Knopf **Exportieren** oben rechts. „Verbindung hinzufügen“ sagt jetzt, dass die App nach Verschieben oder Kopieren fragt.
+- **Zu dünne Linien in Reaktionsprofilen:** Exportierte Profile und zusammengesetzte Bilder halten die kleinste Linienstärke des Bildstils ein.
+- **Excel-Mappen:** „Alles exportieren“ gleich nach dem Öffnen einer Verbindung ließ in den Excel-Mappen manche Ergebnistabellen aus (zum Beispiel HOMA, Packungskontakte, TD-DFT-Übergänge).
+- **Umbenennen:** Ein noch nicht bestätigter Name bleibt bei seinem Eintrag, wenn du ein anderes Spektrum anklickst.
+
 ## 2.0.4 – 2026-12-30
 
 ### Highlights

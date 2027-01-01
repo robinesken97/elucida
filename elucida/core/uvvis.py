@@ -921,13 +921,6 @@ def group_samples(samples, overrides=None, default_series="serie"):
     return groups, units, missing
 
 
-def load_cary(path):
-    groups, _, missing = group_samples(read_samples([path]), default_series=Path(path).stem)
-    for k in missing:
-        log("  " + T("no_conc_in_name", name=k))
-    return groups
-
-
 def _clean_xy(x, y):
     m = np.isfinite(x) & np.isfinite(y)
     x, y = x[m], y[m]

@@ -65,19 +65,6 @@ class Spectrum:
         """Returns a pandas DataFrame representation of the spectrum."""
         return pd.DataFrame({"Wavelength (nm)": self.wavelengths, self.title: self.absorbances})
 
-    def to_dict(self) -> dict[str, Any]:
-        """Returns a dictionary representation of the spectrum."""
-        return {
-            "title": self.title,
-            "num_points": self.num_points,
-            "start_wavelength": self.start_wavelength,
-            "end_wavelength": self.end_wavelength,
-            "step_size": self.step_size,
-            "wavelengths": self.wavelengths.tolist(),
-            "absorbances": self.absorbances.tolist(),
-            "metadata": self.metadata,
-        }
-
     def to_csv(self, filepath: str, index: bool = False) -> None:
         """Exports the spectrum data to a CSV file."""
         df = self.to_dataframe()
