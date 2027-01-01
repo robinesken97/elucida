@@ -253,6 +253,8 @@ class DftPanel(MolPanel, DFT.DFTTab):
             a = g.active(e) if frac else None
         except Exception:                                     # unlesbare Datei: der Hinweis steht auf der Seite
             return ""
+        if frac and any(r.get("natural") for r in rows):
+            return T("orp_natural")
         return "" if not frac or a and a["result"] else T("orp_active_occ" if a else "orp_active_unsure")
 
     def _drop_orbpanel(self):

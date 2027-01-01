@@ -254,6 +254,8 @@ TEXTS = {
     "fixt_epr_gain": ("Empfängerverstärkung (linear)", "receiver gain (linear)"),
     # Broken Symmetry (`tabs/excited.py`)
     "bs_tag": ("Broken Symmetry, Mₛ = {ms}", "broken symmetry, Mₛ = {ms}"),
+    "orp_natural": ("Natürliche Orbitale: nur mit Besetzung, ohne Energie und ohne HOMO/LUMO. Den Bereich nach Nummer wählen.",
+                    "Natural orbitals: occupation only, no energy and no HOMO/LUMO. Choose the range by number."),
     "bs_note": ("Broken-Symmetry-Rechnung: Die Energie gehört zur Lösung mit Mₛ = {ms}, nicht zum Zustand mit der Multiplizität {m} aus der "
                 "Eingabe (High-Spin-Start).",
                 "Broken-symmetry calculation: the energy is that of the solution with Mₛ = {ms}, not of the state with multiplicity {m} from "

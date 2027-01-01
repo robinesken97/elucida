@@ -629,7 +629,7 @@ def natural_orbitals(bench, report, d):
         assert g.create()
         g.put(energy=True, occ=False, mode="abs", lo=21, hi=24)
         pump(0.3)
-        assert (g.active(e) is None) == nat
+        assert (g.active(e) is None) == nat and (t._active_note() == T("orp_natural")) == nat, t._active_note()
         cap = g.caption(e, "X")
         assert ("Natural orbitals" in cap) == nat and ("orbital energies" in cap) != nat and ("occupation numbers" in cap) == nat, cap
     t.st["entries"] = keep
