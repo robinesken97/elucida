@@ -909,7 +909,9 @@ def project_page(w, pub, out):
         kept(refs, want)
         assert {"S3|cv:main", text, "S3|uvkin:main"} <= set(refs) and refs[refs.index(text) - 1] == "S3|cv:main", (want, refs)
         from zipfile import ZipFile
-        with ZipFile(seen[0][0]) as z:
+        done = [p for p in Path(pub).rglob(Path(seen[0][0]).name) if ".elucida" not in p.parts]      # erst fertig an seinen Platz
+        assert len(done) == 1 and not Path(seen[0][0]).exists(), (done, seen[0][0])
+        with ZipFile(done[0]) as z:
             xml = z.read("word/document.xml").decode("utf-8")
         k = xml.index("Invented remark on the project.")
         assert f'cx="{round(8 * 360000)}"' in xml[max(0, k - 9000):k] and "Computational Section" not in xml
