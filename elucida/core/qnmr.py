@@ -129,8 +129,8 @@ def methods_text(r, analyte="the analyte", standard="", nucleus="1H"):
          + (f"{standard} as" if standard else "an") + f" internal standard (`m` = {plain(d['m_s'])} mg, `M` = {plain(d['M_s'])} g mol-1, purity {plain(100 * d['P_s'])}%, "
          f"{r['N_s']:g} nuclei per molecule in the integrated signal)."]
     if r["kind"] == "purity":
-        m.append("It was calculated as P_x = (I_x/I_std)·(N_std/N_x)·(M_x/M_std)·(m_std/m_x)·P_std from the integrals I, the "
-                 f"numbers of nuclei N, the molar masses M and the weighed masses m (m_x = {plain(d['m_x'])} mg, "
+        m.append("It was calculated as P_x = (I_x/I_std)·(N_std/N_x)·(M_x/M_std)·(m_std/m_x)·P_std from the integrals `I`, the "
+                 f"numbers of nuclei `N`, the molar masses `M` and the weighed masses `m` (m_x = {plain(d['m_x'])} mg, "
                  f"M_x = {plain(d['M_x'])} g mol-1).")
     else:
         m.append("The amount of product was calculated as n_x = (I_x/I_std)·(N_std/N_x)·n_std and related to "
