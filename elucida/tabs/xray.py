@@ -24,6 +24,7 @@ import numpy as np
 from elucida.core import gpuscene as SCENE
 from elucida.core import orbitals as ORB
 from elucida.core import pace as PACE
+from elucida.core import progress
 from elucida.formats.elements import (COV, element_of)  # noqa: E402,F401  (Leser in elucida/formats)
 from elucida.formats.cif import (Block, parse_cif_text, read_cif, is_cif, _NUM, num)  # noqa: E402,F401  (Leser in elucida/formats)
 
@@ -3483,6 +3484,7 @@ class XrayFigure:
                   transparent=self.bg_transparent)
         from elucida.core import images as IMG
         for p in dict.fromkeys(paths):
+            progress.tick()
             fast = {"pil_kwargs": {"compress_level": 1}} if p.suffix.lower() == ".png" and self.cfg.get("png_fast") else {}
             if p.suffix.lower() == ".tif":
                 IMG.save_tiff(self.fig, p, **kw)
@@ -3649,7 +3651,9 @@ def save_tight(F, svg):
     bb = Bbox.from_extents(max(0, bb.x0), max(0, bb.y0), min(W, bb.x1), min(H, bb.y1))
     with matplotlib.rc_context({"svg.fonttype": "path"}):
         kw = dict(bbox_inches=bb, facecolor=F.bg_face, transparent=F.bg_transparent)
+        progress.tick()
         F.fig.savefig(svg, dpi=ORB.ORB_MAX_DPI, **kw)      # Orbitalbild im SVG so fein wie im PNG (sonst 90 dpi)
+        progress.tick()
         F.fig.savefig(svg.with_suffix(".png"), dpi=600, pil_kwargs={"compress_level": 1}, **kw)   # docx packt nochmal
     IMG.svg_defs_first(svg)
     PRE.remember(svg.with_suffix(".png"), F, bb.width * 2.54, bb.height * 2.54, bonds=True)     # Schrift für die Prüfung der SI

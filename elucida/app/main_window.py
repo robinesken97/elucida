@@ -60,6 +60,7 @@ from elucida.core import images as IMG  # noqa: E402
 from elucida.core import gpu3d as GPU  # noqa: E402
 from elucida.app.i18n import T, get_lang, set_lang  # noqa: E402
 from elucida.tabs import base as TABS  # noqa: E402
+from elucida.app import export_run as EXPRUN
 from elucida.app import pace as PACE
 from elucida.app import warm as WARM
 from elucida.app import panel as PANEL  # noqa: E402
@@ -3748,7 +3749,7 @@ class MainWindow(QMainWindow):
         if self._extras is None or self._extras[0] != self.project_dir or not os.path.isdir(self.project_dir):
             self._extras = None
             return
-        if step and (self._restoring or self.autosave_timer.isActive()):     # Tabs werden ersetzt, neuer Stand folgt gleich
+        if step and (self._restoring or self.autosave_timer.isActive() or "_export_run" in self.__dict__):     # Tabs werden ersetzt, neuer Stand folgt gleich
             return self.extras_timer.start(EXTRAS_MS)
         steps = self._extras[1]
         try:
@@ -4229,8 +4230,14 @@ class MainWindow(QMainWindow):
         """Gesamt-SI (elucida/si/publication_si.py): jede Verbindung kurz öffnen, ihre Blöcke je Kapitel sammeln,
         danach die vorher offene Verbindung wiederherstellen. -> Pfad der Word-Datei. Unlesbare Teile fehlen nur selbst
         und stehen in der Meldung (`collecting_skips`)."""
+        n = len(args[1]) if len(args) > 1 else len(kw.get("compounds") or ())
         with self.collecting_skips():
-            return self._export_publication_si(*args, **kw)
+            try:
+                with EXPRUN.running(self, T("pub_si_writing"), n + 4):
+                    return self._export_publication_si(*args, **kw)
+            except EXPRUN.Cancelled:
+                self.notify(T("export_cancelled"), ms=8000)
+                return None
 
     def _export_publication_si(self, pdir, compounds, sections, toc=True, methods=True, path=None, template="group", structure=False):
         from elucida.app import publication as PUB
@@ -4243,18 +4250,13 @@ class MainWindow(QMainWindow):
         col = SIDOC.collector(self, pdir, compounds, sections, methods, structure)      # eigener Aufbau, sonst None
         if col is False:
             return None
-        dlg = QProgressDialog(T("pub_si_writing"), T("cancel"), 0, len(compounds), self)
-        dlg.setWindowModality(Qt.WindowModal)
-        dlg.setMinimumDuration(300)
+        run = self._export_run
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             keep = self.open_tabs()
             for i, d in enumerate(compounds):
-                dlg.setValue(i)
-                dlg.setLabelText(T("pub_si_compound", name=PUB.compound_name(d)))
-                QApplication.processEvents()
-                if dlg.wasCanceled():
-                    return None
+                run.prefix = T("pub_si_compound", name=PUB.compound_name(d))
+                run.step(run.prefix)
                 if not self.open_in_turn(d, keep):
                     continue
                 try:
@@ -4274,8 +4276,9 @@ class MainWindow(QMainWindow):
                 self.close_project()
                 self.open_publication(pdir)
             QApplication.restoreOverrideCursor()
-            dlg.close()
+            run.prefix = ""
         meta = PUB.load(pdir)
+        run.step(T("pub_compare_tab"))
         try:                                            # Vergleiche mit „In die Gesamt-SI“ (wie auf der Projektseite)
             from elucida.app import comparison as CMP
             cmps = CMP.si_blocks(self, pdir, PRJ.work_dir(pdir, "si", "comparisons"), sections) if col is None else []
@@ -5340,13 +5343,16 @@ class MainWindow(QMainWindow):
         (zweispaltig) – je nach Auswahl."""
         if not self.ensure_project():
             return
-        with self.collecting_skips():                  # unlesbare Teile auslassen und in der Meldung nennen
+        pdir = Path(self.project_dir)
+        name = core.safe_name(self.export_name())
+        steps = 6 + (len([k for k in self.export_keys() if k not in skip_figs]) if "figs" in parts else 0)
+        with self.collecting_skips(), EXPRUN.running(self, T("export_running"), steps):    # unlesbare Teile auslassen und in der Meldung nennen
             self._si_progress = True
             try:
+                PRJ.check_targets(PRJ.export_dir(pdir, PRJ.SI_DIR) / f"{name}_SI{e}" for e in (".docx", ".pdf")
+                                  if self.si_files() in ("both", e[1:]))           # offen in Word: gleich sagen, nicht nach einer Minute
                 blocks, missing = self.si_blocks(parts, skip_figs)
                 self.si_step("Word")
-                pdir = Path(self.project_dir)
-                name = core.safe_name(self.export_name())
                 form = SIDOC.chosen(self, "form") or {}
                 SI.set_template("group", page_numbers=form.get("pages", True), naming=form.get("naming", ""))
                 blocks = FLOW.layout(FLOW.single(blocks, form.get("toc", True), bool(SIDOC.own_structure(self))))
@@ -5356,6 +5362,8 @@ class MainWindow(QMainWindow):
                     SI.set_template("group")
                 files = self.place_exports(files) or files if self.is_quick() else files     # Schnellauswertung: Zielordner
                 p = Path(files[0])
+            except EXPRUN.Cancelled:
+                return self.notify(T("export_cancelled"), ms=8000)
             except PermissionError as e:
                 return self.error(T("report_locked", p=getattr(e, "filename", "")))
             except Exception as e:
@@ -5383,7 +5391,20 @@ class MainWindow(QMainWindow):
         SC.sync_files(self)
 
     def write_si(self, path, blocks):
-        """Fertig gesetzte SI schreiben -> [Dateien]. Geht nur das PDF nicht, bleibt die Word-Datei und die Meldung nennt den Grund."""
+        """Fertig gesetzte SI schreiben -> [Dateien]. Geht nur das PDF nicht, bleibt die Word-Datei und die Meldung nennt den Grund.
+        Word-Datei und PDF entstehen im Zwischenordner und ersetzen die alten erst zusammen."""
+        stage = PRJ.staging(self.project_dir or self.publication_dir, "si_file")
+        try:
+            made = self._write_si(stage / Path(path).name, blocks)
+            out = [Path(path).with_name(f.name) for f in made]
+            PRJ.check_targets(out)
+            for f, dst in zip(made, out):
+                EXPRUN.put(f, dst)
+            return out
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
+
+    def _write_si(self, path, blocks):
         want, out = self.si_files(), []
         if want != "pdf":
             out.append(SI.write_docx(path, blocks))
@@ -5404,9 +5425,15 @@ class MainWindow(QMainWindow):
     def si_step(self, part):
         """SI (Word) läuft (≈ 30–60 s): Teil in der Fußleiste nennen und neu zeichnen, damit das Fenster nicht als „Keine
         Rückmeldung“ gilt; Eingaben warten wie bei „Alles exportieren“. Nur aus export_si (Gesamt-SI hat ihren Dialog)."""
-        if self.__dict__.get("_si_progress"):
+        run = self.__dict__.get("_export_run")
+        if run is not None and run.prefix:                     # Gesamt-SI: Teil hinter der Verbindung
+            run.step(f"{run.prefix} {part}", 0)
+        elif self.__dict__.get("_si_progress"):
             self.quiet_status(T("si_progress", part=part))     # wie demo_progress: keine Meldung, kein Protokoll
-            QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
+            if run is not None:
+                run.step(T("si_progress", part=part))
+            else:
+                QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
 
     def si_used(self, parts, skip_figs):
         """Zeilen der Exportmeldung: benutzte Teile, abgewählte Abbildungen (Karte „SI-Export“), Tabellen mit eigenem
@@ -6099,13 +6126,18 @@ class MainWindow(QMainWindow):
         self._export_only = only
         t0 = time.perf_counter()
         try:
-            with SIDOC.styled(self):                     # gewählter Bildstil der SI
+            # Synthese und NMR schreiben gleich an ihren Platz: dort kein „Abbrechen“ mitten in den Dateien
+            with SIDOC.styled(self), EXPRUN.running(self, T("export_running"), 1, cancel=key not in ("syn", "nmr")):     # gewählter Bildstil der SI
                 if key == "eps":
                     return self.export_dialog()
                 tab = getattr(self, self._tab_spec(key)[0])
                 if getattr(tab, "_footer_parts", None) is not None:      # Synthese/NMR: Word-Datei mit derselben Meldung
                     return TABS._export_word(tab)
                 return tab.export_dialog()
+        except EXPRUN.Cancelled:
+            if self.__dict__.get("_batch") is not None:
+                raise
+            return self.notify(T("export_cancelled"), ms=8000)
         finally:
             self._export_only = None
             if key in self._TAB_BUILD_ORDER:             # Dauer des Exports: entscheidet über Teilbilder beim Zeigen
@@ -6126,22 +6158,41 @@ class MainWindow(QMainWindow):
         et = self.export_tab if self._built("export") else None
         if et is not None:
             et.btn_all.setEnabled(False)
+        stage = None if self.is_quick() else EXPRUN.Placing(self.project_dir)      # abgelegt wird erst, wenn alles fertig ist
         with self.collecting_skips():
-            self._batch = batch
+            self._batch, self._placing = batch, stage
+            groups, lines = {}, []
             try:
-                for i, (k, only) in enumerate(items, 1):
-                    self.notify(T("export_all_progress", i=i, n=len(keys), tab=name(k)), ms=0, log="")
-                    QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)   # Fortschritt zeigen
-                    n0 = len(batch)
-                    try:
-                        self.export_key(k, only=only)
-                    except Exception as ex:
-                        self.log_signal.emit(traceback.format_exc())
-                        self.skip_part(ex, part=name(k))
-                    if len(batch) > n0 and k not in done:
-                        done.append(k)
+                with EXPRUN.running(self, T("export_running"), len(items) + 1) as run:
+                    for i, (k, only) in enumerate(items, 1):
+                        self.notify(T("export_all_progress", i=i, n=len(keys), tab=name(k)), ms=0, log="")
+                        run.step(T("export_all_progress", i=i, n=len(keys), tab=name(k)))
+                        n0 = len(batch)
+                        try:
+                            self.export_key(k, only=only)
+                        except Exception as ex:
+                            self.log_signal.emit(traceback.format_exc())
+                            self.skip_part(ex, part=name(k))
+                        if len(batch) > n0:
+                            groups.setdefault(k, []).extend(f for b in batch[n0:] for f in b[1])
+                            if k not in done:
+                                done.append(k)
+                    run.step(T("export_placing"))
+                if stage is not None:
+                    def locked(k, ex):
+                        done.remove(k)
+                        self.skip_part(T("report_locked", p=getattr(ex, "filename", "") or ""), part=name(k))
+                    lines = stage.commit(groups, locked)
+                    gone = {str(f) for k, fs in groups.items() if k not in done for f in fs}
+                    batch[:] = [(sorted({str(stage.real(d)) for d in b[0]}), [stage.real(f) for f in b[1]], b[2])
+                                for b in batch if not any(str(f) in gone for f in b[1])]
+            except EXPRUN.Cancelled:
+                self.notify(T("export_cancelled" if stage is not None else "export_cancelled_quick"), ms=8000)
+                return []
             finally:
-                self._batch = None
+                if stage is not None:
+                    stage.drop()
+                self._batch = self._placing = None
                 self.__dict__.pop("_quick_dir", None)
                 if et is not None:
                     et.btn_all.setEnabled(True)
@@ -6155,7 +6206,7 @@ class MainWindow(QMainWindow):
             missing = [name(k) for k in dict.fromkeys(keys) if k not in done]
             used = ([T("export_all_used", tabs=", ".join(name(k) for k in done))] if done else []) + \
                 ([T("export_all_missing", tabs=", ".join(missing))] if missing else []) + \
-                list(dict.fromkeys(u for b in batch for u in b[2]))     # je Tab: z. B. Dateien in den Papierkorb
+                list(dict.fromkeys([u for b in batch for u in b[2]] + lines))     # je Tab: z. B. Dateien in den Papierkorb
             self.exported([f for b in batch for f in b[0]], files, used,
                           [(T("export_change_formats"), self.show_eps_formats)])
         return files
@@ -6272,6 +6323,13 @@ class MainWindow(QMainWindow):
         if (self.__dict__.get("_export_only") is not None or self.is_quick() or not self.project_dir
                 or self._skips or self._held):
             return []
+        if self.__dict__.get("_placing") is not None:    # „Alles exportieren“: erst, wenn die neuen Dateien liegen
+            stage = self._placing
+            stage.later(key, lambda: self._retire(key, [stage.real(f) for f in out], scope))
+            return []
+        return self._retire(key, out, scope)
+
+    def _retire(self, key, out, scope=None):
         try:
             gone, failed = PRJ.retire_stale(self.project_dir, key, out, scope)
         except Exception:                                # Manifest nicht schreibbar: nichts verschieben, nur Protokoll

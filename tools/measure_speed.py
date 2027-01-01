@@ -1,6 +1,6 @@
 """Tempo messen: Start, Klicks, Verbindungswechsel, hell/dunkel, Exporte. Beispielprojekt, erfundene Daten, offscreen.
 
-    python tools/measure_speed.py AUSGABEORDNER [--runs 3] [--only start,clicks,all,si,pub] [--repo ORDNER] [--keep]
+    python tools/measure_speed.py AUSGABEORDNER [--runs 3] [--only start,clicks,pause,feel,big,all,si,pub] [--repo ORDNER] [--keep]
     python tools/measure_speed.py --table vorher/times.json nachher/times.json      # Vergleich als Markdown-Tabelle
 
 Jeder Durchgang läuft in einem eigenen Prozess mit eigenen Einstellungen. --repo: anderer Quelltext (z. B. der Stand vor der
@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
-PARTS = ("start", "clicks", "feel", "big", "all", "si", "pub")
+PARTS = ("start", "clicks", "pause", "feel", "big", "all", "si", "pub")
 
 
 # ---------------------------------------------------------------------------- im Messprozess
@@ -108,6 +108,19 @@ def window(work):
     return app, w
 
 
+def as_app(w, ahead=False):
+    """Was `main()` nach dem ersten Zeigen einschaltet (Hintergrundaufträge, Vorarbeit in Pausen), soweit der Quelltext es hat.
+    ahead: Tabs in Pausen vorbauen; sonst gälte der erste Klick mal einem fertigen, mal einem leeren Tab."""
+    from elucida.app import jobs as JOBS
+    JOBS.ON = True
+    try:
+        from elucida.app import warm as WARM
+    except ImportError:
+        return
+    WARM.PAUSE = WARM.PAUSE if ahead else 1e9
+    WARM.begin(w)
+
+
 def finish(w, clock, out):
     Path(out).write_text(json.dumps(clock.rows), encoding="utf-8")
     sys.stdout.flush()
@@ -149,7 +162,9 @@ def child(kind, work, out, t0):
     if kind == "demo":
         w.open_demo_publication(work / "pub")
         return finish(w, clock, out)
-    {"clicks": clicks, "feel": feel, "big": big}.get(kind, lambda *a: exports(*a, kind))(w, clock, work)
+    as_app(w, kind == "pause")
+    clock.step("(settle)", quiet=2.0)
+    {"clicks": clicks, "pause": pause, "feel": feel, "big": big}.get(kind, lambda *a: exports(*a, kind))(w, clock, work)
     finish(w, clock, out)
 
 
@@ -182,6 +197,18 @@ def clicks(w, clock, work):
     clock.step("switch compound", lambda: w.open_project(s2))
     clock.step("switch compound back", lambda: w.open_project(s3))
     clock.step("home", lambda: w.go_home())
+
+
+def pause(w, clock, work):
+    """Erster Klick auf jeden Tab, nachdem die Verbindung eine Weile offen war (Lesen der Abbildung im ersten Tab)."""
+    w.open_publication(work / "pub")
+    w.open_project(work / "pub" / "S3")
+    end, warmer = time.perf_counter() + 20, getattr(w, "warmer", None)
+    while time.perf_counter() < end or warmer is not None and warmer.isActive() and time.perf_counter() < end + 100:
+        _paint(w)
+        time.sleep(0.01)
+    for k in list(w._tab_keys):
+        clock.step(f"tab {k}: first click after a pause", lambda k=k: w.show_tab(k))
 
 
 def feel(w, clock, work):
@@ -242,7 +269,6 @@ def big(w, clock, work):
     """Große Dateien (erfunden): viele Zustände, Cube, lange CV- und Ladereihen, 2D-NMR. Mit Hintergrundaufträgen wie in der App."""
     import numpy as np
     from elucida.app import demo as DEMO
-    from elucida.app import jobs as JOBS
     from elucida.core import orbitals as ORB
     from elucida.formats import bruker_nmr as BN
     w.open_publication(work / "pub")
@@ -257,7 +283,6 @@ def big(w, clock, work):
     cell = DEMO.write_cycling(d / "cell", "cell", 0.5, 0.002, 0.86 - 0.0005 * np.arange(150), np.full(150, 0.98), points=500)
     ORB.make_test_cube(d / "big.cube", 200)
     hsqc = BN.make_test_2d(d / "nmr2d" / "1", [(7.1 - 0.3 * i, 128 - 6 * i, 1) for i in range(12)], td2=2048, td1=256, si2=2048, si1=1024)
-    JOBS.ON = True
     for k, name, fn in (
             ("overlay", "TD-DFT, 3 x 600 states", lambda t: t.add_calc([str(d / f"td{i}.out") for i in range(3)])),
             ("cv", "CV, 40 cycles of 5600 points", lambda t: t.load_files([str(d / "long_cv.DTA")])),

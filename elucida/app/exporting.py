@@ -16,6 +16,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QLabel, QTableWidget
 
+from elucida.app import export_run as EXPRUN
 from elucida.app import project as PRJ
 from elucida.app import si_doc as SIDOC
 from elucida.app import style as STYLE
@@ -352,7 +353,7 @@ class Source:
             owner.notify(self.missing() or T("exp_pick_format"), ms=8000)
             return []
         busy = STYLE_busy()
-        with owner.collecting_skips(), busy, SIDOC.styled(self.main) as style:
+        with owner.collecting_skips(), busy, EXPRUN.running(owner, T("export_running"), 1), SIDOC.styled(self.main) as style:
             stage = None
             try:
                 base = PRJ.staging(self.folder(), "all") / self.stem()
@@ -368,6 +369,9 @@ class Source:
                 if not files:
                     raise RuntimeError(owner.skips_text() or T("exp_nothing"))
                 out = self.place(files)
+            except EXPRUN.Cancelled:
+                owner.notify(T("export_cancelled"), ms=8000)
+                return []
             except PermissionError as ex:
                 p = Path(getattr(ex, "filename", None) or "")
                 owner.notify(T("exp_locked", p=p.name, d=str(p.parent)), ms=0)

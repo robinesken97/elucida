@@ -33,7 +33,7 @@ from PIL import Image
 
 from elucida.core import energy_draw  # noqa: E402
 from elucida.core import images as IMG  # noqa: E402
-from elucida.core import mathcache  # noqa: E402
+from elucida.core import mathcache, progress  # noqa: E402
 from elucida.app.i18n import T, T_en  # noqa: E402
 
 LOG = print          # GUI ersetzt das durch ihr Protokollfenster
@@ -2586,6 +2586,7 @@ class Figure:
                        (q.x1 * W - bb.x0) * 72, (bb.y1 - q.y0 * H) * 72), a._vector
 
         for p in dict.fromkeys(paths):
+            progress.tick()
             ext = p.suffix.lower()
             if ext in (".pdf", ".svg") and vec:
                 for a in vec:

@@ -6022,6 +6022,11 @@ TEXTS.update({                                      # Spur A2, Punkt 3 (Rest): Z
     "export_part_geometry": ("Geometrie {name}", "Geometry {name}"),
     "export_part_orbitals": ("Orbitale {name}", "Orbitals {name}"),
     "export_part_report": ("Bericht, NBO, ACID", "Report, NBO, ACID"),
+    "export_running": ("Export läuft", "Exporting"),
+    "export_cancelled": ("Export abgebrochen. Die bisherigen Dateien sind unverändert.", "Export cancelled. The previous files are unchanged."),
+    "export_cancelled_quick": ("Export abgebrochen. Bereits fertige Dateien liegen im gewählten Ordner.",
+                               "Export cancelled. Files finished before that are in the chosen folder."),
+    "export_placing": ("Dateien werden abgelegt …", "Placing the files …"),
     "export_all_progress": ("Exportiere {i}/{n}: {tab} …", "Exporting {i}/{n}: {tab} …"),
 })
 TEXTS.update({                                      # Spur A2, Export-Tab Entwurf v2 (Reiter je Ziel)

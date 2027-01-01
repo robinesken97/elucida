@@ -15,6 +15,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from elucida.core import progress
 from elucida.core import uvvis as core
 from elucida.formats.elements import ELEMENTS
 from elucida.app.i18n import T
@@ -1385,7 +1386,10 @@ def write_docx(path, blocks, columns=1):
         sv = vec[i].read_bytes() if i in vec else None
         return (m.read_bytes(), ".emf", sv) if _media_ext(m) == ".emf" else PACK.picture(m.read_bytes(), sv, w_)
     with ThreadPoolExecutor(min(6, os.cpu_count() or 2)) as pool:        # fehlt ein Bild: Fehler, bevor die alte Datei weg ist
-        packed = list(pool.map(pack, [(i, m, w_) for i, (m, w_) in enumerate(zip(media, sizes), 1)]))
+        packed = []
+        for got in pool.map(pack, [(i, m, w_) for i, (m, w_) in enumerate(zip(media, sizes), 1)]):
+            packed.append(got)
+            progress.tick()
     for i, (_d, _e, sv) in enumerate(packed, 1):
         if i in vec and sv is None:
             doc = re.sub(r'<a:extLst><a:ext uri="\{96DAC541[^>]*><asvg:svgBlip [^>]*r:embed="rIdSvg%d"/></a:ext></a:extLst>' % i, "", doc)
