@@ -2623,6 +2623,8 @@ class FigureTab(OwnRanges, QWidget):
     def _first_render(self):
         """Erstes Zeichnen nach dem Aufbau: sofort, wenn der Tab zu sehen ist, sonst beim ersten Anzeigen (beim
         Öffnen eines Projekts sind elf von zwölf Tabs verborgen – das Zeichnen aller Abbildungen kostete ~1 s)."""
+        if self._first_done:                              # ein Export kam zuvor (`ensure_rendered`)
+            return
         if self.isVisible():
             self._render_first()
         else:
@@ -2645,8 +2647,9 @@ class FigureTab(OwnRanges, QWidget):
             QTimer.singleShot(0, self, self._render_first)
 
     def ensure_rendered(self):
-        """Abbildung jetzt zeichnen, falls sie wegen eines verborgenen Tabs noch aussteht (z. B. vor Zugriff auf F)."""
-        if getattr(self, "_render_pending", False):
+        """Abbildung jetzt zeichnen, falls sie wegen eines verborgenen Tabs noch aussteht (z. B. vor Zugriff auf F), auch bei einem
+        eben erst gebauten Tab: sonst fehlten im Export Tabellen, die das Zeichnen füllt."""
+        if getattr(self, "_render_pending", False) or not getattr(self, "_first_done", True):
             self._render_pending = False
             self._render_first()
 
