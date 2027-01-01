@@ -118,6 +118,7 @@ class HRMSPanel(FilePanelTab, MS.HRMSTab):
         t.add(P.Note(self.lbl_formula, css="color: palette(text);"))
         self._part = t.field(T("ms_part"), *self.at(P.Select(self.cmb_part)), tip=T("ms_part_tip"))
         t.field(T("pan_ms_measured"), *self.at(P.Select(self.cmb_adduct)))
+        t.field(T("ms_ionis"), *self.at(P.Select(self.cmb_ionis)), tip=T("ms_ionis_tip"))
         self._own = [t.field(T("pan_ms_expr"), *self.at(P.Line.of(self.ed_own)), tip=T("ms_own_tip")),
                      t.field(T("pan_ms_charge"), self.entry(self.sp_own_z), tip=T("ms_own_tip"))]
         self.sp_own_z.setPrefix("")
