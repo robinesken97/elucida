@@ -749,6 +749,7 @@ def similar(b):
         press(g["XQY-123"], True)
         press(g["XQZ-2-045"], False)
     assert not seen and not p.plan.hints and g["XQZ-123"].shown() == ["XQY-123"] and g["XQZ-2-045"] in p.plan.groups and g["XQY-123"] not in p.plan.groups
+    assert not any(k == "like" for k, _x in p.model.rows), "beantwortete Vorschläge verschwinden"
     assert "XQY-123" in p.head(g["XQZ-123"])[1]
     p.set_target("add")                                       # Auswahl „Zusammenlegen mit“ nennt auch die Verbindungen des Projekts
     i = next(i for i, (_k, y) in enumerate(p.model.rows) if y is g["XQZ-130"])
@@ -789,9 +790,10 @@ def page(b, root, report):
         QTest.mouseClick(lst.viewport(), Qt.LeftButton, mod, QPoint(r_.x() + dx, r_.center().y()))
     u, g = by_name(p.scan), {x.name: x for x in p.plan.groups}
     k1 = u["K1/Zyklovoltammetrie/K1 CV 100 mVs.DTA"]
-    click(k1, 24)
+    box = FP.W_BOX // 2
+    click(k1, box)
     assert k1.state == "off" and u["2026-05-03/Messung 7.DTA"].state in ("ask", "off"), (k1.state, k1.note)
-    click(k1, 24)
+    click(k1, box)
     assert k1.state == "use"
     wrong, spec = u["K2 Messungen/K1_CV_falsch abgelegt.DTA"], u["Spektrum.csv"]
     click(wrong)
@@ -830,6 +832,15 @@ def page(b, root, report):
     click(g["K1"], 24)
     assert not any(x is k1 for _k, x in rows())
     click(g["K1"], 24)
+    # Tabelle: lückenlose Spalten bei jeder Breite, der Ordner nur mit genug Platz; ganzer Satz im Tooltip; leere Filter fehlen
+    for wide in (lst.viewport().width(), 1100):
+        col = list(p.columns(wide).items())
+        assert col[0][1][0] == FP.W_BOX and all(a[0] + a[1] == b_[0] for (_k, a), (_l, b_) in zip(col, col[1:])) and abs(sum(col[-1][1]) - wide) <= 2, (wide, col)
+        assert ("folder" in dict(col)) == (wide >= FP.WIDE) and dict(col)["name"][1] > 150 and "hint" in dict(col), (wide, col)
+    scan3 = u["2026-05-03/scan 3.DTA"]
+    assert FP.remark(scan3) == T("fi_x_content") and FP.reason(scan3) in p.model.data(p.model.index(at(scan3)), Qt.ToolTipRole)
+    assert not FP.remark(u["K1/Zyklovoltammetrie/K1 CV 200 mVs.DTA"])
+    assert p.filters == [k for k in ("all", "ask", "off", "bad") if k == "all" or p.plan.counts()[k]], p.filters
     lst.verticalScrollBar().setValue(300)                     # Ändern weit unten: die Liste springt nicht
     p.set_use([k1], True)
     assert lst.verticalScrollBar().value() == 300
