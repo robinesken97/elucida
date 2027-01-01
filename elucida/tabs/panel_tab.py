@@ -200,7 +200,8 @@ class PanelTab:
         self._enter("")                                      # der Neuaufbau beginnt immer auf der Abbildung
         self.sync_panel()
         self.show_topic(self.pview["open"], save=False)
-        STYLE.unpolished(left_col)
+        for w in (left_col, *(t for t in self.topics.values() if t is not self.card.topic)):
+            STYLE.unpolished(w)
 
     # -- Rahmen: Chips und Ergebnisse oben, Fläche, Fußleiste -------------------------------------------------
     def _build_stage(self):

@@ -1742,8 +1742,8 @@ class Card(QWidget):
         self.layout().addWidget(w)
 
     def add(self, topic):
-        topic.hide()
         self.stack.insertWidget(self.stack.count() - 1, topic)
+        STYLE.stays_hidden(topic)
 
     def show_topic(self, topic):
         if topic is not self.topic:
