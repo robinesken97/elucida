@@ -963,7 +963,7 @@ def release_pages(app):
         e.autosave.stop()
         delete(e.page)
     nmr = sys.modules.get("elucida.tabs.nmr_web")          # Auswertungsseite des NMR-Tabs: dieselbe Reihenfolge
-    webs = [p for t in app.topLevelWidgets() for p in t.findChildren(nmr.WebPage)] if nmr else []
+    webs = [p for t in app.topLevelWidgets() for p in t.findChildren(nmr.WebPage) if p._page is not None] if nmr else []
     for p in webs:
         p.tab = None
         for c in (p, *p.findChildren(QObject)):            # nach einem Verbindungswechsel stillgelegt: die Ansicht bemerkte das

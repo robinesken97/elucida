@@ -771,48 +771,72 @@ def _url():
 
 class WebPage(QWidget):
     """Webfenster der Auswertung. Eines je Hauptfenster: es zieht beim Ersetzen des Tabs (Rückgängig) um, statt neu zu
-    laden, sonst gingen Zoom und Werkzeug verloren."""
+    laden, sonst gingen Zoom und Werkzeug verloren. Die WebEngine beginnt erst mit dem ersten Zeigen (`view`, `page`): sie lässt Qt
+    das Fenster neu anlegen, und wer nur MNova-Bilder hat, braucht sie nie. Ob sie da ist, prüft schon der Aufbau."""
 
     def __init__(self):
         super().__init__()
         self.tab, self.ready, self._boot = None, False, None
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
+        self._view = self._page = None
+        QVBoxLayout(self).setContentsMargins(0, 0, 0, 0)
+        from PySide6.QtWebChannel import QWebChannel              # noqa: F401 – ImportError: bisherige Ansicht
+        from PySide6.QtWebEngineCore import QWebEngineProfile     # noqa: F401
+        from PySide6.QtWebEngineWidgets import QWebEngineView     # noqa: F401
+        _url()
+        res = QFile(":/qtwebchannel/qwebchannel.js")
+        if not res.open(QIODevice.ReadOnly):
+            raise RuntimeError("Qt WebChannel script is missing")
+        self._script = bytes(res.readAll()).decode()
+
+    def showEvent(self, ev):
+        super().showEvent(ev)
+        if self._view is None:
+            QTimer.singleShot(0, self, lambda: self.isVisible() and self.view)      # nicht mitten im Zeigen
+
+    @property
+    def view(self):
+        if self._view is None:
+            self._make()
+        return self._view
+
+    @property
+    def page(self):
+        if self._page is None:
+            self._make()
+        return self._page
+
+    def _make(self):
         from elucida.app import drawing_editor as DE
         from PySide6.QtWebChannel import QWebChannel
         from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEngineScript
         from PySide6.QtWebEngineWidgets import QWebEngineView
-        url = _url()
-        port = QUrl(url).port()
+        port = QUrl(_url()).port()
         LocalOnly, Page = DE._web_classes()
         self.profile = QWebEngineProfile(self)
         self.interceptor = LocalOnly(port, self.profile)
         self.profile.setUrlRequestInterceptor(self.interceptor)
-        self.view = QWebEngineView(self)
+        self._view = QWebEngineView(self)
         self.view.setFocusPolicy(Qt.StrongFocus)
         self.view.setContextMenuPolicy(Qt.NoContextMenu)
-        self.page = Page(port, self.profile, self.view)
+        self._page = Page(port, self.profile, self.view)
         self.view.setPage(self.page)
         self.profile.setParent(self.view)                  # Kinder sterben in Reihenfolge: Seite vor ihrem Profil
         self.bridge = Bridge(self)
         self.channel = QWebChannel(self.page)
         self.channel.registerObject("elucida", self.bridge)
         self.page.setWebChannel(self.channel)
-        res = QFile(":/qtwebchannel/qwebchannel.js")
-        if not res.open(QIODevice.ReadOnly):
-            raise RuntimeError("Qt WebChannel script is missing")
         script = QWebEngineScript()
         script.setName("Elucida WebChannel")
         script.setInjectionPoint(QWebEngineScript.DocumentCreation)
         script.setWorldId(QWebEngineScript.MainWorld)
-        script.setSourceCode(bytes(res.readAll()).decode())
+        script.setSourceCode(self._script)
         self.page.scripts().insert(script)
         app = QApplication.instance()                      # Tasten Z, I, J, K … gehen an die Seite, nicht an Menüs
         scope = getattr(app, "_drawing_shortcut_scope", None)
         if scope is None:
             scope = app._drawing_shortcut_scope = DE.DrawingShortcutScope(app)
         scope.register(self.view)
-        lay.addWidget(self.view)
+        self.layout().addWidget(self.view)
         self.page.setBackgroundColor(STYLE.colors()["card"])
         self.page.loadFinished.connect(lambda ok: setattr(self, "ready", bool(ok)))
         self.start()
@@ -820,10 +844,11 @@ class WebPage(QWidget):
     def start(self):
         """Seite (neu) laden; der Zustand folgt, sobald sie danach fragt."""
         self._boot = None
-        self.view.setUrl(QUrl(_url()))
+        if self._view is not None:
+            self._view.setUrl(QUrl(_url()))
 
     def push(self):
-        if self.tab is None or not isValid(self.tab):
+        if self._page is None or self.tab is None or not isValid(self.tab):      # ohne Seite: sie fragt selbst, sobald sie steht
             return
         boot = json.dumps(self.tab.api.boot())
         if boot != self._boot:                             # Sprache oder Design gewechselt

@@ -243,10 +243,16 @@ def save(project_dir, state, side=None) -> dict:
     pdir = Path(project_dir).resolve()
     pdir.mkdir(parents=True, exist_ok=True)
     abs_state = copy.deepcopy(state)
-    copied = {}                                        # Quelle -> Ziel (gleiche Datei nur einmal)
+    inside = os.path.normcase(str(pdir) + os.sep)
+    copied, seen = {}, {}                              # Quelle -> Ziel (gleiche Datei nur einmal)
     for cont, key, sub in _path_slots(abs_state):
         src = _get(cont, key)
         if not src:
+            continue
+        near = real(src, seen)                         # meist schon im Projekt: jeden Ordner nur einmal auflösen
+        if os.path.normcase(near).startswith(inside):
+            if os.path.exists(near):
+                cont[key] = near
             continue
         src = Path(src).resolve()
         if not src.exists():
@@ -272,9 +278,9 @@ def save(project_dir, state, side=None) -> dict:
         cont[key] = copied[str(src)]
     rel_state = copy.deepcopy(abs_state)
     for cont, key, _ in _path_slots(rel_state):
-        v = _get(cont, key)
-        if v and Path(v).is_absolute() and pdir in Path(v).parents:
-            cont[key] = Path(v).relative_to(pdir).as_posix()
+        v = str(_get(cont, key) or "")
+        if os.path.normcase(v).startswith(inside) and ".." not in v:
+            cont[key] = Path(v[len(inside):]).as_posix()
     rel_state["format_version"] = FORMAT_VERSION
     text = YAMLIO.dump(rel_state, allow_unicode=True, sort_keys=False)
     if side is not None:
@@ -461,11 +467,18 @@ def real(path, seen) -> str:
     """Wie `str(path.resolve())`, aber jeden Ordner nur einmal auflösen (`seen` gilt für einen Aufruf): eine Verbindung nennt
     viele Dateien in wenigen Ordnern, und Windows braucht je Auflösung rund 1 ms (30 Verbindungen: 3 s)."""
     p = Path(path)
-    if p.name in ("", "..") or p.is_symlink():
+    if p.name in ("", ".."):
         return str(p.resolve())
     if p.parent not in seen:
-        seen[p.parent] = p.parent.resolve()
-    return str(seen[p.parent] / p.name)
+        links = set()
+        try:                                             # Verknüpfungen aus einer Auflistung statt einer Abfrage je Datei
+            with os.scandir(p.parent) as it:
+                links = {os.path.normcase(e.name) for e in it if e.is_symlink()}
+        except OSError:
+            pass
+        seen[p.parent] = p.parent.resolve(), links
+    folder, links = seen[p.parent]
+    return str(p.resolve() if os.path.normcase(p.name) in links else folder / p.name)
 
 
 def load(project_dir) -> dict:
@@ -568,10 +581,27 @@ def work_dir(project_dir, *parts) -> Path:
     return d
 
 
+_REDIRECT = {}                         # Verbindung -> Zwischenordner, solange „Alles exportieren“ läuft (`export_run.Placing`)
+
+
+def _same(project_dir):
+    """Ein Schlüssel je Ordner, gleich wie der Pfad geschrieben ist (Schrägstriche, Groß- und Kleinschreibung)."""
+    return os.path.normcase(os.path.abspath(project_dir))
+
+
+def redirect(project_dir, folder):
+    """Exporte dieser Verbindung vorerst nach `folder`; None: wieder in die Verbindung."""
+    if folder is None:
+        _REDIRECT.pop(_same(project_dir), None)
+    else:
+        _REDIRECT[_same(project_dir)] = Path(folder)
+
+
 def export_dir(project_dir, kind) -> Path:
     """Exportziel SI/, figures/ oder tables/ (wird angelegt)."""
     assert kind in (SI_DIR, FIGURES, TABLES), kind
-    d = Path(project_dir) / kind
+    d = (_REDIRECT.get(_same(project_dir)) if _REDIRECT else None) or Path(project_dir)
+    d = d / kind
     d.mkdir(parents=True, exist_ok=True)
     return d
 

@@ -61,13 +61,15 @@ from elucida.core import gpu3d as GPU  # noqa: E402
 from elucida.app.i18n import T, get_lang, set_lang  # noqa: E402
 from elucida.tabs import base as TABS  # noqa: E402
 from elucida.tabs import curve_pick as CURVES  # noqa: E402
+from elucida.app import export_run as EXPRUN
+from elucida.app import pace as PACE
+from elucida.app import warm as WARM
 from elucida.app import panel as PANEL  # noqa: E402
 from elucida.app import places as PLACES  # noqa: E402
 from elucida.app import curve_colors as CCOL  # noqa: E402
 from elucida.app import jobs as JOBS  # noqa: E402
 from elucida.app import project as PRJ  # noqa: E402
 from elucida.app import removal as RM  # noqa: E402
-from elucida.si import excel as REPORT  # noqa: E402
 from elucida.app import update as UPD  # noqa: E402
 from elucida.app import update_ui as UPDUI  # noqa: E402
 from elucida.core import color as COLOR  # noqa: E402
@@ -96,6 +98,7 @@ from elucida.app.style import HINT_CSS, align_forms, compact, make_form  # noqa:
 
 PREVIEW_DPI = 90
 FIGSIZE = (8.0, 6.0)
+EXTRAS_MS = 2500          # Pause nach dem letzten Speichern bis zu Vorschaubildern und Vergleichsstand (`save_extras`)
 
 
 def resource_path(rel):
@@ -442,10 +445,13 @@ class MainWindow(QMainWindow):
         self.fig = MplFigure(figsize=FIGSIZE, dpi=PREVIEW_DPI)
         self.canvas = register_canvas(FigureCanvasQTAgg(self.fig))
         self.canvas.setFixedSize(int(FIGSIZE[0] * PREVIEW_DPI), int(FIGSIZE[1] * PREVIEW_DPI))
-        self.timer = QTimer(self, singleShot=True, interval=400)
+        self.timer = PACE.RenderTimer(self, 400)
         self.timer.timeout.connect(self.render)
         self.autosave_timer = QTimer(self, singleShot=True, interval=800)
-        self.autosave_timer.timeout.connect(self.autosave)
+        self.autosave_timer.timeout.connect(lambda: self.autosave(later=True))
+        self.extras_timer = QTimer(self, singleShot=True, interval=EXTRAS_MS)     # Vorschaubilder und Vergleichsstand nach dem
+        self.extras_timer.timeout.connect(lambda: self.save_extras(step=True))    # Speichern, in einer Pause (`save_extras`)
+        self._extras = None
         # ChemDraw: Struktur/Schema der Verbindung überwachen; gespeichert -> automatisch übernehmen
         self.cd_watch = QFileSystemWatcher(self)
         self.cd_watch.fileChanged.connect(self._cd_changed)
@@ -467,6 +473,7 @@ class MainWindow(QMainWindow):
         self._toast.installEventFilter(self)             # unter der Maus oder mit Fokus läuft die Zeit nicht ab
         self._notice_back, self._failed, self._silent = None, False, False   # Fokus davor (F6); Fehler; ohne Ansage
         self._notice, self.last_notice = None, None       # Einblendung mit Klick-Zielen (notify)
+        self.warmer = WARM.TabWarmer(self)
         self.job_bar = JOBS.JobBar(self)                  # große Dateien im Hintergrund: Fortschritt und „Abbrechen“
         self._notice_timer = QTimer(self, singleShot=True)
         self._notice_timer.timeout.connect(self._notice_done)
@@ -723,7 +730,33 @@ class MainWindow(QMainWindow):
             self, T("act_about"), T("about", v=APP_VERSION))))
 
         # ---- linke Spalte
+        # Rahmen von außen nach innen bauen: jedes Umhängen poliert den ganzen Teilbaum neu (27000 Stilwechsel beim Start)
+        shell, center, nav_page = QWidget(self), QStackedWidget(), QWidget()
+        sh = QHBoxLayout(shell)
+        sh.setContentsMargins(0, 0, 0, 0)
+        sh.setSpacing(0)
+        right_ = QVBoxLayout()
+        right_.setContentsMargins(0, 0, 0, 0)
+        right_.setSpacing(0)
+        self.side = self.sidebar()                          # nur Übersicht und Projektseite; Tabs behalten die volle Breite
+        sh.addWidget(self.side)
+        sh.addLayout(right_, 1)
+        right_.addWidget(center, 1)
+        center.addWidget(nav_page)
+        main_tabs = STYLE.LeanTabs()
+        QVBoxLayout(nav_page).addWidget(main_tabs, 1)
+        self.tab_parent = main_tabs.findChild(QStackedWidget)     # hier hinein bauen sich die Tabs (`FigureTab.__init__`)
+        split = QSplitter(Qt.Horizontal)
+        left_col, right = QWidget(), QWidget()
+        split.addWidget(left_col)
+        split.addWidget(right)
+        cv = QVBoxLayout(left_col)
+        cv.setContentsMargins(0, 0, 0, 0)
+        cv.setSpacing(0)
+        lscroll = QScrollArea()
+        cv.addWidget(lscroll, 1)
         left = QWidget()
+        lscroll.setWidget(left)
         lv = QVBoxLayout(left)
         lv.setContentsMargins(STYLE.COL_PAD, STYLE.COL_PAD, 0, STYLE.COL_PAD)   # wie STYLE.tidy in den übrigen Tabs
         lv.setSpacing(10)
@@ -1010,8 +1043,6 @@ class MainWindow(QMainWindow):
         lv.addStretch(1)
         align_forms(forms)
 
-        lscroll = QScrollArea()
-        lscroll.setWidget(left)
         lscroll.setWidgetResizable(True)
         lscroll.setFrameShape(QFrame.NoFrame)
         # Fußleisten wie in allen Tabs (Entwurf 2026-11): links Zurücksetzen … Weiter, rechts SI-Text und Exportieren
@@ -1023,11 +1054,6 @@ class MainWindow(QMainWindow):
         if not POP.setup(self.btn_export, self, self.export_dialog):
             self.btn_export.hide()                      # alte Oberfläche: Exportieren im Tab „Export“, Strg+E bleibt
         self.btn_next = TABS.next_step_button()
-        left_col = QWidget()
-        cv = QVBoxLayout(left_col)
-        cv.setContentsMargins(0, 0, 0, 0)
-        cv.setSpacing(0)
-        cv.addWidget(lscroll, 1)
         bar = TABS.side_bar(TABS.reset_button(self.reset_layout, self.reset_defaults, lambda: self.clear_tab("eps")),
                             self.btn_next, stretch_at=1)
         cv.addWidget(bar)
@@ -1106,8 +1132,7 @@ class MainWindow(QMainWindow):
         si_sa.setFrameShape(QFrame.NoFrame)
         self.tabs.addTab(si_sa, T("tab_si_text"))
         self.kpi_box = TABS.kpi_corner(self.tabs)     # Ergebnis auf einen Blick: die ersten beiden Banden mit Fit
-        right = QWidget()                             # Rand oben wie in den anderen Tabs
-        rl_ = QVBoxLayout(right)
+        rl_ = QVBoxLayout(right)                      # Rand oben wie in den anderen Tabs
         rl_.setContentsMargins(0, TABS.PAGE_TOP, 0, 0)
         rl_.setSpacing(0)
         rl_.addWidget(self.tabs)
@@ -1119,9 +1144,6 @@ class MainWindow(QMainWindow):
         self.lbl_eps_note.hide()
         rl_.addWidget(self.lbl_eps_note)
         rl_.addWidget(TABS.side_bar(self.lbl_cap_bar, self.btn_export))
-        split = QSplitter(Qt.Horizontal)
-        split.addWidget(left_col)
-        split.addWidget(right)
         split.setSizes([left_col.minimumWidth(), 920])
         self.column_fit = STYLE.fit_column(left, lscroll, bar, left_col, split)   # nie abgeschnitten
         self.eps_page, self.eps_panel = split, None
@@ -1137,7 +1159,7 @@ class MainWindow(QMainWindow):
         for key in self._TAB_BUILD_ORDER:
             self.__dict__.pop(self._tab_spec(key)[0], None)
         # Reihenfolge wie die SI: Synthese, Charakterisierung, Spektroskopie, Elektrochemie, Struktur, Rechnung
-        self.main_tabs = STYLE.LeanTabs()
+        self.main_tabs = main_tabs
         self._tab_keys = []
         for key in self._TAB_ORDER:
             if key == "eps":
@@ -1147,7 +1169,7 @@ class MainWindow(QMainWindow):
                 self._lazy.add(key)
             self.main_tabs.addTab(page, T(label))
             self._tab_keys.append(key)
-        if self._tab_key in self._lazy:
+        if self._tab_key in self._lazy and self.project_dir:    # ohne Verbindung zu sehen: nichts (gebaut in `update_title`)
             self._build_tab(self._tab_key)
         self.main_tabs.setCurrentIndex(self._tab_keys.index(self._tab_key) if self._tab_key in self._tab_keys else 0)
         self.main_tabs.currentChanged.connect(self._tab_shown)
@@ -1157,27 +1179,21 @@ class MainWindow(QMainWindow):
             lambda i: self.dft_tab.fill_refs() if self._tab_keys[i] == "dft" and self._built("dft") else None)
         for i in range(self.main_tabs.count()):
             STYLE.tidy(self.main_tabs.widget(i))
-        self.center = QStackedWidget()
-        self.side = self.sidebar()                          # nur Übersicht und Projektseite; Tabs behalten die volle Breite
-        self.center.addWidget(self.welcome_page())          # 0: ohne Projekt
-        self.center.addWidget(self.nav_bar())               # 1: Tabs
-        self.pub_page = self._pub_page_class()(self)        # 2: Publikation (Verbindungen, Exporte)
-        self.pub_page.set_publication(self.publication_dir)
-        self.center.addWidget(self.pub_page)
+        self.center = center
+        self.center.insertWidget(0, self.welcome_page())    # 0: ohne Projekt
+        self.nav_bar(nav_page)                              # 1: Tabs
+        if old_pdir or self.publication_dir:                # 2: Publikation (Verbindungen, Exporte)
+            self.pub_page = self._pub_page_class()(self)
+            self.pub_page.set_publication(self.publication_dir)
+            self.center.addWidget(self.pub_page)
+        else:                                               # Startseite: erst mit einem Projekt oder in einer Pause
+            self.__dict__.pop("pub_page", None)
+            self.center.addWidget(QWidget())
         if self.__dict__.get("_folder_job"):                # 3: Vorschau „Dateien aus einem Ordner“, nur solange sie offen ist
             self._folder_job = self._folder_job.again()
-        shell = QWidget()
-        sh = QHBoxLayout(shell)
-        sh.setContentsMargins(0, 0, 0, 0)
-        sh.setSpacing(0)
-        sh.addWidget(self.side)
-        right = QVBoxLayout()
-        right.setContentsMargins(0, 0, 0, 0)
-        right.setSpacing(0)
-        right.addWidget(self.toolbar)
-        right.addWidget(self.center, 1)
-        sh.addLayout(right, 1)
+        right_.insertWidget(0, self.toolbar)
         self.setCentralWidget(shell)
+        STYLE.focus_order(self, self.side, self.toolbar, center.widget(0), self.nav_scroll)
         self.center.setCurrentIndex(self._center_index())
         if old_pdir and str(old_pdir) == self.publication_dir:
             self.pub_page.project_tabs.setCurrentIndex(old_pub_tab)
@@ -1410,6 +1426,9 @@ class MainWindow(QMainWindow):
                 return
         if 0 <= i < len(self._tab_keys) and self._tab_keys[i] in self._marked_tabs:
             self.mark_tab(self._tab_keys[i], False)
+        if 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "export":
+            # zeigt die Vorschaubilder; in der laufenden App kommen ausstehende einzeln nach, sobald die Seite steht
+            self.extras_timer.start(0) if WARM.ON and self._extras else self.save_extras()
         if 0 <= i < len(self._tab_keys) and self._tab_keys[i] in self._lazy:
             self._build_tab(self._tab_keys[i])
         elif 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "eps" and self.__dict__.pop("_eps_stale", False):
@@ -1465,6 +1484,9 @@ class MainWindow(QMainWindow):
             tab = cls(self, getattr(self, st_attr))
         except Exception:
             self._lazy.add(key)            # Platzhalter bleibt: sonst fehlte der Tab bis zum Neustart (AttributeError)
+            for w in self.tab_parent.children():     # halb gebaut, schon im Stapel, aber keine Seite
+                if w.isWidgetType() and self.tab_parent.indexOf(w) < 0:
+                    w.deleteLater()
             raise
         self.__dict__[attr] = tab
         i = self._tab_keys.index(key)
@@ -2075,7 +2097,7 @@ class MainWindow(QMainWindow):
 
     NAV_HEAD_H = 700                      # niedriger (Notebook mit 150 %): Gruppentitel weg, die Höhe gehört der Abbildung
 
-    def nav_bar(self):
+    def nav_bar(self, holder):
         """Tabs in vier Gruppen wie die SI (Leiste oben statt Reiter): kostet Höhe statt Breite – die Abbildung
         ist in der Breite begrenzt, eine Seitenleiste würde sie um ~20 % verkleinern."""
         from PySide6.QtWidgets import QButtonGroup
@@ -2158,13 +2180,10 @@ class MainWindow(QMainWindow):
         self._update_crumbs()
         STYLE.hide_bar(self.main_tabs)
         self.main_tabs.setDocumentMode(True)
-        holder = QWidget()
-        v = QVBoxLayout(holder)
+        v = holder.layout()
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
-        v.addWidget(bar)
-        v.addWidget(self.main_tabs, 1)
-        return holder
+        v.insertWidget(0, bar)
 
     def _append_log(self, msg):
         self.log.appendPlainText(msg)
@@ -3389,6 +3408,10 @@ class MainWindow(QMainWindow):
     def update_title(self):
         self.drop_old_notice()
         if getattr(self, "center", None) is not None:
+            if self._center_index() == 1 and self._tab_key in self._lazy:
+                self._build_tab(self._tab_key)
+            elif self._center_index() == 2 and "pub_page" not in self.__dict__:
+                self.pub_page                                # noqa: B018 – baut die Projektseite an ihren Platz
             self.center.setCurrentIndex(self._center_index())
             if self._center_index() == 0 and not self.__dict__.get("_demo_building"):   # Liste nur lesen, wenn sie
                 self.fill_recent_list()                                                  # zu sehen ist (nicht je Bauschritt)
@@ -3668,7 +3691,9 @@ class MainWindow(QMainWindow):
         self.removal.finish()
         self._flush_edits()
         self._save_late()
-        if self.autosave_timer.isActive() or self._save_failed:
+        if not self.autosave_timer.isActive() and not self._save_failed:
+            self.save_extras()                         # gespeichert, nur die Vorschaubilder stehen noch aus
+        else:
             self.autosave_timer.stop()
             while self.autosave() is False:
                 conflict = self._save_failed == "conflict"
@@ -3744,9 +3769,10 @@ class MainWindow(QMainWindow):
     def _conflict_links(self):
         return [(T("save_mine"), self.save_mine), (T("save_theirs"), self.load_theirs)]
 
-    def autosave(self, force=False):
+    def autosave(self, force=False, later=False):
         """Projekt speichern. Automatisch nicht während eines Ladevorgangs (_restoring: halb gesetzter Zustand);
         force (ausdrückliches Speichern, Beispielprojekt): Zustand ist vollständig gesetzt, immer speichern.
+        later: Vorschaubilder und Vergleichsstand erst in der nächsten Pause (`save_extras`), nicht zwischen zwei Eingaben.
         -> True gespeichert, False gescheitert (Meldung bleibt stehen), None nichts zu tun."""
         if not self.project_dir or (self._restoring and not force):
             return None
@@ -3760,20 +3786,52 @@ class MainWindow(QMainWindow):
             return self._save_problem("error", T("save_failed", e=e), [(T("save_retry"), lambda: self.autosave(force=True))])
         self._saved_snap = self._undo[-1] if self._undo else None
         self._save_done()
-        try:                                              # ab hier nur noch Beiwerk: gespeichert ist
-            from elucida.app import welcome as WEL       # Strukturbild für den Startbildschirm (nur wenn neuer)
-            WEL.write_thumb(self.project_dir, self.thumb_structure(), self.log_signal.emit)
-            self._export_thumb()                          # Vorschaubilder der Karten im Tab „Export“
-            try:                                          # Stand für den Vergleich im Projekt: nie das Speichern stören
-                from elucida.app import comparison as CMP
-                CMP.write_snapshot(self, saved)
-            except Exception:
-                self.log_signal.emit(T("cmp_snapshot_failed") + "\n" + traceback.format_exc())
+        self._extras = (self.project_dir, self._extra_steps(saved))
+        if later:
+            self.extras_timer.start(EXTRAS_MS)
+        else:
+            self.save_extras()
+        try:
             self._update_nav_dots()
             self.statusBar().showMessage(T("autosaved"), 2000)
         except Exception as e:
             self.log_signal.emit(f"{T('err_title')}: {e}")
         return True
+
+    def _extra_steps(self, saved):
+        """Beiwerk zum gespeicherten Stand `saved`, ein Schritt je `next`."""
+        from elucida.app import comparison as CMP
+        from elucida.app import welcome as WEL           # Strukturbild für den Startbildschirm (nur wenn neuer)
+        WEL.write_thumb(self.project_dir, self.thumb_structure(), self.log_signal.emit)
+        yield
+        for key in ("eps", *(k for k in self._TAB_BUILD_ORDER if k != "export")):
+            if self._export_thumb(key):                  # Vorschaubilder der Karten im Tab „Export“
+                yield
+        try:                                              # Stand für den Vergleich im Projekt: nie das Speichern stören
+            CMP.write_snapshot(self, saved)
+        except Exception:
+            self.log_signal.emit(T("cmp_snapshot_failed") + "\n" + traceback.format_exc())
+
+    def save_extras(self, step=False):
+        """Ausstehendes Beiwerk des letzten Speicherns (`_extra_steps`): alles, bevor es jemand liest (andere Verbindung, Projekt,
+        Tab „Export“, Schließen), oder ein Schritt je Pause. Es kostet je Tab 0,1–0,4 s, das Speichern selbst 0,05 s."""
+        self.extras_timer.stop()
+        if self._extras is None or self._extras[0] != self.project_dir or not os.path.isdir(self.project_dir):
+            self._extras = None
+            return
+        if step and (self._restoring or self.autosave_timer.isActive() or "_export_run" in self.__dict__):     # Tabs werden ersetzt, neuer Stand folgt gleich
+            return self.extras_timer.start(EXTRAS_MS)
+        steps = self._extras[1]
+        try:
+            for _ in steps:
+                if step:
+                    return self.extras_timer.start(50)
+        except Exception as e:
+            self.log_signal.emit(f"{T('err_title')}: {e}")
+        if self._extras is not None and self._extras[1] is steps:
+            self._extras = None
+        if step and self._built("export") and self.export_tab.isVisible():
+            self.export_tab.new_thumbs()
 
     def new_project(self):
         """Neue Verbindung – immer in einem Projekt (Nutzerwunsch): im offenen Projekt, sonst Projekt wählen/anlegen; beim
@@ -4072,9 +4130,11 @@ class MainWindow(QMainWindow):
         self.update_title()
 
     def close_publication(self):
-        if not self.pub_page.close_path(): return False
+        page = self.__dict__.get("pub_page")
+        if page is not None and not page.close_path(): return False
         self.publication_dir = None
-        self.pub_page.set_publication(None)
+        if page is not None:
+            page.set_publication(None)
         self.update_title()
 
     def _crumb_pub(self):
@@ -4182,6 +4242,8 @@ class MainWindow(QMainWindow):
         if self._built("export"):                         # Zeilen je Abbildung folgen den Punkten
             self.export_tab.refresh()
         self.sync_main_button()
+        if WARM.ON and self.project_dir:
+            self.warmer.start()                           # Tabs mit Daten in Pausen vorbauen
 
     def _fill_comp_menu(self):
         """Verbindungen des Projekts zum direkten Wechseln (die offene abgehakt); offener Pfad: die Pfade."""
@@ -4255,8 +4317,14 @@ class MainWindow(QMainWindow):
         """Gesamt-SI (elucida/si/publication_si.py): jede Verbindung kurz öffnen, ihre Blöcke je Kapitel sammeln,
         danach die vorher offene Verbindung wiederherstellen. -> Pfad der Word-Datei. Unlesbare Teile fehlen nur selbst
         und stehen in der Meldung (`collecting_skips`)."""
+        n = len(args[1]) if len(args) > 1 else len(kw.get("compounds") or ())
         with self.collecting_skips():
-            return self._export_publication_si(*args, **kw)
+            try:
+                with EXPRUN.running(self, T("pub_si_writing"), n + 4):
+                    return self._export_publication_si(*args, **kw)
+            except EXPRUN.Cancelled:
+                self.notify(T("export_cancelled"), ms=8000)
+                return None
 
     def _export_publication_si(self, pdir, compounds, sections, toc=True, methods=True, path=None, template="group", structure=False):
         from elucida.app import publication as PUB
@@ -4269,18 +4337,13 @@ class MainWindow(QMainWindow):
         col = SIDOC.collector(self, pdir, compounds, sections, methods, structure)      # eigener Aufbau, sonst None
         if col is False:
             return None
-        dlg = QProgressDialog(T("pub_si_writing"), T("cancel"), 0, len(compounds), self)
-        dlg.setWindowModality(Qt.WindowModal)
-        dlg.setMinimumDuration(300)
+        run = self._export_run
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             keep = self.open_tabs()
             for i, d in enumerate(compounds):
-                dlg.setValue(i)
-                dlg.setLabelText(T("pub_si_compound", name=PUB.compound_name(d)))
-                QApplication.processEvents()
-                if dlg.wasCanceled():
-                    return None
+                run.prefix = T("pub_si_compound", name=PUB.compound_name(d))
+                run.step(run.prefix)
                 if not self.open_in_turn(d, keep):
                     continue
                 try:
@@ -4300,8 +4363,9 @@ class MainWindow(QMainWindow):
                 self.close_project()
                 self.open_publication(pdir)
             QApplication.restoreOverrideCursor()
-            dlg.close()
+            run.prefix = ""
         meta = PUB.load(pdir)
+        run.step(T("pub_compare_tab"))
         try:                                            # Vergleiche mit „In die Gesamt-SI“ (wie auf der Projektseite)
             from elucida.app import comparison as CMP
             cmps = CMP.si_blocks(self, pdir, PRJ.work_dir(pdir, "si", "comparisons"), sections) if col is None else []
@@ -5369,13 +5433,16 @@ class MainWindow(QMainWindow):
         (zweispaltig) – je nach Auswahl."""
         if not self.ensure_project():
             return
-        with self.collecting_skips():                  # unlesbare Teile auslassen und in der Meldung nennen
+        pdir = Path(self.project_dir)
+        name = core.safe_name(self.export_name())
+        steps = 6 + (len([k for k in self.export_keys() if k not in skip_figs]) if "figs" in parts else 0)
+        with self.collecting_skips(), EXPRUN.running(self, T("export_running"), steps):    # unlesbare Teile auslassen und in der Meldung nennen
             self._si_progress = True
             try:
+                PRJ.check_targets(PRJ.export_dir(pdir, PRJ.SI_DIR) / f"{name}_SI{e}" for e in (".docx", ".pdf")
+                                  if self.si_files() in ("both", e[1:]))           # offen in Word: gleich sagen, nicht nach einer Minute
                 blocks, missing = self.si_blocks(parts, skip_figs)
                 self.si_step("Word")
-                pdir = Path(self.project_dir)
-                name = core.safe_name(self.export_name())
                 form = SIDOC.chosen(self, "form") or {}
                 SI.set_template("group", page_numbers=form.get("pages", True), naming=form.get("naming", ""))
                 blocks = FLOW.layout(FLOW.single(blocks, form.get("toc", True), bool(SIDOC.own_structure(self))))
@@ -5385,6 +5452,8 @@ class MainWindow(QMainWindow):
                     SI.set_template("group")
                 files = self.place_exports(files) or files if self.is_quick() else files     # Schnellauswertung: Zielordner
                 p = Path(files[0])
+            except EXPRUN.Cancelled:
+                return self.notify(T("export_cancelled"), ms=8000)
             except PermissionError as e:
                 return self.error(T("report_locked", p=getattr(e, "filename", "")))
             except Exception as e:
@@ -5412,7 +5481,20 @@ class MainWindow(QMainWindow):
         SC.sync_files(self)
 
     def write_si(self, path, blocks):
-        """Fertig gesetzte SI schreiben -> [Dateien]. Geht nur das PDF nicht, bleibt die Word-Datei und die Meldung nennt den Grund."""
+        """Fertig gesetzte SI schreiben -> [Dateien]. Geht nur das PDF nicht, bleibt die Word-Datei und die Meldung nennt den Grund.
+        Word-Datei und PDF entstehen im Zwischenordner und ersetzen die alten erst zusammen."""
+        stage = PRJ.staging(self.project_dir or self.publication_dir, "si_file")
+        try:
+            made = self._write_si(stage / Path(path).name, blocks)
+            out = [Path(path).with_name(f.name) for f in made]
+            PRJ.check_targets(out)
+            for f, dst in zip(made, out):
+                EXPRUN.put(f, dst)
+            return out
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
+
+    def _write_si(self, path, blocks):
         want, out = self.si_files(), []
         if want != "pdf":
             out.append(SI.write_docx(path, blocks))
@@ -5433,9 +5515,15 @@ class MainWindow(QMainWindow):
     def si_step(self, part):
         """SI (Word) läuft (≈ 30–60 s): Teil in der Fußleiste nennen und neu zeichnen, damit das Fenster nicht als „Keine
         Rückmeldung“ gilt; Eingaben warten wie bei „Alles exportieren“. Nur aus export_si (Gesamt-SI hat ihren Dialog)."""
-        if self.__dict__.get("_si_progress"):
+        run = self.__dict__.get("_export_run")
+        if run is not None and run.prefix:                     # Gesamt-SI: Teil hinter der Verbindung
+            run.step(f"{run.prefix} {part}", 0)
+        elif self.__dict__.get("_si_progress"):
             self.quiet_status(T("si_progress", part=part))     # wie demo_progress: keine Meldung, kein Protokoll
-            QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
+            if run is not None:
+                run.step(T("si_progress", part=part))
+            else:
+                QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)
 
     def si_used(self, parts, skip_figs):
         """Zeilen der Exportmeldung: benutzte Teile, abgewählte Abbildungen (Karte „SI-Export“), Tabellen mit eigenem
@@ -5958,8 +6046,9 @@ class MainWindow(QMainWindow):
         self.export_state["fmt"] = {e: bool(fmt.get(e)) for e in ("pdf", "svg", "png")}
         self.push_undo()
 
-    def _export_thumb(self):
-        """Vorschaubilder der Karten im Tab „Export“ (.elucida/thumbs/<Tab>.png) beim Speichern: für jeden gebauten Tab
+    def _export_thumb(self, only=None):
+        """Vorschaubilder der Karten im Tab „Export“ (.elucida/thumbs/<Tab>.png) beim Speichern: für jeden gebauten Tab (only: nur
+        diesen; -> True, wenn neu gezeichnet)
         mit Abbildung, dessen Zustand sich seit dem letzten Bild geändert hat oder dessen Bild fehlt (frische Verbindung:
         keine Platzhalter). Verborgene Tabs zeichnen dafür einmal (`ensure_rendered`); ungebaute Tabs bleiben ungebaut.
         Ein Fehler stört das Speichern nie."""
@@ -5968,8 +6057,11 @@ class MainWindow(QMainWindow):
         fmt = json.dumps([self.text_fmt, self.tab_fmt], sort_keys=True, default=str)
         tabs = [("eps", self if self.groups else None)] + \
             [(k, self.__dict__.get(self._tab_spec(k)[0])) for k in self._TAB_BUILD_ORDER if k != "export"]
+        new = False
         for key, tab in tabs:
             try:
+                if only not in (None, key):
+                    continue
                 if tab is None or (tab is not self and not isinstance(tab, TABS.FigureTab)):
                     continue
                 st = self.get_state()["eps"] if tab is self else getattr(self, self._tab_spec(key)[2])
@@ -5994,8 +6086,10 @@ class MainWindow(QMainWindow):
                     for a in hide:
                         a.set_visible(True)
                 fps[key] = fp
+                new = True
             except Exception:
                 pass
+        return new
 
     def render_part_thumbs(self, key):
         """Vorschaubilder der Teile eines GEBAUTEN Tabs (Hyperfein, Packung, Orbitale …) für den Tab „Export“: einmal
@@ -6123,13 +6217,18 @@ class MainWindow(QMainWindow):
         self._export_only = only
         t0 = time.perf_counter()
         try:
-            with SIDOC.styled(self):                     # gewählter Bildstil der SI
+            # Synthese und NMR schreiben gleich an ihren Platz: dort kein „Abbrechen“ mitten in den Dateien
+            with SIDOC.styled(self), EXPRUN.running(self, T("export_running"), 1, cancel=key not in ("syn", "nmr")):     # gewählter Bildstil der SI
                 if key == "eps":
                     return self.export_dialog()
                 tab = getattr(self, self._tab_spec(key)[0])
                 if getattr(tab, "_footer_parts", None) is not None:      # Synthese/NMR: Word-Datei mit derselben Meldung
                     return TABS._export_word(tab)
                 return tab.export_dialog()
+        except EXPRUN.Cancelled:
+            if self.__dict__.get("_batch") is not None:
+                raise
+            return self.notify(T("export_cancelled"), ms=8000)
         finally:
             self._export_only = None
             if key in self._TAB_BUILD_ORDER:             # Dauer des Exports: entscheidet über Teilbilder beim Zeigen
@@ -6150,22 +6249,42 @@ class MainWindow(QMainWindow):
         et = self.export_tab if self._built("export") else None
         if et is not None:
             et.btn_all.setEnabled(False)
+        stage = None if self.is_quick() else EXPRUN.Placing(self.project_dir)      # abgelegt wird erst, wenn alles fertig ist
         with self.collecting_skips():
-            self._batch = batch
+            self._batch, self._placing = batch, stage
+            groups, lines = {}, []
             try:
-                for i, (k, only) in enumerate(items, 1):
-                    self.notify(T("export_all_progress", i=i, n=len(keys), tab=name(k)), ms=0, log="")
-                    QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)   # Fortschritt zeigen
-                    n0 = len(batch)
-                    try:
-                        self.export_key(k, only=only)
-                    except Exception as ex:
-                        self.log_signal.emit(traceback.format_exc())
-                        self.skip_part(ex, part=name(k))
-                    if len(batch) > n0 and k not in done:
-                        done.append(k)
+                with EXPRUN.running(self, T("export_running"), len(items) + 1) as run:
+                    for i, (k, only) in enumerate(items, 1):
+                        self.notify(T("export_all_progress", i=i, n=len(keys), tab=name(k)), ms=0, log="")
+                        run.step(T("export_all_progress", i=i, n=len(keys), tab=name(k)))
+                        n0 = len(batch)
+                        try:
+                            self.export_key(k, only=only)
+                        except Exception as ex:
+                            self.log_signal.emit(traceback.format_exc())
+                            self.skip_part(ex, part=name(k))
+                        if len(batch) > n0:
+                            groups.setdefault(k, []).extend(f for b in batch[n0:] for f in b[1])
+                            if k not in done:
+                                done.append(k)
+                    run.step(T("export_placing"))
+                if stage is not None:
+                    def locked(k, ex):
+                        if k in done:
+                            done.remove(k)
+                        self.skip_part(T("report_locked", p=getattr(ex, "filename", "") or ""), part=name(k) if k else "")
+                    lines = stage.commit(groups, locked)
+                    gone = {str(f) for k, fs in groups.items() if k not in done for f in fs}
+                    batch[:] = [(sorted({str(stage.real(d)) for d in b[0]}), [stage.real(f) for f in b[1]], b[2])
+                                for b in batch if not any(str(f) in gone for f in b[1])]
+            except EXPRUN.Cancelled:
+                self.notify(T("export_cancelled" if stage is not None else "export_cancelled_quick"), ms=8000)
+                return []
             finally:
-                self._batch = None
+                if stage is not None:
+                    stage.drop()
+                self._batch = self._placing = None
                 self.__dict__.pop("_quick_dir", None)
                 if et is not None:
                     et.btn_all.setEnabled(True)
@@ -6179,7 +6298,7 @@ class MainWindow(QMainWindow):
             missing = [name(k) for k in dict.fromkeys(keys) if k not in done]
             used = ([T("export_all_used", tabs=", ".join(name(k) for k in done))] if done else []) + \
                 ([T("export_all_missing", tabs=", ".join(missing))] if missing else []) + \
-                list(dict.fromkeys(u for b in batch for u in b[2]))     # je Tab: z. B. Dateien in den Papierkorb
+                list(dict.fromkeys([u for b in batch for u in b[2]] + lines))     # je Tab: z. B. Dateien in den Papierkorb
             self.exported([f for b in batch for f in b[0]], files, used,
                           [(T("export_change_formats"), self.show_eps_formats)])
         return files
@@ -6229,6 +6348,7 @@ class MainWindow(QMainWindow):
                 written.append(folder_g / f"{name}_methods.txt")
                 written[-1].write_text(meth + "\n", encoding="utf-8")
             try:
+                from elucida.si import excel as REPORT    # openpyxl: 0,5 s, nicht beim Start
                 rep = REPORT.write_report(folder_g / f"{name}_report.xlsx", cfg2, self.groups[g], spectra,
                                           results, g, files=self.csv_paths, version=APP_VERSION)
                 written.append(Path(rep))
@@ -6296,6 +6416,13 @@ class MainWindow(QMainWindow):
         if (self.__dict__.get("_export_only") is not None or self.is_quick() or not self.project_dir
                 or self._skips or self._held):
             return []
+        if self.__dict__.get("_placing") is not None:    # „Alles exportieren“: erst, wenn die neuen Dateien liegen
+            stage = self._placing
+            stage.later(key, lambda: self._retire(key, [stage.real(f) for f in out], scope))
+            return []
+        return self._retire(key, out, scope)
+
+    def _retire(self, key, out, scope=None):
         try:
             gone, failed = PRJ.retire_stale(self.project_dir, key, out, scope)
         except Exception:                                # Manifest nicht schreibbar: nichts verschieben, nur Protokoll
@@ -7203,6 +7330,7 @@ def main():
     app = QApplication(sys.argv)
     w = MainWindow()
     w.show()
+    WARM.begin(w)
     if getattr(sys, "frozen", False):                    # nach einem Update: dem Helfer melden, dass diese Version läuft
         QTimer.singleShot(0, w.updates.report_started)
     w.open_start_args(sys.argv[1:])

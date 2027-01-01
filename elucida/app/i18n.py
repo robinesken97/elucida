@@ -5655,13 +5655,20 @@ def get_lang() -> str:
     return _LANG
 
 
+_LONG = {}
+
+
 def long_form(text: str) -> str:
     """Langform einer gekürzten Beschriftung (Eintrag `<key>_long`) für den Tooltip, sonst ''."""
     i = 1 if _LANG == "en" else 0
-    for key, pair in TEXTS.items():
-        if pair[i] == text and key + "_long" in TEXTS:
-            return TEXTS[key + "_long"][i]
-    return ""
+    if _LONG.get("n") != len(TEXTS):                       # weitere Texttabellen kommen beim Laden der Tabs dazu
+        _LONG.update(n=len(TEXTS), of=({}, {}))
+        for key, pair in TEXTS.items():
+            if key + "_long" in TEXTS:
+                for j in (0, 1):
+                    _LONG["of"][j].setdefault(pair[j], key + "_long")
+    key = _LONG["of"][i].get(text)
+    return TEXTS[key][i] if key else ""
 
 
 def T_en(_key: str, **kw) -> str:
@@ -6035,6 +6042,11 @@ TEXTS.update({                                      # Spur A2, Punkt 3 (Rest): Z
     "export_part_geometry": ("Geometrie {name}", "Geometry {name}"),
     "export_part_orbitals": ("Orbitale {name}", "Orbitals {name}"),
     "export_part_report": ("Bericht, NBO, ACID", "Report, NBO, ACID"),
+    "export_running": ("Export läuft", "Exporting"),
+    "export_cancelled": ("Export abgebrochen. Die bisherigen Dateien sind unverändert.", "Export cancelled. The previous files are unchanged."),
+    "export_cancelled_quick": ("Export abgebrochen. Bereits fertige Dateien liegen im gewählten Ordner.",
+                               "Export cancelled. Files finished before that are in the chosen folder."),
+    "export_placing": ("Dateien werden abgelegt …", "Placing the files …"),
     "export_all_progress": ("Exportiere {i}/{n}: {tab} …", "Exporting {i}/{n}: {tab} …"),
 })
 TEXTS.update({                                      # Spur A2, Export-Tab Entwurf v2 (Reiter je Ziel)

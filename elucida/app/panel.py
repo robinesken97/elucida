@@ -1931,14 +1931,14 @@ class Stage(QWidget):
         h = self.h = QHBoxLayout()
         h.setContentsMargins(0, 0, 16, 0)
         h.setSpacing(4)
+        v.addLayout(h, 1)                                     # zuerst der Rahmen: jedes Umhängen poliert den ganzen Inhalt neu
         h.addWidget(tabs, 1)
+        h.addWidget(self.side)
         sv = QVBoxLayout(self.side)
         sv.setContentsMargins(0, 16, 0, 0)
         sv.addWidget(card)
         sv.addStretch(1)
         self.side.setFixedWidth(CARD_W)
-        h.addWidget(self.side)
-        v.addLayout(h, 1)
         self.foot = QWidget()
         f = QHBoxLayout(self.foot)
         f.setContentsMargins(14, 8, 14, 14)                    # links siehe `set_mode`: die Leiste bleibt am Platz

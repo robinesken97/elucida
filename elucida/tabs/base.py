@@ -39,6 +39,7 @@ from elucida.core import tddft as X
 from elucida.core import figtexts as FT
 from elucida.formats import calc as CALC
 from elucida.core import images as IMG
+from elucida.app import pace as PACE
 from elucida.app import project as PRJ
 from elucida.app import removal as RM
 from elucida.app.i18n import T, get_lang
@@ -806,7 +807,7 @@ class TextFormatCard(QWidget):
         super().__init__()
         self.main, self.key, self.fold, self.box, self.tab = main, key, None, None, tab
         self._loading, self._pending = False, {}
-        self.timer = QTimer(self, singleShot=True, interval=350)
+        self.timer = PACE.RenderTimer(self, 350)
         self.timer.timeout.connect(self.flush)
         lk = f"tf_grp_labels_{key}"
         from elucida.app.i18n import TEXTS
@@ -1571,12 +1572,12 @@ class StepColumn(QObject):
         self.pages, self.buttons, self.bar, self.step = [], [], None, 0
         for n in used:
             page = QWidget()
+            lay.addWidget(page)
             pl = QVBoxLayout(page)
             pl.setContentsMargins(0, 0, 0, 0)
             pl.setSpacing(10)
             for w in groups[n]:
                 pl.addWidget(w)
-            lay.addWidget(page)
             self.pages.append(page)
             if n == 2:
                 self.display_page = page
@@ -2355,7 +2356,7 @@ class FigureTab(OwnRanges, QWidget):
     _style = None                        # Bildstil der Abbildung, die gerade für SI oder Export entsteht (`drawing_style`)
 
     def __init__(self, main, state):
-        super().__init__()
+        super().__init__(getattr(main, "tab_parent", None))
         self.main = main
         self.st = state
         if any(self.st.get(k) for k in self.OLD_DATA):       # Daten von früher: gemeint war die frühere Vorgabe
@@ -2367,11 +2368,26 @@ class FigureTab(OwnRanges, QWidget):
         self.dragger = None
         self.hover = None
         self._loading = False
-        self.timer = QTimer(self, singleShot=True, interval=350)
+        self.timer = PACE.RenderTimer(self, 350)
         self.timer.timeout.connect(self.render)
         self.fig = MplFigure(figsize=(8, 6), dpi=PREVIEW_DPI)
         self.canvas = register_canvas(FigureCanvasQTAgg(self.fig))
+        # Rahmen von außen nach innen: jedes Umhängen poliert den ganzen Teilbaum neu (von innen nach außen gebaut bekam ein
+        # Tab mit 1300 Widgets 16000 Stilwechsel, ~1 s)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self._split = split = QSplitter(Qt.Horizontal)
+        lay.addWidget(split)
+        left_col, right_col = QWidget(), QWidget()
+        split.addWidget(left_col)
+        split.addWidget(right_col)
+        cv = QVBoxLayout(left_col)
+        cv.setContentsMargins(0, 0, 0, 0)
+        cv.setSpacing(0)
+        ls = QScrollArea()
+        cv.addWidget(ls, 1)
         left = QWidget()
+        ls.setWidget(left)
         self.lv = QVBoxLayout(left)
         self.build_controls()
         self.grp_common = self.common_box()
@@ -2420,8 +2436,6 @@ class FigureTab(OwnRanges, QWidget):
         det = getattr(self, "det", None)                 # Einstellungen des gewählten Eintrags: erst nach Auswahl
         if isinstance(det, QGroupBox):
             STYLE.hint_when_disabled(det, T("card_select_first", t=det.title()))
-        ls = QScrollArea()
-        ls.setWidget(left)
         ls.setWidgetResizable(True)
         ls.setFrameShape(QFrame.NoFrame)
         ls.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -2449,11 +2463,6 @@ class FigureTab(OwnRanges, QWidget):
         if not POP.setup(self.btn_export, self.main, self.export_dialog) and getattr(self.main, "EXPORT_TAB", False):
             self.btn_export.hide()                        # alte Oberfläche: Exportieren im Tab „Export“, Strg+E bleibt
         bar = side_bar(b_reset, self.btn_presets, self.btn_next, stretch_at=2)
-        left_col = QWidget()
-        cv = QVBoxLayout(left_col)
-        cv.setContentsMargins(0, 0, 0, 0)
-        cv.setSpacing(0)
-        cv.addWidget(ls, 1)
         cv.addWidget(bar)
         self.steps = StepColumn(left, cv, self.STEP_LABELS, settings=self.main.settings, name=self.STATE_KEY,
                                 next_button=self.btn_next,
@@ -2488,14 +2497,13 @@ class FigureTab(OwnRanges, QWidget):
         self.lbl_note.setContentsMargins(PAGE_INSET[0], 0, PAGE_INSET[2], 10)
         self.lbl_note.hide()
         self.__dict__.setdefault("_notes", [])
-        right_col = QWidget()
         rv = QVBoxLayout(right_col)
         rv.setContentsMargins(0, PAGE_TOP, 0, 0)
         rv.setSpacing(0)
         # Reiterzeile in jedem Tab, auch nur mit „Abbildung“: Abbildung und Karten links beginnen auf derselben Höhe
         self.right_tabs = result_tabs()
-        self.right_tabs.addTab(self.preview_stack, T("tab_figure"))
         rv.addWidget(self.right_tabs, 1)
+        self.right_tabs.addTab(self.preview_stack, T("tab_figure"))
         rv.addWidget(self.lbl_note)
         self.lbl_cap_bar = CaptionLabel()
         rv.addWidget(side_bar(self.lbl_cap_bar, self.btn_export))
@@ -2505,15 +2513,8 @@ class FigureTab(OwnRanges, QWidget):
         self._link_cards(left)
         self.kpi_box = kpi_corner(self.right_tabs)        # Ergebnis auf einen Blick, rechts in der Reiterzeile
         self.right_tabs.currentChanged.connect(lambda *_: self.refresh_summary())
-        split = QSplitter(Qt.Horizontal)
-        split.addWidget(left_col)
-        split.addWidget(right_col)
         split.setSizes([left_col.minimumWidth(), 900])
-        self._split = split
         self.column_fit = STYLE.fit_column(left, ls, bar, left_col, split)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(split)
         self._render_pending, self._first_done, self._after_first = False, False, []
         self.sync_caption_bar()
         self.steps.refresh()
@@ -2533,6 +2534,8 @@ class FigureTab(OwnRanges, QWidget):
     def _first_render(self):
         """Erstes Zeichnen nach dem Aufbau: sofort, wenn der Tab zu sehen ist, sonst beim ersten Anzeigen (beim
         Öffnen eines Projekts sind elf von zwölf Tabs verborgen – das Zeichnen aller Abbildungen kostete ~1 s)."""
+        if self._first_done:                              # ein Export kam zuvor (`ensure_rendered`)
+            return
         if self.isVisible():
             self._render_first()
         else:
@@ -2555,8 +2558,9 @@ class FigureTab(OwnRanges, QWidget):
             QTimer.singleShot(0, self, self._render_first)
 
     def ensure_rendered(self):
-        """Abbildung jetzt zeichnen, falls sie wegen eines verborgenen Tabs noch aussteht (z. B. vor Zugriff auf F)."""
-        if getattr(self, "_render_pending", False):
+        """Abbildung jetzt zeichnen, falls sie wegen eines verborgenen Tabs noch aussteht (z. B. vor Zugriff auf F), auch bei einem
+        eben erst gebauten Tab: sonst fehlten im Export Tabellen, die das Zeichnen füllt."""
+        if getattr(self, "_render_pending", False) or not getattr(self, "_first_done", True):
             self._render_pending = False
             self._render_first()
 

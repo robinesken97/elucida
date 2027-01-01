@@ -205,7 +205,6 @@ class PanelTab:
         rt = self.right_tabs
         rv.removeWidget(rt)
         from elucida.app import canvas_theme as CANVAS
-        self.stage = PP.PageStage(rt, self.card, self.dock, lambda: CANVAS._dark)
         top = QWidget()
         h = QHBoxLayout(top)
         h.setContentsMargins(14, 0, 14, 12)
@@ -234,11 +233,12 @@ class PanelTab:
         self.seg_page = P.Segment([T("tab_figure")])
         self.seg_page.changed.connect(lambda i: rt.setCurrentIndex(self._pages[i]))
         h.addWidget(self.seg_page)
-        mid = QWidget()                                      # Fläche mit Rand zu den Fensterseiten
-        QVBoxLayout(mid).setContentsMargins(14, 0, 14, 12)
-        mid.layout().addWidget(self.stage)
+        mid = QWidget()                                      # Fläche mit Rand zu den Fensterseiten; vor ihrem Inhalt eingehängt,
+        QVBoxLayout(mid).setContentsMargins(14, 0, 14, 12)   # jedes Umhängen poliert ihn sonst noch einmal
         rv.insertWidget(0, top)
         rv.insertWidget(1, mid, 1)
+        self.stage = PP.PageStage(rt, self.card, self.dock, lambda: CANVAS._dark, mid)
+        mid.layout().addWidget(self.stage)
         rv.setContentsMargins(0, P.CARD_PAD - 4, 0, 0)
         rv.setSpacing(0)                                     # Fläche beginnt in jedem Tab gleich hoch
         self.stage.setContentsMargins(0, 0, 0, 0)
@@ -251,6 +251,7 @@ class PanelTab:
         self.host.inset = (18, 18, 10, 6)
         self.host.layout().setContentsMargins(*self.host.inset)
         self.preview_stack.currentChanged.connect(lambda *_: self._sync_pages())
+        STYLE.focus_order(self, top, rt, self.card, self.dock)
         self._sync_pages()
 
     def _pages_soon(self):

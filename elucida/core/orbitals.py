@@ -11,6 +11,7 @@ Bild:    Raycasting auf dem Gitter (trilinear), je Pixel bis zu 4 Vorderseiten v
 """
 from __future__ import annotations
 
+import contextlib
 import functools
 import math
 import os
@@ -373,7 +374,7 @@ class Volume:
         self.axes = np.asarray(axes, float)                    # Zeile i = Schritt entlang Index i (Å)
         self.inv = np.linalg.inv(self.axes.T)                  # Ort - origin -> Index
         self.step = float(min(np.linalg.norm(self.axes, axis=1)))
-        self._grad = None
+        self._grad = self._zones = None
         self._flat = self.data.ravel()
         n0, n1, n2 = self.n
         self.strides = np.array([n1 * n2, n2, 1], np.int64)
@@ -384,9 +385,28 @@ class Volume:
             self._grad = [np.ascontiguousarray(g, dtype=np.float32).ravel() for g in np.gradient(self.data)]
         return self._grad
 
+    def zones(self, iso):
+        """Je Zelle (flach, wie `_flat`), wie |Wert| in ihr zu iso steht: 0 überall darunter, 2 überall darüber, 1 zu prüfen. Trilinear
+        liegt jeder Wert zwischen den acht Ecken; der Rand deckt die Rundung der float32-Gewichte."""
+        got = self._zones                                       # Vorschau und Hintergrund fragen zugleich, auch mit anderem iso
+        if got is None or got[0] != iso:
+            lo, hi = self.data.copy(), self.data.copy()
+            for ax in range(3):
+                a, b = [slice(None)] * 3, [slice(None)] * 3
+                a[ax], b[ax] = slice(None, -1), slice(1, None)
+                a, b = tuple(a), tuple(b)
+                np.minimum(lo[a], lo[b], out=lo[a])
+                np.maximum(hi[a], hi[b], out=hi[a])
+            top = np.maximum(np.abs(lo), np.abs(hi))
+            z = np.ones(self.data.shape, np.int8)
+            z[top < iso * (1 - 1e-4)] = 0
+            z[np.maximum(lo, -hi) > iso + 1e-4 * top] = 2       # alle Ecken gleichen Vorzeichens und darüber
+            got = self._zones = (iso, z.ravel())
+        return got[1]
+
     def nbytes(self):
         """Speicher von Werten, Gradient und gemerkten Randpunkten."""
-        return (self.data.nbytes + sum(g.nbytes for g in self._grad or ())
+        return (self.data.nbytes + sum(g.nbytes for g in self._grad or ()) + (self._zones[1].nbytes if self._zones else 0)
                 + sum(a.nbytes for a in list(self.__dict__.get("_cache", {}).values())))
 
     def index_of(self, P):
@@ -435,8 +455,10 @@ def _trace(vol, iso, R, center, zoff, X, Y, top, floor, cp, cm, alpha, max_layer
     order = np.argsort(nst)
     dirI = R[2] @ vol.inv.T                                     # Indexschritt je Å Tiefe
     base_all = vol.index_of(np.column_stack([X, Y, np.zeros(N)]) @ R + center)
+    zones = None
     if len(vol._flat):
         vol.grad()                                              # einmal, bevor die Bündel sie zugleich brauchen
+        zones = vol.zones(iso)
     pos, bundles = 0, []
     while pos < N:
         # Strahlen ähnlicher Schrittzahl zusammen (aufsteigend; Speicher je Kern etwa ≤ budget Stützstellen)
@@ -454,32 +476,47 @@ def _trace(vol, iso, R, center, zoff, X, Y, top, floor, cp, cm, alpha, max_layer
         # Stützstellen von vorn nach hinten: z_j = top − j·step
         zs = top[sel][:, None] - step * np.arange(ns)[None, :]
         live = zs >= fl[:, None] - step
-        I = base_all[sel][:, None, :] + zs[..., None] * dirI[None, None, :]
-        v = np.zeros(zs.shape, np.float32)
-        v[live] = vol.sample(I[live])
-        ins = np.abs(v) > iso
+        b = base_all[sel]
+
+        def index(r, j):                                        # Indexposition der Stützstellen
+            return b[r] + zs[r, j][:, None] * dirI
+        # innen oder außen sagt meist schon die Zelle; gerechnet wird nur, wo die Fläche hindurchgeht
+        at = np.zeros(zs.shape, np.int64)
+        for k in range(3):
+            x = zs * dirI[k]
+            x += b[:, k, None]
+            live &= x >= 0
+            live &= x <= vol.n[k] - 1.0001
+            at += x.astype(np.int32) * vol.strides[k]
+        zone = zones.take(at, mode="clip")
+        zone[~live] = 0
+        ins = zone == 2
+        r_, j_ = np.nonzero(zone == 1)
+        ins[r_, j_] = np.abs(vol.sample(index(r_, j_))) > iso
         # Eintritt in eine Fläche (außen -> innen, nur Vorderseiten wie IboView)
         ent = ~ins[:, :-1] & ins[:, 1:]
         r_, j_ = np.nonzero(ent)
         if not len(r_):
             return
-        a0, a1 = np.abs(v[r_, j_]), np.abs(v[r_, j_ + 1])
+        v1 = vol.sample(index(r_, j_ + 1))
+        a0, a1 = np.abs(vol.sample(index(r_, j_))), np.abs(v1)
         t = np.clip((iso - a0) / np.maximum(a1 - a0, 1e-12), 0, 1)
         zc = zs[r_, j_] - t * step
         keep = zc > fl[r_]
-        r_, j_, t, zc = r_[keep], j_[keep], t[keep], zc[keep]
+        r_, j_, t, zc, v1 = r_[keep], j_[keep], t[keep], zc[keep], v1[keep]
         if not len(r_):
             return
         # je Strahl die hintersten max_layers (IboView schält von hinten), dann von hinten nach vorn überlagern
         o = np.lexsort((zc, r_))                                 # je Strahl aufsteigend in z = von hinten
-        r_, j_, t, zc = r_[o], j_[o], t[o], zc[o]
+        r_, j_, t, zc, v1 = r_[o], j_[o], t[o], zc[o], v1[o]
         first = np.r_[True, r_[1:] != r_[:-1]]
         rank = np.arange(len(r_)) - np.maximum.accumulate(np.where(first, np.arange(len(r_)), 0))
         keep = rank < max_layers
-        r_, j_, t, zc, rank = r_[keep], j_[keep], t[keep], zc[keep], rank[keep]
-        Ic = I[r_, j_] + t[:, None] * (I[r_, j_ + 1] - I[r_, j_])
+        r_, j_, t, zc, v1, rank = r_[keep], j_[keep], t[keep], zc[keep], v1[keep], rank[keep]
+        I0 = index(r_, j_)
+        Ic = I0 + t[:, None] * (index(r_, j_ + 1) - I0)
         g = np.column_stack(vol.sample(Ic, vol.grad()))
-        sign = np.sign(v[r_, j_ + 1])
+        sign = np.sign(v1)
         nw = -(sign[:, None] * g) @ vol.inv                     # Index-Gradient -> Ort; nach außen (kleineres |ψ|)
         nv = nw @ R.T
         nv /= np.maximum(np.linalg.norm(nv, axis=1), 1e-12)[:, None]
@@ -1298,6 +1335,21 @@ def saved_image(fn, args, kw):
     return img
 
 
+_SCALED = None                                                    # während `scaled_once`: je Bild das zuletzt auf die Datei gebrachte
+
+
+@contextlib.contextmanager
+def scaled_once():
+    """SVG und PDF einer Abbildung betten dasselbe Orbitalbild ein: matplotlib bringt es nur einmal auf deren Auflösung (0,3-1 s je
+    Bild). Behalten wird es nur bis zur zweiten Datei, höchstens bis zum Ende des Blocks."""
+    global _SCALED
+    keep, _SCALED = _SCALED, {}
+    try:
+        yield
+    finally:
+        _SCALED = keep
+
+
 class OrbitalImage(AxesImage):
     """Orbital als Bild über den Atomen. Gerechnet wird erst beim Zeichnen, in der Auflösung des Ziels (Vorschau:
     Bildschirmpixel, Export: dpi, höchstens ORB_MAX_DPI) und neu nur, wenn Ansicht oder Größe sich ändern.
@@ -1380,6 +1432,22 @@ class OrbitalImage(AxesImage):
         q = q.convertToFormat(QImage.Format.Format_RGBA8888)
         out = np.frombuffer(q.constBits(), np.uint8).reshape(h, q.bytesPerLine() // 4, 4)[:, :w].copy()
         return out, bb.x0, bb.y0, None                            # Zeile 0 unten wie bei origin="lower"
+
+    def _make_image(self, A, in_bbox, out_bbox, clip_bbox, magnification=1.0, unsampled=False, round_to_pixel_border=True):
+        def make():
+            return super(OrbitalImage, self)._make_image(A, in_bbox, out_bbox, clip_bbox, magnification, unsampled, round_to_pixel_border)
+        tr = self.get_transform()
+        if _SCALED is None or magnification == 1.0 or not tr.is_affine or np.ndim(self.get_alpha() or 0):
+            return make()
+        state = (*(tuple(b.extents) for b in (in_bbox, out_bbox, clip_bbox)), tr.get_matrix().tobytes(), magnification, unsampled,
+                 round_to_pixel_border, self.origin, self.get_interpolation(), self.get_interpolation_stage(), self.get_filternorm(),
+                 self.get_filterrad(), self.get_resample(), self.get_alpha())
+        hit = _SCALED.pop(id(self), None)
+        if hit is not None and hit[0] is A and hit[1] == state:
+            return hit[2]
+        got = make()
+        _SCALED[id(self)] = A, state, got
+        return got
 
     def _request(self, W, H, key):
         """Bild W×H für key anfordern (`_job`); MeshImage rechnet das Dreiecksnetz. Die Verdeckung durch die Atome rechnet

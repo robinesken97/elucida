@@ -25,6 +25,8 @@ def read_cube(path) -> dict:
     try:
         c, n, vals = _read_cube(io.StringIO(read_text(path), newline=None))   # CR/CRLF wie open()
         need = n[0] * n[1] * n[2] * len(c["mos"])
+        if isinstance(vals, str):
+            vals = _numbers(vals, need)
         if len(vals) != need:                                # abgeschnitten bzw. überzählige Werte: nie still
             raise _Count(len(vals), need)
         a = np.array(vals, dtype=np.float32).reshape(n[0], n[1], n[2], len(c["mos"]))
@@ -34,6 +36,21 @@ def read_cube(path) -> dict:
         raise ValueError(T("r2l_cube_bad", name=name)) from None
     c["data"] = [np.ascontiguousarray(a[..., j]) for j in range(len(c["mos"]))]
     return c
+
+
+def _numbers(text, need):
+    """Zahlen eines Textes. numpy liest sie am Stück, zehnmal so schnell; was es nicht glatt liest oder nicht passt, geht Wort für
+    Wort (dieselben Werte, dieselben Meldungen)."""
+    import warnings
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            got = np.fromstring(text, sep=" ")
+        if len(got) == need:
+            return got
+    except (ValueError, DeprecationWarning):
+        pass
+    return text.split()
 
 
 def _read_cube(f):
@@ -60,9 +77,9 @@ def _read_cube(f):
         els.append(ELEMENTS[z - 1] if 0 < z <= len(ELEMENTS) else "X")
         xyz.append([float(x) * unit for x in t[2:5]])
     mos = [None]
-    rest = f.read().split()
-    vals = rest
+    vals = f.read()
     if nat < 0:                                              # MO-Liste: Anzahl, dann Nummern
+        rest = vals.split()
         nm = int(rest[0])
         mos = [int(x) for x in rest[1:1 + nm]]
         vals = rest[1 + nm:]

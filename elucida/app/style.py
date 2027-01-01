@@ -13,7 +13,7 @@ import os
 import re
 
 import shiboken6
-from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (QAccessible, QAccessibleAnnouncementEvent, QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplication,
                            QIcon, QImage, QPainter, QPalette, QPen, QPixmap)
 from PySide6.QtSvg import QSvgRenderer
@@ -2557,6 +2557,8 @@ class RichHeader(QHeaderView):
     Köpfe ohne solche Zeichen zeichnet Qt wie immer. `wrap`: Köpfe zweizeilig (FitGrid, wenn die Tabelle sonst quer rollte)."""
     wrap = False
 
+    _widths = {}                     # (Text, Schrift) -> Breite; für alle Köpfe
+
     def _doc(self, h, width=None):
         from PySide6.QtGui import QTextDocument, QTextOption
         doc = QTextDocument()
@@ -2617,13 +2619,16 @@ class RichHeader(QHeaderView):
             return QSize(8 + int(doc.idealWidth()) + 1, s.height() + lines + 1)   # 4 px je Seite wie beim Zeichnen
         if h == text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"):
             return s
-        from PySide6.QtGui import QTextDocument
-        doc = QTextDocument()
-        doc.setDefaultFont(self.font())
-        doc.setDocumentMargin(0)
-        doc.setHtml(h)
+        key = h, self.font().key()                                           # Qt fragt beim Aufbau je Spalte vielfach
+        if key not in self._widths:
+            from PySide6.QtGui import QTextDocument
+            doc = QTextDocument()
+            doc.setDefaultFont(self.font())
+            doc.setDocumentMargin(0)
+            doc.setHtml(h)
+            self._widths[key] = int(doc.idealWidth())
         pad = s.width() - self.fontMetrics().horizontalAdvance(text)          # Rand und Sortierpfeil wie bei Qt
-        return QSize(min(s.width(), pad + int(doc.idealWidth()) + 1), s.height())
+        return QSize(min(s.width(), pad + self._widths[key] + 1), s.height())
 
 
 def rich_header(t, force=False):
@@ -3032,6 +3037,19 @@ def hide_bar(tabs):
     tabs.tabBar().hide()
     tabs.setFocusPolicy(Qt.NoFocus)
     tabs.tabBar().setFocusPolicy(Qt.NoFocus)
+
+
+def focus_order(window, *parts):
+    """Die Tab-Taste geht durch `parts` in dieser Folge, das erste Feld bleibt, wo es ist: sonst gilt die Folge, in der die Teile
+    eingehängt wurden."""
+    chain, w = [], window.nextInFocusChain()
+    while w is not None and w is not window:
+        if w.focusPolicy() != Qt.NoFocus:
+            chain.append(w)
+        w = w.nextInFocusChain()
+    fields = [w for part in parts for w in chain if part.isAncestorOf(w)]
+    for a, b in zip(fields, fields[1:]):
+        QWidget.setTabOrder(a, b)
 
 
 def keyboard(root):
@@ -3786,6 +3804,18 @@ def load_font(app):
         app.setFont(f)
 
 
+def _scroll_back(app):
+    """Stellung aller Bildlaufleisten merken -> Funktion, die sie wiederherstellt: ohne Stylesheet ist der Inhalt kurz niedriger."""
+    from shiboken6 import isValid
+    bars = [(x, x.value()) for x in app.allWidgets() if isinstance(x, QScrollBar) and x.value() != x.minimum()]
+
+    def back():
+        for bar, v in bars:
+            if isValid(bar) and bar.value() != v:
+                bar.setValue(v)
+    return back
+
+
 def apply(mode, cache_dir: Path):
     """Fusion, Palette und Stylesheet für die ganze Anwendung setzen."""
     global _mode, _look, base_style
@@ -3841,8 +3871,15 @@ def apply(mode, cache_dir: Path):
     if app.font().family() == UI_FONT:                     # Windows gibt Tabellen, Menüs und Hinweisen sonst eine eigene Schrift
         own = (f"QAbstractItemView, QHeaderView, QMenuBar, QMenu, QToolTip {{ font-family: '{UI_FONT}'; font-size: {UI_PX}px; }}\n")
     css = own + stylesheet(c, arrows)
-    if app.styleSheet() != css:                            # poliert jedes Widget neu (~0,4 ms je Widget): weiteres
-        app.setStyleSheet(css)                             # Fenster oder Sprachwechsel im selben Design braucht es nicht
+    if app.styleSheet() != css:                            # poliert jedes Widget neu (~0,7 ms je Widget): weiteres
+        back = None                                        # Fenster oder Sprachwechsel im selben Design braucht es nicht.
+        if app.styleSheet():                               # Erst leeren: ein Wechsel von Text zu Text poliert jedes Widget samt
+            back = _scroll_back(app)                       # allen Kindern, also bei 16 Ebenen vielfach (5,6 statt 2,5 s)
+            app.setStyleSheet("")
+        app.setStyleSheet(css)
+        if back is not None:
+            back()
+            QTimer.singleShot(0, back)                     # was erst mit dem neuen Layout wieder so weit rollt
     return _mode
 
 

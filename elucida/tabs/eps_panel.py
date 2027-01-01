@@ -27,7 +27,7 @@ class EpsHost(QWidget):
     panel = {}
 
     def __init__(self, main, _state):
-        super().__init__()
+        super().__init__(getattr(main, "tab_parent", None))
         self.main = main
         for n in _MAIN:
             setattr(self, n, getattr(main, n))

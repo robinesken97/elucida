@@ -698,6 +698,10 @@ class ExportTab(QWidget):
             self._thumb_timer = QTimer(self, singleShot=True, interval=0, timeout=self._next_thumb)
         self._thumb_timer.start()
 
+    def new_thumbs(self):
+        """Vorschaubilder sind seit dem Zeigen neu entstanden (`MainWindow.save_extras`)."""
+        self.refresh()
+
     def _next_thumb(self):
         """Ein Vorschaubild je Durchlauf (große PNG aus figures/ brauchen ~70 ms zum Lesen)."""
         while self._thumb_queue:
