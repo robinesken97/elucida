@@ -385,11 +385,16 @@ def concave_rubberband(wn, a, points=OPUS_BASE[0], iters=OPUS_BASE[1]):
     return out
 
 
+def base_params(sp):
+    """(Stützpunkte, Iterationen) der Basislinie dieses Spektrums."""
+    h = sp.get("baseline") or {}
+    return (h.get("BPO", OPUS_BASE[0]), h.get("BIO", OPUS_BASE[1])) if h.get("BME") == 3 else OPUS_BASE
+
+
 def baseline_corrected(sp):
     """Spektrum mit abgezogener OPUS-Basislinie (Stützpunkte/Iterationen aus dem OPUS-Verlauf, sonst OPUS_BASE);
     gerechnet in Absorbanz, zurück in der Einheit der Datei. Ändert nur die Anzeige/Peaksuche, nie die Datei."""
-    h = sp.get("baseline") or {}
-    pts, its = (h.get("BPO", OPUS_BASE[0]), h.get("BIO", OPUS_BASE[1])) if h.get("BME") == 3 else OPUS_BASE
+    pts, its = base_params(sp)
     y = np.asarray(sp["y"], float)
     a = y if sp["kind"] == "A" else to_absorbance(y)
     a2 = a - concave_rubberband(sp["wn"], a, pts, its)
@@ -541,7 +546,8 @@ def nearest(mz_list, calc, max_ppm=20.0):
 
 def ms_line(formula, adduct, found, ionisation="ESI"):
     """-> (Klartext, HTML): HR-MS-ESI(+) calc. C18H19N2O+ [M+H]+ 279.1492; found 279.1496. Ladung 2: „[C…]2+ [M+2H]2+“
-    im Klartext (sonst liefe die Ladung in die letzte Ziffer der Formel), hochgestellt im HTML."""
+    im Klartext (sonst liefe die Ladung in die letzte Ziffer der Formel), hochgestellt im HTML. ionisation "" = nicht bekannt:
+    dann steht „HR-MS(+)“ da."""
     f_ion, z, calc, label = ion(formula, adduct)
     sign = charge_text(z)
     pol = "+" if z > 0 else "−"
@@ -550,8 +556,9 @@ def ms_line(formula, adduct, found, ionisation="ESI"):
     f_html = formula_html(f_ion)
     f_plain = f"[{f_ion}]" if abs(z) > 1 else f_ion
     tail = f"; found {found:.4f}." if found is not None else "; found –."
-    plain = f"HR-MS-{ionisation}({pol}) calc. {f_plain}{sign} {lab_plain}{sign} {calc:.4f}{tail}"
-    html = (f"<b>HR-MS-{ionisation}({pol})</b> calc. {f_html}<sup>{sign}</sup> {lab_html}<sup>{sign}</sup> "
+    head = f"HR-MS-{ionisation}({pol})" if ionisation else f"HR-MS({pol})"
+    plain = f"{head} calc. {f_plain}{sign} {lab_plain}{sign} {calc:.4f}{tail}"
+    html = (f"<b>{head}</b> calc. {f_html}<sup>{sign}</sup> {lab_html}<sup>{sign}</sup> "
             f"{calc:.4f}{tail}")
     return plain, html, calc
 
@@ -1512,7 +1519,8 @@ class IRMSTab(TABS.FigureTab):
         exc = self.st.get("ram_exc")
         ex = f"<i>λ</i><sub>exc</sub> = {exc_text(exc)} nm" if exc else ""
         if getattr(self, "_fig_kind", "ir") == "stack":
-            return f"IR (top) and Raman (bottom{', ' + ex if ex else ''}) spectra of {nm}."
+            return (f"IR (top) and Raman (bottom{', ' + ex if ex else ''}) spectra of {nm}, each scaled to its own range from minimum to "
+                    "maximum." + self.base_clause(" The IR spectrum is baseline-corrected"))
         cap = f"Raman spectrum of {nm}" + (f" ({ex})" if ex else "")
         fw = getattr(self, "_ram_calc_drawn", None)
         r = self.calc_modes()
@@ -1522,7 +1530,7 @@ class IRMSTab(TABS.FigureTab):
         lvl = DP.level_of_theory(r["calc"])
         how = f"Lorentzian broadening, FWHM {fw:.0f} cm-1" if fw else "line spectrum"
         return (cap + f" (measured) with the calculated Raman activities{' (' + _h.escape(lvl) + ')' if lvl else ''}, "
-                f"frequencies scaled by {self.st.get('irc_scale', 1.0):.3f}, {how}.")
+                f"frequencies scaled by {self.st.get('irc_scale', 1.0):.3f}, intensities scaled to the range of the measured spectrum, {how}.")
 
     def refresh_summary(self):
         try:                                              # Zugabe zum Zeichnen: Fehler nie nach außen; vor den Kacheln
@@ -1537,6 +1545,17 @@ class IRMSTab(TABS.FigureTab):
     def si_caption(self, name):
         if getattr(self, "_fig_kind", "ir") != "ir":
             return self.raman_caption(name)
+        return self.ir_caption(name) + self.base_clause(" Baseline-corrected")
+
+    def base_clause(self, head):
+        """Satz zur abgezogenen Basislinie mit ihren Zahlen, sonst „“."""
+        sp = self.raw_spectrum() if self.st.get("ir_base") else None
+        if sp is None:
+            return ""
+        pts, its = base_params(sp)
+        return f"{head} (concave rubber band, {pts} points, {its} iterations)."
+
+    def ir_caption(self, name):
         cap = super().si_caption(name)
         r = self.calc_modes()
         if r is None or getattr(self, "_irc_drawn", None) is None:
@@ -1546,7 +1565,8 @@ class IRMSTab(TABS.FigureTab):
         fw = self._irc_drawn
         how = f"Lorentzian broadening, FWHM {fw:.0f} cm-1" if fw else "line spectrum"
         return (cap[:-1] + f" (measured) with the calculated spectrum{' (' + __import__('html').escape(lvl) + ')' if lvl else ''}, "
-                f"frequencies scaled by {self.st.get('irc_scale', 1.0):.3f}, {how}.")
+                f"frequencies scaled by {self.st.get('irc_scale', 1.0):.3f}, intensities scaled to the absorbance range of the measured "
+                f"spectrum, {how}.")
 
     def si_table_blocks(self, name):
         """Tabelle der zugeordneten Banden für die SI (Word), leer ohne Zuordnung oder ohne Haken."""

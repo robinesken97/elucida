@@ -1468,9 +1468,9 @@ RGT_THR = "*I*>2*σ*(I)"                           # Standard (SHELXL), steht in
 
 
 def threshold_markup(expr):
-    """_reflns_threshold_expression ('I>2\\s(I)', 'I > 3sigma(I)', 'Fo>4sig(Fo)') -> Markup; ohne Angabe 2σ(I)."""
+    """_reflns_threshold_expression ('I>2\\s(I)', 'I > 3sigma(I)', 'Fo>4sig(Fo)') -> Markup; ohne Angabe „“."""
     if not expr:
-        return RGT_THR
+        return ""
     m = re.search(r"([IF])\w*\s*>\s*(\d+(?:\.\d+)?)\s*\*?\s*(?:\\s|sig|σ)", expr, re.I)
     if not m:
         return expr.replace("\\s", "σ").replace(" ", "")
@@ -1479,7 +1479,7 @@ def threshold_markup(expr):
 
 
 def rgt_label(thr):
-    return f"Final *R* indices [{thr}]"
+    return f"Final *R* indices [{thr}]" if thr else "Final *R* indices"     # ohne Schwelle in der CIF: keine behaupten
 
 
 def crystal_values(b: Block, ref="", ccdc=""):
@@ -1527,10 +1527,10 @@ def crystal_values(b: Block, ref="", ccdc=""):
     else:
         v["indep"] = ""
     coef = (g("_refine_ls_structure_factor_coef") or "").lower()
-    mat = (g("_refine_ls_matrix_type") or "full").lower()
-    on = "*F*^{2}" if coef.startswith("fsq") else ("*F*" if coef else "*F*^{2}")
-    v["method"] = (("Full-matrix" if mat == "full" else mat.capitalize()) + f" least-squares on {on}"
-                   if coef or g("_refine_ls_matrix_type") else "")     # nichts erfinden, wenn die CIF schweigt
+    mat = (g("_refine_ls_matrix_type") or "").lower()
+    v["on"] = on = "*F*^{2}" if coef.startswith("fsq") else "*F*" if coef.startswith("f") else ""
+    method = ("Full-matrix least-squares" if mat == "full" else f"{mat.capitalize()} least-squares" if mat else "Least-squares")
+    v["method"] = (method + (f" on {on}" if on else "")) if on or mat else ""     # jedes Wort nur aus der CIF
     nref = g("_refine_ls_number_reflns", "_reflns_number_total")
     nres, npar = g("_refine_ls_number_restraints"), g("_refine_ls_number_parameters")
     v["drp"] = f"{nref}/{nres}/{npar}" if nref and nres and npar else ""
@@ -6585,6 +6585,8 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         else:
             head = "Powder X-ray diffraction pattern of {n} " + calc
         tail = "."
+        if meas:
+            head += "; measured intensities minus their minimum, both patterns scaled to a maximum of 1"
         if abs(float(px["zero"])) > 1e-9:
             tail = f"; calculated pattern shifted by {float(px['zero']):+.3f}° in 2θ (zero point)."
         if px["ticks"]:
@@ -6608,7 +6610,9 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
                 + (f"{px['anode']} Kα1/Kα2 ({lam1:g}/{lam2:g} Å, intensity ratio {PX.KA2_RATIO:g})" if px["ka2"]
                    else f"{px['anode']} Kα1 ({lam1:g} Å)")
                 + " (wavelengths from International Tables for Crystallography, Vol. C). The calculated pattern is "
-                "scaled to its strongest maximum; no refinement." + self.pxrd_no_u_note(e))
+                "scaled to its strongest maximum; no refinement."
+                + (" From the measured intensities, the minimum in the range shown was subtracted, and they were scaled to a maximum of 1."
+                   if self.pxrd_measured(e) is not None else "") + self.pxrd_no_u_note(e))
 
     def pxrd_no_u_note(self, e):
         """Satz für Atome ohne Auslenkungsparameter in der CIF (gerechnet ohne Temperaturfaktor, nichts angenommen)."""
@@ -7036,12 +7040,15 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
                 cols.append((e, crystal_values(S.block, e.get("ref", ""), e.get("ccdc", ""))))
         header = ["Compound"] + [esc_markup(e.get("name") or e["block"]) for e, _ in cols]
         thrs = {v["thr"] for _, v in cols if v["rgt"]}
-        rgt_thr = thrs.pop() if len(thrs) == 1 else RGT_THR     # verschiedene Schwellen: Abweichende am Wert
+        rgt_thr = thrs.pop() if len(thrs) == 1 else ""          # verschiedene Schwellen: jede am Wert
+        ons = {v["on"] for _, v in cols if v["gof"]}
         rows = []
         for key, lab in CRYSTAL_ROWS:
             if key == "rgt":
-                rows.append([rgt_label(rgt_thr)] + [v["rgt"] + (f" [{v['thr']}]" if v["rgt"] and v["thr"] != rgt_thr
+                rows.append([rgt_label(rgt_thr)] + [v["rgt"] + (f" [{v['thr']}]" if v["rgt"] and v["thr"] and v["thr"] != rgt_thr
                                                                 else "") for _, v in cols])
+            elif key == "gof" and ons - {"*F*^{2}"}:              # nicht (überall) auf F² verfeinert: am Wert sagen
+                rows.append(["Goodness-of-fit"] + [v["gof"] + (f" (on {v['on']})" if v["gof"] and v["on"] else "") for _, v in cols])
             else:
                 rows.append([lab] + [v[key] for _, v in cols])
         return header, rows
