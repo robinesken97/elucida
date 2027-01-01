@@ -113,6 +113,7 @@ def profile(bench, report, d):
         assert said == [f"–: no Gibbs free energy for {names[2]}, because there is no frequency calculation."], said
         text = PP.methods_html(pg)
         assert "quasi-RRHO treatment (reference frequency not given in the output)" in text, text
+        pg.nics_enabled = False                              # wie im geöffneten Reaktionspfad
         csv = next(x for x in pg.export_to(d / "x" / "P") if str(x).endswith("_profile.csv"))
         lines = Path(csv).read_text(encoding="utf-8-sig").splitlines()
         assert lines[0].endswith(",note") and lines[3].endswith("no frequency calculation: no H and G"), lines
@@ -141,7 +142,6 @@ def profile(bench, report, d):
         pg.prof["y"] = "G"
         rows, _p, notes = pg.levels_spec()
         assert [r["label"] for r in rows] == names[:2] and "averaged" not in pg.levels_caption("X") and not any("Wurzel" in n for n in notes), notes
-        host.tab.main.save_project()
     finally:
         host.dispose()
     report.append("Energy profile: averaged roots and a lower state are named, multireference without frequencies has no level and empty cells in G and H, E unchanged: OK")
@@ -237,7 +237,7 @@ def epr_couplings(bench, report, d):
             lines = (d / f"{name}_hfc.csv").read_text(encoding="utf-8-sig").splitlines()
             assert lines[0].split(",")[2:6] == ["A_iso [MHz]", "A_iso [G]", "A_FC [MHz]", "A_FC [G]"], lines[0]
             assert lines[1].split(",")[2] == ("-120.00000" if name == "both" else "") and lines[1].split(",")[4] == "-300.00000", lines[1]
-        script = EC.easyspin_script([("1H", 1, 10.0)], kind="iso") + EC.easyspin_script([("1H", 1, 10.0)])
+        script = EC.easyspin_script([("1H", 1, 10.0, ["H3"], None)], kind="iso") + EC.easyspin_script([("1H", 1, 10.0, ["H3"], None)])
         assert "total isotropic values A(iso), including" in script and "no total A(iso) in the output" in script, script
     finally:
         cp.calc["file"] = old
@@ -375,9 +375,13 @@ def nmr_temperature(bench, report, d):
         assert not NT.assumed(s), s
     s = dict(temp=298.0)
     assert NT.from_file(s, None) == 298.0 and NT.assumed(s) and NT.from_file(s, 298.0) == 298.0 and not NT.assumed(s)
-    w = bench.win
+    from elucida.app import panel as PANEL
+    w, was = bench.win, PANEL.BY_SETTING
     assert w.open_project(bench.prj, ask=False, recent=False)
+    PANEL.BY_SETTING = False                                  # NMR-Seite der neuen Oberfläche wie in der App
     w.show_tab("nmr")
+    w.replace_tab("nmr")
+    pump(0.3)
     t = w.nmr_tab
     s = next(x for x in t.spectra() if x.get("source") != "bruker")
     keep = {k: s[k] for k in ("temp", "temp_ok", "params") if k in s}
@@ -410,6 +414,9 @@ def nmr_temperature(bench, report, d):
             s.pop(k, None)
         s.update(keep)
         t.changed()
+        PANEL.BY_SETTING = was
+        w.replace_tab("nmr")
+        pump(0.3)
     report.append("NMR temperature: 298 K without a statement in the file is marked as assumed until confirmed, edited or read: OK")
 
 

@@ -126,8 +126,8 @@ def methods(tab):
         return _esd(tab, str)
     m = ["Calculated absorption spectra were obtained from the excitation energies and oscillator strengths of the calculations.",
          sentences(rows, name=True),
-         "Each transition contributes ε(ν) = `C`·(`f`/`σ`)·exp(−((ν − ν₀)/`σ`)²) with the wavenumber ν, `C` = 1.306 × 10⁸ L mol⁻¹ cm⁻², "
-         "`σ` = `w`/(2√(ln 2)) and the full width at half maximum `w`."]
+         "Each transition contributes ε(ν) = `C`·(`f`/`s`)·exp(−((ν − ν₀)/`s`)²) with the wavenumber ν, `C` = 1.306 × 10⁸ L mol⁻¹ cm⁻², "
+         "`s` = `w`/(2√(ln 2)) and the full width at half maximum `w`."]
     if any(shift_text(r["shift"]) for _n, r in rows):
         m.append("The shift was added to the excitation energies of the figure; tabulated energies are unshifted.")
     if any(len(r["sources"]) > 1 for _n, r in rows):
