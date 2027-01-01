@@ -30,12 +30,14 @@ def converted(editor, cdxml, folder):
     """CDX zu einer CDXML ohne eigene .cdx -> Pfad im Arbeitsordner `folder` oder None (kein Editor, Verlust, Fehler)."""
     from elucida.app import drawing_editor as DE
     p = Path(cdxml).resolve()
-    if editor is None or getattr(editor, "view", None) is None or p.suffix.lower() != ".cdxml" or not p.is_file():
+    if p.suffix.lower() != ".cdxml" or not p.is_file():
         return None
     sha = DE.fingerprint(p)
     out = Path(folder) / f"{p.stem}_{sha[:12]}.cdx"           # je Stand der Datei eine: nur einmal umwandeln
     if out.is_file():
         return out
+    if editor is None or getattr(editor, "view", None) is None:
+        return None
     if not editor.wait_ready() or editor.dirty or editor.lossy or editor.path != p or editor.expected != sha:
         return None
     try:
