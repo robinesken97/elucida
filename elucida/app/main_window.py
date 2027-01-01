@@ -68,7 +68,6 @@ from elucida.app import curve_colors as CCOL  # noqa: E402
 from elucida.app import jobs as JOBS  # noqa: E402
 from elucida.app import project as PRJ  # noqa: E402
 from elucida.app import removal as RM  # noqa: E402
-from elucida.si import excel as REPORT  # noqa: E402
 from elucida.app import update as UPD  # noqa: E402
 from elucida.app import update_ui as UPDUI  # noqa: E402
 from elucida.core import color as COLOR  # noqa: E402
@@ -6256,6 +6255,7 @@ class MainWindow(QMainWindow):
                 written.append(folder_g / f"{name}_methods.txt")
                 written[-1].write_text(meth + "\n", encoding="utf-8")
             try:
+                from elucida.si import excel as REPORT    # openpyxl: 0,5 s, nicht beim Start
                 rep = REPORT.write_report(folder_g / f"{name}_report.xlsx", cfg2, self.groups[g], spectra,
                                           results, g, files=self.csv_paths, version=APP_VERSION)
                 written.append(Path(rep))
