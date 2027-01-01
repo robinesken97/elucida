@@ -13569,8 +13569,10 @@ def _g_nmr_synthesis(ctx):
                     ole_ = olefile.OleFileIO(z_.read("word/embeddings/oleObject1.bin"))
                 assert 'ProgID="ChemDraw.Document.6.0"' in xml_ and ole_.openstream("CONTENTS").read().startswith(b"VjCD0100")
                 assert any(k_ == "scheme" and c_ is w.syn_state for c_, k_, _ in PRJ._path_slots(w.get_state()))
-                (Path(w.syn_state["scheme"]).with_suffix(".cdx")).unlink()           # ohne CDX: Vektorbild
-                assert [b_[0] for b_ in t_s.si_blocks(out / "syn")][1] == "image"
+                (Path(w.syn_state["scheme"]).with_suffix(".cdx")).unlink()           # ohne CDX: der Zeicheneditor wandelt um, ohne Editor Vektorbild
+                ed_s = t_s.drawing_editor
+                want_s = "ole" if ed_s is not None and ed_s.view is not None and ed_s.wait_ready() and ed_s.editable else "image"
+                assert [b_[0] for b_ in t_s.si_blocks(out / "syn")][1] == want_s, want_s
                 # Schema ohne ChemDraw-Export: selbst gezeichnet (Pfeil, Bedingungen), Reagenzien aus den Pfeiltexten
                 import xml.etree.ElementTree as _ET
                 from elucida.formats import cdxml as CDXD
