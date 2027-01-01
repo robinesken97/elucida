@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from elucida.app.canvas_theme import suspend as suspend_canvas
+from elucida.tabs import nmr_temp as NT
 from elucida.tabs import xray as XRAY
 from elucida.core import images as IMG
 from elucida.core import nmr_nuclei as NN
@@ -3035,6 +3036,8 @@ class NMRTab(QWidget):
             o = old[pairs[i]]
             use = o["mx"].get("use")
             o.update(file=s["file"], size=s["size"], mnova_doc=dst, mx=s["mx"])
+            if s.get("temp_ok") and s["temp"] == o.get("temp"):
+                o["temp_ok"] = True                        # die Datei bestätigt den Wert; ein anderer wird nie still ersetzt
             if use and s["mx"].get("mult"):
                 o["mx"]["use"] = use                       # Multipletts/Peaks: Wahl des Nutzers
             if o.get("nuc_auto"):
@@ -3074,7 +3077,7 @@ class NMRTab(QWidget):
                 mx["stamp"] = dict(stamp)
             if is2d and s["kind"] == "2D":                  # Art aus dem Pulsprogramm, sonst bleibt „2D“
                 s["kind"] = experiment_kind(dict(pulprog=sps[0].get("pulprog"), td2=0))
-            s["temp"] = MX.spectrum_temp(sps[0]) or s["temp"]   # gemessene Temperatur (auch 2D und Serien)
+            s["temp"] = NT.from_file(s, MX.spectrum_temp(sps[0]))   # gemessene Temperatur (auch 2D und Serien)
             if len(sps) > 1:                               # verschiedene Spektren auf einer Seite: nennen, nicht raten
                 mx["mixed"] = ", ".join(str(sp.get("nucleus")) for sp in sps)
             elif not is2d and sps[0].get("multiplets"):
@@ -3373,6 +3376,7 @@ class NMRTab(QWidget):
         s["kind"] = self.cmb_kind.currentData()
         if s["kind"] != "1D" and len(s.get("nuclei") or []) == 1:
             s["nuclei"] = s["nuclei"] * 2                          # homonuklear (COSY, NOESY …)
+        NT.edited(s, self.sp_temp.value())
         s["temp"] = self.sp_temp.value()
         fr = [x.strip() for x in self.ed_freq.text().split("/")]
         s["freqs"] = {n: f for n, f in zip(s.get("nuclei") or [], fr) if f}

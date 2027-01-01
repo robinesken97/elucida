@@ -20,6 +20,7 @@ from elucida.app.i18n import T
 from elucida.core import figtexts as FT
 from elucida.tabs import base as TABS
 from elucida.tabs import nmr as NMR
+from elucida.tabs import nmr_temp as NT
 from elucida.tabs import nmr_web as NW
 from elucida.tabs import panel_move as PM
 from elucida.tabs.auto_panel import ColorField as _ColorField
@@ -447,7 +448,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self.lbl_notes.setTextFormat(Qt.RichText)
         self.lbl_notes.setAlignment(Qt.AlignHCenter | Qt.AlignVCenter)
         self.lbl_notes.setContentsMargins(24, 4, 24, 4)
-        self.lbl_notes.linkActivated.connect(lambda h: self.ask_freq() if h == "freq" else self.to_web())
+        self.lbl_notes.linkActivated.connect(lambda h: self.ask_freq() if h == "freq" else NT.confirm(self) if h == "temp" else self.to_web())
         fig.layout().addWidget(self.lbl_notes)
         for lb in (self.lbl_cap, self.lbl_cap_raw, self.lbl_cap_2d, self.lbl_cmp_notes):
             lb.setMaximumHeight(0)
@@ -616,6 +617,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
             notes = self._show_file(s)
         links = self._kind() in ("own", "own2d") and self.figure_source(s)[1] in ("nmr_own_phase", "nmr_own_ref")
         link = f" <a href='web' style='color:{canvas_ink('text')}'>{_h.escape(T('nmrw_back'))}</a>" if links and notes else ""
+        notes = [*notes, *(NT.notes(self, canvas_ink("text")) if s is not None else ())]
         self.lbl_notes.setText("<br>".join(f"<span style='color:{canvas_ink(r)}'>{t}</span>" for r, t in notes) + link)
         self.lbl_notes.setVisible(bool(notes))
         self.sync_soon()
@@ -1115,6 +1117,10 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         t.add(P.Note(lambda: "" if (self.current() or {}).get("nuclei") else T("nmr_nuc_missing"), css=STYLE.WARN_CSS))
         t.field(T("nmr_kind"), *self.at(P.Select(self.cmb_kind, w)))
         t.field(T("nmr_temp"), *self.at(P.Entry(self.sp_temp, width=w)))
+        t.add(P.Note(lambda: NT.note(self), css=STYLE.WARN_CSS))
+        ok = P.TextButton(T("nmrt_confirm"), "check", tip=T("nmrt_confirm_tip"))
+        ok.clicked.connect(lambda: NT.confirm(self, [self.current()]))
+        self.row_temp_ok = t.line(ok)
         mhz, = self.at(P.Line.of(self.ed_freq))
         self.ln_mhz = mhz
         t.field(T("nmr_freq"), mhz, tip=self.ed_freq.toolTip())
@@ -1706,6 +1712,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self.box_par.setVisible(self.tbl_par.rowCount() > 0)
         self.tbl_par.setMinimumWidth(0)                       # gilt für die Spalte der bisherigen Ansicht, die Karte ist schmaler
         self.b_te.setVisible(bool(((s or {}).get("params") or {}).get("te")))
+        self.row_temp_ok.setVisible(NT.assumed(s))
         self._sync_axes(s, kind)
         many = sum(x.get("source") == "bruker" for x in self.st["spectra"]) > 1
         for r in self._all_rows:

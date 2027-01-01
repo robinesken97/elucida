@@ -154,7 +154,7 @@ def caption_html(specs, blocks, name, cmp_):
 
 
 # -- Projekt: Spektren mehrerer Verbindungen ohne ihren Tab (app/nmr_stack.py) -------------------------------------------
-KEEP = ("uid", "file", "nuclei", "kind", "temp", "bruker", "procno", "params", "freqs", "solvent", "source", "proc", "si_use",
+KEEP = ("uid", "file", "nuclei", "kind", "temp", "temp_ok", "bruker", "procno", "params", "freqs", "solvent", "source", "proc", "si_use",
         "dec_head")                        # was Kurve, Beschriftung, Unterschrift und Methodentext brauchen
 
 
