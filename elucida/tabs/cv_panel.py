@@ -6,6 +6,7 @@ from elucida.app import panel as P
 from elucida.app.i18n import T
 from elucida.core import uvvis as core
 from elucida.formats import echem_any as ANY
+from elucida.tabs import stated as SAID
 from elucida.tabs.cv import CVTab, couple_of, one_cycle, suggest_couples
 from elucida.tabs.panel_tab import PanelTab
 
@@ -214,7 +215,10 @@ class CVPanelTab(PanelTab, CVTab):
                          t.field(T("pan_window"), *self.at(P.Stepper(self.sp_ref_lo, 72, ends=False)), "–",
                                  *self.at(P.Stepper(self.sp_ref_hi, 72, ends=False)), unit="V", tip=T("cv_ref_window_long"))]
         self._ref_man = [t.field(T("cv_offset"), *self.at(P.Stepper(self.sp_offset)), tip=T("cv_offset_tip"))]
-        self._ref_none = [t.field(T("pan_electrode"), *self.at(P.Line.of(self.ed_electrode)))]
+        t.field(T("pan_electrode"), *self.at(P.Line.of(self.ed_electrode)), tip=T("ec_ref_tip"))
+        self.b_ref_ok = P.TextButton(T("ec_ref_ok", ref=SAID.OLD_ELECTRODE), "check", soft=True, tip=T("ec_ref_ok_tip"))
+        self.b_ref_ok.clicked.connect(lambda: self.confirm_electrode())
+        self._ref_ok = t.line(self.b_ref_ok)
         t.add(P.Note(self.ref_state))
         t.group(T("grp_in_fig"))
         self._mk = self.add_switch(t, T("cv_ref_marker"), self.cb_ref_marker)
@@ -455,7 +459,7 @@ class CVPanelTab(PanelTab, CVTab):
         self.sel_ref.show_data(st.get("ref_uid") if mode == "internal" else mode)
         self._show(self._ref_int, mode == "internal")
         self._show(self._ref_man, mode == "manual")
-        self._show(self._ref_none, mode == "none")
+        self._ref_ok.setVisible(self.preset_electrode())
         self.b_pick.setText(T("cancel") if self.btn_ref_pick.isChecked() else T("pan_pick"))
         self.b_pick.updateGeometry()
         try:

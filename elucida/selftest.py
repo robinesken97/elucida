@@ -4648,7 +4648,7 @@ def _g_electrochem(ctx):
             ov_.add_sec_entries([0, 69])
             e0, e1 = st_ov["entries"]
             assert e0["kind"] == "sec" and abs(e0["E"] - (-1.3 + 0.002 * 5.0)) < 1e-3, e0
-            assert "V vs. Ag/AgNO" in e0["label"] and e1["E"] > e0["E"], (e0["label"], e1["E"])
+            assert "V vs. reference electrode (not specified)" in e0["label"] and e1["E"] > e0["E"], (e0["label"], e1["E"])
             ov_.render()
             cs_ = [c_ for c_ in ov_.F.curves if c_.get("label") in (e0["label"], e1["label"]) or "SEC" in str(c_.get("label"))]
             assert len(cs_) == 2, [c_.get("label") for c_ in ov_.F.curves]
@@ -5594,7 +5594,7 @@ def _g_electrochem(ctx):
                 t_ = w.cv_tab
                 got_ = e12_rr(t_)
                 assert got_ == raw_rr, f"{when}: reference moved, E1/2 {got_}"
-                assert t_.reference_offset() == (0.0, w.cv_state["ref_electrode"], T("cv_ref_missing")), when
+                assert t_.reference_offset() == (0.0, "reference electrode (not specified)", T("cv_ref_missing")), when
                 assert w.cv_state["ref_uid"] is None and t_.cmb_ref_file.currentIndex() == -1 and not t_.ref_uids(), when
                 assert w.cv_state["files"][1]["ref"]["uid"] is None, when
             check_rr("removed")
@@ -8628,7 +8628,7 @@ def _g_ir_hrms(ctx):
                     par_("molecular formula:"), '<w:p><w:del w:id="1"><w:r><w:delText>C18H20N2O</w:delText></w:r></w:del>'
                     '<w:ins w:id="2"><w:r><w:t>C18H18N2O</w:t></w:r></w:ins></w:p>',
                     par_("method of Ionisation:"), par_("ESI ☐ APCI ☑ HESI ☐")], ["279.1496"], ["HR-MS"]))
-                assert rep_["formula"] == "C18H18N2O" and rep_["ionisation"] == "APCI" and rep_["polarity"] == "+", rep_
+                assert rep_["formula"] == "C18H18N2O" and rep_["ionisation"] == "APCI" and rep_["polarity"] == "", rep_
             chk_("MS report tracked changes/checkbox/HR-MS", p3_report)
             def set_adduct_(a_):                             # Combobox kann nach Zustandstests abweichen
                 t_ms.cmb_adduct.setCurrentIndex(t_ms.cmb_adduct.findData(a_))

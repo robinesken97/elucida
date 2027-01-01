@@ -37,6 +37,7 @@ from elucida.core import tables as TBL
 from elucida.core import tddft as X
 from elucida.core import uvvis as core
 from elucida.tabs import base as TABS
+from elucida.tabs import stated as SAID
 from elucida.app.i18n import T
 from elucida.app import curve_colors as CCOL
 from elucida.app import project as PRJ
@@ -544,13 +545,14 @@ class CVTab(TABS.FigureTab):
                   "plot", "peak_labels")                     # andere SI-Abbildung, andere Größe im Bild
     DEFAULT_STATE = dict(TABS.COMMON_DEFAULTS, x_min=-1.5, x_max=-0.5, ymax=0.0, files=[], couples=[], cycle=1,
                          ref_mode="none", ref_uid=None, ref_lo=0.3, ref_hi=0.8, ref_compound="ac2fc",
-                         ref_value=REFERENCES["ac2fc"][1], ref_offset=0.0, ref_electrode="Ag/AgNO₃",
+                         ref_value=REFERENCES["ac2fc"][1], ref_offset=0.0, ref_electrode="",
                          gradient=True, density=False, show_e12=True, arrow=True, invert=False, ref_marker=True, ref_color=False,
                          plot="cv", stack=False, stack_gap=1.0, scale_bar=False, scale_bar_v=0.0, e12_each=False, y_axis="auto", peak_labels="e12",
                          struct_w=18.0, baseline=True, bl_gap=BL_GAP, show_bl=False,
                          rs_n=1, rs_area=0.0, rs_conc=0.0, rs_temp=25.0, k0_D=0.0, k0_alpha=0.0,
                          acs_we="", acs_ce="", acs_ref="", acs_gas="", acs_device="", acs_polish="",
-                         cap_conc="", cap_solvent="", cap_el="", cap_temp="rt", cap_start=False)
+                         cap_conc="", cap_solvent="", cap_el="", cap_temp="", cap_start=False)
+    OLD_DEFAULTS, OLD_DATA = {"ref_electrode": SAID.OLD_ELECTRODE, "cap_temp": "rt"}, ("files",)
 
     # CV | ΔE_p gegen v | Randles-Ševčík | log i_p gegen log v | i_r/i_f gegen v | Trumpet-Plot
     PLOTS = ("cv", "dep", "rs", "rs_v", "loglog", "ratio", "trumpet")
@@ -789,6 +791,8 @@ class CVTab(TABS.FigureTab):
         self.lbl_offset = QLabel(T("cv_offset"))
         f.addRow(self.lbl_offset, self.sp_offset)
         self.ed_electrode = QLineEdit(st["ref_electrode"])
+        self.ed_electrode.setPlaceholderText(T("ec_ref_ph"))
+        self.ed_electrode.setToolTip(T("ec_ref_tip"))
         f.addRow(T("cv_electrode"), self.ed_electrode)
         # ab hier eigene Klappkarte „Diffusion und k⁰“ (arrange): Angaben für D aus der Randles–Ševčík-Steigung
         self.sp_rs_n = QSpinBox(minimum=1, maximum=6, value=st["rs_n"])
@@ -1055,7 +1059,8 @@ class CVTab(TABS.FigureTab):
             h += " in " + chem_html(solv)
         if st.get("cap_el"):
             h += f" ({chem_html(st['cap_el'])})"
-        h += " at " + chem_html(st.get("cap_temp") or "rt")
+        if st.get("cap_temp"):                             # ohne Angabe steht keine Temperatur da
+            h += " at " + chem_html(st["cap_temp"])
         # Elektroden, Gerät, Atmosphäre und Politur stehen nicht in jeder Unterschrift (Nutzerentscheidung 2026-11-13):
         # sie gehören gesammelt in den Anfangstext (Projekt: Kapiteltext der Gesamt-SI, sonst Methodentext)
         if plot == "cv" and vis:
@@ -1097,9 +1102,11 @@ class CVTab(TABS.FigureTab):
             conv = self.shown_convention(metas)
             if conv and ((pub.get("conv") and pub["conv"] != conv) or (not pub.get("conv") and st.get("invert"))):
                 h += "; " + CONVENTIONS[conv]
-            refs = {}                                  # interner Standard -> E½ vs. Fc0/+ (Vorgabe)
+            refs, manual = {}, []                      # interner Standard -> E½ vs. Fc0/+ (Vorgabe); eingegebene Werte
             for e in vis:
                 ref = e.get("ref") or {}
+                if (ref.get("mode") or st["ref_mode"]) == "manual":
+                    manual.append(self.file_offset(e)[0])
                 if self.file_offset(e)[1] != "Fc$^{0/+}$":           # nicht gefunden: Achse wie gemessen
                     continue
                 if ref.get("mode") == "internal":
@@ -1119,6 +1126,18 @@ class CVTab(TABS.FigureTab):
                         e12 = (f" (E<sub>1/2</sub> = {_fmt_e(vals[0], 2)}" + f" V vs. {fc})" if len(vals) == 1 else "")
                         parts.append(self.CAP_REFS[k] + e12)
                 h += f"; potentials referenced against {fc} using " + " or ".join(parts) + " as internal standard"
+                if self.standard_sources()["from"] == "other":
+                    h += " (separate voltammogram)"
+            if manual:
+                h += "; " + SAID.entered_shift_caption(manual, st["ref_electrode"])
+            A = self.area_used(vis)
+            if A:
+                h += f"; current densities refer to A = {A[0]} cm<sup>2</sup>" + (" (from the measurement file)" if A[1] else "")
+            if st["stack"] and len(vis) > 1:
+                h += "; voltammograms are offset vertically"
+            n_e12 = self.e12_mean_of()
+            if n_e12:
+                h += f"; E<sub>1/2</sub>: mean of {n_e12} voltammograms"
             if st.get("arrow"):
                 h += " (arrows indicate scanning direction)"
         return h + "."
@@ -1235,7 +1254,6 @@ class CVTab(TABS.FigureTab):
                   ref_uid=self.cmb_ref_file.currentData(), ref_lo=self.sp_ref_lo.value(),
                   ref_hi=self.sp_ref_hi.value(), ref_compound=self.cmb_compound.currentData(),
                   ref_value=self.sp_ref_value.value(), ref_offset=self.sp_offset.value(),
-                  ref_electrode=self.ed_electrode.text().strip() or "Ag/AgNO₃",
                   gradient=self.cb_gradient.isChecked(), density=self.cb_density.isChecked(),
                   show_e12=self.cb_e12.isChecked(), arrow=self.cb_arrow.isChecked(),
                   ref_marker=self.cb_ref_marker.isChecked(), ref_color=self.cb_ref_color.isChecked(),
@@ -1247,6 +1265,7 @@ class CVTab(TABS.FigureTab):
                   bl_gap=self.sp_bl_gap.value(), show_bl=self.cb_show_bl.isChecked(),
                   rs_n=self.sp_rs_n.value(), rs_area=self.sp_rs_area.value(), rs_conc=self.sp_rs_conc.value(),
                   rs_temp=self.sp_rs_temp.value(), k0_D=self.sp_k0_D.value() * 1e-6, k0_alpha=self.sp_k0_alpha.value())
+        SAID.named(st, "ref_electrode", self.ed_electrode.text().strip())
         # Angaben für n nur mit eigenem Wert speichern (alte Verbindungen bleiben unverändert)
         for k_, v_ in zip(N_KEYS, (self.sp_n_cstd.value(), self.sp_n_D.value() * 1e-6, self.sp_n_Dstd.value() * 1e-6,
                                    self.cmb_n_couple.currentData() or 0, self.sp_n_q.value() * 1e-3,
@@ -1291,7 +1310,7 @@ class CVTab(TABS.FigureTab):
                 self.main.error(str(e))
                 continue
             ref = ANY.reference_of(d["meta"]) if not self.st["files"] else ""
-            if ref and self.st["ref_electrode"] == self.DEFAULT_STATE["ref_electrode"]:     # Datei nennt sie: statt der Vorgabe
+            if ref and (not self.st["ref_electrode"] or self.preset_electrode()):     # Datei nennt sie: statt der Vorgabe
                 self.st["ref_electrode"] = ref
                 self.ed_electrode.setText(ref)
             rate = d["meta"]["scanrate"]
@@ -1336,6 +1355,7 @@ class CVTab(TABS.FigureTab):
                     x["ref"]["uid"] = None
             if not self.st["files"] and ref and self.st["ref_electrode"] == ref:     # stammte aus dieser Datei
                 self.st["ref_electrode"] = self.DEFAULT_STATE["ref_electrode"]
+                self.st.pop("ref_electrode_named", None)
                 self.ed_electrode.setText(self.st["ref_electrode"])
             if not self.st["files"]:                         # Fenster der Redoxpaare gehörten zu diesen Messungen
                 self.st["couples"] = []
@@ -1781,20 +1801,30 @@ class CVTab(TABS.FigureTab):
 
     def electrode_notes(self, vis):
         """Achse ohne internen Standard: nennt die Datei eine andere Bezugselektrode als die Achse, oder steht dort nur die Vorgabe,
-        sagt es ein Hinweis (nur Textexporte; Gamry-Dateien nennen keine)."""
+        sagt es ein Hinweis (Gamry-Dateien nennen nie eine)."""
         axis, out, none = self.st["ref_electrode"], [], []
         for e in vis:
             meta = self.data(e["file"])["meta"]
-            if "source" not in meta or self.file_offset(e)[1] == "Fc$^{0/+}$":
+            if self.file_offset(e)[1] == "Fc$^{0/+}$":
                 continue
             ref = ANY.reference_of(meta)
-            if ref and ref != axis:
+            if ref and axis and ref != axis:
                 out.append(T("ec_ref_differs", name=e["label"], ref=ref, axis=axis))
-            elif not ref:
+            elif not ref or not axis:
                 none.append(e["label"])
-        if none and axis == self.DEFAULT_STATE["ref_electrode"]:
+        if none and not axis:
+            out.append(T("ec_ref_empty"))
+        elif none and self.preset_electrode():
             out.append(T("ec_ref_unstated", axis=axis))
         return out
+
+    def preset_electrode(self):
+        return SAID.is_preset(self.st, "ref_electrode", SAID.OLD_ELECTRODE)
+
+    def confirm_electrode(self):
+        """Die frühere Vorgabe stimmt: ab jetzt eine Angabe des Nutzers."""
+        self.st["ref_electrode_named"] = True
+        self.timer.start()
 
     def file_warnings(self, e):
         """Hinweise zu einer Messung aus einem Textexport: was der Leser meldet, mehrere Durchläufe, mehrere Kurven."""
@@ -1823,12 +1853,12 @@ class CVTab(TABS.FigureTab):
                 r = couple_of(c, st["ref_lo"], st["ref_hi"])
                 if r is not None:
                     name = REFERENCES.get(st["ref_compound"], (T("cv_ref_custom"), 0))[0]
-                    note = T("cv_ref_note", name=name, e12=_fmt_e(r["e12"]), el=st["ref_electrode"],
+                    note = T("cv_ref_note", name=name, e12=_fmt_e(r["e12"]), el=SAID.electrode(st["ref_electrode"]),
                              dep=f"{r['dep'] * 1000:.0f}", val=_fmt_e(st["ref_value"], 2))
                     note += _flag_note(r)
                     return r["e12"] - st["ref_value"], "Fc$^{0/+}$", note
-            return 0.0, st["ref_electrode"], T("cv_ref_missing")
-        return 0.0, st["ref_electrode"], ""
+            return 0.0, SAID.electrode(st["ref_electrode"]), T("cv_ref_missing")
+        return 0.0, SAID.electrode(st["ref_electrode"]), ""
 
     def file_offset(self, e):
         """Offset dieser Messung (eigene Referenz oder global) -> (Offset, Achsenbeschriftung, Hinweis)."""
@@ -1842,11 +1872,11 @@ class CVTab(TABS.FigureTab):
                 r = couple_of(c, ref.get("lo", 0.3), ref.get("hi", 0.8))
                 if r is not None:
                     name = REFERENCES.get(ref.get("compound"), (T("cv_ref_custom"), 0))[0]
-                    note = T("cv_ref_note", name=name, e12=_fmt_e(r["e12"]), el=self.st["ref_electrode"],
+                    note = T("cv_ref_note", name=name, e12=_fmt_e(r["e12"]), el=SAID.electrode(self.st["ref_electrode"]),
                              dep=f"{r['dep'] * 1000:.0f}", val=_fmt_e(ref.get("value", 0.0), 2))
                     note += _flag_note(r)
                     return r["e12"] - ref.get("value", 0.0), "Fc$^{0/+}$", note
-            return 0.0, self.st["ref_electrode"], T("cv_ref_missing")
+            return 0.0, SAID.electrode(self.st["ref_electrode"]), T("cv_ref_missing")
         return self.reference_offset()
 
     def y_kind(self):
@@ -1896,6 +1926,8 @@ class CVTab(TABS.FigureTab):
         area_in = st.get("rs_area", 0.0)                # eingetragene Fläche gilt für Stromdichte und D
         no_area = [] if area_in > 0 else [e["label"] for e in vis if not self.data(e["file"])["meta"]["area"]]
         density = self._density = st["density"] and not no_area
+        if st["invert"] and st["plot"] == "cv":
+            notes.append(T("cv_invert_note"))
         if st["density"] and no_area:
             notes.append(T("cv_area_missing", files=", ".join(no_area)))
         elif st["density"] and not area_in > 0:           # Fläche der Messdatei: oft die Vorgabe der Messsoftware
@@ -2144,6 +2176,31 @@ class CVTab(TABS.FigureTab):
                 out.setdefault((r.get("group", ""), r["n"]), []).append(r)
         return {k: float(np.mean([r["e12"] for r in rr])) if len({r["ref"] for r in rr}) == 1 else None
                 for k, rr in out.items()}
+
+    def e12_mean_of(self):
+        """Zahl der Voltammogramme hinter dem E½ im Bild als Text („4“, „3 to 5“; leer = kein Mittel gezeigt)."""
+        st = self.st
+        if not st["show_e12"] or st["e12_each"] or st["plot"] != "cv" or st.get("peak_labels", "e12") != "e12":
+            return ""
+        mean, by = self.e12_series(), {}
+        for r in self.results:
+            if not r["invalid"] and mean.get((r.get("group", ""), r["n"])) is not None:
+                by[(r.get("group", ""), r["n"])] = by.get((r.get("group", ""), r["n"]), 0) + 1
+        ns = sorted({v for v in by.values()})
+        return "" if not ns or ns[-1] < 2 else f"{ns[0]}" if len(ns) == 1 else f"{ns[0]} to {ns[-1]}"
+
+    def area_used(self, vis):
+        """Fläche hinter der Stromdichte -> (Text der Werte [cm²], aus der Datei) oder None (Strom gezeigt)."""
+        st = self.st
+        if not (st["density"] and vis and st["plot"] == "cv"):
+            return None
+        if st.get("rs_area", 0.0) > 0:
+            return f"{st['rs_area']:g}", False
+        try:
+            areas = sorted({self.data(e["file"])["meta"]["area"] or 0.0 for e in vis})
+        except Exception:                                   # unlesbare Datei: meldet das Zeichnen selbst
+            return None
+        return (", ".join(f"{a:g}" for a in areas), True) if areas[0] > 0 else None
 
     def ref_dep(self, e):
         """ΔE_p [V] der internen Referenz für die D-Schwelle, nur aus einem gültigen Paar -> (ΔE_p oder None, Art):
@@ -2585,9 +2642,11 @@ class CVTab(TABS.FigureTab):
     def _ref_sentence(self):
         """Referenzierung der sichtbaren Messungen -> (Satz englisch, Referenz für die Ergebnisse)."""
         st = self.st
-        kinds = set()
+        kinds, el, manual = set(), SAID.electrode(st["ref_electrode"]), set()
         for e in (x for x in st["files"] if x["visible"]):
             ref = e.get("ref") or {}
+            if (ref.get("mode") or st["ref_mode"]) == "manual":
+                manual.add(round(self.file_offset(e)[0], 4))
             if self.file_offset(e)[1] != "Fc$^{0/+}$":            # interne Referenz nicht gefunden: wie gemessen
                 kinds.add(("none", None, 0.0))
             elif ref.get("mode") in ("internal", "manual"):
@@ -2604,14 +2663,33 @@ class CVTab(TABS.FigureTab):
                             f"{name} ({short + ', ' if short else ''}E1/2 = {_fmt_e(val, 2)} V vs. Fc0/+)")
             out.append("Potentials are given vs. the ferrocene/ferrocenium couple (Fc0/+) and were referenced to "
                        "the half-wave potential of " + " or ".join(stds) + " as internal standard.")
-        if any(k[0] == "manual" for k in kinds):
-            out.append("Potentials were converted to the Fc0/+ scale using the half-wave potential of Fc0/+ "
-                       f"measured vs. {st['ref_electrode']}.")
+            s = self.standard_sources()
+            out.append(("This half-wave potential was " if len(s["found"]) < 2 else "These half-wave potentials were ") + " and ".join(SAID.volts(v) + " V" for v in s["found"])
+                       + f" vs. {el}" + {"same": ", measured in the same voltammogram.",
+                                         "other": ", taken from a separate voltammogram.",
+                                         "shown": ", taken from one of the voltammograms shown."}[s["from"]])
+        out += [SAID.entered_shift(v, el) for v in sorted(manual)]
         if any(k[0] == "none" for k in kinds):
-            out.append(f"Potentials of measurements without internal standard are given vs. {st['ref_electrode']}."
+            out.append(f"Potentials of measurements without internal standard are given vs. {el}."
                        if len({k[0] == "none" for k in kinds}) > 1 else
-                       f"Potentials are given vs. {st['ref_electrode']}.")
-        return " ".join(out), ("Fc0/+" if kinds and all(k[0] != "none" for k in kinds) else st["ref_electrode"])
+                       f"Potentials are given vs. {el}.")
+        return " ".join(out), ("Fc0/+" if kinds and all(k[0] != "none" for k in kinds) else el)
+
+    def standard_sources(self):
+        """Woher E½ des internen Standards der sichtbaren Messungen stammt -> dict(found=[E½ gegen die Elektrode], from):
+        „same“ = jede aus ihrem eigenen Voltammogramm, „shown“ = aus einem der gezeigten, „other“ = aus einem nicht gezeigten.
+        Ob derselben Lösung zugesetzt wurde, weiß keine Datei."""
+        st, found, own, shown = self.st, set(), True, True
+        vis = [e for e in st["files"] if e["visible"]]
+        for e in vis:
+            ref = e.get("ref") or {}
+            if (ref.get("mode") or st["ref_mode"]) != "internal" or self.file_offset(e)[1] != SAID.FC_AXIS:
+                continue
+            mine = ref.get("mode") == "internal"
+            uid, val = (ref.get("uid"), ref.get("value", 0.0)) if mine else (st.get("ref_uid"), st["ref_value"])
+            found.add(round(self.file_offset(e)[0] + val, 3))
+            own, shown = own and uid == e["uid"], shown and any(x["uid"] == uid for x in vis)
+        return {"found": sorted(found), "from": "same" if own else "shown" if shown else "other"}
 
     def chain(self):
         st = self.st
@@ -2631,7 +2709,7 @@ class CVTab(TABS.FigureTab):
         (alte Verbindungen mit eigener Angabe behalten ihren Satz)."""
         st = self.st
         axis_ref = st.get("ref_electrode") or ""
-        old_ref = (axis_ref if axis_ref != self.DEFAULT_STATE["ref_electrode"] and (st.get("acs_we") or st.get("acs_ce"))
+        old_ref = (axis_ref if not self.preset_electrode() and (st.get("acs_we") or st.get("acs_ce"))
                    else "")
         v = dict(device=st.get("acs_device"), we=st.get("acs_we"),
                  area=f"{st['rs_area']:g}" if st.get("rs_area", 0.0) > 0 else "", polish=st.get("acs_polish"),
@@ -2672,6 +2750,25 @@ class CVTab(TABS.FigureTab):
         return ["The continuous recording was divided at the switching potentials into cycles of two scans each, the first one starting "
                 f"at the initial potential: {', '.join(names)}."]
 
+    def scale_sentences(self, vis):
+        """Sätze zur y-Achse: Stromdichte mit ihrer Fläche, versetzte Kurven."""
+        A, out = self.area_used(vis), []
+        if A:
+            out.append(f"Current densities were calculated as `j` = `I`/`A` with the electrode area `A` = {A[0]} cm2"
+                       + (" stated in the measurement file." if A[1] else "."))
+        if self.st["stack"] and len(vis) > 1 and self.st["plot"] == "cv":
+            out.append("The voltammograms are offset vertically for clarity.")
+        return out
+
+    def invert_sentence(self):
+        """[Satz] zur umgekehrt gezeichneten Abbildung: Tabelle und Ergebnis-CSV behalten das Vorzeichen der Aufnahme."""
+        if not self.st["invert"]:
+            return []
+        conv = self.shown_convention([])
+        return ["In the voltammograms shown, the current is plotted with reversed sign"
+                + (f" ({CONVENTIONS[conv]})" if conv else "")
+                + ("; the peak currents given have the sign of the recorded current." if self.results else ".")]
+
     @staticmethod
     def sign_sentence(vis):
         """[Satz] zu Messungen mit umgekehrtem Strom (`flip`), leer ohne."""
@@ -2703,16 +2800,24 @@ class CVTab(TABS.FigureTab):
             pp = pulse_params(metas)
             m = [self.setup_sentence(), ref_txt,
                  f"{title} are shown as the difference current against the step potential"
-                 + (f" ({pp})" if pp else "") + "."] + self.sign_sentence(vis)
+                 + (f" ({pp})" if pp else "") + "."] + self.scale_sentences(vis) + self.sign_sentence(vis) + self.invert_sentence()
             return " ".join(x for x in m if x)
-        m = [self.setup_sentence(), ref_txt,           # nur die Mathematik, kein Programmname (Nutzerwunsch)
-             "Peak potentials (Epa, Epc) were obtained by a parabolic fit to the current extremum (±3 data points) "
-             f"of cycle {st['cycle']}; E1/2 = (Epa + Epc)/2 and ΔEp = Epa − Epc."]
+        m = [self.setup_sentence(), ref_txt]           # nur die Mathematik, kein Programmname (Nutzerwunsch)
         vis = [e for e in st["files"] if e["visible"]]
+        m += self.scale_sentences(vis)
+        if not self.results:                           # kein Redoxpaar ausgewertet: kein Satz über eine Auswertung
+            if any(len(self.data(e["file"])["cycles"]) > 1 for e in vis):
+                m.append(f"Cycle {st['cycle']} is shown.")
+            short = [core.si_units(e["label"]) for e in vis if len(self.data(e["file"])["cycles"]) < st["cycle"]]
+            if short:
+                m.append(f"For {', '.join(short)} (fewer cycles), the last cycle was used.")
+            return " ".join(x for x in m + self.split_sentence(vis) + self.sign_sentence(vis) + self.invert_sentence() if x)
+        m.append("Peak potentials (Epa, Epc) were obtained by a parabolic fit to the current extremum (±3 data points) "
+                 f"of cycle {st['cycle']}; E1/2 = (Epa + Epc)/2 and ΔEp = Epa − Epc.")
         short = [core.si_units(e["label"]) for e in vis if len(self.data(e["file"])["cycles"]) < st["cycle"]]
         if short:
             m.append(f"For {', '.join(short)} (fewer cycles), the last cycle was used.")
-        m += self.split_sentence(vis) + self.sign_sentence(vis)
+        m += self.split_sentence(vis) + self.sign_sentence(vis) + self.invert_sentence()
         if st["baseline"]:
             m.append("Peak currents were measured against a linear baseline fitted to the current of the forward "
                      f"scan before the onset of the wave (ending at least {st['bl_gap'] * 1000:.0f} mV before the "
@@ -2827,7 +2932,8 @@ class CVTab(TABS.FigureTab):
             rat = [r["ratio"] for r in rr if np.isfinite(r["ratio"]) and not r.get("bl_fail")]
             rv = sorted(round(r["rate"], 1) for r in rr if r["rate"])
             rng = lambda v, f: f"{min(v):{f}}" + (f"–{max(v):{f}}" if f"{min(v):{f}}" != f"{max(v):{f}}" else "")  # noqa: E731
-            e_txt = (f"E1/2 = {_fmt_e(e12, E_DEC)} V vs. {lab}" if e12 is not None
+            e_txt = (f"E1/2 = {_fmt_e(e12, E_DEC)} V vs. {lab}" + (f", mean of {len(rr)} voltammograms" if len(rr) > 1 else "")
+                     if e12 is not None
                      else "E1/2 not averaged (different reference scales)")
             txt = (f"Couple {n}" + (f" ({grp})" if grp else "") + f": {e_txt}"
                    + f" (ΔEp = {rng(dep, '.0f')} mV" + (f", ip,r/ip,f = {rng(rat, '.2f')}" if rat else "")

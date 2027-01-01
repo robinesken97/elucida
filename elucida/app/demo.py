@@ -1215,7 +1215,7 @@ def load_product(w, inp, name, csv, samples, photo, m3, P):
     res = core.prepare_series(w.make_cfg(name), w.groups[name], name)[2]
     eps = min(res, key=lambda r: abs(r["lam"] - lam0))["eps"]
     w.fl_state.update(abs_file=str(csv), abs_sample=samples[-1], em_file=str(em), em_sample=f"{name} EM ex{lam0}",
-                      ex=float(lam0), alo=lam0 - 42, ahi=lam0 + 48, eps=f"{eps:.0f}", stokes_label=True,
+                      ex=float(lam0), ex_named=True, alo=lam0 - 42, ahi=lam0 + 48, eps=f"{eps:.0f}", stokes_label=True,
                       photo_day=str(photo), bg_day="grabcut", bg_uv="none",
                       photo_uv=str(cuvette_photo(inp / f"{name}_cuvette_UV.png", (70, 150, 255), uv=True)),
                       cap_solvent="THF", cap_conc="5 µM", **demo_lifetime(inp, name, c["uv"]))
@@ -1274,7 +1274,8 @@ def load_product(w, inp, name, csv, samples, photo, m3, P):
                       ref_hi=E_FC + 0.2, ref_compound="fc", ref_value=0.0, cycle=2, cap_conc="1 mM",
                       # erfunden, passend zu nFAc√D = 21.7 µA s^½ (3-mm-Scheibe, 1 mM, D = 1·10⁻⁵): D und k⁰ je Paar
                       rs_area=0.0707, rs_conc=1.0,
-                      cap_solvent="CH2Cl2", cap_el="0.1 M n-Bu4NPF6",
+                      cap_solvent="CH2Cl2", cap_el="0.1 M n-Bu4NPF6", cap_temp="rt",
+                      ref_electrode="Ag/AgNO₃", ref_electrode_named=True,
                       # Messaufbau (erfunden); die Politur fehlt: die Karte zeigt, was für die Richtlinie fehlt
                       acs_we="glassy carbon (3 mm)", acs_ce="Pt wire", acs_gas="argon",
                       acs_device="Example Instruments P-100 potentiostat")
@@ -1283,7 +1284,8 @@ def load_product(w, inp, name, csv, samples, photo, m3, P):
     sec_files, dta = make_sec(inp / "sec", name, E_FC - 0.09, E_OX, neutral=[(lam0, 0.30, 1900), (268, 0.155, 1900)],
                               oxidised=[(505, 0.24, 1100), (760, 0.13, 1500), (334, 0.11, 1800), (262, 0.14, 2000)])
     w.sec_state.update(spec_files=sec_files, dta=str(dta), mode="spectra", bands=f"{lam0}, 505, 760", trace_lams=f"{lam0}, 505, 760", mid="",
-                       ref_from_cv=True, cap_solvent="CH2Cl2", cap_start="neutral", cap_end="radical cation")
+                       ref_from_cv=True, electrode="Ag/AgNO₃", electrode_named=True,
+                       cap_solvent="CH2Cl2", cap_start="neutral", cap_end="radical cation")
     _tick()
     # H-Zelle: symmetrisches Laden/Entladen derselben Oxidation (Konstantstrom, Plateau bei E½ wie im CV, Abbruch
     # ±0.3 V darum), 40 Zyklen mit langsamem Kapazitätsverlust
