@@ -387,6 +387,8 @@ class NMRPanel(CalcTopics, PanelTab, NW.NMRWebTab):
         self.show_front()
         self.sync_panel()
         self.show_topic(self.pview["open"], save=False)
+        for w in (self._footer_parts[2], *(t for t in self.topics.values() if t is not self.card.topic)):
+            STYLE.unpolished(w)                               # was verborgen ist, gestaltet Qt erst beim Zeigen
 
     # -- Aufbau ------------------------------------------------------------------------------------------------------------
     def _make(self):
