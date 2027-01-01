@@ -1,6 +1,8 @@
 """Tab „Export“ mit der neuen Oberfläche (Schalter wie `panel.py`): große Kacheln nach Gruppen, rechts eine Karte mit einem
 Abschnitt je Ausgabe (Einstellungen, was geschrieben wird, Knopf). Auswahl, Formate, SI-Teile und alle Ausgaben kommen
 unverändert aus `ExportTab`; dessen Felder bleiben verborgen als Träger. Zweite Seite „SI-Aufbau“: `tabs/si_panel.py`."""
+import os
+
 from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QImageReader, QPen
 from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
@@ -67,8 +69,9 @@ class FigureTile(QAbstractButton):
     def set_thumb(self, path):
         """Bild in der Größe lesen, in der es gebraucht wird (SVG bleibt scharf)."""
         self.source = path
-        self.image = None
+        self.image = self.stamp = None
         if path:
+            self.stamp = self.stamp_of(path)
             r, k = QImageReader(str(path)), max(1.0, self.devicePixelRatioF())
             s = r.size()
             if s.isValid() and s.width() and s.height():
@@ -77,6 +80,14 @@ class FigureTile(QAbstractButton):
             im = r.read()
             self.image = None if im.isNull() else im
         self.update()
+
+    @staticmethod
+    def stamp_of(path):
+        """Stand des gezeigten Bilds: gleich geblieben, liest `refresh` es nicht noch einmal."""
+        try:
+            return (str(path), os.stat(path).st_mtime_ns) if path else None
+        except OSError:                                       # inzwischen ersetzt oder gelöscht
+            return None
 
     def paintEvent(self, _ev):
         c, p, w = STYLE.colors(), P._painter(self), self.width()
@@ -343,9 +354,7 @@ class ExportPanel(ExportTab):
         """Seit dem Zeigen neu gezeichnete Vorschaubilder nachtragen; Kacheln, Auswahl, Fokus und Bildlauf bleiben."""
         for c in self.cards:
             path = None if c.si_only else self.thumb(c.key, c.idx, c.pred)
-            stamp = (str(path), path.stat().st_mtime_ns) if path else None
-            if path and stamp != c.stamp:
-                c.stamp = stamp
+            if path and c.stamp_of(path) != c.stamp:
                 self._thumb_queue.append((c, path))
         if self._thumb_queue:
             self._thumb_timer.start()
@@ -365,7 +374,7 @@ class ExportPanel(ExportTab):
                 c = FigureTile(self, k, i, lab, name, pred, pid)
                 path = self.thumb(k, i, pred)
                 before = had.get(c.cid)
-                stamp = c.stamp = (str(path), path.stat().st_mtime_ns) if path else None
+                stamp = c.stamp = c.stamp_of(path)
                 if before is not None and before.image is not None and before.stamp == stamp:   # gleiches Bild: nicht neu lesen
                     c.image, c.source = before.image, path
                 elif path:
