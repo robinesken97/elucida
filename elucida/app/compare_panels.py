@@ -39,6 +39,7 @@ STD_W_CM = 8 * 2.54                                 # Breite, auf die sich die S
 PREVIEW_PX = 220                                    # dpi der Felder in der Vorschau (Export: dpi der Abbildung)
 IMAGE_EXT = (".svg", ".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff")
 NO_PANEL = (None, "table", "panels")                # Arten, die kein Feld sein können
+OWN_X = ("hcell", "mo", "geo")                      # Arten ohne gemeinsame x-Größe (H-Zelle setzt ihre Achse selbst, Namen, Moleküle)
 
 
 def rows_of(panels):
@@ -535,7 +536,7 @@ class PanelsTab(CMP.CompareTab):
         lay = copy.deepcopy((sub.get("layout") or {}).get(old) or {})   # von Hand Gezogenes bleibt
         sub.update(size="custom", w_cm=w, h_cm=h, layout={f"{w:g}x{h:g}": lay})
         page.build()
-        page.tab.panel = {"scale": self.scale()}
+        page.tab.panel = {"scale": self.scale(), "letter": bool(self.letter(0))}
         return page
 
     def _measure(self, tab, it, i):
@@ -564,11 +565,11 @@ class PanelsTab(CMP.CompareTab):
         for keys in cols.values():
             keys.sort(key=lambda k: place[k][0])
             for i, k in enumerate(keys):
-                pn = out[k] = {"scale": self.scale(), "margins": ok[k]["margins"]}
+                pn = out[k] = {"scale": self.scale(), "letter": bool(self.letter(0)), "margins": ok[k]["margins"]}
                 if self.st["align"] and len(keys) > 1:
                     pn["margins"] = tuple(max(ok[q]["margins"][s] for q in keys) for s in (0, 1))
                 # nur dieselbe Größe (Text der Achse samt Referenz); die H-Zelle setzt ihre Achse selbst
-                same = [q for q in keys if ok[q]["x"][0] == ok[k]["x"][0] and ok[q]["kind"] != "hcell" and ok[q]["breaks"] == ok[k]["breaks"]
+                same = [q for q in keys if ok[q]["x"][0] == ok[k]["x"][0] and ok[q]["kind"] not in OWN_X and ok[q]["breaks"] == ok[k]["breaks"]
                         and (not ok[k]["breaks"] or ok[q]["x"] == ok[k]["x"])]     # unterbrochene Achse: nur mit genau derselben
                 if self.st["shared_x"] and k in same and len(same) > 1:
                     lims = [ok[q]["x"][1] for q in same]

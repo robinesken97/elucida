@@ -19,6 +19,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from elucida.core import broken_axis as BRK
 from elucida.core import energy_draw
+from elucida.core import log_axis as LOG_AXIS
+from elucida.core import name_axis as NAME_AXIS
 from elucida.core import uvvis as core
 from elucida.formats.calc import read_text
 
@@ -516,7 +518,7 @@ class SimpleFigure(core.Figure):
         self.plt, self.cfg, self.layout = plt, cfg, layout or {}
         self.results = []
         self.curves, self.sticks = curves, sticks or []
-        self.spectra = [c for c in curves if len(c["x"])]
+        self.spectra = [c for c in curves if len(c["x"]) and not c.get("names")]     # names: lose Punkte, keine Linie
         if fig is None:
             fig = plt.figure(figsize=cfg["figsize_in"])
         else:
@@ -618,6 +620,8 @@ class SimpleFigure(core.Figure):
         ax.set_ylabel(core.fmt_text(cfg["ylabel"], cfg), fontsize=core.axis_title_size(cfg))
         ax.minorticks_on()
         core.own_ticks(ax, xlim, ylim, cfg)
+        if cfg.get("y_log"):                               # y ist schon log10 (Abklingkurven im Vergleich)
+            LOG_AXIS.ticks(ax, ylim)
         ax.tick_params(which="both", direction=cfg["tick_direction"], top=False, right=False)
         core.set_tick_size(cfg, ax)
         sc = cfg.get("scale", 1.0)
@@ -637,6 +641,8 @@ class SimpleFigure(core.Figure):
             if ylim[0] <= y0 <= ylim[1]:
                 ax.axhline(y0, color="0.6", lw=max(0.5, 0.6 * sc), ls=(0, (4, 3)), zorder=0.5)
         core.own_numbers(ax, cfg)
+        if cfg.get("x_names"):                             # Namen statt Zahlen (Energieniveaus im Vergleich)
+            NAME_AXIS.ticks(self)
         if breaks:
             BRK.finish(ax, breaks, xlim, max(0.6, sc), 4.0 * sc)
         energy_draw.draw(self)                             # zweite x-Achse (cfg["energy_axis"])

@@ -17779,9 +17779,9 @@ def _g_comparison(ctx):
             size_c_ = CMP.snapshot_path(dcmp_ / "S3").stat().st_size
             # ausgedünnte Kurven: Datei bleibt klein (seit Entscheidung 175 vier sichtbare CV-Messungen statt drei: Fc-Messung
             # im Beispiel sichtbar, ~222 kB)
-            assert size_c_ < 300_000, size_c_      # 1.5.0: dazu Overlay, Kinetik, SEC, H-Zelle, HRMS (~250 kB)
+            assert size_c_ < 480_000, size_c_      # 1.5.0: dazu Overlay, Kinetik, SEC, H-Zelle, HRMS (~250 kB)
             r3_ = CMP.read_compound(dcmp_ / "S3")
-            assert set(r3_["tabs"]) == set(CMP.SOURCES) and not r3_["stale"] and not r3_["missing"], r3_
+            assert set(CMP.SOURCES) <= set(r3_["tabs"]) and not r3_["stale"] and not r3_["missing"], r3_
             w.open_project(dcmp_ / "S3")
             w.cv_tab.render()
             f0_ = r3_["tabs"]["cv"]["files"][0]
@@ -17808,12 +17808,12 @@ def _g_comparison(ctx):
             pf_.write_text(yaml_c_.safe_dump(raw_, allow_unicode=True, sort_keys=False), encoding="utf-8")
             r3_ = CMP.read_compound(dcmp_ / "S3")
             # 1.5.0: SEC von S3 nimmt die Referenz aus dem CV-Tab -> sein Stand veraltet mit (Fingerabdruck fp_part)
-            assert r3_["stale"] == ["cv", "sec"] and "cv" not in r3_["tabs"] and CMP.status(r3_, "cv") == "outdated", r3_["stale"]
+            assert r3_["stale"] == ["cv", "sec", "x_sec"] and "cv" not in r3_["tabs"] and CMP.status(r3_, "cv") == "outdated", r3_["stale"]
             assert CMP.auto_value("cv1_e12", r3_, {}) == ""   # veraltet: kein Wert (nie der alte)
             # ohne Stand (z. B. ältere Verbindung): fehlt -> Aktualisieren öffnet sie kurz
             CMP.snapshot_path(dcmp_ / "S2").unlink()
             r2_ = CMP.read_compound(dcmp_ / "S2")
-            assert r2_["missing"] == ["eps", "cv", "epr", "irms", "xray", "dft", "nmr", "overlay", "uvkin", "hrms", "syn"] and CMP.status(r2_, "table") == "missing", r2_
+            assert [k_ for k_ in r2_["missing"] if k_[:2] != "x_"] == ["eps", "epr", "irms", "xray", "nmr", "uvkin", "hrms", "syn"] and CMP.status(r2_, "table") == "missing", r2_
             w.open_publication(dcmp_)
             pp_c_ = w.pub_page
             cp_ = pp_c_.compare_page
@@ -17849,9 +17849,9 @@ def _g_comparison(ctx):
             assert pp_c_.project_tabs.currentWidget() is cp_ and w.project_dir is None
             r_ = cp_.records["S2"]
             assert not r_["stale"] and not r_["missing"], r_
-            assert cp_.records["S3"]["stale"] == ["cv", "sec"] and CMP.status(cp_.records["S3"], "table", cp_.item["st"]) == "ok"
+            assert cp_.records["S3"]["stale"] == ["cv", "sec", "x_sec"] and CMP.status(cp_.records["S3"], "table", cp_.item["st"]) == "ok"
             assert cp_.tab.btn_refresh.isHidden()
-            assert CMP.refresh_compounds(w, dcmp_, [dcmp_ / "S3"], ("cv", "sec")) == 1     # für die folgenden Abschnitte
+            assert CMP.refresh_compounds(w, dcmp_, [dcmp_ / "S3"], ("cv", "sec", "x_sec")) == 1     # für die folgenden Abschnitte
             cp_._dirty = True
             cp_.load("demo00table")
             assert not cp_.records["S3"]["stale"] and not cp_.records["S3"]["missing"], cp_.records["S3"]
@@ -19778,12 +19778,12 @@ def _g_comparison(ctx):
             dp_s15 = demo_pub(w, out / "demo_cmp15")
             s3_s15 = dp_s15 / "S3"
             CMP_s15.snapshot_path(s3_s15).unlink(missing_ok=True)
-            assert CMP_s15.read_compound(s3_s15)["missing"] == list(CMP_s15.SOURCES)
+            assert [k_ for k_ in CMP_s15.read_compound(s3_s15)["missing"] if k_ in CMP_s15.SOURCES] == list(CMP_s15.SOURCES)
             assert CMP_s15.status(CMP_s15.read_compound(dp_s15 / "S2"), "table") in ("ok", "missing")
             n_s15 = CMP_s15.refresh_compounds(w, dp_s15, [s3_s15], CMP_s15.SOURCES)
             r_s15 = CMP_s15.read_compound(s3_s15)
             new_s15 = ("overlay", "uvkin", "sec", "hcell", "hrms", "syn")
-            assert n_s15 == 1 and not r_s15["missing"] and not r_s15["stale"] and set(new_s15) <= set(r_s15["tabs"]), r_s15
+            assert n_s15 == 1 and not set(r_s15["missing"]) & set(CMP_s15.SOURCES) and not r_s15["stale"] and set(new_s15) <= set(r_s15["tabs"]), r_s15
             t_s15 = r_s15["tabs"]
             w.open_project(s3_s15)
             # H-Cell: retention, mean CE, first/last discharge like the summary table of the tab
@@ -19833,7 +19833,7 @@ def _g_comparison(ctx):
             assert t_s15["syn"]["yield"] == "87" and r2_s15["tabs"]["syn"]["yield"] == "95", (t_s15["syn"], r2_s15["tabs"].get("syn"))
             cols_s15 = CMP_s15.auto_columns([r_s15, r2_s15])
             assert {k_ for ks_ in CMP_s15.NEW_COLS.values() for k_ in ks_} <= set(cols_s15)
-            assert all(CMP_s15.col_source(k_) in CMP_s15.SOURCES for k_ in cols_s15 if k_ not in ("formula", "mw", "mp")), \
+            assert all(CMP_s15.col_source(k_) in CMP_s15.ALL_SOURCES for k_ in cols_s15 if k_ not in ("formula", "mw", "mp")), \
                 [k_ for k_ in cols_s15 if CMP_s15.col_source(k_) not in CMP_s15.SOURCES]
             av_s15 = lambda k_, r_=r_s15: CMP_s15.auto_value(k_, r_, {})                     # noqa: E731
             assert (av_s15("hc_ret"), av_s15("hc_n"), av_s15("hrms_dev"), av_s15("hrms_found")) == (
@@ -19852,7 +19852,7 @@ def _g_comparison(ctx):
             raw_s15["compound"]["formula"] = "C16H17N2"
             pf_s15.write_text(yaml_s15.safe_dump(raw_s15, allow_unicode=True, sort_keys=False), encoding="utf-8")
             r_s15 = CMP_s15.read_compound(s3_s15)
-            assert r_s15["stale"] == ["hrms"] and "hrms" not in r_s15["tabs"], r_s15["stale"]
+            assert r_s15["stale"] == ["hrms", "x_hrms"] and not {"hrms", "x_hrms"} & set(r_s15["tabs"]), r_s15["stale"]   # Werte und Kurve
             assert CMP_s15.status(r_s15, "table", tst_s15("uv_lam", "cv1_e12")) == "ok"
             assert CMP_s15.status(r_s15, "table", tst_s15("uv_lam", "hrms_calc")) == "outdated"
             assert CMP_s15.status(r_s15, "table") == "outdated"            # without the comparison: everything
@@ -34238,6 +34238,20 @@ def _g_v210_read(ctx):
             w.show()
 
 
+def _g_v210_cmp(ctx):
+    """Selbsttest-Gruppe „v210_cmp“: weitere Vergleiche (eigene Datei, eigenes Fenster)."""
+    from elucida import selftest_v210_cmp
+    w = ctx.get("w")
+    shown = w is not None and w.isVisible()
+    if shown:
+        w.hide()
+    try:
+        selftest_v210_cmp.run(ctx["section"], ctx["report"], ctx["out"], ctx["demo_pub"])
+    finally:
+        if shown:
+            w.show()
+
+
 def _g_orbpanel(ctx):
     """Selbsttest-Gruppe „orbpanel“: Orbitalübersicht des DFT-Tabs (eigene Datei, eigenes Fenster)."""
     from elucida import selftest_orbpanel
@@ -34252,7 +34266,7 @@ def _g_orbpanel(ctx):
             w.show()
 
 
-_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_v210_folder, _g_v210s, _g_v210_hover, _g_v210_calc, _g_v210_read, _g_v210_clear_calc, _g_nmr_own)
+_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_v210_folder, _g_v210s, _g_v210_hover, _g_v210_calc, _g_v210_read, _g_v210_clear_calc, _g_v210_cmp, _g_nmr_own)
 # Frühere Gruppen, die eine Gruppe allein braucht (still als Fixture): aus der Namensanalyse (Dateien, Namen) und aus
 # Einzelläufen (Zustand des Fensters, den die Namen nicht zeigen; Selbsttest Stufe 2, Bericht „Hebel 6“). Unklare
 # Zustandsabhängigkeit = alle früheren Gruppen (konservativ).
@@ -34283,6 +34297,7 @@ GROUP_NEEDS = {
     'v210_calc': (),
     'v210_read': (),
     'v210_clear_calc': (),
+    'v210_cmp': (),
     'nmrstack': (),
     'orbpanel': (),
     'access': ('start',),

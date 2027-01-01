@@ -5194,6 +5194,7 @@ class MainWindow(QMainWindow):
         """„PPTX“ im Tab „Export“: die Abbildungen der gewählten Tabs (`keys`, sonst alle) wie in der SI (Bild +
         Unterschrift), eine Folie je Abbildung, als <Verbindung>_slides.pptx nach figures/. cards: nur die Abbildungen
         gewählter Karten (gespeicherte Auswahl, Entscheidung 182)."""
+        from elucida.app import slides_more as SLIDES
         keep = (lambda k, b: EXPORTTAB.si_keep(self, k, b)) if cards else (lambda k, b: b)       # noqa: E731
         from elucida.si import pptx as PPTX
         if not self.ensure_project():
@@ -5212,9 +5213,12 @@ class MainWindow(QMainWindow):
                         blocks += keep("eps", self.si_part("eps", lambda: self.si_eps_figures(work, name)))
                 if k not in off:
                     blocks += keep(k, self.si_part(k, lambda t=t: t.si_figure(work, name)))
+                    if k == "overlay":
+                        blocks += self.si_part(k, lambda: SLIDES.nto(self, work, name))
             if "xray" not in off and any(self.xray_tab.structure(e) is not None for e in self.xray_tab.entries()):
-                blocks += self.si_part("xray", self.si_xray_part)
+                blocks += self.si_part("xray", lambda: SLIDES.xray(self, cards))
             if "dft" not in off and self.dft_has_data():
+                blocks += self.si_part("dft", lambda: SLIDES.orbitals(self, work, cards))
                 blocks += keep("dft", self.si_part("dft", lambda: self.dft_tab.pages.si_figures(work, name, page=False)))
             figs = PPTX.figures_from_blocks(blocks)
             if not figs:
