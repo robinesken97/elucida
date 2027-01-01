@@ -4,6 +4,10 @@ paths:
   - "elucida/app/main_window.py"
   - "elucida/si/excel.py"
   - "elucida/si/lines.py"
+  - "elucida/core/band_position.py"
+  - "elucida/core/first_order.py"
+  - "elucida/tabs/uvkin*.py"
+  - "elucida/tabs/fluo_tau.py"
 ---
 
 # UV-Vis (ε): fachliche Regeln (nicht ändern ohne Rückfrage)
@@ -42,8 +46,8 @@ paths:
   SI-Lückenanalyse Punkt 5): Abklingkurve/IRF nur als allgemeiner Text (Spalte 1 Zeit, 2 Intensität; mehr Spalten mit
   Hinweis), kein Herstellerformat ohne echte Beispieldatei. Modell Σ A_i·exp(−t/τ_i) + B (1 oder 2 Exponentiale); mit
   IRF Faltung (Fläche 1, Verschiebung gefittet) über die ganze Kurve, sonst Schwanzfit ab Start nach dem Maximum
-  (Methodentext sagt „ohne Entfaltung“). Poisson-Gewichte und χ²_red nur bei ganzzahligen Werten, sonst ungewichtet und
-  kein χ². 95-%-Intervall nur für τ_i (s²(JᵀWJ)⁻¹, t(0,975; n − p)); mittlere Lebensdauern (amplituden- und
+  (Methodentext sagt „ohne Entfaltung“). Poisson-Gewichte und χ²_red nur bei gezählten Photonen (ohne Wahl: ganzzahlige Werte,
+  `tau_counts` überstimmt), sonst ungewichtet und kein χ². 95-%-Intervall nur für τ_i (s²(JᵀWJ)⁻¹, t(0,975; n − p)); mittlere Lebensdauern (amplituden- und
   intensitätsgewichtet getrennt) ohne Intervall und nur bei positiven Amplituden. Φ ist eine Angabe des Nutzers (0 < Φ ≤ 1),
   k_r/k_nr nur mit Φ und τ, bei zwei Exponentialen mit Hinweis auf die gewählte mittlere Lebensdauer (Standard
   amplitudengewichtet). Fehlende Kennwerte bleiben leer, nie geschätzt.
@@ -57,3 +61,8 @@ paths:
 
 ## Prüfstand (aus CLAUDE.md)
 - BSW-Datei mit Sprung in Spektrum 60 (CSV-Export zum Vergleich fehlt).
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- ε, Lage der Banden: `detect_peaks` sucht auf der geglätteten Kombikurve, `core/band_position.py` setzt λ auf das Maximum der **ungeglätteten** konzentriertesten Lösung mit A ≤ Cutoff (±4 nm, kein Fensterrand, Gewinn > 5σ des Rauschens, kein Einzelpunkt; zwei Lagen mit demselben gemessenen Maximum sind eine Bande). `glob["band_pos"]` = „raw“. Auswertungen ohne den Schlüssel behalten ihre Werte, neu geladene Messungen gelten als „raw“; Hinweis mit „Neu bestimmen“ nur bei Unterschied (Robins Entscheidung 2027-01-01).
+- Zerfall erster Ordnung (Kinetik, EPR): Endwert nur auf Wunsch (Kinetik `fit_end`, EPR `kin_end`; `core/first_order.py`, mindestens vier Punkte, n − 3). Wird die Kurve nicht flacher (k·t_Ende < 0,02), gibt es keinen Fit mit Endwert, nur den Hinweis. R² immer. Hinweis bei Gang der Residuen oder, ab fünf Punkten, wenn ein Endwert deutlich besser passt (F-Test, 1 %).
+- Fluoreszenz: λex ohne Vorgabe (0 = nicht angegeben). Abklingkurve: ob gezählte Photonen vorliegen (Poisson-Gewichte, χ²), überstimmt `tau_counts` „yes“/„no“.

@@ -4,6 +4,8 @@ paths:
   - "elucida/tabs/sec.py"
   - "elucida/formats/gamry.py"
   - "elucida/formats/bwspec.py"
+  - "elucida/tabs/stated.py"
+  - "elucida/tabs/hcell.py"
 ---
 
 # CV und SEC: fachliche Regeln (nicht ändern ohne Rückfrage)
@@ -77,7 +79,7 @@ paths:
   gezeigten Messungen gleich), iR-Kompensation aus `IRCOMP` (with/without nur, wenn alle gleich). Elektroden, Spülgas,
   Gerät, Politur gibt der Nutzer ein (für neue Verbindungen gemerkt in QSettings `cv_acs/<Feld>`, vorbelegt nur ohne
   Messungen). Referenzelektrode des Aufbaus ist ein eigenes Feld (`acs_ref`); die Achsenreferenz `ref_electrode` erscheint
-  im Aufbau-Text nur, wenn der Nutzer sie geändert hat (≠ Vorgabe) und Elektroden eingetragen sind: eine Vorgabe ist
+  im Aufbau-Text nur, wenn sie angegeben ist und nicht die unbestätigte frühere Vorgabe, und Elektroden eingetragen sind: eine Vorgabe ist
   keine Angabe über den Aufbau (Nutzerentscheidung 2026-11-14, „vorgabe folgen“, nach der Code-Sichtung vor 1.2.0).
   Methodentext: Gerät, Arbeitselektrode mit Fläche (`rs_area`) und Politur, Gegen-/Referenzelektrode. Leere Angaben
   erscheinen nicht.
@@ -114,3 +116,9 @@ paths:
 
 ## Prüfstand (aus CLAUDE.md)
 - CV geprüft mit echten Gamry-Serien; bei hohem Vorschub in schlecht leitendem Medium iR-dominiert: „Vorschlag“ findet dort zu Recht kein Paar.
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- Bezugselektrode ohne Vorgabe: ohne Angabe steht „reference electrode (not specified)“, der Hinweis steht einmal unter dem Bild. Alte Projekte behalten ihre frühere Vorgabe mit Hinweis, bis der Nutzer sie ändert oder bestätigt (`<Feld>_named`, `tabs/stated.py`). Frühere Werte stehen je Tab in `OLD_DEFAULTS` und werden nur eingesetzt, wenn Daten aus `OLD_DATA` da sind (`FigureTab.__init__`). Wer eine Vorgabe ändert, die eine Angabe bedeutet, trägt den alten Wert dort ein. Temperatur der Unterschrift ohne Vorgabe.
+- Umgekehrter Strom gilt nur fürs Bild; Tabelle und CSV bleiben in der Konvention der Auswertung, die Unterschrift sagt es (nie der Methodentext, er hängt nicht von der Anzeige ab).
+- H-Zelle: Achsen „capacity [% of theoretical]“ und „cell voltage [V]“. Ladung in einer anderen Einheit als C wird abgelehnt.
+- Eine Gamry-Datei, die auf dem Tab SEC abgelegt wird, ist das Potential der Serie; überall sonst eine CV.

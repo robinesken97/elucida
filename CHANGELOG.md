@@ -52,18 +52,18 @@
 - **SI Text in IR + EA and HRMS:** the page now also shows the finished line with **Copy**.
 - **Crystal structure:** the first CIF of a compound is named after the compound instead of the file. You can still change the name.
 - **ε: band position.** A band is still found on the smoothed curve, but λ and ε are now taken at the maximum of the measured, unsmoothed curve. For asymmetric bands both were slightly off (example with invented data: 452 nm and 11940 instead of 450 nm and 12000). Compounds already evaluated keep their values. If something would change, the tab shows a note with the old and new values and the link “Determine again”; this can be undone. The methods text says how the position was found.
-- **CV and SEC:** the reference electrode is no longer preset. Without an entry the axis says “reference electrode (not specified)”. Older projects keep Ag/AgNO₃; a note asks you to confirm or change it.
+- **CV and SEC:** the reference electrode is no longer preset. Without an entry the axis says “reference electrode (not specified)”. Older projects keep Ag/AgNO₃; a note stays below the figure until you confirm or change it.
 - **CV:** “at rt” appears in the caption only if it was entered. An entered shift to the Fc scale is given with its value in the caption and methods text. If the current is drawn with reversed sign, the caption says so.
-- **Fluorescence:** λex is no longer preset to 350 nm. Without it the caption leaves it out and a note appears. The caption also gives the normalization range of the absorption and omitted scattered light.
-- **HRMS:** if the file does not state the ionization, the line reads “HR-MS(+)” instead of “HR-MS-ESI(+)”. The ionization can now be chosen. The caption says how many scans were averaged and that the lower pattern is calculated.
+- **Fluorescence:** λex is no longer preset to 350 nm. Without it the caption leaves it out and a note appears. Older projects keep their value with a note. The caption also gives the normalization range of the absorption and omitted scattered light.
+- **HRMS:** if the file does not state the ionization, the line reads “HR-MS(+)” instead of “HR-MS-ESI(+)”. The ionization can now be chosen. Older projects keep ESI with a note. The caption says how many scans were averaged and that the lower pattern is calculated.
 - **H cell:** the axis reads “capacity [% of theoretical]”, and “cell voltage [V]” for a cell voltage. “Symmetric” is no longer in the caption. Files with the charge in another unit than C are refused.
-- **X-ray:** threshold, solution method and GooF are named as in the CIF. The caption of the powder pattern states background and scaling.
+- **X-ray:** the threshold for observed reflections (e.g. I > 2σ(I)), the refinement method and GooF appear only if the CIF states them. The caption of the powder pattern states background and scaling.
 - **IR, Raman, DSC, quantum yield, lifetime:** captions and methods texts give baseline, scaling, sample mass and further steps with their values. For lifetimes you can choose whether the values are photon counts.
 - **Level of theory:** Captions and methods texts name the dispersion correction, a solvent from the input block and further basis sets. Words that are not a method (e.g. `NoUseSym`) no longer appear.
 - **Calculated UV-Vis spectra:** The caption states level of theory, spin–orbit coupling, weights, band width and shift. There is a new methods text with the broadening formula, also in the Word SI. The project comparison states the same.
 - **EPR calculations:** A(iso) and A(FC) are shown side by side. Figure and EasySpin script use the printed total A(iso). If it is missing, A(FC) is used and the tab says so. For metals this changes the couplings shown.
 - **EPR simulations:** Caption and methods text give S, g, D and E from the parameter file and the field shift.
-- **Energy profile in G or H:** A multireference level without a frequency calculation has no level in the figure (and no line across the gap) and empty cells in SI and CSV. Before, its electronic energy was listed there.
+- **Energy profile in G or H:** A multireference level without a frequency calculation is not drawn in G and H, its cells in SI and CSV stay empty, and a note gives the reason. Before, its electronic energy was listed there.
 - **Multireference in the energy profile:** The caption names the averaged roots. A note appears if another state is lower than the selected one.
 - **Thermochemistry:** The texts name quasi-RRHO with the printed parameters and the frequency scaling factor. With several temperatures the tab says which one is used.
 - **NMR temperature:** 298 K is marked “assumed, please check” as long as the file gives no temperature. Confirming or editing it removes the note.
@@ -72,14 +72,14 @@
 - **Reaction paths, Draw freely:** in the chosen **Figure Style**, the composed picture gets the width, fonts and line widths of the publisher, in the export and in the SI. Structures and pictures shrink with it. The drawing itself and its CDXML/CDX stay as drawn.
 - **Export tab, SI Structure of a compound:** a line names the place of the complete SI of the project.
 - **One name:** "Combined SI" is now called "Complete SI" everywhere.
-- **Speed:** The program starts faster, opens tabs faster and draws right after a click. While you type it still waits until you pause. It prepares the tabs with data while you pause, so the first click on a tab shows it sooner. Switching between light and dark, zooming in 3D pictures and reading large cube, AICD and NICS files are faster. Numbers and figures are unchanged.
+- **Speed:** The program starts faster, opens tabs faster and draws right after a click. While you type it still waits until you pause. It prepares the tabs with data while you pause, as long as enough memory is free, so the first click on a tab shows it sooner. Switching between light and dark, zooming in 3D pictures and reading large cube, AICD and NICS files are faster. Numbers and figures are unchanged.
 - **Appearance:** headings are centred between two lines in all tabs, table headers are gray and bold, “Include in SI” is a switch in the heading row, and cards use the full height.
 - **Tables in the SI:** more space between the header and the first row.
 
 ### Fixed
 - Chemical formulas in methods texts have subscripts too (CH₂Cl₂), as in the captions.
 - **After the SI export** the message says when NMR data are loaded but not confirmed yet. Before, it called them missing.
-- **Project page:** a new compound appears right after you close it.
+- **Project page:** a new compound appears on the project page as soon as you close it.
 - **Tab “Other” open:** PDF, SVG and PNG files dropped while the tab “Other” was open ended up as structure, NMR spectrum or photo instead of in that tab.
 - **ORCA energies with TD-DFT:** ORCA prints the energy of an excited state as its final energy as soon as the calculation contains `%tddft`, even in a plain single point. The DFT tab, the SI, the energy table, composite energies, energy profiles and the comparison table now say so and, in the DFT tab and the SI, give the SCF energy. The values themselves are unchanged.
 - **Other excited-state methods in ORCA:** the same applies to ADC(2), EOM-CCSD, STEOM-CCSD and STEOM-DLPNO-CCSD, and with ROCIS the final energy is not the SCF energy. Which state the final energy belongs to is worked out from the printed numbers.

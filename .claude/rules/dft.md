@@ -24,7 +24,7 @@ paths:
   (Dateiindizes), Atom-Schlüssel `a<Index>` bleibt.
   xyz-Zeilen beim Speichern **unverändert** (nur umsortiert, alle Bilder einer Trajektorie), geladene Datei nie
   überschreiben. Anzeige ab 1, optional ab 0 (ORCA).
-- DFT-Rechnungen (SI-Block): nur ORCA 6 (geprüft mit 6.1.1), ORCA 5 bewusst nicht; Gaussian (siehe unten).
+- DFT-Rechnungen (SI-Block): ORCA 6 und 7.0 (`ORCA_CHECKED`), ORCA 5 bewusst nicht; Gaussian (siehe unten).
   Kodierung erkennen (PowerShell-Umleitung schreibt UTF-16). Alle Werte **als Text wie in der Ausgabe** (keine Rundung),
   echtes Minus. Eingabezeile(n) „!“ aus dem ersten INPUT FILE; Ladung/Multiplizität aus „Total Charge/Multiplicity ....“;
   letzte Konvergenztabelle unverändert (auch „NO“ bei übererfüllter Konvergenz, dazu Hinweis); letzte Koordinaten;
@@ -114,12 +114,12 @@ paths:
 - Gaussian-Energie (Literaturprüfung 2026-11-12): bei MP2, Doppelhybriden und CCSD(T) ist `energy` die letzte
   Gesamtenergie mit Korrelationsanteil („EUMP2 =“, „E(B2PLYP) =“ nach „E2(“, „CCSD(T)=“; Ziffern wie gedruckt, nur der
   D-Exponent aufgelöst), nicht „SCF Done“. Formate aus dem Gedächtnis, nur mit künstlichen Zeilen geprüft: echte
-  Gaussian-MP2-/Doppelhybrid-Ausgabe steht aus. ORCA nimmt weiter FINAL SINGLE POINT ENERGY.
+  Gaussian-MP2-/Doppelhybrid-Ausgabe steht aus. ORCA nimmt weiter FINAL SINGLE POINT ENERGY (Zustand beachten, siehe unten).
 - Multireferenz im Stufenbild (Nutzerauftrag 2026-11-13): Plateaus mit CASSCF/NEVPT2/SORCI-Ergebnis (Einzelpunkt vor der
   Rechnung selbst) nehmen die Gesamtenergie eines Zustands; Wahl je Plateau in der Karte (`mr_result`/`mr_state` in
   `prof["species"][uid]`, Vorgabe nicht gespeichert: höchste Theorie QD-NEVPT2 > NEVPT2 > SORCI > CASSCF, bei gleicher
-  die letzte, Wurzel 0). Nur elektronisch; G/H = E(Zustand) + Korrektur der eigenen Frequenzrechnung, ohne sie E_el mit
-  Hinweis und Satz in der Unterschrift (`el_only`). Unterschrift nennt Methode, Wurzel und Multiplizität. Nur
+  die letzte, Wurzel 0). Nur elektronisch; G/H = E(Zustand) + Korrektur der eigenen Frequenzrechnung, ohne sie kein
+  Wert in G und H: keine Stufe, leere Zellen, Hinweis (`el_only`); nie E_el einsetzen. Unterschrift nennt Methode, Wurzel und Multiplizität. Nur
   synthetisch geprüft.
 - NICS-Unterschrift aus den Bq (`nics_geometry`, nie aus Dateinamen): ptp(h) < max(0.1 Å, 5 % des Wegs) = in einer Höhe,
   ptp(h) > 95 % des Wegs = entlang der Normalen, sonst „along the scan path“. Die lokale Normale zeigt zur Seite der
@@ -187,7 +187,7 @@ paths:
   **liest nur**, rechnet nichts. Geprüft an echten Ausgaben von **NBO 7.0.10 über ORCA 6.0.0** (geschlossenschalig, eine
   NBO-Analyse je Datei, UTF-8 und UTF-16): NPA-Zusammenfassung, Hauptliste (Besetzung, Hybride je Zentrum), NBO-Summary
   (Energie, Lewis-Anteile), E(2), NRT (Gewichte mit Added(Removed), Bindungsordnungen t/c/i, Valenzen). Andere
-  NBO-Versionen, Gaussian/GENNBO, ORCA ≠ 6, Multiplizität ≠ 1 und mehrere NBO-/NRT-Abschnitte werden mit Meldung abgelehnt.
+  NBO-Versionen, Gaussian/GENNBO, ORCA außer 6.x und 7.0, Multiplizität ≠ 1 und mehrere NBO-/NRT-Abschnitte werden mit Meldung abgelehnt.
   Wiberg (BNDIDX, Folgeauftrag 2026-11-14): Layout nach NBO-7.0-Handbuch B.6.5, geprüft an öffentlichen echten Ausgaben
   (ORCA 6.1.1 + NBO 7.0, ORCA 5.0.4 + NBO 7.0.5, GenNBO 7.0.10; Quellen in Elucida-Audit/nbo-public/QUELLEN.txt, nie ins
   Repo); streng (`_parse_wiberg`: Spaltenblöcke vollständig, Werte d.dddd, symmetrisch, Diagonale 0, Summen für
@@ -219,3 +219,11 @@ paths:
   SORCI (nur der DDCI3-Schritt, Energie = gedruckter STATE-Wert inkl. Davidson-Korrektur wie in der Übergangstabelle, CI-Energie daneben) gegen eine echte
   H2-Ausgabe (ORCA 6.0.1) geprüft: ohne innere Orbitale, ohne Symmetrie, ohne Spektren; im Overlay nicht wählbar. Orbitale, die beim Einlesen nicht
   orthogonal waren (`redoing schmidt`, > `MAX_SCHMIDT`), gibt der Parser als Warnung aus: ORCA endet trotzdem normal.
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- Energieprofil H/G: eine Stufe ohne Thermochemie bleibt leer und wird erklärt, nie durch E_el ersetzt (Robins Entscheidung 2027-01-01).
+- CASSCF aus ORCA 5.0, 6 und 7.0, NBO 7.0 über ORCA 6 und 7.0. NEVPT2, SORCI und MC-PDFT aus ORCA 5.0 und 7.0 werden nicht gelesen und im Tab genannt (`unread`), die CASSCF derselben Datei bleibt. Besetzungen eines Zustandsmittels sind so bezeichnet.
+- Mehrere Temperaturen der Thermochemie, abweichende Wurzeln und ähnliche Annahmen stehen als Hinweis bei der Zahl.
+- FINAL SINGLE POINT ENERGY gehört mit `%tddft`, ADC(2), EOM-/STEOM-CCSD und ROCIS nicht immer zum Grundzustand: jeder Verwender sagt es, der Wert bleibt wie gedruckt.
+- Frequenzen und Thermochemie nur von der Endgeometrie; eine Hesse-Matrix auf dem Optimierungsweg (`Calc_Hess`, `Recalc_Hess`) zählt nicht.
+- Broken Symmetry heißt so (mit M_S), nie nach der Multiplizität des High-Spin-Starts.

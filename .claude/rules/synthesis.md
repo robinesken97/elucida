@@ -25,3 +25,8 @@ paths:
   einmal direkt vor der ersten Verbindung, die sie benutzt (nie umsortieren), Einzel-SI davor; Gruppen-Unterkapitel
   abschaltbar (`group_headings`). „Substanz übrig“ (`compound.sample`/`sample_no`, wie Characterization): nur intern
   (Startbildschirm ⚗, Suche, Checkliste gelb statt rot), nie SI/Datenpaket.
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- „Bezugsstoff je Produktmolekül“ (`ref_per_product`, nur gespeichert, wenn ≠ 1) geht in Ausbeute und Prüfung ein.
+- Eine CDXML, die auf dem Tab abgelegt wird, ist das Schema.
+- Ohne .cdx wandelt der Zeicheneditor die CDXML für das Word-Objekt um (`tabs/scheme_object.py`); liest er nicht alles, bleibt das Schema ein Vektorbild. Die Datei des Nutzers bleibt unverändert.

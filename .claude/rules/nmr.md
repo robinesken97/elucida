@@ -3,6 +3,9 @@ paths:
   - "elucida/tabs/nmr.py"
   - "elucida/formats/mnova.py"
   - "elucida/formats/topspin.py"
+  - "elucida/tabs/nmr_*.py"
+  - "elucida/core/nmr_calc_eval.py"
+  - "elucida/formats/bruker_dosy.py"
 ---
 
 # NMR: fachliche Regeln (nicht ändern ohne Rückfrage)
@@ -13,7 +16,7 @@ paths:
   (einzige Ausnahme von „Größen kursiv“, wie Mnova). Kern aus der Achse
   („δ ¹H (ppm)“, senkrecht = 2D), sonst von Hand; Reihenfolge ¹H, ¹³C, übrige nach Massenzahl, dann 2D (`sort_key`).
   NMR-Zeile aus dem Mnova-Bericht (alle Kerne in einem Feld), ¹H-Frequenz auf 50 MHz gerundet (501 → 500; nur bis ±5 MHz daneben, 270/360 bleiben, Nutzerwunsch P7); ¹³C auch aus
-  den Peaklabels (`svg_peaks`, beschriftetes Lösungsmittelsignal fällt weg). Temperatur 298 K oder aus acqus. Rohdaten
+  den Peaklabels (`svg_peaks`, beschriftetes Lösungsmittelsignal fällt weg). Temperatur aus der Datei, sonst 298 K als Annahme (siehe unten). Rohdaten
   (Nutzerwunsch 2.1, Reiter „Rohdaten“ neben der Abbildung): TopSpin-Experimente **ganz** (FID/ser, pdata) nach
   `data/nmr/<Art>/<Datensatz>_<Nr.>` (`experiment_kind` aus acqus: 1D = Kern, DEPT/APT, 2D aus dem Pulsprogramm),
   `find_experiments` (Experiment, Datensatz, Ordner mit Datensätzen); genau ein passendes Experiment je Spektrum wird
@@ -55,3 +58,7 @@ paths:
   selben Magneten und nur mit doppelt abgeschriebenen Ξ-Werten (Harris 2001).
 - Bereich der eigenen SI-Abbildung nur aus dem Feld „Bereich“, nie aus dem Zoom; Multiplett-Labels in der Ansicht ≥ 12 px, die SI-Abbildung
   behält die Vorlage (Nutzerwunsch 2026-11-15).
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- Temperatur ohne Angabe in der Datei: 298 K vorbelegt, sichtbar „angenommen, bitte prüfen“, bis der Nutzer bestätigt oder ändert (Robins Entscheidung 2027-01-01). `temp_ok` entsteht nur dabei oder beim Lesen aus der Datei, nie beim Öffnen; ein Wert ≠ 298 K gilt immer als Angabe (`tabs/nmr_temp.py`).
+- Seite „Rechnungen“ (qNMR, Evans, DOSY; `core/nmr_calc_eval.py`, `tabs/nmr_calc*.py`): Schlüssel `nmr.qnmr|evans|dosy` erst nach einer Eingabe. Was das Ergebnis ändert, wird nie vorbelegt (Geometrie, Bezug, Quelle, τ). Jede Eingabe nennt ihre Herkunft, jede Korrektur „angewendet“ oder „nicht angewendet“; dieselbe Aufstellung in Seite, Excel und CSV, in der SI nur auf Wunsch (`si_in`, Vorgabe aus; der Methodentext nennt die Eingaben immer).

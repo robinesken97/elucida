@@ -9,6 +9,9 @@ paths:
   - "elucida/exchange/**"
   - "elucida/si/publication_si.py"
   - "elucida/tabs/other.py"
+  - "elucida/app/folder_*.py"
+  - "elucida/app/first_project.py"
+  - "elucida/app/export_run.py"
 ---
 
 # Projekte, Verbindungen, Publikation, Export: fachliche Regeln (nicht ändern ohne Rückfrage)
@@ -97,9 +100,9 @@ paths:
 - Daten entfernen (`app/removal.py`, ein Weg für alle Tabs): Dateien nach `.elucida/removed`, Rückgängig holt sie zurück, beim Schließen
   in den Papierkorb, nie endgültig. Nur Dateien im Ordner der Verbindung, die kein anderer Eintrag mehr nennt.
 - Vergleich (Projektseite, Nutzerauftrag 2026-11-12; `app/comparison.py`): benannte Vergleiche in
-  `publication.elucida` unter `comparisons` (uid, name, kind aus `KINDS`: cv, spectra, nmr, hcell, uvkin, table, panels; st = Zustand des `FigureTab` samt
+  `publication.elucida` unter `comparisons` (uid, name, kind aus `KINDS`: cv, spectra, nmr, hcell, uvkin, curves, xy, mo, geo, table, panels; st = Zustand des `FigureTab` samt
   `members`/`table`), Bedienung als `FigureTab` im Gastgeber `CompareHost` (Schritte, Karten, Export unten rechts, keine
-  Popups). **Nichts wird neu ausgewertet** (Ausnahme „NMR gestapelt“, nächster Punkt): `autosave` → `write_snapshot` schreibt `.elucida/compare.json` (Version 1;
+  Popups). **Nichts wird neu ausgewertet** (Ausnahme „NMR gestapelt“, nächster Punkt): `autosave` → `save_extras` → `write_snapshot` schreibt `.elucida/compare.json` (Version 1;
   Kurven ≤ `MAX_POINTS`; Werte als Text genau wie im Tab: `fmt_lam`/`fmt_ve` mit dem Filter von `uvvis_line`,
   `CV._fmt_e`, ΔE_p in mV, `g_text`, `hfc_texts`, D und |E/D| wie `zfs_summary`). Neu ausgelesen wird nur ein gebauter
   Tab mit geändertem Fingerabdruck (`fingerprint`: Zustand mit relativen Pfaden); ein Fehler darin stört das Speichern
@@ -165,3 +168,9 @@ paths:
   `DAS_KEYS`; `PUB.das_parts`): Repository/Link (sonst `doi` der Angaben), FID nur mit `fidpack`, CCDC je Nummer aus den
   X-Ray-Einträgen (`ccdc`, sonst `_database_code_depnum_ccdc_archive` der CIF), Freitext; ccdc/fid mit "0" aus. Karte auf
   „Angaben“, beschriftet als Text für das Manuskript (nie in der SI).
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- „Projekt aus einem Ordner“ (`app/folder_*.py`): nur kopieren, nie verschieben; ähnliche Laborbuchnummern (Tippfehler) werden vorgeschlagen, nie selbst zusammengelegt. Nichts entsteht vor der Bestätigung.
+- Erstes Projekt: Name und Speicherort in einem Fenster (`app/first_project.py`); ein vorhandener Ordner wird zum Projekt, seine Dateien bleiben.
+- Neue Pfadfelder: `nmr.dosy.ser` (`data/nmr/DOSY`), `irms.ram_bg.file`.
+- Exporte schreiben erst in einen eigenen Ordner und ersetzen die alten Dateien am Ende; Abbruch lässt alles wie vorher (`app/export_run.py`).

@@ -41,7 +41,7 @@ Module im Paket `elucida/` (Pfade in der Tabelle relativ dazu, außer `Elucida.p
 | `app/removal.py` | Einziger Weg, Daten samt Dateien zu entfernen (rückgängig machbar, siehe `project.md`). |
 | `app/compare_ui.py`, `app/compare_panels.py`, `app/nmr_stack.py`, `app/quick_compare.py` | Vergleiche: Oberfläche, Zusammenstellung (Felder a, b, c), NMR gestapelt, Schnellvergleich abgelegter Dateien. |
 | `core/broken_axis.py` | Unterbrochene x-Achse für NMR-Tab und Vergleiche (`cfg["x_breaks"]`): Daten behalten ihre x-Werte, nur die Skala staucht jeden Schnitt; alle Teile im selben Maßstab. |
-| `core/` (Rechenkerne) | Ohne Qt, Unterbau `calc_common.py` (`Refused`, Hinweise), Texte `calc_texts.py`: `binding`, `eyring`, `quantum_yield`, `cell_efficiency`, `electrolysis`, `chromatography`, `qnmr`, `dosy`, `evans`, `composite`, `conformers`, `energy_axis`. Neue Rechnungen hierher, nicht in die Tabs. `qnmr`, `dosy` und `evans` haben noch keine Oberfläche. |
+| `core/` (Rechenkerne) | Ohne Qt, Unterbau `calc_common.py` (`Refused`, Hinweise), Texte `calc_texts.py`: `binding`, `eyring`, `quantum_yield`, `cell_efficiency`, `electrolysis`, `chromatography`, `qnmr`, `dosy`, `evans`, `composite`, `conformers`, `energy_axis`. Neue Rechnungen hierher, nicht in die Tabs. |
 | `core/orbpanel.py`, `tabs/dft_orbpanel.py` | Orbitalübersicht (Bereich oder aktiver Raum als Tafel, für die SI auf A4 geteilt). |
 | `tabs/hplc.py`, `core/lab_curves.py`, `formats/chrom_text.py`, `formats/thermal_text.py`, `formats/report_tables.py` | Tab „HPLC + TGA“: Chromatogramme, TGA, DSC, Peaktabellen aus Berichten (Zahlen immer bestätigen: `tabs/report_pick.py`). |
 | `tabs/nmr_web.py`, `tabs/nmr_web2d.py`, `frontend/opennmr/` | Auswertung eigener NMR-Spektren in der Oberfläche von openNMR. |
@@ -74,7 +74,7 @@ Länge (Datum, Autor); MS-Bericht `scrub_docx` (Absätze über Runs hinweg, docP
 | `si/publication_si.py` | Gesamt-SI: `SECTIONS` (Kapitelfolge der Gruppen-SI), `assemble`, `merge_crystal`; Blöcke `title`/`toc`/`section` in `write_docx`. |
 | `app/drawing_editor.py`, `app/drawing_clipboard.py`, `app/canvas_theme.py` | Zeicheneditor (ReShiki) im Qt-Host: WebEngine + Brücke, `save_bundle` (CDXML/CDX/SVG, Backups), Zwischenablage, dunkler Canvas (nur Anzeige). |
 | `app/reaction_paths.py`, `app/path_composition.py`, `tabs/diagram_layout.py`, `tabs/profile_*.py` | Projektweite Reaktionspfade: eigener Projektordner je Pfad, freie Komposition, Diagrammlayout (maßstäblich/schematisch), Bildanker, Orbitalansichten. |
-| `app/comparison.py` | Vergleich auf der Projektseite: Stand je Verbindung (`.elucida/compare.json`, beim Speichern), CV-Stapel, Spektren-Overlay und Eigenschaftstabelle als `FigureTab` im Gastgeber `CompareHost`; Regeln in `project.md` |
+| `app/comparison.py` | Vergleich auf der Projektseite: Stand je Verbindung (`.elucida/compare.json`, in der Pause nach dem Speichern), CV-Stapel, Spektren-Overlay und Eigenschaftstabelle als `FigureTab` im Gastgeber `CompareHost`; Regeln in `project.md` |
 | `formats/multireference.py`, `tabs/multireference.py` | ORCA-6-CASSCF/NEVPT2-Ergebnisse (Text wie in der Ausgabe), Auswahl, SI-Zeilen. |
 | `formats/reagent_labels.py` | Mengenzusätze in Reagenzbeschriftungen; chemische Klammern bleiben. |
 | `frontend/reshiki/` | Gastseite des Zeicheneditors (ReShiki); `tools/build_drawing.py` holt die festgelegten Pakete und baut nach `assets/reshiki/`. |
@@ -108,4 +108,9 @@ unlesbaren gespeicherten Datei bauen lassen.
   einer anderen Verbindung mit gebauten Tabs 0,5 s; erster Klick auf einen Tab 0,15–0,55 s (DFT 2,0 s), zweiter < 0,1 s;
   Rechenseiten (NTO, NICS, ACID, Hyperfein) beim ersten Anzeigen 0,6–1,7 s; Rückgängig 0,33 s (der geänderte Tab wird neu
   gebaut); Sprache/Theme 1,0/1,6 s; Gesamt-SI ~29 s; Speicher mit allen Tabs ~1,6 GB. Messskript:
-  `~/Elucida-Audit/tempo/measure.py` (nicht im Repo).
+  `tools/measure_speed.py`.
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- Neue Module: `app/first_project.py`, `app/folder_*.py`, `app/export_run.py`, `app/warm.py`, `app/pace.py`, `app/places.py`, `app/compare_*.py`, `core/band_position.py`, `core/first_order.py`, `core/raman_blank.py`, `core/nmr_calc_eval.py`, `core/mathcache.py`, `core/memory.py`, `core/progress.py`, `core/epr_couplings.py`, `core/theory_level.py`, `app/provenance.py`, `tabs/stated.py`, `tabs/nmr_temp.py`, `tabs/raman_blank.py`, `tabs/scheme_object.py`, `formats/xrdml.py`, `tabs/curve_pick.py`, `tabs/nmr_calc*.py`, `formats/bruker_dosy.py`. qNMR, Evans und DOSY haben jetzt eine Oberfläche.
+- Tempo: Vorschaubilder und Vergleichsstand folgen dem Speichern 2,5 s später in Schritten; wer sie liest, ruft vorher `main.save_extras()` auf. Vorarbeit in Pausen (`app/warm.py`) nur in `main()` (`WARM.ON`, der Selbsttest baut wie bisher) und nur mit 4 GB freiem Speicher. Projektseite (`pub_page`) und ε-Bild entstehen erst, wenn sie jemand braucht. Zeichnen nach Eingaben über `RenderTimer` (`app/pace.py`). Lange Exporte über `app/export_run.py`, in Schleifen `core/progress.tick()`; `Cancelled` ist eine `BaseException`, nie abfangen. Formate einer Abbildung nie umsortieren (Selbsttest `file_order`). Messen mit `tools/measure_speed.py`, Exporte vergleichen mit `tools/compare_exports.py`.
+- Vor dem Löschen „toter“ Funktionen nach Aufrufen über den Namen suchen (`getattr(self, "_" + …)`): SI-Vorschau, `nmr_calc`, `file_panel`, `nmr_web`.

@@ -45,7 +45,7 @@ data are never modified.
 | CV, SEC, H-cell, electrolysis | E½, diffusion and k⁰, spectroelectrochemistry, cycles, faradaic yield |
 | EPR | Correction, simulation, hyperfine couplings, kinetics |
 | X-ray, DFT | Molecular graphics, packing, powder pattern, orbitals, energies, NICS, ACID, NBO |
-| Project | Comparisons across compounds, reaction paths, combined SI, data packages for repositories |
+| Project | Comparisons across compounds, reaction paths, complete SI, data packages for repositories |
 
 Figures are exported as SVG, PDF, PNG and PowerPoint, values as CSV and Excel. The SI can follow a publisher's
 requirements. The interface is available in German or English, light or dark.

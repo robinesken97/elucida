@@ -3,6 +3,7 @@ paths:
   - "elucida/tabs/epr.py"
   - "elucida/tabs/epr_calc.py"
   - "elucida/formats/epr.py"
+  - "elucida/core/epr_couplings.py"
 ---
 
 # EPR: fachliche Regeln (nicht ändern ohne Rückfrage)
@@ -109,10 +110,10 @@ paths:
   bauen.“; die 6.1-Doku/Changelog nennen keine Änderung dieser Blöcke): mit dem 6.0-Layout gelesen, aber ohne echte
   Ausgabe geprüft (`ORCA_EPR_UNCHECKED`, Hinweis `epr_calc_orca_unchecked` auf beiden Reitern; nach Prüfung an einer
   echten 6.1-Ausgabe aus der Menge nehmen). Strenge Prüfung je Kern: Nucleus-Zeile und Matrixkopf müssen genau zum
-  Layout der Version passen, sonst ablehnen; 6.2+ und andere Versionen ablehnen. Mehrere Jobs (mehrere „INPUT
+  Layout der Version passen, sonst ablehnen; 6.2+ und andere Versionen ablehnen, 7.0 nur Spinpopulationen (`ORCA_EPR_SPIN_ONLY`). Mehrere Jobs (mehrere „INPUT
   FILE“): Rechenniveau aus dem Job, in dem der gelesene Hyperfeinblock steht. Spin: letzter Mulliken-Block,
-  Löwdin als `spin_loewdin` (Oberfläche unverändert Mulliken). A_iso = **A(FC)** wie gedruckt (nicht A(iso), das bei
-  `aorb` den Pseudokontakt enthält; Gaussian liefert ebenfalls nur Fermi-Kontakt), G = MHz / (g_e·µ_B/h)
+  Löwdin als `spin_loewdin` (Oberfläche unverändert Mulliken). Isotroper Wert: seit 2.1.0 der
+  gedruckte Gesamtwert A(iso), sonst A(FC) (siehe unten; Gaussian liefert nur Fermi-Kontakt), G = MHz / (g_e·µ_B/h)
   (`MHZ_PER_G`). Dipol = A(SD) aufsteigend, **nur ohne A(ORB)** (sonst Diagonale im Achsensystem des Gesamttensors,
   nicht eindeutig; Hinweis im Reiter). Ohne Hyperfeinblock: nur Spin, Reiter „Hyperfein“ nennt `%eprnmr`. Letzter
   Hyperfeinblock gilt. Methodentext nennt Rechenprogramm und Version („(ORCA 6.0.0)“), nie Elucida.
@@ -124,3 +125,8 @@ paths:
   das Programm nicht): unterscheiden sich Modulation, Leistung oder Temperatur laut Messdatei, steht ein Hinweis und
   ein Satz im Methodentext. Nur mit dem Doppelintegral, ohne I·T, ohne Normierung; das Vorzeichen der Doppelintegrale
   folgt den Referenzen (Signalphase). Ohne Referenz keine Zahl. Geprüft nur mit künstlichen Spektren.
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- Rechnung: Bild, Tabelle und EasySpin-Skript verwenden **A_iso**, den gedruckten Gesamtwert (bei ORCA A(iso) mit Spin-Bahn-Beitrag); A_FC steht daneben und gilt für alle Kerne, wenn der Gesamtwert nicht für jeden gedruckt ist, mit Hinweis; nie gemischt (`core/epr_couplings.py`) (Robins Entscheidung 2027-01-01).
+- Zerfall mit Endwert: siehe `uvvis`.
+- Bruker WinEPR (`.par` + `.spc`) wird gelesen.

@@ -3,6 +3,7 @@ paths:
   - "elucida/tabs/xray.py"
   - "elucida/tabs/dft.py"
   - "elucida/formats/cif.py"
+  - "elucida/formats/xrdml.py"
 ---
 
 # X-Ray und Moleküldarstellung: fachliche Regeln (nicht ändern ohne Rückfrage)
@@ -111,3 +112,8 @@ paths:
   abgebrochen (`max_factor`). Vergleich mit einer berechneten Geometrie (seit 1.1.0, Zuordnung nur über das Bindungsnetz)
   an einer hinterlegten CIF, der ein H fehlte, mit einer Rechnung auf der Kristallgeometrie geprüft; echte CIF gegen
   eine frei optimierte Geometrie desselben Moleküls noch nicht.
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- Reflexschwelle der R-Werte (`_reflns_threshold_expression`, z. B. I > 2σ(I)), Verfeinerungsmethode und GooF stehen nur da, wenn die CIF sie nennt; bei verschiedenen Schwellen steht jede am Wert. Die PXRD-Unterschrift nennt Untergrund und Skalierung der Messung.
+- Die erste Struktur einer Verbindung heißt wie die Verbindung, jede weitere wie ihre Datei (Datenblock bei mehreren).
+- Messung auch aus PANalytical `.xrdml`.

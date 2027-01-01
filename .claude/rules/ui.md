@@ -9,8 +9,8 @@ paths:
 ## Heutige Oberfläche (seit 2.0.0, Karten im Stil von 2.0.1): geht allem darunter vor
 
 Nutzer sehen nur diese Oberfläche. Die Punkte unter „Frühere Oberfläche und Gemeinsames“ über linke Spalte, Schritte, Chips für
-Optionen, Fußleiste, Breite 538 und „Rechenweg“ beschreiben die alte: ihr Code trägt weiter den Zustand, ist aber verborgen und entfällt
-mit 2.1 (`ELUCIDA_PANEL=0` zeigt sie beim Entwickeln). Schreibweise, Abbildungen, Tabellen, Standardwerte, Undo und Navigation gelten dort weiter.
+Optionen, Fußleiste, Breite 538 und „Rechenweg“ beschreiben die alte: ihr Code trägt weiter den Zustand, ist aber verborgen (in 2.1.0
+noch vorhanden, `selftest.py` läuft darin; `ELUCIDA_PANEL=0` zeigt sie beim Entwickeln). Schreibweise, Abbildungen, Tabellen, Standardwerte, Undo und Navigation gelten dort weiter.
 Auch in `new-views.md` heißt „linke Spalte/Schritt“ heute „Karte/Thema“.
 
 - Aufbau jedes Tabs gleich (Muster `tabs/cv_panel.py`, Bausteine `app/panel.py`, Regeln je Tab über `tabs/panel_tab.py`): oben die Messungen als
@@ -365,3 +365,9 @@ Auch in `new-views.md` heißt „linke Spalte/Schritt“ heute „Karte/Thema“
   `QApplication` als `QT_SCALE_FACTOR` (`apply_ui_scale`); eine schon gesetzte Variable gewinnt. Gilt erst nach
   Neustart (Hinweis im Menü, Einblendung). Selbsttest und `tools/make_screenshots.py` laufen nicht über `main()` und
   bleiben bei 100 %.
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- Grundsatz (Nutzerwunsch): leicht zu lernen, schwer zu meistern. Jede leere Ansicht sagt, wozu sie da ist, welche Dateien passen und welcher Schritt folgt. Hinweise nennen den Ort der Abhilfe und stehen nur einmal.
+- Überschriften von Ergebnisseiten und Tabellen: Linie, Wort, Linie (`STYLE.RuleTitle`, wie `panel.Head`); Tabellenköpfe grau und fett, Zellen mittig. „In die SI“ als `STYLE.HeadSwitch` in der Titelzeile.
+- Kurve unter der Maus und gewählte Kurve: `tabs/curve_pick.py`.
+- Neue Texte liegen in den Modulen `app/i18n_*.py`; `i18n.py` übernimmt sie am Ende, spätere überschreiben gleiche Schlüssel.

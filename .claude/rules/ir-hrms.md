@@ -5,6 +5,8 @@ paths:
   - "elucida/formats/opus.py"
   - "elucida/formats/ms_report.py"
   - "elucida/formats/bruker_ms.py"
+  - "elucida/core/raman_blank.py"
+  - "elucida/tabs/raman_blank.py"
 ---
 
 # IR und HRMS: fachliche Regeln (nicht ändern ohne Rückfrage)
@@ -60,3 +62,9 @@ paths:
   „Raman Activ“; fehlen sie oder passen nicht zu den Frequenzen -> None, kein Bild), Profil wie IR (`calc_ir_profile`,
   `irc_scale`/`irc_fwhm`), stärkste Bande = gemessene Spannweite; Aktivitäten werden nicht in Intensitäten umgerechnet
   (Unterschrift sagt „calculated Raman activities“).
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- Ionisierung: „HR-MS-ESI(+)“ nur, wenn Datei oder Nutzer sie nennen (`ms_ionis`), sonst „HR-MS(+)“. Daten aus der Zeit der Vorgabe behalten „ESI“ mit Hinweis (`ms_ionis` = „old“), mzML nie.
+- Die Unterschrift nennt gemittelte Scans, berechnetes Isotopenmuster, Basislinie und Skalierung; ohne Spektrum im Bild gibt es keine Unterschrift (`has_caption`).
+- Raman-Leerwert (`irms.ram_bg`, `core/raman_blank.py`): nur mit geladener Datei; Rohdaten und negative Werte bleiben, kein Abzug bei anderer Anregung, Faktor und Bereich stehen im Methodentext.
+- Die Seite „SI-Text“ zeigt die fertigen Zeilen (`FigureTab.SI_LINES`).

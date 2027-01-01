@@ -66,3 +66,7 @@ paths:
 
 ## Prüfstand (aus CLAUDE.md)
 - Echte Gaussian-TD-DFT-Ausgabe noch nicht getestet (nur ORCA inkl. SOC); DFT-Tab: Gaussian-Leser mit einer Opt+Freq geprüft.
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- Unterschrift und Methodentext nennen nur, was die Ausgabe enthält („not specified further in the output“), dazu Breite, Verschiebung und die Umrechnung in ε.
+- Auf dem Tab abgelegte Messungen und Rechnungen bleiben auf dem Tab.

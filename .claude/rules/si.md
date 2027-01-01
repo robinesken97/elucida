@@ -41,7 +41,7 @@ paths:
   Warnung > 0.4 %; immer optional (nie als fehlend melden, auch nicht in der Checkliste).
   Word-Export exakt wie die SI-PDF der Gruppe: A4, Ränder 2.5 cm, Arial 11 (Schriftart wählbar über `SI.set_font`/QSettings
   `si_font`, Größe fest wegen `two_per_page`), Blocksatz, 1.5-zeilig; „Synthesis of **Name**“,
-  Absatz mit fettem **m.p.**/**IR**/**HR-MS-ESI(+)**/**UV-Vis**/**λ**max, *ε* kursiv, Exponenten als „-1“; „**Figure Sn**: X-ray solid state
+  Absatz mit fettem **m.p.**/**IR**/**HR-MS-ESI(+)** (ohne genannte Ionisierung **HR-MS(+)**)/**UV-Vis**/**λ**max, *ε* kursiv, Exponenten als „-1“; „**Figure Sn**: X-ray solid state
   structure of **Name**. Thermal ellipsoids are shown with 50% probability.“ (Besetzung bei Fehlordnung „60% (A) and 40% (B)“);
   ≤ 8 ausgewählte Werte in der Unterschrift, sonst „**Table Sn**: Selected bond lengths/angles for **Name**.“ (Atom | … |
   Length / Å); Kristalldaten mit zentrierter erster Spalte, „a / Å“ usw.; Nummern als Word-SEQ-Felder (fortlaufend).
@@ -54,3 +54,10 @@ paths:
 ## Prüfstand (aus CLAUDE.md)
 - Word-Ausgabe aller in 1.2.0 neuen Abbildungen und Tabellen nur als Blöcke im Selbsttest geprüft, nicht in Word angesehen;
   Windows nur über die CI (offscreen misst Schrift zu breit, schriftabhängige Prüfungen sind dort ausgenommen).
+
+## Seit 2.1.0 (2027-01, neue Zählung; geht abweichenden älteren Sätzen oben vor)
+- Eigene SI-Teile `nmr:qnmr`, `nmr:evans`, `nmr:dosy`; Methodenabsatz „Raman spectroscopy“.
+- Geladene, aber nicht bestätigte NMR-Daten nennt die Meldung nach dem Export als solche, nie als „nicht vorhanden“.
+- Die Tabelle „Eingaben, Korrekturen und Annahmen“ der NMR-Rechnungen steht nur auf Wunsch in der SI.
+- Summenformeln stehen auch in Methodentexten tief (`methods_html`, `_compound_sub`).
+- `si_preview._Paper` ruft seine Zeichenfunktionen über den Namen (`"_" + kind`): `_image`, `_cap`, `_text`, `_head`, `_table` wirken unbenutzt, sind es aber nicht.
