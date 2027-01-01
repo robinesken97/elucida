@@ -6309,6 +6309,15 @@ class MainWindow(QMainWindow):
             files = path.drop_files(files)
             if not files:
                 return
+        # Tab „Weitere“: fertige Abbildungen gehören ihm, auch eine SVG aus MNova (sonst würden sie Struktur, Foto oder Spektrum)
+        if self._tab_keys[self.main_tabs.currentIndex()] == "other":
+            from elucida.tabs.other import EXTS as FIGS
+            figs = [p for p in files if Path(p).suffix.lower() in FIGS and Path(p).is_file()]
+            if figs and self.ensure_project():
+                self.other_tab.load_files(figs)
+                files = [p for p in files if p not in figs]
+                if not files:
+                    return
         # SEC: Spektren haben kein eigenes Dateiformat-Kennzeichen außer der ersten Zeile
         secs = [p for p in files if Path(p).is_file() and (SECMOD.is_bwspec(p) or SECMOD.is_merged(p))]
         if secs and self.ensure_project():
