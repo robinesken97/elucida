@@ -404,6 +404,10 @@ def _drawings(w, f, trip):
     w.undo()
     pump()
     assert w.chemdraw_file("structure").name == "S3_structure.cdxml"
+    for _ in range(60):                                             # macOS meldet das Loeschen erst jetzt, danach haengt sich die App neu an
+        if str(w.chemdraw_file("structure").resolve()) in w.cd_watch.files():
+            break
+        pump()
     assert str(w.chemdraw_file("structure").resolve()) in w.cd_watch.files()     # wieder ueberwacht
 
 

@@ -464,6 +464,40 @@ def by_hand(w, place, root):
     return pub
 
 
+def closed(w, p):
+    """Während des Ladens: Eingaben gehen nur an die Seite des Imports, danach wieder überallhin (`_Gate`, am Fenster)."""
+    from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PySide6.QtGui import QAction, QKeyEvent, QKeySequence, QMouseEvent, QShortcutEvent
+    from PySide6.QtWidgets import QApplication
+    g, win, ran = p.runner.gate, w.windowHandle(), []
+
+    def stopped(at):
+        ev = QMouseEvent(QEvent.MouseButtonPress, QPointF(at), QPointF(at), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
+        return g.eventFilter(win, ev)
+    assert stopped(QPoint(2, 2)) and not stopped(p.b_close.mapTo(w, p.b_close.rect().center())), "Klick"
+    tops = w.menuBar().actions()
+    assert tops and not any(a.isEnabled() for a in tops), "Menueleiste"
+    act, hits = next(a for a in w.findChildren(QAction) if a.shortcut() == QKeySequence(QKeySequence.New)), []
+    act.triggered.disconnect()
+    act.triggered.connect(lambda *_: hits.append(1))
+    press = lambda: QApplication.sendEvent(act, QShortcutEvent(act.shortcut(), 0))      # noqa: E731
+    press()
+    assert not hits, "Tastenkuerzel"
+    p.b_close.setFocus()
+    key = QKeyEvent(QEvent.KeyPress, Qt.Key_Space, Qt.NoModifier, " ")
+    assert w.focusWidget() is not p.b_close or not g.eventFilter(win, key), "Taste in der Seite"
+
+    def after(*_):
+        assert all(a.isEnabled() for a in tops)
+        press()
+        act.triggered.disconnect()
+        act.triggered.connect(w.new_project)
+        assert hits == [1], "Tastenkuerzel danach"
+        ran.append(1)
+    p.runner.finished.connect(after)
+    return ran
+
+
 def create(b, root, report):
     from elucida.app import folder_load as FL
     from elucida.app import project as PRJ
@@ -937,6 +971,7 @@ def in_background(b, root, report):
                 texts = []
                 p.go()
                 assert w._folder_busy and not w.close(), "Fenster schließt mitten im Anlegen"
+                ran = closed(w, p)
                 p.runner.said.connect(lambda t, _x: texts.append(t))
                 if stop:
                     until(lambda: len(texts) > 6)
@@ -946,6 +981,7 @@ def in_background(b, root, report):
                     p.close_page()
                 else:
                     until(lambda: p.runner is None, 200)
+                assert ran == [1]
         assert not seen and p.result and not p.log.bad, (seen, p.log.bad)
         assert [x.name for x in d.iterdir()] == ["Lauf"]
         if w.__dict__.get("_folder_job"):

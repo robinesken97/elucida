@@ -17,7 +17,9 @@ from pathlib import Path
 
 import yaml
 from PySide6.QtCore import QEvent, QObject, QTimer, Signal
+from PySide6.QtGui import QAction, QShortcut
 from PySide6.QtWidgets import QApplication, QWidget
+from shiboken6 import isValid
 
 from elucida.app import folder_names as FN
 from elucida.app import project as PRJ
@@ -510,21 +512,49 @@ def _drop_copies(new, units):
 
 # ------------------------------------------------------------------------------------------------- Ablauf
 class _Gate(QObject):
-    """Solange geladen wird, bekommt nur die Seite des Imports Eingaben: das Hauptfenster wechselt darunter die Verbindung."""
-    BLOCK = {QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.KeyPress, QEvent.Shortcut, QEvent.ShortcutOverride, QEvent.DragEnter,
-             QEvent.Drop, QEvent.Wheel, QEvent.ContextMenu}
+    """Solange geladen wird, bekommt nur die Seite des Imports Eingaben: das Hauptfenster wechselt darunter die Verbindung.
+    Hängt am Fenster (QWindow) und an den Tastenkürzeln, nie an der ganzen Anwendung: dort liefe jedes Ereignis jedes inneren
+    Elements durch Python, und PySide stürzt dabei ab (Linux, macOS)."""
+    PLACED = {QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.Wheel, QEvent.ContextMenu, QEvent.DragEnter, QEvent.DragMove,
+              QEvent.Drop}
 
-    def __init__(self, page):
+    def __init__(self, main, page):
         super().__init__(page)
-        self.page = page
+        self.main, self.page = main, page
+        self.win = main.windowHandle()
+        bar = main.menuBar()
+        self.menus = [a for a in bar.actions() if a.isEnabled()]     # grau: auch die Menüleiste von macOS, die Kürzel selbst auslöst
+        self.keys = [bar, *(a for a in main.findChildren(QAction) if not a.shortcut().isEmpty()), *main.findChildren(QShortcut)]
+        for a in self.menus:
+            a.setEnabled(False)
+        for x in (self.win, *self.keys):
+            if x is not None:
+                x.installEventFilter(self)
+
+    def open(self):
+        for x in (self.win, *self.keys):
+            if x is not None and isValid(x):
+                x.removeEventFilter(self)
+        for a in self.menus:
+            if isValid(a):
+                a.setEnabled(True)
+
+    def _inside(self, w):
+        return w is not None and (w is self.page or self.page.isAncestorOf(w))
 
     def eventFilter(self, obj, ev):
-        if ev.type() in self.BLOCK:
-            if ev.type() == QEvent.Shortcut:
-                return True
-            if isinstance(obj, QWidget) and obj.window() is self.page.window() and obj is not self.page and not self.page.isAncestorOf(obj):
-                return True
-        return False
+        kind = ev.type()
+        if kind == QEvent.Shortcut:
+            return obj is not self.win
+        if obj is not self.win or QApplication.activePopupWidget() is not None:      # offene Liste der Seite: Klick daneben schließt sie
+            return False
+        if kind in self.PLACED:
+            at = ev.pos() if kind == QEvent.ContextMenu else ev.position().toPoint()
+            if self._inside(self.main.childAt(at)):
+                return False
+            ev.setAccepted(False)
+            return True
+        return kind == QEvent.KeyPress and not self._inside(self.main.focusWidget())
 
 
 class Runner(QObject):
@@ -546,8 +576,7 @@ class Runner(QObject):
         self.main._folder_busy = True
         self.quiet = _quiet(self.main, self.log)
         self.quiet.__enter__()
-        self.gate = _Gate(self.page)
-        QApplication.instance().installEventFilter(self.gate)
+        self.gate = _Gate(self.main, self.page)
         if not sync:
             self.timer.start(0)
             return None
@@ -613,7 +642,7 @@ class Runner(QObject):
     def end(self, value, ex):
         self.running, self.result = False, (value, ex)
         self.timer.stop()
-        QApplication.instance().removeEventFilter(self.gate)
+        self.gate.open()
         self.quiet.__exit__(None, None, None)
         self.main._folder_busy = False
         self.finished.emit(value, ex)
