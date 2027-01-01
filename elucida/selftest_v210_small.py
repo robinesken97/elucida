@@ -210,6 +210,83 @@ def si_pointer(bench, report):
     report.append("SI page of a compound points to the complete SI of its project; one name for it: OK")
 
 
+# Meldungen des Editors, die unsere Werkzeuge auslösen (Wortlaut in reshiki_bg.wasm): jede muss übersetzt erscheinen
+EDITOR_TEXTS = (
+    "No compatible attachment: match elements and an eligible bond, with room for the new bonds.",
+    "Choose a plain single/double bond or a compatible aromatic ring edge.", "Can't fuse to this bond", "Can't place the ring here",
+    "Chain overlaps an atom \u00b7 Release on an endpoint to connect, or change direction", "Chain would repeat an existing bond",
+    "Drag from a bonded explicit H to an existing acceptor", "Drag from a bonded H to an N, O, F or S acceptor",
+    "Drag away from the starting atom to add a bond", "This symbol is a drawing annotation. Use free placement; explicit H bonds carry stereochemistry.",
+    "Choose a piece in the Equipment panel", "Choose an icon in the Icons panel", "Click the drawing to place. Esc cancels.",
+    "Click again to add another copy. Esc stops.", "Select something first")
+
+
+def drawing_hints(bench, report):
+    """Keine englische Hinweiszeile im Zeichenfeld, die Meldungen unserer Werkzeuge in der Sprache der App."""
+    import json
+
+    import elucida
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication
+    from elucida.app import drawing_editor as DE, i18n, project as PRJ
+    wasm = (elucida.ROOT / "assets" / "reshiki" / "editor" / "dist" / "editor" / "reshiki_bg.wasm").read_bytes()
+    gone = [x for x in EDITOR_TEXTS if x.encode("utf-8") not in wasm]
+    assert not gone, f"neue Fassung des Editors, Meldungen anders: {gone}"
+    f = bench.out / "hinweis.cdxml"
+    f.write_text(PRJ.EMPTY_CDXML, encoding="utf-8")
+    was, seen = i18n.get_lang(), {}
+    try:
+        for lang in ("de", "en"):
+            i18n.set_lang(lang)
+            ed = DE.DrawingEditor()
+            if ed.view is None:
+                report.append("Hints of the drawing editor: no drawing editor here, skipped")
+                return
+            ed.resize(900, 560)
+            ed.show()
+            ed.open_path(f)
+            try:
+                assert until(lambda: ed.ready and ed.path, 60), ed.status.text()
+                ed.autosave.timeout.disconnect()
+                if not ed.editable:
+                    report.append("Hints of the drawing editor: no WebGL 2 here, skipped")
+                    return
+                line = "document.getElementById('reshiki-editor-status')"
+                for raw in EDITOR_TEXTS:
+                    for _ in range(40):                          # direkt nach dem Öffnen schreibt der Editor selbst noch in die Zeile
+                        got = ed._js(f"(async () => {{ const s = {line}, was = s.textContent; s.textContent = {json.dumps(raw + ' · No selection')}; "
+                                     "await new Promise((r) => setTimeout(r, 30)); const t = document.querySelector('#bars .say').textContent; s.textContent = was; return t; })()")
+                        if got:
+                            break
+                        pump(0.25)
+                    assert got and not got.startswith("m_") and (lang == "en" or raw not in got), (lang, raw, got)
+                    seen.setdefault(raw, set()).add(got)
+                # Ring schwebt: der Editor schreibt seine Hinweiszeile unten ins Zeichenfeld, unsere Fläche liegt darüber
+                ed._js("window.elucida.tools.choose('benzene')")
+                view = ed.view.focusProxy() or ed.view
+                for dx in (0, 3, 6):
+                    at = QPointF(view.width() * 0.6 + dx, view.height() * 0.4)
+                    QApplication.sendEvent(view, QMouseEvent(QEvent.MouseMove, at, QPointF(view.mapToGlobal(at)), Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+                    pump(0.1)
+
+                def strip():
+                    im = ed.view.grab().toImage()
+                    k = im.width() / ed.view.width()
+                    return {im.pixel(int(x * k), int((ed.view.height() - y) * k)) for x in range(116, ed.view.width() - 12, 2) for y in range(50, 78, 2)}
+                assert len(strip()) == 1, "Hinweiszeile des Editors sichtbar"
+                ed._js("(() => { const s = document.createElement('style'); s.textContent = '#bars .foot::before{display:none}'; document.head.append(s); return true; })()")
+                assert until(lambda: len(strip()) > 1, 10), "die Prüfung sieht die Hinweiszeile nicht (Editor zeigt sie nicht mehr?)"
+            finally:
+                ed.close()
+                ed.deleteLater()
+                pump(0.1)
+    finally:
+        i18n.set_lang(was)
+    assert all(len(v) == 2 for v in seen.values()), seen
+    report.append("Hints of the drawing editor: no English line in the drawing, its messages in the language of the app (German and English): OK")
+
+
 def run(section, report, out, pub):
     """Aufruf am Ende von `selftest.selftest`. pub: Funktion (Fenster, Ordner) -> Projektordner."""
     b = None
@@ -228,6 +305,9 @@ def run(section, report, out, pub):
         with section:
             # v210s: Hinweis auf die Gesamt-SI
             si_pointer(bench(), report)
+        with section:
+            # v210s: Hinweise des Zeicheneditors in der Sprache der App
+            drawing_hints(bench(), report)
     finally:
         if b is not None:
             b.close()

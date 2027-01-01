@@ -74,7 +74,10 @@ const KEYS = { v: "select", " ": "select", l: "lasso", x: "b1", b: "b1", 1: "b1"
 
 const STYLES = ["JACS / ACS", "ACS Document 1996", "Nature", "RSC", "Angewandte", "SYNLETT / SYNTHESIS"], THEMES = ["Publication", "Presentation", "Pastel", "Jmol", "VESTA"];
 const NOISE = /^(Keyboard drawing (on|off)|Drawing (changed|updated|style \w+)|Document opened|New document|History restored|Atom shortcut applied|Recently edited molecules selected|(Text edit|Export|Connect|Arrow source) canceled|Mark cleared|Ungrouped .*|Reaction arrow and .* added|Expanded [1-9].*|.* bond defaults|.* applied|.* colors)( ·.*)?$/;
-const MESSAGES = [[/no available valence/, "m_valence"], [/would overlap another atom/, "m_overlap"], [/^Editing text/, "m_text"], [/^Select something first/, "m_select"], [/^Select (exactly one|one|an? (atom|molecule)|atoms) .*(molec|component)/, "m_one"], [/^Expanded 0 /, "m_noabbr"], [/^Wrapped in a panel/, "m_wrapped"], [/^No chemistry errors found/, "m_checked"], [/^No target here/, "m_target"], [/^Arrow start set/, "m_start"], [/^Hydrogen bonds need/, "m_hbond"], [/valence (\d+) is too large for (\w+)/, "m_toomany"]];
+const MESSAGES = [[/no available valence/, "m_valence"], [/would overlap another atom/, "m_overlap"], [/^Editing text/, "m_text"], [/^Select something first/, "m_select"], [/^Select (exactly one|one|an? (atom|molecule)|atoms) .*(molec|component)/, "m_one"], [/^Expanded 0 /, "m_noabbr"], [/^Wrapped in a panel/, "m_wrapped"], [/^No chemistry errors found/, "m_checked"], [/^No target here/, "m_target"], [/^Arrow start set/, "m_start"], [/^(Hydrogen bonds need|Drag from a bonded )/, "m_hbond"],
+  [/^(No compatible attachment|Choose a plain single\/double|Can't (fuse|place the ring)|The ring could not be inserted|Match the chosen source atom|No unambiguous aromatic ring)/, "m_ring"],
+  [/^Chain (overlaps|would repeat)/, "m_chain"], [/^Drag away from the starting atom/, "m_away"], [/^This symbol is a drawing annotation/, "m_free"],
+  [/^Choose a piece in/, "m_piece"], [/^Choose an icon in/, "m_icon"], [/^Click the drawing to place/, "m_place"], [/^Click again to add another/, "m_again"], [/valence (\d+) is too large for (\w+)/, "m_toomany"]];
 // The status line ends with the selection: counts, then possibly the kind of a single object. While the keyboard draws it
 // names its marker there instead.
 const COUNT = /^\d+ (atom|bond|point|group|other)s?$/, MARKER = /^(No selection|Empty position|\S+ #\d+( marked)?|Bond \d+–\d+)$/;
@@ -501,7 +504,7 @@ export function toolbars({ root, surface, click, wheel, ready, revision, read })
     if (/^Keyboard drawing (on|off)/.test(message)) keyboard = message;
     const known = MESSAGES.find(([test]) => test.test(message));
     say.textContent = NOISE.test(message) ? (/^Keyboard drawing on/.test(keyboard) ? t("m_keyboard") : "") : known ? known[0].exec(message).reduce((s, part, i) => s.replace(`{${i}}`, part), t(known[1])) : message;
-    say.classList.toggle("warn", /valence|overlap|too large/.test(message));
+    say.classList.toggle("warn", /valence|overlap|too large|No compatible|Can't /.test(message));
     say.title = say.textContent;
     options();
     if (!drive.running) check([60]);
