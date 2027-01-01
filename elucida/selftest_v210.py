@@ -126,6 +126,32 @@ def folder_readme(bench, report):
     report.append("README.txt in the project folder: created, refreshed, never over a foreign, edited or deleted one: OK")
 
 
+def path_card(bench, report):
+    """Karte eines Reaktionspfads: „Im Ordner zeigen“ öffnet den Ordner genau dieses Pfads."""
+    from elucida.app import publication as PUB
+    from elucida.app import publication_view as PV
+    from elucida.app import reaction_paths as RP
+    w, opened = bench.win, []
+
+    class Desk:
+        openUrl = staticmethod(lambda u: opened.append(Path(u.toLocalFile())) or True)
+    w.open_publication(bench.pub)
+    pump(0.5)
+    items = PUB.load(bench.pub)["reaction_paths"]
+    cards = w.pub_page.path_cards
+    assert items and [c.item["uid"] for c in cards] == [x["uid"] for x in items]
+    desk, PV.QDesktopServices = PV.QDesktopServices, Desk
+    run_menu, PV.QMenu = PV.QMenu, type("Menu", (QMenu,), {"exec": lambda m, *a: next(
+        x for x in m.actions() if x.text() == T("recent_reveal")).trigger()})
+    try:
+        for c in cards:
+            w.pub_page._path_menu(c, c.rect().center())
+    finally:
+        PV.QDesktopServices, PV.QMenu = desk, run_menu
+    assert opened == [RP.directory(bench.pub, x["uid"]) for x in items] and all(d.is_dir() for d in opened), opened
+    report.append("Reaction path card shows the folder of its path: OK")
+
+
 def _made(pdir):
     from elucida.app import project as PRJ
     p = PRJ.staging(pdir, "v210") / "made_up_values.csv"
@@ -152,6 +178,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210: README.txt im Projektordner
             folder_readme(bench(), report)
+        with section:
+            # v210: Pfadkarte zeigt ihren Ordner
+            path_card(bench(), report)
     finally:
         if b is not None:
             b.close()
