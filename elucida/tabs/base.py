@@ -46,6 +46,7 @@ from elucida.app.i18n import TEXTS as TEXTS_
 from elucida.app import style as STYLE
 from elucida.app.style import HINT_CSS, WARN_CSS, align_forms, make_form
 from elucida.si import presets as PRE
+from elucida.tabs import td_texts as TD_TEXTS
 from elucida.tabs.axis_ranges import OwnRanges
 from elucida.tabs.layout_follow import LayoutFollow
 
@@ -3693,10 +3694,15 @@ class OverlayTab(FigureTab):
                 "calculated vibronic" if any(e["kind"] == "esd" for e in vis) else "")
         n = "<b>" + html.escape(name) + "</b>"
         if meas and calc:
-            return f"Experimental and {calc} UV-Vis spectra of {n}." + self.scaled_text() + energy_draw.caption(self.axes_own())
+            return f"Experimental and {calc} UV-Vis spectra of {n}." + TD_TEXTS.caption(self) + self.scaled_text() + energy_draw.caption(self.axes_own())
         if calc:
-            return f"{calc[0].upper() + calc[1:]} UV-Vis spectra of {n}." + self.scaled_text() + energy_draw.caption(self.axes_own())
+            return f"{calc[0].upper() + calc[1:]} UV-Vis spectra of {n}." + TD_TEXTS.caption(self) + self.scaled_text() + energy_draw.caption(self.axes_own())
         return f"UV-Vis spectra of {n}." + self.scaled_text() + energy_draw.caption(self.axes_own())
+
+    @TBL.marks
+    def methods_text(self):
+        """Herkunft und Verbreiterung der gerechneten Spektren (Niveau, FWHM, Verschiebung, Gewichte)."""
+        return TD_TEXTS.methods(self)
 
     def scaled_text(self) -> str:
         """Satz der Unterschrift: welche gezeichnete Kurve mit Faktor/Versatz steht, wenn die Achse ε bzw. Absorbanz zeigt
@@ -4426,6 +4432,8 @@ class OverlayTab(FigureTab):
             count, shift = {}, float(e.get("shift", 0.0) or 0.0)
             name = X.bare_label(e["label"]) + (f" · {Path(s_['file']).stem}" if len(self.sources(e)) > 1 else "")
             for k, (E, f, m) in enumerate(zip(r["E"], r["f"], mult)):
+                if E == 0:                               # Grundzustand auf sich selbst (ROCIS mit SOC): kein Übergang
+                    continue
                 count[m] = count.get(m, 0) + 1
                 info["total"] += 1
                 if m == 3 and f <= 0 and not st.get("triplets"):
@@ -4449,7 +4457,7 @@ class OverlayTab(FigureTab):
         has_parts = any(r_["parts"] for r_ in rows)
         out = []
         for r_ in rows:
-            head = [r_["entry"], r_["state"], f"{r_['E']:.2f}", core.fmt_lam(r_["lam"]), f"{r_['f']:.3f}"]
+            head = [r_["entry"], r_["state"], f"{r_['E']:.2f}", core.fmt_lam(r_["lam"]) if r_["E"] > 0 else "–", f"{r_['f']:.3f}"]
             big = [(f"{a} → {b}", f"{w * 100:.0f}") for a, b, w in r_["parts"] or () if w >= wmin]
             if not has_parts:
                 out.append(head + ["", ""])
@@ -4528,7 +4536,8 @@ class OverlayTab(FigureTab):
         for rule in sorted(info["rules"]):
             notes.append(X.RULE_SI[rule].format(w=f"{wmin * 100:.0f}"))
         if info["shifts"]:
-            notes.append("Energies without the shift applied in the figure.")
+            notes.append("Energies without the shift applied in the figure (" + ", ".join(
+                f"{v:+.2f}".replace("-", "−") for v in sorted(info["shifts"])) + " eV).")
         return [("tabcap", f"{self.table_methods()} excitations of", name), ("params", head, body, {"fit": True}),
                 ("note", " ".join(notes)), ("gap",)]
 
@@ -4556,7 +4565,9 @@ class OverlayTab(FigureTab):
             Es.append(np.asarray(r["E"], float))
             fs.append(np.asarray(r["f"], float) * float(s_.get("weight", 1.0)))
             mult += list(r.get("mult") or [None] * len(r["E"]))
-        return np.concatenate(Es), np.concatenate(fs), mult
+        E, f = np.concatenate(Es), np.concatenate(fs)
+        ok = E > 0                                       # 0 eV (Grundzustand auf sich selbst) oder darunter: keine Wellenlänge
+        return (E, f, mult) if ok.all() else (E[ok], f[ok], [m for m, k in zip(mult, ok) if k])
 
     @staticmethod
     def shared_states(a, b, tol_ev=0.002):
