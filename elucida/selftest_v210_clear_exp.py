@@ -327,9 +327,9 @@ def kinetics(bench, report):
     d, wl = bench.out / "input", np.arange(350.0, 601.0)
     d.mkdir(exist_ok=True)
     band, t0, files = np.exp(-((wl - 450) / 30) ** 2), dt.datetime(2026, 4, 1, 9, 0, 0), []
-    for i in range(9):
-        a = 0.25 + 0.6 * np.exp(-0.4 * i)
-        t = t0 + dt.timedelta(days=i)
+    for i in range(17):                                            # alle 12 Stunden; erst genug Punkte zeigen einen Gang
+        a = 0.25 + 0.6 * np.exp(-0.2 * i)
+        t = t0 + dt.timedelta(hours=12 * i)
         files.append(str(DEMO.cary_csv(d / f"kin{i}.csv", [("KIN-20uM", wl, a * band, f"{t:%d.%m.%Y %H:%M:%S}")])))
     w.show_tab("uvkin")
     t = w.uvkin_tab
