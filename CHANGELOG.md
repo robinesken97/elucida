@@ -2,6 +2,96 @@
 
 # Changelog
 
+## 2.1.0 – 2027-01-02
+
+### Highlights
+- **Project from a folder:** drag a folder with mixed measurement files into the window. Elucida assigns the files to compounds, also by lab notebook numbers, and creates nothing before you confirm.
+- **Compare anything with anything:** measured curves of all kinds in one figure, quantity vs. quantity, HOMO and LUMO, superposed structures.
+- **Calculations in the NMR tab:** qNMR, Evans method and DOSY with the formula, all inputs and where they come from.
+- **Read and click curves:** the mouse shows the nearest measured point, a click offers what can be done there.
+- **Clear what every number is:** captions and methods texts state only what was entered or measured, and every conversion with its value.
+- **Faster:** start, opening, tabs, drawing and export.
+
+### New
+- **Project from a folder:** “File → Data from a folder …”, “New → Project from a folder …” or drag the folder into the window. Elucida recognizes measurement files by their content, assigns them to compounds (subfolders, file names, information inside the file), gives the reason for every assignment and creates nothing before you confirm. Rename, move, merge, split and leave out in the list first. The chosen folder is not changed.
+- **Lab notebook numbers:** files such as “ABC-123_IR”, “ABC-2-045 1H” or “ABC II 045” are grouped by their number, also when the number is only in the title of the measurement. Batches and fractions stay separate. If a number looks misspelt, Elucida offers to merge it. The numbers are kept in the field “Lab notebook no.” of the compound, and later files find their compound through it.
+- **Several files at once** into the open compound: “File → Load several files …” or drag them into the window. Each goes to its tab, and all together are one undo step.
+- **“Measured Curves” comparison:** charge–discharge curves, electrolyses, chromatograms, TGA, DSC, Raman, isotope patterns, powder patterns, decays, excitation spectra and SEC (absorbance vs. potential), stacked or overlaid. Order, colour, name, factor, shift and scale bar can be set per curve. Anything that does not fit the same axis (other reference, polarity, radiation) is left out, and a note gives the reason.
+- **“Quantity vs. Quantity” comparison:** one point per compound, for example E½ against HOMO energy, or against your own values such as Hammett constants. Optional straight line from three points on; slope and intercept with standard error, R² and the number of points are given in the caption.
+- **“HOMO and LUMO” comparison:** energies of several compounds on one axis, optionally with the gap and orbital pictures. Different methods, basis sets or programs are flagged.
+- **“Overlay of Structures” comparison:** crystal structure against calculation, or two compounds superposed, with RMSD. The caption gives the number of atoms and whether H atoms are included. If the atom assignment is ambiguous, nothing is superposed.
+- **Property table:** new columns for quantum yield, lifetime, HOMO-LUMO gap and capacity loss (per cycle, per day, R² and type of fit).
+- **Sources of the values:** new property tables state the technique, the conditions and anything entered by hand in a footnote (can be switched off). If values in one column or on one axis were obtained under different conditions (solvent, method, reference, fit …), a note below says so.
+- **Slides from the selection:** packing, PXRD, orbital pictures, NTOs and the figures from “Other” now go onto slides too.
+- **NMR, new “Calculations” page:**
+  - **qNMR:** purity or NMR yield against an internal standard. Areas come from a spectrum with raw data or are typed; the molar mass comes from the compound. Notes for unchecked relaxation, overlapping ranges and values above 100%.
+  - **Evans method:** susceptibility and µ_eff from two clicked lines or from Δν, compared with the spin-only value. You choose the field direction and the source of the diamagnetic correction; the methods text states both.
+  - **DOSY:** diffusion coefficients from a pasted table or directly from a TopSpin experiment (ser and difflist). The hydrodynamic radius appears only with viscosity and temperature.
+  - Every result comes with its formula, all inputs with unit and origin (data file, spectrum, compound, entered, constant), every correction as “applied” or “not applied”, and all assumptions.
+  - Each calculation goes into table, SI, methods text, Excel and CSV, and each can be left out of the SI.
+- **Raman blank:** load the spectrum of solvent, cuvette or window, show it in the figure and subtract it if you wish (factor 1, by hand or from a range). Bands that the blank also shows are marked. Raw data and negative values are kept; caption and methods text state the factor.
+- **Reading values:** the mouse now finds the nearest drawn curve, also on steep flanks, on the forward and reverse scan of a CV, in the inset, on the second axis and on sticks (HRMS, calculated transitions). The value stands next to the measured point. For normalized, smoothed, corrected or shifted curves the value from the file is stated as well. Fits, simulations and calculations are named as calculated.
+- **Click a curve:** a click selects a curve. The card then shows its value and what can be done at this point: copy the value, color, line width, hide, and depending on the tab e.g. label a band (UV-Vis), add a band to the list (IR, Raman), evaluate a couple or set the baseline (CV), limits of a peak (HPLC, DSC) or a step (TGA), highlight a spectrum (SEC), maximum (fluorescence), g value (EPR), trace at this wavelength (kinetics). Esc or a click beside the curves clears the selection. The highlight never appears in exports or the SI.
+- **IR and Raman:** own bands can be added from the curve to the list and the SI line.
+- **First-order decay (UV-Vis kinetics, EPR): “With final value”.** For curves that do not fall to zero. Off as before. R² is now always in the table, and a note appears when the equation does not describe the points well.
+- **Synthesis: “Reference molecules per product”** (default 1). For dimers and similar products: with 2 the yield is right.
+- **More ORCA versions:** CASSCF results of ORCA 5.0 and 7.0 and NBO results of ORCA 7.0 are read. Occupations that belong to a state average are labelled as such. NEVPT2, SORCI and MC-PDFT of these versions are not read, and the DFT tab says so.
+- **ChemStation reports as text:** the HPLC + TGA tab reads the “Area Percent Report” (`*_Report.TXT`), one table per detector signal. You tick the rows as for a PDF.
+- **Elemental analysis as text:** **From Report …** in the IR + EA tab also reads text files with lines such as `C [%]: …`.
+- **More measurement files:** Bruker WinEPR (`.par` + `.spc`) in the EPR tab, PANalytical `.xrdml` for powder patterns, and the German text export of Mettler-Toledo STARe.
+- **PowerPoint:** the scheme of the **Synthesis** tab is an editable ChemDraw object on the slide, as it already is in Word. Editing by double-click needs ChemDraw and works on Windows only.
+- **Word and PowerPoint without .cdx:** a loaded ChemDraw file (CDXML) becomes an editable object without being saved in the drawing editor first. If the drawing editor cannot read everything in it, the scheme stays a vector picture. Your file is not changed.
+- **Example project:** the precursor now also has data in the **TD-DFT**, **CV** (an irreversible oxidation: the results table marks it red, because there is no reverse wave) and **DFT** tabs (with an orbital overview). All of it is invented.
+- **Finding files:** right-click an entry → **Show in folder**. The arrow next to the folder button leads to data, figures, tables, SI or the project.
+- **README.txt in the project folder:** exports add it; it explains the structure and names the reaction paths. A file of your own is never overwritten.
+- **Export with progress:** "Export all", the SI and the complete SI show what they are working on and can be cancelled. New files replace the old ones only when all of them are ready. After cancelling, everything is as it was before.
+
+### Changed
+- **ε: band position.** A band is still found on the smoothed curve, but λ and ε are now taken at the maximum of the measured, unsmoothed curve. For asymmetric bands both were slightly off (example with invented data: 452 nm and 11940 instead of 450 nm and 12000). Compounds already evaluated keep their values. If something would change, the tab shows a note with the old and new values and the link “Determine again”; this can be undone. The methods text says how the position was found.
+- **CV and SEC:** the reference electrode is no longer preset. Without an entry the axis says “reference electrode (not specified)”. Older projects keep Ag/AgNO₃; a note asks you to confirm or change it.
+- **CV:** “at rt” appears in the caption only if it was entered. An entered shift to the Fc scale is given with its value in the caption and methods text. If the current is drawn with reversed sign, the methods text says so.
+- **Fluorescence:** λex is no longer preset to 350 nm. Without it the caption leaves it out and a note appears. The caption also gives the normalization range of the absorption and omitted scattered light.
+- **HRMS:** if the file does not state the ionization, the line reads “HR-MS(+)” instead of “HR-MS-ESI(+)”. The ionization can now be chosen. The caption says how many scans were averaged and that the lower pattern is calculated.
+- **H cell:** the axis reads “capacity [% of theoretical]”, and “cell voltage [V]” for a cell voltage. “Symmetric” is no longer in the caption. Files with the charge in another unit than C are refused.
+- **X-ray:** threshold, solution method and GooF are named as in the CIF. The caption of the powder pattern states background and scaling.
+- **IR, Raman, DSC, quantum yield, lifetime:** captions and methods texts give baseline, scaling, sample mass and further steps with their values. For lifetimes you can choose whether the values are photon counts.
+- **Level of theory:** Captions and methods texts name the dispersion correction, a solvent from the input block and further basis sets. Words that are not a method (e.g. `NoUseSym`) no longer appear.
+- **Calculated UV-Vis spectra:** The caption states level of theory, spin–orbit coupling, weights, band width and shift. There is a new methods text with the broadening formula, also in the Word SI. The project comparison states the same.
+- **EPR calculations:** A(iso) and A(FC) are shown side by side. Figure and EasySpin script use the printed total A(iso). If it is missing, A(FC) is used and the tab says so. For metals this changes the couplings shown.
+- **EPR simulations:** Caption and methods text give S, g, D and E from the parameter file and the field shift.
+- **Energy profile in G or H:** A multireference level without a frequency calculation has no level in the figure (and no line across the gap) and empty cells in SI and CSV. Before, its electronic energy was listed there.
+- **Multireference in the energy profile:** The caption names the averaged roots. A note appears if another state is lower than the selected one.
+- **Thermochemistry:** The texts name quasi-RRHO with the printed parameters and the frequency scaling factor. With several temperatures the tab says which one is used.
+- **NMR temperature:** 298 K is marked “assumed, please check” as long as the file gives no temperature. Confirming or editing it removes the note.
+- **IRC and NICS:** The caption says what the reaction coordinate is. The legend of a NICS scan along the normal gives its range.
+- **EPR calculation without population analysis:** ORCA outputs with `NoPop` now show their hyperfine couplings. The Spin Density page says why it is empty.
+- **Reaction paths, Draw freely:** in the chosen **Figure Style**, the composed picture gets the width, fonts and line widths of the publisher, in the export and in the SI. Structures and pictures shrink with it. The drawing itself and its CDXML/CDX stay as drawn.
+- **Export tab, SI Structure of a compound:** a line names the place of the complete SI of the project.
+- **One name:** "Combined SI" is now called "Complete SI" everywhere.
+- **Speed:** The program starts faster, opens tabs faster and draws right after a click. While you type it still waits until you pause. It prepares the tabs with data while you pause, so the first click on a tab shows it sooner. Switching between light and dark, zooming in 3D pictures and reading large cube, AICD and NICS files are faster. Numbers and figures are unchanged.
+- **Appearance:** headings are centred between two lines in all tabs, table headers are gray and bold, “Include in SI” is a switch in the heading row, and cards use the full height.
+- **Tables in the SI:** more space between the header and the first row.
+
+### Fixed
+- **Tab “Other” open:** PDF, SVG and PNG files dropped while the tab “Other” was open ended up as structure, NMR spectrum or photo instead of in that tab.
+- **ORCA energies with TD-DFT:** ORCA prints the energy of an excited state as its final energy as soon as the calculation contains `%tddft`, even in a plain single point. The DFT tab, the SI, the energy table, composite energies, energy profiles and the comparison table now say so and, in the DFT tab and the SI, give the SCF energy. The values themselves are unchanged.
+- **Other excited-state methods in ORCA:** the same applies to ADC(2), EOM-CCSD, STEOM-CCSD and STEOM-DLPNO-CCSD, and with ROCIS the final energy is not the SCF energy. Which state the final energy belongs to is worked out from the printed numbers.
+- **Frequencies of the wrong geometry:** if an ORCA optimization was started with `Calc_Hess` or `Recalc_Hess` and has no `Freq` at the end, the app combined H, G and the frequencies of an earlier geometry with the final coordinates. They are no longer shown, *E*_el is now the final energy, and the DFT tab says why. This changes numbers in such projects.
+- **Broken symmetry and ⟨S²⟩:** the SI text of open-shell ORCA calculations gives ⟨S²⟩ as printed. A broken-symmetry calculation is named as such with *M*_S and no longer carries the multiplicity of its high-spin start.
+- **Method of calculated spectra:** spectra from EOM-CCSD, STEOM-CCSD, ADC(2), ROCIS and QD-NEVPT2 are no longer called “TD-DFT” in the caption, the table and the name of new entries.
+- **Natural orbitals** (`.uno`, `.unso`) show only their occupation. The energies in these files belong to other orbitals.
+- **Diatomic molecules** such as O₂ were not drawn in the DFT tab (“float division by zero”) if they lie along the z axis, as most programs write them. They are now shown from the side.
+- **Compound from the MS report:** taking over the formula in the HRMS tab deleted the notebook number, the note and other entries of the compound. They are kept.
+- **ORCA outputs without the banner** are recognized by their version line.
+- **CASSCF convergence:** many converged calculations were reported as “convergence not confirmed”, also in the SI text, and had no diradical indicator. Both are corrected.
+- **Table of excitations:** it failed if a ROCIS output had a row with 0 eV and the threshold for f was off.
+- **TD-DFT on a broken-symmetry solution:** states are no longer marked as triplets. The printed multiplicity is only a rounded value there.
+- **Drawing editor in German:** messages after a click, e.g. when a ring does not fit, appeared in English.
+- **Hints with wrong names:** some texts named buttons or fields that are called differently, and one said "bottom right" for the button **Export** at the top right. "Add compound" now says that the program asks whether to move or copy the folder.
+- **Lines too thin in reaction profiles:** exported profiles and composed pictures keep the minimum line width of the figure style.
+- **Excel workbooks:** "Export all" right after opening a compound left some result tables out of the Excel workbooks (for example HOMA, packing contacts, TD-DFT transitions).
+- **Renaming:** a name that is still being typed stays with its entry when you click another spectrum.
+
 ## 2.0.4 – 2026-12-30
 
 ### Highlights

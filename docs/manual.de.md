@@ -97,12 +97,33 @@ Zum Ausprobieren ohne eigene Daten:
 
 ## Verbindungen, Projekte, Export
 
-Alles zu einer Verbindung liegt in ihrem Ordner. Der Ordner-Knopf oben öffnet ihn im Explorer, Finder oder Dateimanager. Dateien, die du lädst, werden hineinkopiert. Deine Originale bleiben unverändert.
+Alles zu einer Verbindung liegt in ihrem Ordner. Der Ordner-Knopf oben öffnet ihn im Explorer, Finder oder Dateimanager. Dateien, die du lädst, werden hineinkopiert. Deine Originale bleiben unverändert. Ein Rechtsklick auf einen Eintrag im Tab und **Im Ordner zeigen** führt zu seiner Datei. Der Pfeil neben dem Ordner-Knopf führt zu Messdaten, Abbildungen, Tabellen, SI oder Projekt.
+
+Beim ersten Export schreibt Elucida eine `README.txt` in den Projektordner. Sie erklärt den Aufbau und benennt die Reaktionspfade. Eine eigene Datei dieses Namens bleibt, und gelöscht kommt sie nicht wieder.
 
 ### Dateien laden
 
 - Du kannst Dateien ins Fenster oder auf das Programmsymbol ziehen.
 - Der offene Tab wechselt dabei nie von selbst. Die Einblendung unten rechts nennt den Ziel-Tab und kann ihn anzeigen.
+
+### Projekt aus einem Ordner
+
+1. **Neu → Projekt aus einem Ordner …** wählen oder einen Ordner mit gemischten Messdaten ins Fenster ziehen. Ist ein Projekt offen, kommen die Daten auch dort hinein (**Ziel**: Dieses Projekt).
+2. Die Liste zeigt je Verbindung ihre Messungen, den Reiter und den Grund der Zuordnung. **Zu klären** sammelt, was Elucida nicht sicher weiß, **Nicht erkannt** nennt den Grund.
+3. Dateien oder eine Verbindung anklicken, um umzubenennen, zu verschieben, zusammenzulegen, aufzuteilen oder auszulassen. Dateien lassen sich auch auf eine Verbindung ziehen.
+4. **Projekt anlegen.** Die Dateien werden kopiert, der Ordner bleibt unverändert. Nach „Abbrechen“ oder einem Fehler ist nichts angelegt.
+
+**Zuordnung:** zuerst Unterordner, dann der Dateiname, dann Titel, Probe oder Kommentar in der Datei. Gleiche Dateien werden nur einmal geladen. Ordner, die schon ein Projekt oder eine Verbindung sind, kommen mit allen Daten mit.
+
+**Laborbuchnummern** bestehen aus dem Kürzel der Person, auf Wunsch der Buchnummer (arabisch oder römisch) und der Nummer des Experiments: „ABC-123“, „ABC-2-045“, „ABC-II-045“, mit Bindestrich, Unterstrich, Punkt, Leerzeichen oder ohne. Ansätze und Fraktionen („ABC-123A“, „ABC-123-F2“) bleiben eigene Verbindungen. Reine Zahlen („1234“) zählen nur, wenn verschiedene Messungen dieselbe tragen. Ist das Kürzel zugleich der Name einer Messart („MS-123“, „CV-12“), ordnest du die Dateien selbst zu.
+
+**Ähnliche Nummern:** Steht in einer Zeile „Sieht aus wie ABC-123 …“, ist eine Nummer vermutlich vertippt oder anders geschrieben. **Zusammenlegen** vereint beide, **Getrennt lassen** blendet den Hinweis aus. Ohne Antwort bleiben sie getrennt.
+
+**Später weitere Daten:** Nach dem Umbenennen oder Zusammenlegen stehen die Nummern im Feld **Laborbuch-Nr.** der Verbindung. Lädst du später einen Ordner in dasselbe Projekt, gehen Dateien mit diesem Namen oder dieser Nummer in die vorhandene Verbindung (Vermerk „vorhanden“). Mit einem anderen Namen entsteht eine neue.
+
+### Mehrere Dateien auf einmal
+
+In der offenen Verbindung **Datei → Mehrere Dateien laden …** oder mehrere Dateien ins Fenster ziehen. Gehören sie in verschiedene Reiter, kommt erst die Vorschau. **Rückgängig** nimmt alle zusammen zurück. Ist der Reiter „Weitere“ offen, gehören PDF, SVG und PNG diesem Reiter.
 
 ### Verbindungen und Projekte öffnen
 
@@ -233,7 +254,7 @@ Zeichne die Struktur, lies sie aus einer Datei oder übernimm sie von einer Verb
 
 ### Summen, Abschnitte, freies Zeichnen
 
-Unter ⋯ findest du zusammengesetzte Energien, Abschnitte, Größe und **Frei zeichnen**. Letzteres ist eine Zeichenfläche mit dem Diagramm, für Pfeile, Formeln und weitere Bilder. Sie ist dann das Bild des Pfads in Export und SI; ihr Diagramm zieht nach.
+Unter ⋯ findest du zusammengesetzte Energien, Abschnitte, Größe und **Frei zeichnen**. Letzteres ist eine Zeichenfläche mit dem Diagramm, für Pfeile, Formeln und weitere Bilder. Sie ist dann das Bild des Pfads in Export und SI; ihr Diagramm zieht nach. Mit gewähltem **Bildstil** bekommt dieses Bild in Export und SI Breite, Schriften und Linienstärken des Verlags; Strukturen und Bilder schrumpfen mit. CDXML und CDX bleiben, wie sie gezeichnet sind.
 
 ### Werte als Tabelle und in der SI
 
@@ -297,10 +318,14 @@ Die Karten der Vergleiche zeigen Vorschau, Name und Stand. Ein Rechtsklick entfe
 | NMR gestapelt | NMR-Tab | eigenes Spektrum aus FID oder .mnova, Phase und Referenz bestätigt, gleicher Kern |
 | H-Zelle | H-Cell | Lade/Entlade-Messungen; Prozent nur, wenn alle ein Q_theo haben |
 | UV-Vis-Kinetik | Kinetik | Kinetik-Reihen |
+| Messkurven | HPLC/TGA/DSC, IR + EA (Raman), HRMS, Fluoreszenz, SEC, H-Cell, X-Ray (PXRD) | dieselbe Messart; gleiche Referenz, Ionisierung bzw. Strahlung wie die erste Kurve |
+| Größe gegen Größe | alle Tabs oder eigene Werte | je Verbindung eine Zahl für beide Achsen, gleiche Einheit und Referenz |
+| HOMO und LUMO | DFT-Tab | geschlossenschalige Rechnung mit Orbitalenergien |
+| Strukturen überlagern | X-Ray, DFT | zwei Strukturen mit mindestens vier Nicht-H-Atomen und eindeutiger Zuordnung |
 | Tabelle | alle Tabs | nichts weiter; du kannst Werte auch eintippen |
 | Zusammenstellung | Vergleiche, SVG, PDF, PNG | mindestens ein Feld |
 
-Bei der H-Zelle wird nur die Kapazität je Zyklus verglichen, keine Kurven.
+Der Vergleich H-Zelle zeigt die Kapazität je Zyklus. Potentialkurven gibt es unter **Messkurven**.
 
 ### CV stapeln
 
@@ -336,6 +361,44 @@ Du brauchst Messpunkte: ein Spektrum aus Bruker-FID oder .mnova, mit bestätigte
 - **H-Zelle:** Kapazität gegen Zyklus mehrerer Messungen, Coulomb-Effizienz an der rechten Achse.
 - **UV-Vis-Kinetik:** Absorbanz gegen Zeit mehrerer Reihen. Wähle **Reihe**, **Zeiteinheit** und absolut oder relativ zum ersten Spektrum. **Fits zeigen** (Vorgabe aus) zeichnet den Fit erster Ordnung dazu.
 
+### Messkurven
+
+1. Wähle unter **Kurven** den **Inhalt**. In der Liste stehen die Messarten, von denen es im Projekt Kurven gibt.
+2. Stelle **Anordnung** auf gestapelt oder überlagert, im Stapel auch den **Abstand**.
+3. Klicke auf eine Verbindung und wähle Messung, Zyklus oder Wellenlänge. **Weitere Messung** fügt eine zweite Kurve derselben Verbindung hinzu.
+
+- **Faktor** und **Versatz** ändern nur das Bild. Bildunterschrift und Methodentext nennen beide.
+- **Normiert** teilt jede Kurve durch ihren höchsten Wert im gezeigten Bereich, bei Raman und PXRD nach Abzug des niedrigsten.
+- **Maßstabsbalken** ersetzt die Zahlen der y-Achse. Kurven mit verschiedenen Faktoren bekommen je einen eigenen.
+- **Logarithmische y-Achse** gibt es bei Abklingkurven.
+- Verschiedene Bedingungen (Heizrate, Anregungswellenlänge, Laser …) stehen als Hinweis unter dem Bild.
+
+### Größe gegen Größe
+
+1. Wähle für **x-Achse** und **y-Achse** eine Größe aus den Tabs oder **Eigene Werte**.
+2. Bei eigenen Werten: **Größe** und **Einheit** eintragen, dann je Verbindung die Zahl.
+3. **Gerade → Lineare Regression** zeichnet die Ausgleichsgerade, ab drei Punkten mit verschiedenem x. Sie ist ungewichtet. Der Standardfehler kommt aus der Streuung der Punkte um die Gerade, Messunsicherheiten der einzelnen Werte gehen nicht ein.
+
+Hat eine Verbindung mehrere Werte (etwa Banden), klickst du sie an und wählst einen. Andere Einheiten oder Referenzen werden nicht umgerechnet; der Punkt fehlt, und ein Hinweis nennt ihn.
+
+Bildunterschrift und Methodentext nennen je Achse Verfahren und Bedingungen. Sind sie verschieden, steht ein Hinweis unter dem Bild.
+
+### HOMO und LUMO
+
+Die Energien kommen aus der Ausgabedatei der Rechnung. **Energien anschreiben**, **Abstand HOMO–LUMO** und **Orbitalbilder** sind einzeln schaltbar. Bilder gibt es für Orbitale, die im DFT-Tab der Verbindung geladen sind. Verschiedene Methoden, Basissätze oder Programme stehen als Warnung unter dem Bild. Offenschalige Rechnungen werden ausgelassen.
+
+### Strukturen überlagern
+
+Vorgabe ist Kristallstruktur gegen Rechnung der ersten Verbindung, die beides hat. Unter **Struktur** wählst du je Zeile eine andere.
+
+- **Drehen:** mit der Maus im Bild; **Ansicht zurücksetzen** führt zurück.
+- **Zuordnung:** nach Element und Verknüpfung, ohne Bindungsordnungen. Erlaubt die Symmetrie mehrere, gilt die mit der kleinsten RMSD.
+- **Verschiedene Moleküle:** überlagert wird der größte gemeinsame Teil. Passt er an mehreren Stellen, gibt es kein Bild, sondern den Grund.
+- **H-Atome einrechnen:** Vorgabe aus, weil X–H-Abstände in Kristallstrukturen systematisch zu kurz sind.
+- **Spiegelbild überlagern:** für Racemate. Bildunterschrift und Methodentext nennen es.
+
+Die CSV enthält alle Atompaare mit ihrem Abstand.
+
 ### Mehrere Messungen und eigene Beschriftung
 
 **Weitere Messung** zeigt eine zweite Messung derselben Verbindung als eigene Kurve. Im Feld **Beschriftung** benennst du sie für Bild, Legende und Unterschrift. Leer heißt: Name der Verbindung, bei mehreren Messungen mit der Messung.
@@ -350,6 +413,7 @@ Die Zeilen sind die Verbindungen in der Reihenfolge des Projekts. Du kannst einz
 - **Gruppenkopf:** zweiter Kopf über benachbarten Größen, z. B. „Experimental“.
 - **Eigene Zeilen:** Verbindungen außerhalb des Projekts, etwa aus der Literatur.
 - **Zellen und Anordnung:** **Verbindungen als Spalten** dreht die Tabelle. Doppelklick ändert eine Zelle. Überschriebene Tab-Werte sind orange, **Wert des Tabs** stellt sie zurück.
+- **Herkunft als Fußnote** (Thema **Zellen und Anordnung**): nennt unter der Tabelle Verfahren, Bedingungen und von Hand eingetragene Werte. In neuen Tabellen an, in älteren aus. Verschiedene Bedingungen stehen am Bildschirm immer als Hinweis unter der Tabelle.
 
 Export als Word (Dreilinien-Tabelle wie in der SI, Namen fett), Excel und CSV. **Kopieren** legt formatierten Text in die Zwischenablage.
 
@@ -487,6 +551,8 @@ Tastatur: Pfeile wählen, Leertaste setzt das Häkchen, Eingabe geht in die Eins
 
 ### SI einer einzelnen Verbindung
 
+Auf der Seite **SI-Aufbau** einer Verbindung sagt eine Zeile unter dem Titel, wo die Gesamt-SI ihres Projekts steht.
+
 1. **Tab Export öffnen.** Du bist auf der Seite **Dateien**.
 2. **Abbildungen wählen.** Klick auf die Kacheln. Die Auswahl gilt für Bilder, Tabellen, Folien und SI.
 3. **Teile wählen.** Rechts unter **SI**: Charakterisierung, NMR-Spektren, Abbildungen, Methodik, Kristallstruktur, DFT.
@@ -523,7 +589,7 @@ In der SI steht der Methodentext am Anfang seines Kapitels, wenn unter **SI** de
 
 ### Folien (PPTX)
 
-**Folien (PPTX)** im Tab **Export** schreibt die gewählten Abbildungen als `figures/<Verbindung>_slides.pptx`: eine Folie je Abbildung, darunter die Unterschrift als bearbeitbares Textfeld. Mit dem Format PPTX kommt jede Abbildung auch beim **Exportieren** als eigene Folie mit.
+**Folien (PPTX)** im Tab **Export** schreibt die gewählten Abbildungen als `figures/<Verbindung>_slides.pptx`: eine Folie je Abbildung, darunter die Unterschrift als bearbeitbares Textfeld. Mit dem Format PPTX kommt jede Abbildung auch beim **Exportieren** als eigene Folie mit. Das Reaktionsschema ist auf seiner Folie ein bearbeitbares ChemDraw-Objekt. Auch Packung, PXRD, Orbitalbilder, NTO und die Abbildungen aus „Weitere“ kommen auf Folien.
 
 ### Wenn etwas markiert ist
 
@@ -570,7 +636,7 @@ Kann der Editor etwas nicht darstellen, sagt er das und überschreibt die Datei 
 **In ChemDraw bearbeiten** (⋯ über der Zeichenfläche) öffnet die Schemadatei der Verbindung, Speichern übernimmt Elucida selbst. Eine vorhandene CDXML wählst du mit **Schema wählen …** (⋯ über der Vorschrift).
 
 - **SVG/PDF:** das Bild wird unverändert übernommen. Ohne sie zeichnet Elucida das Schema aus der CDXML.
-- **.cdx:** das Schema wird in Word ein ChemDraw-Objekt, das du per Doppelklick bearbeitest.
+- **ChemDraw-Objekt:** In Word und PowerPoint ist das Schema ein ChemDraw-Objekt, das du per Doppelklick bearbeitest (Windows, mit ChemDraw). Liegt eine .cdx daneben, wird sie dafür genommen; sonst wandelt der Zeicheneditor die Datei um. Kann er nicht alles lesen, bleibt das Schema ein Bild.
 - **.emf:** scharfe Vorschau dieses Objekts.
 
 ### Allgemeine Vorschrift verweisen
@@ -597,7 +663,7 @@ Der Tab **Verbindung** hat denselben Editor. Formel und Masse folgen der Zeichnu
 |---|---|
 | Molmassen aus dem Schema | eine CDXML als Schema |
 | Mengen prüfen | Reagenzientabelle und Mengen in Klammern im Text |
-| bearbeitbares Objekt in Word | eine .cdx neben der CDXML (Bearbeiten per Doppelklick nur unter Windows) |
+| bearbeitbares Objekt in Word und PowerPoint | eine CDXML, die der Zeicheneditor vollständig lesen kann, sonst eine .cdx daneben (Bearbeiten per Doppelklick nur unter Windows) |
 
 ### Wenn etwas markiert ist
 
@@ -732,6 +798,16 @@ Die Achsen gelten erst als referenziert, wenn ein eigenes ¹H- bzw. ¹³C-Spektr
 
 Die Wahl wird gespeichert. Der Vergleich kommt in Export und SI, wenn bei jeder Spur Phase und Referenz bestätigt sind.
 
+### Rechnungen: qNMR, Evans-Methode, DOSY
+
+Die Seite **Rechnungen** steht neben „Auswertung“ und „Abbildung“. Sie braucht kein Spektrum: „+ Dateien“ → „Rechnung ohne Spektrum“. Links stehen Ergebnis und Rechenweg, rechts die Angaben. Fehlt etwas, nennt die Seite es; nichts ist vorbelegt, was das Ergebnis ändert. Die Tabelle **Eingaben, Korrekturen und Annahmen** zeigt zu jeder Zahl, woher sie kommt, und zu jeder Korrektur, ob sie angewendet ist. Dieselbe Tabelle steht in Excel und CSV; in die SI kommt sie mit **Eingaben-Tabelle in die SI** in der Karte der Rechnung (Vorgabe aus). Änderst du einen gelesenen Wert, gilt er als „eingetragen“.
+
+**qNMR.** Unter „Integrale“ ein eigenes Spektrum oder „eingetippt“ wählen. „+ Signal“ bietet die ausgewerteten Signale an. Unter „Standard“ Einwaage, Molmasse, Reinheit und Kernzahl eintragen. Wiederholzeit und längstes T₁ prüfen, ob die Kerne vollständig relaxieren konnten (mindestens 5 · T₁ bei 90°). Unsicherheiten gehen nur ein, wenn du sie einträgst. Der Methodentext nennt auch die Verarbeitung des Spektrums (Fenster, Phase, Basislinie).
+
+**Evans-Methode.** Auf das Fadenkreuz klicken, dann im Spektrum auf das Signal der paramagnetischen Lösung und auf das des reinen Lösungsmittels. Messfrequenz und Temperatur kommen aus dem Spektrum; prüfe die Temperatur. Supraleitende Magnete haben das Feld längs zum Röhrchen (χ = 3Δν/(4π·ν₀·c)), Elektromagnete quer (χ = −3Δν/(2π·ν₀·c)). Das gilt für koaxiale Röhrchen. Die diamagnetische Korrektur trägst du als Betrag ein (Pascal-Konstanten oder gemessener Ligand) oder lässt sie grob als −M/2 · 10⁻⁶ cm³ mol⁻¹ schätzen; die Herkunft steht im Methodentext.
+
+**DOSY.** Tabelle aus Gradient und Intensitäten einfügen oder „Pseudo-2D-Messung“ wählen (TopSpin-Ordner mit `ser` und `difflist`). Gelesen werden stegp1s, ledgp2s, stebpgp1s, stebpgp1s19 und ledbpgp2s; andere Pulsfolgen (z. B. Oneshot, Doppel-STE) lehnt Elucida ab, weil ihre Formel anders ist. Die Pause τ zwischen den Pulsen eines Paars trägst du selbst ein, der Hinweis nennt D16. Bereiche im Spektrum aufziehen oder vorschlagen lassen. Der Fehler ist das 95-%-Intervall des Fits, die Eichung des Gradienten ist nicht enthalten, Konvektion wird nicht geprüft. Für den Radius gib Viskosität, Temperatur und am besten die Quelle der Viskosität an; er gilt für eine Kugel, die viel größer ist als die Lösungsmittelmoleküle.
+
 ### Vorhersage ansehen
 
 **⋯** → **Vorhersage** → **Vorhersage zeigen** legt berechnete ¹H- oder ¹³C-Lagen unter das Spektrum. Dafür muss die Struktur der Verbindung gezeichnet sein. Die Vorhersage steht nur am Bildschirm, nie in Export oder SI.
@@ -742,6 +818,7 @@ Die Wahl wird gespeichert. Der Vergleich kommt in Export und SI, wenn bei jeder 
 - **Nachkommastellen in der SI** rundet andere Kerne als ¹H aus MNova-Text oder Peakliste auf eine Stelle (oder **Wie in der Quelle**).
 - **Verunreinigungen** (**Mit Tabelle vergleichen**) nennt Signale, die zu Lösungsmitteln oder häufigen Verunreinigungen passen. Nichts wird geändert.
 - Oben im Tab steht die Kernzahl deiner Zeilen gegen die Summenformel. Auch das ist nur ein Hinweis.
+- **Temperatur:** Nennt die Datei keine, steht 298 K da mit dem Hinweis „angenommen, bitte prüfen“. Stimmt der Wert, klicke auf **298 K bestätigen**. Sonst trage die richtige Temperatur ein.
 
 ### Wenn etwas markiert ist
 
@@ -798,6 +875,8 @@ Lade das Spektrum als Textdatei (Raman-Verschiebung in cm⁻¹ und Intensität).
 
 Die Zeile lautet zum Beispiel **Raman** (λexc = 785 nm): ṽ = 2217, 1608, … cm⁻¹. Binärformate der Geräte liest Elucida nicht.
 
+**Leerwert:** Karte „Raman“ → „Leerwert laden“. Der Leerwert erscheint grau im Bild und wird erst mit „Abziehen“ abgezogen: Probe minus Faktor mal Leerwert. Faktor 1 gilt nur bei gleicher Leistung, Messzeit und Lage. „Aus einem Bereich“ bestimmt ihn dort, wo nur der Leerwert eine Bande hat (kleinste Quadrate mit gerader Untergrundlinie). Bei verschiedener Anregung wird nicht abgezogen; bei verschiedenen Messpunkten erst, wenn du **Leerwert interpolieren** einschaltest. Negative Werte bleiben stehen. Die Karte zeigt, was gerade im Bild steht: Formel, Faktor und seine Herkunft, Anregung, Messpunkte und was nicht angewendet ist. Ein Stern an einer Bande heißt: dort hat auch der Leerwert ein Maximum (Abstand höchstens ein Zehntel seiner Halbwertsbreite, mindestens 4 cm⁻¹). Die Datei `…_Raman_blank.csv` enthält Probe, Leerwert und Differenz.
+
 ### Mit einer Rechnung vergleichen
 
 1. Füg über **Dateien** die ORCA- oder Gaussian-Ausgabe einer Frequenzrechnung hinzu.
@@ -815,7 +894,7 @@ Die Zeile lautet zum Beispiel **Raman** (λexc = 785 nm): ṽ = 2217, 1608, … 
 
 Jedes Solvat hat seinen eigenen Faktor: „0.5 CH2Cl2 H2O“ ist ein halbes CH₂Cl₂ und ein ganzes H₂O. Trenn mehrere am besten mit Komma.
 
-- **Aus Bericht …** liest Zahlen aus einem PDF oder Bild: ankreuzen, dann **Als „gefunden“** oder **Als 2. Messung**.
+- **Aus Bericht …** liest Zahlen aus einem PDF, einem Bild oder einer Textdatei des Geräts (Zeilen wie `C [%]: …`): ankreuzen, dann **Als „gefunden“** oder **Als 2. Messung**. Zu Zahlen eines Schwefeldetektors (`S/IR`, `S/TCD`) wählst du das Element selbst.
 - **Zweite Messung eintragen** für eine Doppelbestimmung. Die Zeile nennt beide Sätze und das Mittel.
 - Ohne EA füllst du **Ohne EA, weil** aus (englisch). Die EA ist immer optional.
 
@@ -903,7 +982,7 @@ Aus Chromatogrammen (HPLC, GC), TGA- und DSC-Messungen entstehen Abbildung, Erge
 
 <p align="center"><img src="screenshots/hplc_dark_de.png" width="800" alt="HPLC + TGA-Tab mit zwei überlagerten Chromatogrammen und der Karte Integration"></p>
 
-**Dateien:** Textexporte von LabSolutions, ChemStation, Chromeleon und Empower (Chromatogramme) sowie von NETZSCH, TA Instruments, Mettler-Toledo (TGA, DSC) und PerkinElmer (TGA). Peaktabellen auch aus PDF und Bildern.
+**Dateien:** Textexporte von LabSolutions, ChemStation, Chromeleon und Empower (Chromatogramme) sowie von NETZSCH, TA Instruments, Mettler-Toledo (TGA, DSC) und PerkinElmer (TGA). Peaktabellen auch aus PDF, Bildern und dem „Area Percent Report“ der ChemStation (`*_Report.TXT`). Enthält er mehrere Signale, wählst du oben unter **Signal** eines aus; beim Wechsel beginnt die Auswahl der Zeilen neu.
 
 Jede Messung ist ein Eintrag oben, das Bild zeigt den gewählten.
 
@@ -1070,6 +1149,8 @@ Hier vergleichst du gemessene Spektren **einer** Verbindung mit ihrer Rechnung. 
 3. Klick die Rechnung an und stell **Breite (FWHM)** und **Verschiebung** ein. Du kannst die Kurve auch im Bild ziehen.
 4. Unter **Übergänge** schaltest du **Als Striche zeigen** ein.
 5. Exportiere mit Strg+E.
+
+Unter der Abbildung stehen Rechenniveau, Bandenbreite und Verschiebung jeder gezeigten Rechnung. Ob mit oder ohne Spin-Bahn-Kopplung, steht dabei, wenn die Ausgabe beides enthält oder die Kopplung enthalten ist. Der Methodentext nennt zusätzlich die Formel der Verbreiterung. Die Methode des Spektrums (STEOM-CCSD, ADC(2), ROCIS …) kommt aus der Ausgabe. Namen schon vorhandener Einträge bleiben, wie sie sind.
 
 ### Spektren aus anderen Tabs holen
 
@@ -1287,7 +1368,7 @@ Ordne in **Spalten wählen** Potential und Strom zu und ergänze fehlende Einhei
 
 Der Strom behält das Vorzeichen der Datei. Die Karte der Messung zeigt, was die Datei dazu sagt. **Vorzeichen umkehren** gilt für Bild und Auswertung dieser Messung.
 
-Liegt eine .DTA-Datei im falschen Tab, sortiert Elucida sie nach Inhalt: CV in den CV-Tab, Laden/Entladen in H-Cell, Bruker BES3T in EPR. Du bleibst im offenen Tab; eine Einblendung mit **Anzeigen** führt zum Ziel.
+Liegt eine .DTA-Datei im falschen Tab, sortiert Elucida sie nach Inhalt: CV in den CV-Tab, Laden/Entladen in H-Cell, Bruker BES3T und WinEPR in EPR. Du bleibst im offenen Tab; eine Einblendung mit **Anzeigen** führt zum Ziel.
 
 ### Referenz ohne internen Standard
 
@@ -1524,7 +1605,7 @@ Du legst CW-EPR-Spektren übereinander, korrigierst die Basislinie, simulierst S
 
 <p align="center"><img src="screenshots/epr_dark_de.png" width="800" alt="EPR-Tab mit Spektrum und Simulation"></p>
 
-**Dateien:** Bruker BES3T (.dsc + .DTA, z. B. Magnettech ESR5000, Elexsys) und zweispaltiger Text (z. B. Export des Magnettech MS400). 2D-Dateien ergeben ein Spektrum je Zeile.
+**Dateien:** Bruker BES3T (.dsc + .DTA, z. B. Magnettech ESR5000, Elexsys), Bruker WinEPR (.par + .spc, Feldscan in Gauss) und zweispaltiger Text (z. B. Export des Magnettech MS400). 2D-Dateien ergeben ein Spektrum je Zeile.
 
 ### Spektren laden und darstellen
 
@@ -1559,7 +1640,7 @@ Ein Dunkelspektrum ist die Wahl, wenn der Untergrund so schmal ist wie das Signa
 
 Speichere sie als zweispaltigen Text (B in mT, Intensität), z. B. mit `writematrix([B(:) spc(:)], 'sim.txt', 'Delimiter', '\t')`. Lade sie mit **Simulation laden …**.
 
-In ihrer Karte wählst du die **Messung**; sie wird dann angepasst. **ΔB** verschiebt sie. Unter **EasySpin-Parameter** kannst du die Parameterzeilen (`Sys.D = [D E]; …`) laden und mit **D und |E| im Bild** zeigen.
+In ihrer Karte wählst du die **Messung**; sie wird dann angepasst. **ΔB** verschiebt sie. Unter **EasySpin-Parameter** kannst du die Parameterzeilen (`Sys.D = [D E]; …`) laden und mit **D und |E| im Bild** zeigen. S, g, D und E aus den Parameterzeilen und ein eingestelltes **ΔB** stehen in Unterschrift und Methodentext.
 
 ### S = ½ selbst simulieren und fitten
 
@@ -1629,6 +1710,8 @@ Die Einstellungen stehen in der Karte **Rechnung** (u. a. **Fläche**, **Isowert
 - **Hyperfein** zeigt berechnete isotrope Kopplungen. Zum Vergleich wählst du unter **Simulation** deine S = ½-Simulation, dann eine Gruppe, und klickst ihre Kerne im Bild an (Shift + Rahmen für mehrere).
 
 Ein zweiter Klick löst einen Kern. Labels lassen sich ziehen, das Molekül drehen. Mit **Vorzeichen** stehen die Werte mit Vorzeichen im Bild; **Dipolkopplung in der Tabelle** ergänzt die Hauptwerte.
+
+Die Tabelle zeigt zwei Werte. ***A*<sub>iso</sub>** ist der Gesamtwert, ihn vergleichst du mit dem Experiment. ***A*<sub>FC</sub>** ist nur der Fermi-Kontakt-Anteil. Bei Metallen können beide weit auseinander liegen. Abbildung und EasySpin-Skript verwenden *A*<sub>iso</sub>. Nennt die Ausgabe keinen Gesamtwert (z. B. Gaussian), gilt *A*<sub>FC</sub>. Hat die ORCA-Rechnung `NoPop`, fehlen die Spinpopulationen; die Kopplungen werden trotzdem gezeigt.
 
 **EasySpin-Skript speichern …** schreibt ein Startskript für `garlic`. Die Linienbreite `Sys.lwpp` setzt du selbst.
 
@@ -1736,7 +1819,7 @@ Elucida berechnet das Diffraktogramm aus der Struktur. Es ist **kein Rietveld-Fi
 
 1. Öffne unter „⋯“ **Pulverdiffraktogramm**.
 2. Wähle **Strahlung** (Vorgabe Cu Kα) und bei Bedarf **Halbwertsbreite**, **Lorentz-Anteil η** und **Bereich 2θ**.
-3. Für den Vergleich lädst du mit **Messung dazu …** eine `.xy`-, `.xye`- oder andere Textdatei (2θ in Grad, Intensität).
+3. Für den Vergleich lädst du mit **Messung dazu …** eine `.xrdml`-, `.xy`-, `.xye`- oder andere Textdatei (2θ in Grad, Intensität). Eine `.xrdml`-Datei nennt ihre Röhre, die Anode wird danach eingestellt.
 4. Wähle unter **Anordnung** **Untereinander** oder **Überlagert**.
 
 Ein **Nullpunkt** verschiebt nur die berechneten Reflexe. Bei Raumtemperatur gemessene Pulver zeigen die Reflexe meist bei etwas kleinerem 2θ, weil sich die Zelle ausdehnt. Das wird nicht korrigiert.
@@ -1818,6 +1901,14 @@ Die Seite **Energietabelle** sammelt je Rechnung die Pflichtangaben von ACS, Org
 
 **Alle als xyz …** schreibt alle Strukturen in eine xyz-Datei. ACS verlangt Koordinaten maschinenlesbar, eine Tabelle in der SI genügt nicht. Fehlende Eingabedateien nennt die Seite, oben zählt **Eingabedateien** die vorhandenen; ein Klick darauf zeigt die Tabelle.
 
+Enthält eine ORCA-Rechnung `%tddft`, ist ihre Endenergie die eines angeregten Zustands (ohne weitere Angabe Zustand 1). Der Tab nennt den Zustand und die SCF-Energie, im SI-Text und unter der Energietabelle steht ein Satz dazu. Für Energieprofile und zusammengesetzte Energien des Grundzustands brauchst du eine Rechnung ohne `%tddft`.
+
+Bei ADC(2), EOM- und STEOM-CCSD hängt es von der ORCA-Version ab, ob die Endenergie zum Grundzustand oder zu einem angeregten Zustand gehört; der Tab prüft das an den Zahlen der Ausgabe. ROCIS gibt einen Wert aus dem ROCIS-Schritt aus, nicht die SCF-Energie; vergleiche ihn nicht mit anderen Energien.
+
+H, G und Frequenzen erscheinen nur, wenn sie zur endgültigen Geometrie gehören. Hat eine Optimierung nur eine Hesse-Matrix am Anfang (`Calc_Hess`), brauchst du eine `Freq`-Rechnung mit der optimierten Geometrie.
+
+Im SI-Text steht ⟨S²⟩ wie gedruckt mit dem Idealwert. Bei Broken Symmetry stehen dort *M*_S und die Multiplizität des High-Spin-Starts.
+
 ### Orbitale zeigen
 
 1. Öffne **Orbitale** und lade mit **Orbitale laden …** eine Molden- oder Cube-Datei.
@@ -1825,6 +1916,8 @@ Die Seite **Energietabelle** sammelt je Rechnung die Pflichtangaben von ACS, Org
 3. Wähle unter **Fläche** **Anteil der Dichte** (Vorgabe 80 %) oder **Isowert** (Vorgabe 0.01).
 
 Nach einer Änderung bleibt die alte Fläche stehen, bis die neue gerechnet ist. **Abbrechen** behält die alte, das steht dann unter der Auswahl.
+
+Natürliche Orbitale (Dateiname mit `.uno`, `.unso`, `.nat` oder `.mp2nat`) haben eine Besetzung, aber keine Orbitalenergie und kein HOMO oder LUMO. Lass den Namensteil deshalb stehen.
 
 ### Orbitalübersicht als Tafel
 
@@ -1844,9 +1937,11 @@ Exportiert wird als SVG, PDF, PNG oder PPTX. **Auch einzeln als SVG** schreibt z
 
 Mittelung und Gewichte bei State-Averaged CASSCF liest Elucida nicht. Ergänze sie selbst im Text.
 
-### Multireferenz-Ergebnisse (ORCA 6)
+### Multireferenz-Ergebnisse (ORCA)
 
-Öffne unter „⋯“ **Multireferenz** und wähle unter **Ergebnis** Methode und Block (CASSCF, SC-NEVPT2, QD-SC-NEVPT2, SORCI). Aus **Singulett**, **Triplett** und **Vorzeichen** entsteht ΔE_ST mit angezeigter Gleichung. In die SI kommt ein Block nur mit **Gewähltes Ergebnis in SI**.
+Öffne unter „⋯“ **Multireferenz** und wähle unter **Ergebnis** Methode und Block (CASSCF, SC-NEVPT2, QD-SC-NEVPT2, SORCI). Aus **Singulett**, **Triplett** und **Vorzeichen** entsteht ΔE_ST mit angezeigter Gleichung. In die SI kommt ein Block nur mit dem Schalter **In die SI** auf der Ergebnisseite.
+
+CASSCF wird aus ORCA 5.0, 6 und 7.0 gelesen, NEVPT2 und SORCI aus ORCA 6. Bei einer Mittelung über mehrere Zustände steht das an der Besetzungstabelle.
 
 ### Energieprofil
 
@@ -1858,6 +1953,7 @@ Ein Energieprofil vergleicht mehrere Verbindungen. Du erstellst es deshalb in ei
 - **Rechnung addieren** macht aus einer Stufe eine Summe, mit Anzahl je Rechnung.
 - **IRC hinzufügen …** zeigt ORCA-IRCs. Die Datei `<Name>_IRC_Full_trj.xyz` muss neben der Ausgabe liegen.
 - Bei Multireferenz wählst du je Plateau **Methode** und **Zustand**.
+- In ΔG und ΔH fehlt eine CASSCF- oder NEVPT2-Stufe ohne Frequenzrechnung, ihre Zelle in SI und CSV bleibt leer. In ΔE ist sie da. Für G und H lade die Rechnung als Einzelpunkt zu einer Geometrie mit Frequenzen.
 
 ### Zusammengesetzte Energien
 
@@ -2080,6 +2176,24 @@ Im Tab selbst findest du meist diese Bereiche:
 - Ist auf einer solchen Seite die Karte zu, öffnet sie ein Knopf oben neben dem Umschalter wieder.
 - Nennt dieses Handbuch eine Karte, ist das Thema oder die Karte dazu gemeint.
 - Listen sortierst du um, indem du eine Zeile ziehst.
+
+### Kurven ablesen und wählen
+
+Fährst du über eine Kurve, steht neben dem nächsten Messpunkt sein Wert. Bei Messungen ist es immer ein gemessener Punkt, nie ein Wert dazwischen. Ist die Kurve normiert, korrigiert, geglättet oder verschoben, steht darunter, was geändert wurde, und wo möglich der Wert aus der Datei. Fits, Simulationen und berechnete Spektren sind als berechnet bezeichnet, ausgewertete Punkte (z. B. Peakströme gegen die Scanrate) als ausgewertet. Ein Klick wählt die Kurve: Sie ist in der Vorschau hervorgehoben, ihre Zeile in der Karte markiert, und oben in der Karte stehen Wert und Befehle für diese Stelle. Jeder Befehl ist ein Rückgängig-Schritt. Esc oder ein Klick neben die Kurven hebt die Auswahl auf.
+
+| Tab | an der gewählten Stelle |
+|---|---|
+| UV-Vis | Bande beschriften oder entfernen, Wellenlänge für die Auswertung |
+| IR + Raman | Bande in die Liste aufnehmen (Lage des Maximums), ausblenden, entfernen |
+| CV | Paar hier auswerten oder entfernen, Basislinie, als Referenz |
+| HPLC, TGA, DSC | Peak bzw. Stufe: erst Anfang, dann Ende anklicken; Grenze hierher; Basislinie für den Onset |
+| SEC | Spektrum hervorheben, Bande beschriften, Anfangs- und Endfarbe |
+| Fluoreszenz | Maximum in diesem Bereich (±20 nm) |
+| Kinetik | Verlauf bei dieser Wellenlänge, Spektrum auslassen |
+| H-Cell | ersten bzw. abgebrochenen letzten Zyklus auslassen |
+| EPR | g-Wert an dieser Stelle beschriften |
+
+In HRMS zeigt die Maus *m/z* und Intensität jedes Strichs. NMR hat seine eigene Bedienung im Spektrum.
 
 ### Ergebnisse und Text übernehmen
 
@@ -2328,7 +2442,7 @@ Enthält die Datei etwas, das diese Zeichnung nicht kann (eingebettete Bilder, K
 
 ### .cdx-Dateien
 
-Strukturen werden aus `.cdxml` gelesen. Speichere binäre `.cdx` in ChemDraw als `.cdxml`. Eine `.cdx` neben einem Syntheseschema dient nur dem bearbeitbaren Objekt in Word.
+Strukturen werden aus `.cdxml` gelesen. Speichere binäre `.cdx` in ChemDraw als `.cdxml`. Eine `.cdx` neben einem Syntheseschema dient nur dem bearbeitbaren Objekt in Word und PowerPoint.
 
 ## Unterstützte Daten
 
@@ -2337,20 +2451,20 @@ Unbekannte Varianten lehnt Elucida ab, statt zu raten.
 | Tab | Dateien | Grenzen und Hinweise |
 |---|---|---|
 | Verbindung, Strukturen | ChemDraw CDXML; Zeichnungen aus dem Programm; SVG, PDF, PNG, JPG, TIFF als Strukturbild; Fotos u. a. als HEIC, JPG, PNG, TIFF | Summenformel und Molmasse aus CDXML |
-| Synthese | Schema als CDXML, SVG, PDF oder PNG | gleichnamige `.cdx` für ein bearbeitbares Objekt in Word, `.emf` für eine scharfe Vorschau |
-| NMR | Bruker TopSpin (Ordner), `.mnova`-Dokumente, MestReNova-Export als SVG oder EMF, MNova-Bericht (Text) | aus `.mnova` nur 1D-Spektren mit Rohdaten |
-| IR + EA | Bruker OPUS (`.0`, `.1` …) und OPUS-PDF mit Peakbeschriftung; JCAMP-DX; Text (zwei Spalten), auch für Raman; EA-Bericht als PDF oder Bild | JCAMP-DX ohne NTUPLES und Peaktabellen |
+| Synthese | Schema als CDXML, SVG, PDF oder PNG | gleichnamige `.cdx` für das bearbeitbare Objekt in Word und PowerPoint, falls der Zeicheneditor die CDXML nicht vollständig lesen kann, `.emf` für eine scharfe Vorschau in Word |
+| NMR | Bruker TopSpin (Ordner), `.mnova`-Dokumente, MestReNova-Export als SVG oder EMF, MNova-Bericht (Text); DOSY-Messungen aus TopSpin (`ser` mit `difflist`) | aus `.mnova` nur 1D-Spektren mit Rohdaten |
+| IR + EA | Bruker OPUS (`.0`, `.1` …) und OPUS-PDF mit Peakbeschriftung; JCAMP-DX; Text (zwei Spalten), auch für Raman; EA-Bericht als PDF, Bild oder Text (`C [%]: …`) | JCAMP-DX ohne NTUPLES und Peaktabellen |
 | HRMS | Bericht als `.docx` oder PDF; Bruker-Rohdaten (`.d` mit analysis.baf); mzML 1.1 | aus `.d` nur Linienspektren; mzML ohne numpress |
-| HPLC + TGA | Textexporte von LabSolutions, ChemStation, Chromeleon, Empower (`.arw`), NETZSCH, TA Instruments, Mettler-Toledo, PerkinElmer (TGA); Berichte als PDF oder Bild | andere Textdateien über die Spaltenwahl |
+| HPLC + TGA | Textexporte von LabSolutions, ChemStation, Chromeleon, Empower (`.arw`), NETZSCH, TA Instruments, Mettler-Toledo, PerkinElmer (TGA); Berichte als PDF, Bild oder ChemStation-Text (`*_Report.TXT`) | andere Textdateien über die Spaltenwahl |
 | UV-Vis (ε), Kinetik | Cary-CSV/TXT, Cary WinUV `.DSW`/`.BSW` | mehrere Dateien bilden einen Datensatz |
 | TD-DFT | die UV-Vis-Formate oben; ORCA (4–7.0, auch SOC) und Gaussian; ORCA-ESD (`.spectrum`); SEC-Serien | |
 | Fluoreszenz | Cary Eclipse CSV und `.FBSW`; Abklingkurven als Text | Anregungswellenlänge aus den Metadaten; keine Herstellerformate für Abklingkurven |
 | CV | Gamry `.DTA`, EC-Lab `.mpt`, CH Instruments, Autolab NOVA, PSTrace | andere Textdateien über die Spaltenwahl |
 | SEC | Spektren aus B&W Tek BWSpec, Potential aus Gamry `.DTA` | |
 | H-Cell | Gamry-Laden/Entladen (`.DTA` mit Ordner CHARGE_DISCHARGE); Elektrolyse als Strom-Zeit-Messung | |
-| EPR | Bruker BES3T (`.dsc`/`.DTA`, auch 2D), Magnettech-MS400-Text, EasySpin-Simulationen; Rechnungen aus ORCA oder Gaussian | |
-| X-Ray | CIF (Olex2/SHELXL, CCDC); Pulverdiffraktogramme als `.xy`, `.xye` oder Text (2θ, Intensität) | mehrere `data_`-Blöcke je Datei möglich |
-| DFT | `.xyz` (auch Trajektorien); ORCA 6 und 7.0 (`.out`, auch UTF-16); Gaussian `.log`; Molden und Cube; NBO; AICD (`.inc`) | NBO nur geschlossenschalig, geprüft mit 7.0.10 über ORCA 6.0.0 |
+| EPR | Bruker BES3T (`.dsc`/`.DTA`, auch 2D), WinEPR (`.par`/`.spc`), Magnettech-MS400-Text, EasySpin-Simulationen; Rechnungen aus ORCA oder Gaussian | |
+| X-Ray | CIF (Olex2/SHELXL, CCDC); Pulverdiffraktogramme als `.xrdml`, `.xy`, `.xye` oder Text (2θ, Intensität) | mehrere `data_`-Blöcke je Datei möglich |
+| DFT | `.xyz` (auch Trajektorien); ORCA 5.0 (CASSCF), 6 und 7.0 (`.out`, auch UTF-16); Gaussian `.log`; Molden und Cube; NBO; AICD (`.inc`) | NBO nur geschlossenschalig, geprüft mit 7.0.10 über ORCA 6.0.0 |
 | Weitere | PDF, SVG, PNG | unverändert in die SI |
 
 ## Probleme

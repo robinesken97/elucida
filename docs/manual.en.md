@@ -97,12 +97,33 @@ To try things without your own data:
 
 ## Compounds, projects, export
 
-Everything about a compound lives in its folder. The folder button at the top opens it in Explorer, Finder or your file manager. Files you load are copied into it. Your originals are not changed.
+Everything about a compound lives in its folder. The folder button at the top opens it in Explorer, Finder or your file manager. Files you load are copied into it. Your originals are not changed. Right-click an entry in a tab and choose **Show in folder** to get to its file. The arrow next to the folder button leads to data, figures, tables, SI or project.
+
+With the first export, Elucida writes a `README.txt` into the project folder. It explains the structure and names the reaction paths. A file of your own with this name stays, and once deleted it does not come back.
 
 ### Loading files
 
 - You can drag files into the window or onto the program icon.
 - The open tab never switches by itself. The notice at the bottom right names the target tab and can show it.
+
+### Project from a Folder
+
+1. Choose **New → Project from a folder …** or drag a folder with mixed measurement files into the window. With a project open, the data can also go there (**Target**: This project).
+2. The list shows the measurements of each compound, their tab and the reason for the assignment. **To clarify** collects what Elucida does not know for sure, **Not recognized** gives the reason.
+3. Click files or a compound to rename, move, merge, split or leave out. You can also drag files onto a compound.
+4. **Create project.** The files are copied, the folder is not changed. After “Cancel” or an error nothing has been created.
+
+**Assignment:** subfolders first, then the file name, then title, sample or comment inside the file. Identical files are loaded once. Folders that already are a project or compound come along with all their data.
+
+**Lab notebook numbers** consist of the initials of the person, optionally the notebook number (arabic or roman) and the experiment number: “ABC-123”, “ABC-2-045”, “ABC-II-045”, with hyphen, underscore, dot, space or nothing in between. Batches and fractions (“ABC-123A”, “ABC-123-F2”) stay compounds of their own. Plain numbers (“1234”) only count when different measurements share them. If the initials are also the name of a method (“MS-123”, “CV-12”), you assign the files yourself.
+
+**Similar numbers:** “Looks like ABC-123 …” in a row means that a number is probably misspelt or written differently. **Merge** combines both, **Keep separate** hides the hint. Without an answer they stay separate.
+
+**More data later:** after renaming or merging, the numbers are kept in the field **Lab notebook no.** of the compound. When you load another folder into the same project, files with this name or number go to the existing compound (marked “existing”). With another name a new one is created.
+
+### Several Files at Once
+
+In the open compound choose **File → Load several files …** or drag several files into the window. If they belong to different tabs, the preview comes first. **Undo** takes all of them back together. While the tab “Other” is open, PDF, SVG and PNG files belong to it.
 
 ### Opening compounds and projects
 
@@ -171,7 +192,7 @@ PDF, MNova and Bruker .d cannot be cleaned. Elucida names the affected files.
 - **Figures per compound:** in the **Export** tab of that compound.
 - **Methods and introductions:** **SI texts …** at the top of the project page.
 - **Data Availability Statement:** tab **Details**. It belongs in the manuscript, not in the SI. Copy it from there.
-- **"Figure S1" or "Supplementary Figure 1":** tab **Details**, **Combined SI: Labels**.
+- **"Figure S1" or "Supplementary Figure 1":** tab **Details**, **Complete SI: Labels**.
 
 ### Removing and undo
 
@@ -233,7 +254,7 @@ Draw the structure, read it from a file or take it from a compound. It moves wit
 
 ### Sums, sections, free drawing
 
-Under ⋯ you find composite energies, sections, size and **Draw freely**. The latter is a canvas with the diagram, for arrows, formulas and further images. It then is the figure of the path in export and SI, and its diagram follows changes.
+Under ⋯ you find composite energies, sections, size and **Draw freely**. The latter is a canvas with the diagram, for arrows, formulas and further images. It then is the figure of the path in export and SI, and its diagram follows changes. With a **Figure Style** chosen, this picture gets the width, fonts and line widths of the publisher in export and SI; structures and pictures shrink with it. CDXML and CDX stay as drawn.
 
 ### Values as tables and in the SI
 
@@ -297,10 +318,14 @@ The cards of the comparisons show preview, name and last change. A right-click r
 | NMR stack | NMR tab | own spectrum from FID or .mnova, phase and reference confirmed, same nucleus |
 | H-Cell | H-Cell | charge/discharge measurements; percent only if all have Q_theo |
 | UV-Vis kinetics | Kinetics | kinetics series |
+| Measured curves | HPLC/TGA/DSC, IR + EA (Raman), HRMS, fluorescence, SEC, H-Cell, X-Ray (PXRD) | the same kind of measurement; same reference, polarity or radiation as the first curve |
+| Quantity vs. quantity | all tabs or own values | one number per compound for both axes, same unit and reference |
+| HOMO and LUMO | DFT tab | closed-shell calculation with orbital energies |
+| Overlay of structures | X-Ray, DFT | two structures with at least four non-hydrogen atoms and a definite assignment |
 | Table | all tabs | nothing else; you can also type values |
 | Composite figure | comparisons, SVG, PDF, PNG | at least one panel |
 
-For H-cells only the capacity per cycle is compared, no curves.
+The H-Cell comparison shows the capacity per cycle. Potential curves are under **Measured Curves**.
 
 ### Stack CVs
 
@@ -336,6 +361,44 @@ You need data points: a spectrum from a Bruker FID or .mnova, with confirmed pha
 - **H-Cell:** capacity against cycle of several measurements, Coulombic efficiency on the right axis.
 - **UV-Vis kinetics:** absorbance against time of several series. Choose **Series**, **Time unit** and absolute or relative to the first spectrum. **Show fits** (off by default) adds the first-order fit.
 
+### Measured curves
+
+1. Under **Curves**, choose the **Content**. The list contains the kinds of measurement for which the project has curves.
+2. Set **Arrangement** to stacked or overlaid, and the **Gap** for a stack.
+3. Click a compound and choose its measurement, cycle or wavelength. **Another Measurement** adds a second curve of the same compound.
+
+- **Factor** and **Shift** change the figure only. Caption and methods text state both.
+- **Normalized** divides each curve by its highest value in the range shown, for Raman and PXRD after subtracting the lowest.
+- **Scale bar** replaces the numbers of the y axis. Curves with different factors each get their own.
+- **Logarithmic y axis** is available for decays.
+- Different conditions (heating rate, excitation wavelength, laser …) are listed in a note below the figure.
+
+### Quantity vs. quantity
+
+1. For **x axis** and **y axis**, choose a quantity from the tabs or **Own values**.
+2. For own values, enter **Quantity** and **Unit**, then the number for each compound.
+3. **Straight line → Linear regression** draws the fit, from three points with different x on. It is unweighted. The standard error comes from the scatter of the points about the line; uncertainties of the individual values are not included.
+
+If a compound has several values (bands, for example), click it and choose one. Other units or references are not converted; the point is missing and a note names it.
+
+Caption and methods text state technique and conditions for each axis. If they differ, a note appears below the figure.
+
+### HOMO and LUMO
+
+The energies come from the output file of the calculation. **Show energies**, **HOMO–LUMO gap** and **Orbital pictures** can be switched separately. Pictures are available for orbitals loaded in the compound's DFT tab. Different methods, basis sets or programs are shown as a warning below the figure. Open-shell calculations are left out.
+
+### Overlay of structures
+
+The default is crystal structure against calculation of the first compound that has both. **Structure** selects another one per row.
+
+- **Rotate** with the mouse in the picture; **Reset view** goes back.
+- **Assignment** by element and connectivity, without bond orders. If symmetry allows several, the one with the smallest RMSD counts.
+- **Different molecules:** the largest common fragment is superposed. If it fits at several positions, you get the reason instead of a figure.
+- **Include H atoms:** off by default, because X–H distances in crystal structures are systematically too short.
+- **Superpose mirror image:** for racemates. Caption and methods text state it.
+
+The CSV contains all atom pairs with their distance.
+
 ### Several measurements and own labels
 
 **Another Measurement** shows a second measurement of the same compound as its own curve. In the field **Label** you name it for figure, legend and caption. Empty means the compound name, with the measurement if there are several.
@@ -350,6 +413,7 @@ The rows are the compounds in project order. You can remove single ones from the
 - **Group header:** a second header above neighbouring quantities, e.g. "Experimental".
 - **Own Rows:** compounds outside the project, e.g. from the literature.
 - **Cells and Layout:** **Compounds as columns** transposes the table. Double-click edits a cell. Overwritten tab values are orange, **Value of the tab** resets them.
+- **Sources as footnote** (topic **Cells and Layout**): states technique, conditions and values entered by hand below the table. On in new tables, off in older ones. Different conditions always appear on screen as a note below the table.
 
 Export as Word (three-line table as in the SI, names bold), Excel and CSV. **Copy** puts rich text on the clipboard.
 
@@ -487,6 +551,8 @@ Keyboard: arrows select, Space sets the check mark, Enter goes to the settings, 
 
 ### SI of a single compound
 
+On the page **SI Structure** of a compound, a line under the title says where the complete SI of its project is.
+
 1. **Open the Export tab.** You are on the page **Files**.
 2. **Choose figures.** Click the tiles. The selection applies to images, tables, slides and SI.
 3. **Choose parts.** On the right under **SI**: characterization, NMR spectra, figures, methods, crystal structure, DFT.
@@ -523,7 +589,7 @@ In the SI, the methods text is at the beginning of its chapter if the part **Met
 
 ### Slides (PPTX)
 
-**Slides (PPTX)** in the tab **Export** writes the selected figures as `figures/<compound>_slides.pptx`: one slide per figure, with the caption as an editable text box below. With the format PPTX, every figure also comes along as its own slide with **Export**.
+**Slides (PPTX)** in the tab **Export** writes the selected figures as `figures/<compound>_slides.pptx`: one slide per figure, with the caption as an editable text box below. With the format PPTX, every figure also comes along as its own slide with **Export**. The reaction scheme is an editable ChemDraw object on its slide. Packing, PXRD, orbital pictures, NTOs and the figures from “Other” go onto slides too.
 
 ### When something is flagged
 
@@ -570,7 +636,7 @@ If the editor cannot show part of a file, it says so and does not overwrite it. 
 **Edit in ChemDraw** (⋯ above the canvas) opens the scheme file of the compound, and Elucida picks up each save. Choose an existing CDXML with **Choose scheme …** (⋯ above the procedure).
 
 - **SVG/PDF:** the picture is used unchanged. Without one, Elucida draws the scheme from the CDXML.
-- **.cdx:** the scheme becomes a ChemDraw object in Word that you edit by double-click.
+- **ChemDraw object:** in Word and PowerPoint the scheme is a ChemDraw object that you edit by double-click (Windows, with ChemDraw). A .cdx next to the drawing is used for it; without one, the drawing editor converts the file. If it cannot read everything, the scheme stays a picture.
 - **.emf:** a sharp preview of that object.
 
 ### Refer to a general procedure
@@ -597,7 +663,7 @@ The **Compound** tab has the same editor. Formula and mass follow the drawing un
 |---|---|
 | molar masses from the scheme | a CDXML as scheme |
 | to check amounts | the reagent table and amounts in brackets in the text |
-| an editable object in Word | a .cdx next to the CDXML (double-click editing works on Windows only) |
+| an editable object in Word and PowerPoint | a CDXML the drawing editor can read completely, otherwise a .cdx next to it (double-click editing works on Windows only) |
 
 ### When something is flagged
 
@@ -732,6 +798,16 @@ The axes count as referenced only when an own ¹H or ¹³C spectrum of the same 
 
 Your choice is saved. The comparison goes into export and SI once every trace has a confirmed phase and reference.
 
+### Calculations: qNMR, Evans method, DOSY
+
+The **Calculations** page is next to “Evaluation” and “Figure”. It needs no spectrum: “+ Files” → “Calculation without a spectrum”. Result and calculation are on the left, the input on the right. The page names what is missing; nothing that changes the result is preset. The table “Inputs, Corrections and Assumptions” shows where each number comes from and whether each correction is applied. The same table is in Excel and CSV; it goes into the SI with **Table of inputs in the SI** in the card of the calculation (off by default). If you change a value that was read, it counts as “entered”.
+
+**qNMR.** Under “Integrals” choose a spectrum with raw data or “typed”. “+ Signal” offers the evaluated signals. Under “Standard” enter mass, molar mass, purity and number of nuclei. Repetition time and longest T₁ check whether the nuclei could relax completely (at least 5 · T₁ at 90°). Uncertainties count only if you enter them. The methods text also states the processing of the spectrum (window, phase, baseline).
+
+**Evans method.** Click the crosshair, then the signal of the paramagnetic solution and that of the pure solvent in the spectrum. Spectrometer frequency and temperature come from the spectrum; check the temperature. Superconducting magnets have the field along the tube (χ = 3Δν/(4π·ν₀·c)), electromagnets across it (χ = −3Δν/(2π·ν₀·c)). This holds for coaxial tubes. Enter the diamagnetic correction as a magnitude (Pascal’s constants or a measured ligand) or have it estimated roughly as −M/2 · 10⁻⁶ cm³ mol⁻¹; the methods text states the source.
+
+**DOSY.** Paste a table of gradient and intensities or choose “Pseudo-2D experiment” (TopSpin folder with `ser` and `difflist`). stegp1s, ledgp2s, stebpgp1s, stebpgp1s19 and ledbpgp2s are read; other sequences (e.g. Oneshot, double STE) are refused because their formula differs. Enter the delay τ between the pulses of a pair yourself; the note names D16. Drag ranges in the spectrum or have them suggested. The error is the 95% interval of the fit, without the gradient calibration; convection is not checked. For the radius enter viscosity, temperature and preferably the source of the viscosity; it holds for a sphere much larger than the solvent molecules.
+
 ### Viewing a prediction
 
 **⋯** → **Prediction** → **Show prediction** puts calculated ¹H or ¹³C positions below the spectrum. The compound structure has to be drawn. The prediction is on screen only, never in export or SI.
@@ -742,6 +818,7 @@ Your choice is saved. The comparison goes into export and SI once every trace ha
 - **Decimals in the SI** rounds nuclei other than ¹H from the MNova text or peak list to one decimal (or **As in the source**).
 - **Impurities** (**Compare with table**) lists signals that match solvents or common impurities. Nothing is changed.
 - The top of the tab shows the nucleus count of your lines against the molecular formula. This, too, is only a hint.
+- **Temperature:** if the file gives none, 298 K is shown with the note “assumed, please check”. If the value is right, click **Confirm 298 K**. Otherwise enter the correct temperature.
 
 ### If something is flagged
 
@@ -798,6 +875,8 @@ Load the spectrum as a text file (Raman shift in cm⁻¹ and intensity). Enter t
 
 The line reads, for example, **Raman** (λexc = 785 nm): ṽ = 2217, 1608, … cm⁻¹. Elucida does not read binary instrument formats.
 
+**Blank:** Card “Raman” → “Load blank”. The blank appears gray in the figure and is subtracted only with “Subtract”: sample minus factor times blank. Factor 1 is valid only for the same power, exposure time and position. “From a range” determines it where only the blank has a band (least squares with a straight background line). With a different excitation nothing is subtracted; with different data points only after you switch on “Interpolate blank”. Negative values are kept. The card shows what the figure contains: formula, factor and its origin, excitation, data points and what is not applied. An asterisk at a band means that the blank also has a maximum there (at most a tenth of its width at half maximum away, at least 4 cm⁻¹). The file `…_Raman_blank.csv` contains sample, blank and difference.
+
 ### Comparing with a calculation
 
 1. Use **Files** to add the ORCA or Gaussian output of a frequency calculation.
@@ -815,7 +894,7 @@ The line reads, for example, **Raman** (λexc = 785 nm): ṽ = 2217, 1608, … c
 
 Every solvate has its own factor: "0.5 CH2Cl2 H2O" is half a CH₂Cl₂ and one full H₂O. Separate several with commas.
 
-- **From Report …** reads numbers from a PDF or image: tick them, then **As “found”** or **As 2nd run**.
+- **From Report …** reads numbers from a PDF, an image or a text file of the instrument (lines such as `C [%]: …`): tick them, then **As “found”** or **As 2nd run**. For numbers of a sulfur detector (`S/IR`, `S/TCD`) you choose the element yourself.
 - **Enter second run** for a duplicate analysis. The line gives both sets and the average.
 - Without EA, fill in **No EA, because**. The EA is always optional.
 
@@ -903,7 +982,7 @@ Chromatograms (HPLC, GC), TGA and DSC measurements become a figure, a results ta
 
 <p align="center"><img src="screenshots/hplc_dark_en.png" width="800" alt="HPLC + TGA tab with two overlaid chromatograms and the card Integration"></p>
 
-**Files:** text exports from LabSolutions, ChemStation, Chromeleon and Empower (chromatograms) and from NETZSCH, TA Instruments, Mettler-Toledo (TGA, DSC) and PerkinElmer (TGA). Peak tables also from PDFs and images.
+**Files:** text exports from LabSolutions, ChemStation, Chromeleon and Empower (chromatograms) and from NETZSCH, TA Instruments, Mettler-Toledo (TGA, DSC) and PerkinElmer (TGA). Peak tables also from PDFs, images and the ChemStation “Area Percent Report” (`*_Report.TXT`). If it contains several signals, choose one under **Signal** at the top; changing it starts the selection of rows again.
 
 Each measurement is an entry at the top; the figure shows the selected one.
 
@@ -1070,6 +1149,8 @@ Compare measured spectra of **one** compound with its calculation. Several measu
 3. Click the calculation and set **Width (FWHM)** and **Shift**. You can also drag the curve in the figure.
 4. Under **Transitions** switch on **Show as sticks**.
 5. Export with Ctrl+E.
+
+Below the figure you find level of theory, band width and shift of every calculation shown. It says with or without spin–orbit coupling if the output contains both or the coupling is included. The methods text also gives the broadening formula. The method of the spectrum (STEOM-CCSD, ADC(2), ROCIS …) comes from the output. Names of existing entries stay as they are.
 
 ### Take spectra from other tabs
 
@@ -1287,7 +1368,7 @@ In **Choose Columns**, assign potential and current and add missing units. **Use
 
 The current keeps the sign of the file. The measurement card shows what the file says about it. **Reverse Sign** applies to the figure and evaluation of that measurement.
 
-A .DTA file dropped in the wrong tab is sorted by content: CV to the CV tab, charge/discharge to H-Cell, Bruker BES3T to EPR. You stay on the open tab; a notice with **Show** takes you there.
+A .DTA file dropped in the wrong tab is sorted by content: CV to the CV tab, charge/discharge to H-Cell, Bruker BES3T and WinEPR to EPR. You stay on the open tab; a notice with **Show** takes you there.
 
 ### Referencing without an internal standard
 
@@ -1524,7 +1605,7 @@ Overlay CW EPR spectra, correct the baseline, simulate S = ½ and evaluate measu
 
 <p align="center"><img src="screenshots/epr_dark_en.png" width="800" alt="EPR tab with a spectrum and simulation"></p>
 
-**Files:** Bruker BES3T (.dsc + .DTA, e.g. Magnettech ESR5000, Elexsys) and two-column text (e.g. the Magnettech MS400 export). 2D files give one spectrum per row.
+**Files:** Bruker BES3T (.dsc + .DTA, e.g. Magnettech ESR5000, Elexsys), Bruker WinEPR (.par + .spc, field sweep in gauss) and two-column text (e.g. the Magnettech MS400 export). 2D files give one spectrum per row.
 
 ### Loading and displaying spectra
 
@@ -1559,7 +1640,7 @@ Use a dark spectrum if the background is as narrow as the signal. Below, you hid
 
 Save it as two-column text (B in mT, intensity), e.g. with `writematrix([B(:) spc(:)], 'sim.txt', 'Delimiter', '\t')`. Load it with **Load simulation …**.
 
-In its card choose the **Measurement** it is scaled to. **ΔB** shifts it. Under **EasySpin parameters** you can load the parameter lines (`Sys.D = [D E]; …`) and show them with **D and |E| in the figure**.
+In its card choose the **Measurement** it is scaled to. **ΔB** shifts it. Under **EasySpin parameters** you can load the parameter lines (`Sys.D = [D E]; …`) and show them with **D and |E| in the figure**. S, g, D and E from the parameter lines and a **ΔB** you set appear in caption and methods text.
 
 ### Simulating and fitting S = ½
 
@@ -1629,6 +1710,8 @@ The settings are in the **Calculation** card (among them **Surface**, **Isovalue
 - **Hyperfine** shows calculated isotropic couplings. To compare, choose your S = ½ simulation under **Simulation**, select a group and click its nuclei in the figure (Shift + frame for several).
 
 A second click releases a nucleus. Drag labels and rotate the molecule. **Signs** shows signed values in the figure; **Dipole coupling in the table** adds the principal values.
+
+The table shows two values. ***A*<sub>iso</sub>** is the total value, compare this one with the experiment. ***A*<sub>FC</sub>** is the Fermi contact part only. For metals they can differ a lot. Figure and EasySpin script use *A*<sub>iso</sub>. If the output gives no total value (e.g. Gaussian), *A*<sub>FC</sub> is used. If the ORCA calculation uses `NoPop`, there are no spin populations; the couplings are shown all the same.
 
 **Save EasySpin script …** writes a start script for `garlic`. Set the line width `Sys.lwpp` yourself.
 
@@ -1736,7 +1819,7 @@ Elucida calculates the pattern from the structure. It is **not a Rietveld fit**,
 
 1. Under “⋯”, open **Powder Pattern**.
 2. Choose **Radiation** (default Cu Kα) and, if needed, **FWHM**, **Lorentz fraction η** and **Range 2θ**.
-3. To compare, load an `.xy`, `.xye` or other text file with **Add measurement …** (2θ in degrees, intensity).
+3. To compare, load an `.xrdml`, `.xy`, `.xye` or other text file with **Add measurement …** (2θ in degrees, intensity). An `.xrdml` file names its tube, and the anode is set accordingly.
 4. Under **Arrangement**, choose **Stacked** or **Overlaid**.
 
 A **Zero point** shifts only the calculated reflections. A powder measured at room temperature usually shows the reflections at slightly lower 2θ, because the cell expands. This is not corrected.
@@ -1818,6 +1901,14 @@ The page **Energy Table** collects, per calculation, the data required by ACS, O
 
 **All as xyz …** writes all structures into one xyz file. ACS requires machine-readable coordinates; a table in the SI is not enough. The page names missing input files, and **Input files** at the top counts those present; a click on it shows the table.
 
+If an ORCA calculation contains `%tddft`, its final energy is that of an excited state (state 1 unless specified). The tab names the state and the SCF energy, and the SI text and the note below the energy table say so. For ground-state energy profiles and composite energies, use a calculation without `%tddft`.
+
+For ADC(2), EOM-CCSD and STEOM-CCSD it depends on the ORCA version whether the final energy is that of the ground state or of an excited state; the tab checks this with the numbers in the output. ROCIS prints a value from the ROCIS step, not the SCF energy; do not compare it with other energies.
+
+H, G and frequencies appear only if they belong to the final geometry. If an optimization has only a Hessian at the start (`Calc_Hess`), run a `Freq` calculation with the optimized geometry.
+
+For open-shell calculations the SI text gives ⟨S²⟩ as printed with the ideal value. For broken symmetry it gives *M*_S and the multiplicity of the high-spin start.
+
 ### Showing orbitals
 
 1. Open **Orbitals** and load a Molden or cube file with **Load orbitals …**.
@@ -1825,6 +1916,8 @@ The page **Energy Table** collects, per calculation, the data required by ACS, O
 3. Under **Surface**, choose **Share of density** (default 80%) or **Isovalue** (default 0.01).
 
 After a change, the old surface stays until the new one is ready. **Cancel** keeps the old one and says so below the selection.
+
+Natural orbitals (file name with `.uno`, `.unso`, `.nat` or `.mp2nat`) have an occupation but no orbital energy and no HOMO or LUMO. Keep that part of the name.
 
 ### Orbital overview as one figure
 
@@ -1844,9 +1937,11 @@ Export works as SVG, PDF, PNG or PPTX. **Also one SVG each** additionally writes
 
 Elucida does not read averaging and weights of state-averaged CASSCF. Add them to your text yourself.
 
-### Multireference results (ORCA 6)
+### Multireference results (ORCA)
 
-Under “⋯”, open **Multireference** and choose method and block under **Result** (CASSCF, SC-NEVPT2, QD-SC-NEVPT2, SORCI). **Singlet**, **Triplet** and **Sign** give ΔE_ST with the equation shown. A block goes into the SI only with **Include selected result in SI**.
+Under “⋯”, open **Multireference** and choose method and block under **Result** (CASSCF, SC-NEVPT2, QD-SC-NEVPT2, SORCI). **Singlet**, **Triplet** and **Sign** give ΔE_ST with the equation shown. A block goes into the SI only with the switch **Include in SI** on the result page.
+
+CASSCF is read from ORCA 5.0, 6 and 7.0, NEVPT2 and SORCI from ORCA 6. If several states were averaged, the occupation table says so.
 
 ### Energy profile
 
@@ -1858,6 +1953,7 @@ An energy profile compares several compounds. You therefore build it in a reacti
 - **Add calculation to sum** turns a level into a sum, with a count per calculation.
 - **Add IRC …** shows ORCA IRCs. The file `<name>_IRC_Full_trj.xyz` must lie next to the output.
 - For multireference levels, choose **Method** and **State** per level.
+- In ΔG and ΔH a CASSCF or NEVPT2 level without a frequency calculation is missing, and its cell in SI and CSV stays empty. In ΔE it is there. For G and H load the calculation as a single point on a geometry with frequencies.
 
 ### Composite energies
 
@@ -2080,6 +2176,24 @@ Inside a tab you usually find these areas:
 - If the card is closed on such a page, a button at the top next to the switch opens it again.
 - Where this manual names a card, it means the matching topic or card.
 - Reorder a list by dragging a row.
+
+### Reading and selecting curves
+
+Move the mouse over a curve and the value of the nearest measured point appears beside it. For measurements it is always a measured point, never a value in between. If the curve is normalized, corrected, smoothed or shifted, the line below says what was changed and, where possible, gives the value from the file. Fits, simulations and calculated spectra are named as calculated, evaluated points (e.g. peak currents against the scan rate) as evaluated. A click selects the curve: it is highlighted in the preview, its row in the card is marked, and the top of the card shows the value and the actions for this point. Every action is one undo step. Esc or a click beside the curves clears the selection.
+
+| Tab | at the selected point |
+|---|---|
+| UV-Vis | label or remove a band, wavelength for the evaluation |
+| IR + Raman | add a band to the list (position of the maximum), hide, remove |
+| CV | evaluate or remove a couple here, baseline, use as reference |
+| HPLC, TGA, DSC | peak or step: click the start, then the end; move a limit here; baseline for the onset |
+| SEC | highlight the spectrum, label a band, start and end color |
+| Fluorescence | maximum in this range (±20 nm) |
+| Kinetics | trace at this wavelength, leave a spectrum out |
+| H-Cell | leave out the first or the interrupted last cycle |
+| EPR | label the g value at this point |
+
+In HRMS the mouse shows *m/z* and intensity of every stick. NMR has its own controls in the spectrum.
 
 ### Copying results and text
 
@@ -2328,7 +2442,7 @@ If the file contains something this drawing cannot show (embedded pictures, brac
 
 ### .cdx files
 
-Structures are read from `.cdxml`. Save binary `.cdx` files as `.cdxml` in ChemDraw. A `.cdx` next to a synthesis scheme is only used for the editable object in Word.
+Structures are read from `.cdxml`. Save binary `.cdx` files as `.cdxml` in ChemDraw. A `.cdx` next to a synthesis scheme is only used for the editable object in Word and PowerPoint.
 
 ## Supported data
 
@@ -2337,20 +2451,20 @@ Elucida refuses unknown variants instead of guessing.
 | Tab | Files | Limits and notes |
 |---|---|---|
 | Compound, structures | ChemDraw CDXML; drawings made in the program; SVG, PDF, PNG, JPG, TIFF as structure image; photos as HEIC, JPG, PNG, TIFF and others | formula and molar mass from CDXML |
-| Synthesis | scheme as CDXML, SVG, PDF or PNG | `.cdx` of the same name for an editable object in Word, `.emf` for a sharp preview |
-| NMR | Bruker TopSpin (folder), `.mnova` documents, MestReNova export as SVG or EMF, MNova report (text) | from `.mnova` only 1D spectra with raw data |
-| IR + EA | Bruker OPUS (`.0`, `.1` …) and OPUS PDF with peak labels; JCAMP-DX; text (two columns), also for Raman; EA report as PDF or image | JCAMP-DX without NTUPLES and peak tables |
+| Synthesis | scheme as CDXML, SVG, PDF or PNG | `.cdx` of the same name for the editable object in Word and PowerPoint if the drawing editor cannot read the CDXML completely, `.emf` for a sharp preview in Word |
+| NMR | Bruker TopSpin (folder), `.mnova` documents, MestReNova export as SVG or EMF, MNova report (text); DOSY experiments from TopSpin (`ser` with `difflist`) | from `.mnova` only 1D spectra with raw data |
+| IR + EA | Bruker OPUS (`.0`, `.1` …) and OPUS PDF with peak labels; JCAMP-DX; text (two columns), also for Raman; EA report as PDF, image or text (`C [%]: …`) | JCAMP-DX without NTUPLES and peak tables |
 | HRMS | report as `.docx` or PDF; Bruker raw data (`.d` with analysis.baf); mzML 1.1 | from `.d` only line spectra; mzML without numpress |
-| HPLC + TGA | text exports from LabSolutions, ChemStation, Chromeleon, Empower (`.arw`), NETZSCH, TA Instruments, Mettler-Toledo, PerkinElmer (TGA); reports as PDF or image | other text files via column selection |
+| HPLC + TGA | text exports from LabSolutions, ChemStation, Chromeleon, Empower (`.arw`), NETZSCH, TA Instruments, Mettler-Toledo, PerkinElmer (TGA); reports as PDF, image or ChemStation text (`*_Report.TXT`) | other text files via column selection |
 | UV-Vis (ε), Kinetics | Cary CSV/TXT, Cary WinUV `.DSW`/`.BSW` | several files form one data set |
 | TD-DFT | the UV-Vis formats above; ORCA (4–7.0, incl. SOC) and Gaussian; ORCA ESD (`.spectrum`); SEC series | |
 | Fluorescence | Cary Eclipse CSV and `.FBSW`; decay curves as text | excitation wavelength from the metadata; no vendor formats for decay curves |
 | CV | Gamry `.DTA`, EC-Lab `.mpt`, CH Instruments, Autolab NOVA, PSTrace | other text files via column selection |
 | SEC | spectra from B&W Tek BWSpec, potential from Gamry `.DTA` | |
 | H-Cell | Gamry charge/discharge (`.DTA` with the CHARGE_DISCHARGE folder); electrolysis as current–time measurement | |
-| EPR | Bruker BES3T (`.dsc`/`.DTA`, also 2D), Magnettech MS400 text, EasySpin simulations; calculations from ORCA or Gaussian | |
-| X-Ray | CIF (Olex2/SHELXL, CCDC); powder patterns as `.xy`, `.xye` or text (2θ, intensity) | several `data_` blocks per file are possible |
-| DFT | `.xyz` (also trajectories); ORCA 6 and 7.0 (`.out`, also UTF-16); Gaussian `.log`; Molden and cube; NBO; AICD (`.inc`) | NBO closed-shell only, checked with 7.0.10 via ORCA 6.0.0 |
+| EPR | Bruker BES3T (`.dsc`/`.DTA`, also 2D), WinEPR (`.par`/`.spc`), Magnettech MS400 text, EasySpin simulations; calculations from ORCA or Gaussian | |
+| X-Ray | CIF (Olex2/SHELXL, CCDC); powder patterns as `.xrdml`, `.xy`, `.xye` or text (2θ, intensity) | several `data_` blocks per file are possible |
+| DFT | `.xyz` (also trajectories); ORCA 5.0 (CASSCF), 6 and 7.0 (`.out`, also UTF-16); Gaussian `.log`; Molden and cube; NBO; AICD (`.inc`) | NBO closed-shell only, checked with 7.0.10 via ORCA 6.0.0 |
 | Other | PDF, SVG, PNG | unchanged into the SI |
 
 ## Troubleshooting
