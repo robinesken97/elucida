@@ -114,9 +114,11 @@ def move_keys(st, at):
         return
     names = {f"label_{p:g}": f"label_{q:g}" for p, q in pairs.items()}
     nums = {str(int(round(p))): str(int(round(q))) for p, q in pairs.items()}
+    def moved(d):                                             # Lagen: je Bildgröße ein Eintrag (ganz alte: flach)
+        return {names.get(k, k): moved(v) if isinstance(v, dict) else v for k, v in d.items()}
     for key in ("layout", "label_over"):
         if st.get(key):
-            st[key] = {names.get(k, k): v for k, v in st[key].items()}
+            st[key] = moved(st[key])
     if st.get("band_cutoff"):
         st["band_cutoff"] = {nums.get(str(k), str(k)): v for k, v in st["band_cutoff"].items()}
     if st.get("band_hidden"):

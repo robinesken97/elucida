@@ -50,10 +50,10 @@ TEXTS = {
                        "der Aufnahme.",
                        "The figure shows the current with reversed sign (US convention). Table and results CSV keep the recorded sign."),
     # ε: Lage der Banden
-    "band_pos_old": ("Die Bandenlagen stammen aus einer geglätteten Kurve. Am gemessenen Maximum wäre es: {what}. Bis dahin bleiben die "
-                     "bisherigen Werte.",
-                     "The band positions come from a smoothed curve. At the measured maximum it would be: {what}. Until then the previous "
-                     "values stay."),
+    "band_pos_old": ("Die Bandenlagen stammen aus einer geglätteten Kurve. Am gemessenen Maximum wäre es: {what}. Die bisherigen "
+                     "Werte bleiben bis zum Klick auf „Neu bestimmen“.",
+                     "The band positions come from a smoothed curve. At the measured maximum it would be: {what}. The previous values "
+                     "stay until you click “Determine again”."),
     "cmp_kept_rule": ("Im Tab der Verbindung nach früherer Regel ausgewertet: {names}. Die Werte ändern sich erst mit dem Link im "
                       "Hinweis dieses Tabs.",
                       "Evaluated by an earlier rule in the tab of the compound: {names}. The values change only with the link in the "
