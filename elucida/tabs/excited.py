@@ -2,8 +2,8 @@
 
 ORCA gibt als „FINAL SINGLE POINT ENERGY“ E(SCF) + ΔE des gewählten Zustands aus (ohne Angabe Zustand 1), auch bei einem
 einfachen Einzelpunkt mit `%tddft nroots n`. `formats.calc` erkennt das an den gedruckten Zahlen (`c["excited"]`), hier stehen
-die Texte dazu. Ebenso bei ADC(2), EOM- und STEOM-CCSD (je nach Version; es zählen die Zahlen) und ROCIS (tiefster ROCIS-Zustand
-statt SCF). Kein Wert wird geändert. Spin-Flip: Zustand 1 ist der tiefste Zustand, keine Anregung aus dem Grundzustand."""
+die Texte dazu. Ebenso bei ADC(2), EOM- und STEOM-CCSD (je nach Version; es zählen die Zahlen) und ROCIS (Wert des
+ROCIS-Schritts statt SCF; was er als Gesamtenergie bedeutet, ist nicht belegt). Kein Wert wird geändert. Spin-Flip: Zustand 1 ist der tiefste Zustand, keine Anregung aus dem Grundzustand."""
 from __future__ import annotations
 
 from elucida.app.i18n import T
@@ -35,7 +35,7 @@ def tag(x):
 
 def tag_en(x):
     return {"td": "excited state {n}", "soc": "excited state {n} with spin-orbit coupling", "sf": "spin-flip state {n}",
-            "cc": "excited state {n}, {m}", "rocis": "lowest ROCIS state", "unclear": "state not identified"}[_kind(x)].format(
+            "cc": "excited state {n}, {m}", "rocis": "value of the ROCIS step, not the SCF energy", "unclear": "state not identified"}[_kind(x)].format(
                 n=x["root"], m=method(x))
 
 
@@ -101,7 +101,7 @@ def sentence(c, name=""):
         return f"The calculation includes {method(x)} states; the state to which {what} {verb} could not be identified."
     e = f"{XRAY.minus(x['e_scf'])} E_{{h}}"
     if x["kind"] == "rocis":
-        return f"{what} {verb} to the lowest state of a ROCIS calculation, not to the SCF solution; SCF energy: {e}."
+        return f"{what} {verb} to the value printed by the ROCIS step, not to the SCF energy; SCF energy: {e}."
     if x["kind"] == "cc":
         return f"{what} {verb} to excited state {x['root']} of {'an' if method(x)[0] in 'AE' else 'a'} {method(x)} calculation, not to the ground state; {_ground(x)}: {e}."
     if x["kind"] == "sf":

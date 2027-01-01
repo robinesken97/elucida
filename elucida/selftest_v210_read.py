@@ -525,7 +525,9 @@ def broken_symmetry(bench, report, d):
     block = lambda c: DFT.si_plain(DFT.si_parts(c, "A", ["C 0 0 0"]))                  # noqa: E731
     assert not plain.get("s2") and "<S²>" not in block(plain) and "Multiplicity: 3" in block(plain)
     assert "Multiplicity: 3" in block(high) and "<S²> = 2.011000 (ideal value for S = 1: 2.000000)." in block(high) and not EXC.broken(high), block(high)
-    for text in (hs + head + bs, hs + bs):                                            # mit und ohne die Überschrift (FlipSpin: anderer Spin als in der Eingabe)
+    other = calc.parse_orca(s.replace(mark, hs + bs + mark))                          # ohne die Überschrift: nur die gedruckten Zahlen, keine Deutung
+    assert not EXC.broken(other) and "<S²> = 1.022000 (ideal value for S = 0: 0.000000)." in block(other) and "roken" not in block(other), block(other)
+    for text in (hs + head + bs,):
         c = calc.parse_orca(s.replace(mark, text + mark))
         t = block(c)
         assert EXC.broken(c) == "0" and c["energy"] == plain["energy"] and "Multiplicity: 3" not in t and "Broken symmetry" in t, t
@@ -674,7 +676,7 @@ def excited_methods(report, d):
     rocis = lambda e: ("Total Energy       :          -99.70000000 Eh           -2712.97 eV\n                          ORCA ROCIS CALCULATION\n"      # noqa: E731
                        f"    E[ 0] =   {e} (change=  {e})\n    E[ 0] =   -90.0000000000 (change=  -90.0000000000)\n")
     c = read(rocis("-99.8500000000"))
-    assert c["excited"]["clear"] and "lowest state of a ROCIS" in EXC.sentence(c) and "\u221299.70000000" in EXC.warning(c), c["excited"]
+    assert c["excited"]["clear"] and "printed by the ROCIS step" in EXC.sentence(c) and "\u221299.70000000" in EXC.warning(c), c["excited"]
     assert read(rocis("-99.8400000000"))["excited"]["clear"] is False
     report.append("ORCA ADC(2), EOM-CCSD, STEOM-CCSD, STEOM-DLPNO-CCSD and ROCIS: state of the final energy from the printed numbers, ground-state energies unmarked: OK")
 

@@ -284,7 +284,7 @@ def _orca_job(text) -> dict:
             c["energy"] = m.group(1) if m else c["energy"]
             c.pop("excited", None)
             got = None
-            if m and rocis is not None:                  # geprüft an 5.0 und 6.0: tiefster ROCIS-Zustand (Zustand 0), nicht das SCF
+            if m and rocis is not None:                  # geprüft an 5.0 und 6.0: der im ROCIS-Schritt als E[ 0] gedruckte Wert, nicht das SCF
                 got = dict(root="0", de="", e_scf=scf, kind="rocis", method="ROCIS",
                            clear=any(abs(Decimal(c["energy"]) - Decimal(e)) < Decimal("1e-9") for e in rocis))
             elif m:
@@ -433,9 +433,6 @@ def _orca_job(text) -> dict:
     c.pop("_natoms", None)
     if c["multireference"]:
         c["s2"] = None                                   # gehört zur Startrechnung, nicht zu den Zuständen
-    s2 = c.get("s2") or {}
-    if ms is None and s2.get("S") and c["mult"] and abs(2 * float(s2["S"]) + 1 - c["mult"]) > 1e-6:
-        ms = s2["S"]                                     # anderer Spin als in der Eingabe: mit umgeklapptem Spin gerechnet
     if ms is not None and not c["multireference"]:
         c["ms"] = ms
     if c.get("excited") and _TD_FLIP.search(text):

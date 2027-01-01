@@ -280,7 +280,7 @@ TEXTS = {
     "exc_tag_soc": ("angeregter Zustand {n} mit Spin-Bahn-Kopplung", "excited state {n} with spin-orbit coupling"),
     "exc_tag_sf": ("Spin-Flip-Zustand {n}", "spin-flip state {n}"),
     "exc_tag_cc": ("angeregter Zustand {n}, {m}", "excited state {n}, {m}"),
-    "exc_tag_rocis": ("tiefster ROCIS-Zustand", "lowest ROCIS state"),
+    "exc_tag_rocis": ("ROCIS-Wert, nicht SCF", "ROCIS value, not SCF"),
     "exc_tag_unclear": ("Zustand unklar", "state unclear"),
     "exc_row": ("{name} ({tag})", "{name} ({tag})"),
     "exc_w_td": ("⚠ Die Energie dieser Ausgabe gehört zum angeregten Zustand {n}, nicht zum Grundzustand. SCF-Energie des Grundzustands: {e} Eₕ.",
@@ -297,8 +297,10 @@ TEXTS = {
                  "⚠ The energy in this output is that of excited state {n} of the {m} calculation, not of the ground state. {ref}: {e} Eₕ."),
     "exc_ref_ccsd": ("{m}-Energie des Grundzustands", "{m} energy of the ground state"),
     "exc_ref_mp2": ("Energie des Grundzustands mit Korrelation zweiter Ordnung", "Ground-state energy with second-order correlation"),
-    "exc_w_rocis": ("⚠ Die Energie dieser Ausgabe ist die des tiefsten ROCIS-Zustands, nicht die SCF-Energie. SCF-Energie: {e} Eₕ.",
-                    "⚠ The energy in this output is that of the lowest ROCIS state, not the SCF energy. SCF energy: {e} Eₕ."),
+    "exc_w_rocis": ("⚠ Die Endenergie dieser Ausgabe ist nicht die SCF-Energie, sondern ein Wert aus dem ROCIS-Schritt (dort als E[0] gedruckt). Was er "
+                    "als Gesamtenergie bedeutet, ist hier nicht bekannt: bitte nicht mit anderen Energien vergleichen. SCF-Energie: {e} Eₕ.",
+                    "⚠ The final energy in this output is not the SCF energy but a value from the ROCIS step (printed there as E[0]). What it means "
+                    "as a total energy is not known here: please do not compare it with other energies. SCF energy: {e} Eₕ."),
     "exc_w_unclear": ("⚠ Diese Ausgabe enthält eine {m}-Rechnung. Zu welchem Zustand die Endenergie gehört, ist nicht erkennbar: bitte prüfen.",
                       "⚠ This output contains a {m} calculation. The state the final energy belongs to cannot be identified: please check."),
     "exc_profile": ("Energie aus einer Rechnung angeregter Zustände ({m}): {names}.",
