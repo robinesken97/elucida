@@ -297,6 +297,15 @@ class HplcTab(TABS.FigureTab):
         e = self.current_entry()
         return super().size_key() + (f":{e['uid']}{self.y_kind()}" if e else "")
 
+    def layout(self):
+        """Nur ansehen trägt nichts ein: hier gibt es je Messung einen eigenen Platz, sonst wüchse die Datei mit jeder gezeigten."""
+        if not self._style and self.size_key() not in self.st["layout"]:
+            return {}
+        return super().layout()
+
+    def put_layout(self, key, pos):
+        self.st["layout"].setdefault(self.size_key(), {})[key] = pos
+
     def y_kind(self):
         """Mit weiteren Messungen trägt die y-Achse etwas anderes (Versatz, normiert): eigener Bereich, eigene Lagen der Labels."""
         e = self.current_entry()
