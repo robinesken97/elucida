@@ -170,7 +170,7 @@ def styled(bench, report):
     w, t = fresh(bench)
     w.show_tab("xray")
     pump(0.6)
-    SIDOC.choose(w, "style", dict(PRE.values("style", "acs"), width=84.7))
+    SIDOC.choose(w, "style", dict(PRE.values("style", "acs"), width=40.0, font_min=14.0, font_max=20.0))     # in jedem Bild zu sehen
     try:
         assert t.nbo.late["fig"].open and t.pages.late["nics"].open and w.xray_tab.late["pxrd"].open
         with SIDOC.styled(w):
