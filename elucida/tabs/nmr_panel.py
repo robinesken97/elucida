@@ -405,6 +405,7 @@ class NMRPanel(CalcTopics, PanelTab, NW.NMRWebTab):
         self._add_tail()
         self.dock = PP.PageDock()
         self.dock.picked.connect(self._dock_picked)
+        self._build_stage()
         self._item_topic()
         self._spectra_topic()
         self.dock.add_line()

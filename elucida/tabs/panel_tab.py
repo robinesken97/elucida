@@ -153,6 +153,7 @@ class PanelTab:
         self._add_tail()
         self.dock = PP.PageDock()
         self.dock.picked.connect(self._dock_picked)
+        self._build_stage()
         self.build_item(self.topic("item", ""))
         self.build_eval()
         if self.dock.buttons and not {"axes", "texts", "font"} <= set(self.SKIP):
@@ -217,7 +218,6 @@ class PanelTab:
         mid.layout().addWidget(self.stage)
 
     def _build_frame(self):
-        self._build_stage()
         rv, rt = self._split.widget(1).layout(), self.right_tabs
         top = QWidget()
         h = QHBoxLayout(top)
