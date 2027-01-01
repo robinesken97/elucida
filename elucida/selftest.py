@@ -19820,7 +19820,7 @@ def _g_comparison(ctx):
             raw_s15["compound"]["formula"] = "C16H17N2"
             pf_s15.write_text(yaml_s15.safe_dump(raw_s15, allow_unicode=True, sort_keys=False), encoding="utf-8")
             r_s15 = CMP_s15.read_compound(s3_s15)
-            assert r_s15["stale"] == ["hrms"] and "hrms" not in r_s15["tabs"], r_s15["stale"]
+            assert r_s15["stale"] == ["hrms", "x_hrms"] and not {"hrms", "x_hrms"} & set(r_s15["tabs"]), r_s15["stale"]   # Werte und Kurve
             assert CMP_s15.status(r_s15, "table", tst_s15("uv_lam", "cv1_e12")) == "ok"
             assert CMP_s15.status(r_s15, "table", tst_s15("uv_lam", "hrms_calc")) == "outdated"
             assert CMP_s15.status(r_s15, "table") == "outdated"            # without the comparison: everything

@@ -181,7 +181,8 @@ class OrbitalsTab(CMP.CompareTab):
         n, e = len(rows), [v for _m, _r, c in rows for v in c["mo"]]
         span = (max(e) - min(e)) or 1.0
         text = max(0.085, 2.2 * fs / ax_h) if st["values"] else 0.02
-        pic = min(st["pic_h"] / 100, max(0.1, 0.445 - text)) if pics else 0.0       # kleines Feld: Platz zwischen den Niveaus bleibt
+        level = max(0.07, 2.4 * fs / ax_h) if st["gap"] else 0.07          # Anteil zwischen den äußersten Niveaus: der Abstand steht dazwischen
+        pic = min(st["pic_h"] / 100, max(0.1, 0.48 - level / 2 - text)) if pics else 0.0       # kleines Feld: Platz zwischen den Niveaus bleibt
         xlim = [-0.5, n - 0.5] if st["x_auto"] else [st["x_min"], st["x_max"]]
         wide = 0.94 / abs(xlim[1] - xlim[0]) * ax_w / ax_h    # Platz je Verbindung in Einheiten der Achsenhöhe
         if pics:                                             # so hoch wird das höchste Bild wirklich: kein leerer Streifen darüber
