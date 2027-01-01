@@ -2043,11 +2043,13 @@ def _g_uvvis(ctx):
             st3 = dict(entries=[{"kind": "calc", "file": str(t3), "label": "t", "color": "#000000", "visible": True,
                                  "own_norm": False, "nlo": 300, "nhi": 900, "fwhm": 0.3, "shift": 0.0}],
                        triplets=True, x_auto=True, mode="norm", sticks=True, stick_mode="band", nlo=300, nhi=900)
-            old3 = {k_: w.ov_state.get(k_) for k_ in st3}
+            old3 = {k_: w.ov_state[k_] for k_ in st3 if k_ in w.ov_state}
             try:
                 w.ov_state.update(st3)
                 _, cur3, _, stx3 = w.ov_tab.figure_spec()
             finally:
+                for k_ in st3:                                  # vorher fehlende Schlüssel wieder entfernen, nie None
+                    w.ov_state.pop(k_, None)
                 w.ov_state.update(old3)
             assert len(stx3) == 1 and stx3[0].get("ls") != "dashed", stx3      # keine Marken fester Hoehe
             assert np.allclose(stx3[0]["x"], 1e7 / (E3 * XT3.EV_TO_CM)), stx3
