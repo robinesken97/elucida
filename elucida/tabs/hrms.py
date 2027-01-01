@@ -901,15 +901,13 @@ class HRMSTab(TABS.FigureTab):
                 return
         name = rep.get("sample") or Path(self.st["ms_file"]).stem
         safe = re.sub(r"[^\w.-]+", "_", name) or "compound"
-        new = {"name": c.get("name") or name, "formula": rep["structure"]["formula"],
+        new = {**c, "name": c.get("name") or name, "formula": rep["structure"]["formula"],
                "mw": round(rep["structure"]["mw"], 2)}
         if rep["structure"].get("cdxml"):                 # ohne CDXML-Schreiber (ältere RDKit): nur Formel/Molmasse
             dst = Path(self.main.project_dir) / PRJ.STRUCTURES / f"{safe}_aus_MS-Bericht.cdxml"
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(rep["structure"]["cdxml"], encoding="utf-8")
             new["structure"] = str(dst)
-        elif c.get("structure"):
-            new["structure"] = c["structure"]
         self.main.set_compound(new)
 
     def adduct_changed(self, *_):

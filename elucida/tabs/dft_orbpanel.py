@@ -169,7 +169,7 @@ class OrbitalPanelPage:
                     k = count[spin] = count.get(spin, -1) + 1
                     items[table[spin][k][0], spin] = dict(file=p, mo=i)
                 names = {} if ORB.active_mos(m) else {s: ORB.frontier_names(s, table) for s in table}
-                m["_panel"] = OP.rows_of(table, names, items)
+                m["_panel"] = OP.rows_of(table, names, items, natural=m.get("natural"))
             return m["_panel"]
         out, table = [], t.orb_table(e)
         for item in e.get("orbitals") or []:
@@ -178,12 +178,13 @@ class OrbitalPanelPage:
             c = t.cube_of(item["file"])
             idx = item.get("idx", 0)
             no, spin = ORB.cube_mo(item["file"], c) if len(c["data"]) == 1 else (c["mos"][idx], "")
-            own = table.get(spin) or table.get("") or []
+            nat = ORB.natural_file(item["file"])           # Tabelle der Ausgabe: kanonische Orbitale, nicht diese
+            own = [] if nat else table.get(spin) or table.get("") or []
             rid = f"{no}{spin}" if no is not None else f"{Path(item['file']).name}#{idx}"
             if all(r["id"] != rid for r in out):
                 out.append(dict(id=rid, no=no, spin=spin, occ=next((o for n, o, _ in own if n == no), None),
-                                ev=ORB.orbital_energy(no, spin, table) if no is not None else None,
-                                front=ORB.frontier_name(no, spin, table) if no is not None else None,
+                                ev=ORB.orbital_energy(no, spin, table) if no is not None and not nat else None,
+                                front=ORB.frontier_name(no, spin, table) if no is not None and not nat else None,
                                 item=dict(item, label=Path(item["file"]).stem)))
         return out
 
@@ -589,7 +590,7 @@ class OrbitalPanelPage:
                 FigureCanvasAgg(fig)
                 F = self.draw(fig, e, got, tiles, one=r)
                 name = f"MO{r['no']}{r['spin']}" if r["no"] is not None else TABS.core.safe_name(r["item"].get("label", "orbital"))
-                name += "_" + r["front"].replace("\u2212", "-") if r["front"] else ""
+                name += "_" + OP.front_of(r).replace("\u2212", "-") if OP.front_of(r) else ""
                 out = Path(base).with_name(f"{Path(base).name}_{key}_{name}.svg").resolve()
                 F.cfg.update(output=str(out), extra_formats=[], _base_dir=out.parent)
                 F.export()
@@ -630,7 +631,7 @@ class OrbitalPanelPage:
             b = sorted(b, key=lambda r: (r["no"] is None, r["no"] or 0))
             nos = [r["no"] for r in b]
             solid = None not in nos and nos == list(range(nos[0], nos[0] + len(nos)))
-            names = [r["front"] or (f"MO {r['no']}" if r["no"] is not None else r["item"].get("label", "")) for r in b]
+            names = [OP.front_of(r) or (f"MO {r['no']}" if r["no"] is not None else r["item"].get("label", "")) for r in b]
             text = names[0] if len(b) == 1 else f"{names[0]} to {names[-1]}" if solid and len(b) > 2 else \
                 ", ".join(names[:-1]) + f" and {names[-1]}"
             out.append(f"{text} ({OP.SPINS[spin]})" if spin else text)
@@ -656,14 +657,15 @@ class OrbitalPanelPage:
         shown = [r for _, b in got for r in b]
         a = self.active(e)
         whole = a is not None and sorted(r["no"] for r in shown) == list(range(a["lo"], a["hi"] + 1))
-        what = "Active orbitals" if whole else f"Molecular orbital{'s' if n > 1 else ''}"
+        nat = all(r.get("natural") for r in shown)
+        what = "Active orbitals" if whole else f"{'Natural' if nat else 'Molecular'} orbital{'s' if n > 1 else ''}"
         more = f" ({OP.active_text(a)})" if whole else ""
         if a is not None and a["result"] and not whole:
             iso_of = f", calculated with {OP.active_text(a)}"
         else:
             iso_of = f", calculated at the {html.escape(lev)} level of theory" if lev else ""
         given = [w for w, on in (("orbital energies", st["energy"] and any(r["ev"] is not None for r in shown)),
-                                 ("occupation numbers", st["occ"] and any(r["occ"] is not None for r in shown))) if on]
+                                 ("occupation numbers", (st["occ"] or nat) and any(r["occ"] is not None for r in shown))) if on]
         return (f"{what} of <b>{html.escape(name)}</b>{more}: {html.escape(self.range_text(got))}"
                 + iso_of + f"; {iso}" + (f"; {' and '.join(given)} are given below the orbitals" if given else "") + ".")
 

@@ -6430,6 +6430,7 @@ class MainWindow(QMainWindow):
                 return
         # .DTA: Gamry (Text ab „EXPLAIN“) -> CV, Lade-/Entladedateien (TAG PWR800_…) -> H-Cell; Bruker BES3T (.DTA/.DSC,
         # binär, gleiche Endung) -> EPR. Nur am Inhalt erkannt, nie an der Endung
+        from elucida.formats.epr import is_esp
         from elucida.formats.gamry import gamry_tag
         tags = {p: gamry_tag(p) for p in files if Path(p).suffix.lower() == ".dta" and Path(p).is_file()}
         # U1: Chronoamperometrie -> H-Cell, Seite „Elektrolyse“; mit Zeit und Strom, aber unbekanntem Verfahren: fragen
@@ -6443,7 +6444,7 @@ class MainWindow(QMainWindow):
         cvs = [p for p, t in tags.items() if t is not None and not t.startswith("PWR800")]
         cells = [p for p, t in tags.items() if t is not None and t.startswith("PWR800")]
         bes = [p for p in files if Path(p).is_file() and ((Path(p).suffix.lower() == ".dta" and tags.get(p) is None)
-                                                          or Path(p).suffix.lower() == ".dsc")]
+                                                          or Path(p).suffix.lower() == ".dsc" or is_esp(p))]
         if (cvs or cells or bes) and self.ensure_project():
             for key, ps, tab, load in (("cv", cvs, "cv_tab", "load_files"), ("hcell", cells, "hcell_tab", "load_files"),
                                        ("epr", bes, "epr_tab", "load_exp")):
@@ -6497,20 +6498,21 @@ class MainWindow(QMainWindow):
         from elucida.formats.spectra_kind import device_kind
         kind = {p: device_kind(p) for p in files}
         mine = {".pdf", ".csv", ".txt", ".arw", ".asc", ".dat"} | IMG.RASTER_EXT if here == "hplc" else set()
-        lab = [p for p, k in kind.items() if k in ("chrom", "thermal") or k is None and Path(p).suffix.lower() in mine]
-        jdx, mz = ([p for p, k in kind.items() if k == x] for x in ("jcamp", "mzml"))
-        if (lab or jdx or mz) and self.ensure_project():
+        lab = [p for p, k in kind.items() if k in ("chrom", "thermal", "peaks") or k is None and Path(p).suffix.lower() in mine]
+        jdx, mz, ea = ([p for p, k in kind.items() if k == x] for x in ("jcamp", "mzml", "ea"))
+        if (lab or jdx or mz or ea) and self.ensure_project():
             n = len({e["file"] for e in self.hplc_tab.load_files(lab)}) if lab else 0
             if n:
                 self.loaded_in("hplc", n)
-            for key, ps, load in (("irms", jdx, lambda: self.irms_tab.load_ir_files(jdx)), ("hrms", mz, lambda: self.hrms_tab.load_raw(mz[-1]))):
+            for key, ps, load in (("irms", jdx, lambda: self.irms_tab.load_ir_files(jdx)), ("hrms", mz, lambda: self.hrms_tab.load_raw(mz[-1])),
+                                  ("irms", ea, lambda: self.irms_tab.load_ea_doc(ea[-1]))):
                 if ps:                                        # abgelehnte Datei: kein „geladen“
                     tab = getattr(self, self._tab_spec(key)[0])
                     before = json.dumps(tab.st, sort_keys=True, default=str)
                     load()
                     if json.dumps(tab.st, sort_keys=True, default=str) != before:
                         self.loaded_in(key, 1)
-        return [p for p in files if p not in lab + jdx + mz]
+        return [p for p in files if p not in lab + jdx + mz + ea]
 
     def _drop_spectra(self, data, here):
         """Abgelegte Textdateien mit Zahlenspalten in den Tab ihrer Messart; was die Datei nicht eindeutig sagt, wählt der

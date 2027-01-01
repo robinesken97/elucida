@@ -65,14 +65,16 @@ def says_absorption(path) -> bool:
 
 
 def device_kind(path):
-    """Dateien mit eigenem Kopf: „chrom“ (HPLC/GC), „thermal“ (TGA/DSC), „jcamp“, „mzml“ oder None."""
+    """Dateien mit eigenem Kopf: „chrom“ (HPLC/GC), „thermal“ (TGA/DSC), „jcamp“, „mzml“, Textberichte „peaks“ (Peaktabellen)
+    und „ea“ (Elementaranalyse) oder None."""
     from elucida.core.lab_curves import detect
     from elucida.formats.jcamp import is_jcamp
     from elucida.formats.mzml import is_mzml
+    from elucida.formats.report_text import kind as report_kind
     p = Path(path)
     if not p.is_file() or p.suffix.lower() in core.BINARY_EXT | {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".docx"}:
         return None
-    return "mzml" if is_mzml(p) else "jcamp" if is_jcamp(p) else detect(p)
+    return "mzml" if is_mzml(p) else "jcamp" if is_jcamp(p) else detect(p) or report_kind(p)
 
 
 def kinds(path) -> tuple[str, ...]:

@@ -39,7 +39,7 @@ class MultireferenceTests(unittest.TestCase):
         r = parse_orca_mr(read_text(self.path))
         self.assertEqual(len(r[0]['states']), 1)
         self.assertNotEqual(r[0]['states'][0]['energy'], '-99.000000')
-        self.assertEqual(parse_orca_mr(self.text.replace('6.1.1','5.0.4')), [])
+        self.assertEqual(parse_orca_mr(self.text.replace('6.1.1','4.2.1')), [])       # 5.0: gelesen seit 2.1 (selftest_v210_read)
 
     def test_repeated_blocks_and_fixed_orbitals(self):
         r = parse_orca_mr(self.text + self.text.replace('... 100', '... 1'))
@@ -79,12 +79,14 @@ class MultireferenceTests(unittest.TestCase):
     def test_explicit_spectrum_selection(self):
         text = ''
         for heading, energy in [('CASSCF', '2.1000'), ('CASSCF (NEVPT2 diagonal energies)', '3.2000'), ('QDNEVPT2', '4.3000')]:
+            wn = float(energy) * 8065.544                    # columns of ORCA 6: eV, cm-1, nm, fosc
             text += f'''{heading} UV, CD spectra and dipole moments
 ABSORPTION SPECTRUM VIA TRANSITION ELECTRIC DIPOLE MOMENTS
 ---------
-Transition Energy eV cm-1 nm fosc
+     Transition      Energy     Energy  Wavelength fosc(D2)
+                      (eV)      (cm-1)    (nm)
 ---------
-0-1A -> 1-1A  {energy} 20000.000 500.000 0.10000
+0-1A -> 1-1A  {energy} {wn:.1f} {1e7 / wn:.1f} 0.10000
 
 '''
         self.path.write_text(text)

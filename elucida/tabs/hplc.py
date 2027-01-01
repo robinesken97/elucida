@@ -26,6 +26,7 @@ from elucida.core import tables as TBL
 from elucida.core import tddft as X
 from elucida.core import uvvis as core
 from elucida.core.calc_common import sig
+from elucida.formats import report_text as TXT
 from elucida.tabs import base as TABS
 
 GAP = 20                                                  # Abstand gestapelter Kurven in % der höchsten
@@ -148,7 +149,7 @@ class HplcTab(TABS.FigureTab):
         new, memo = [], {} if len(ps) > 1 else None
         for p in map(str, ps):
             ext = Path(p).suffix.lower()
-            if ext == ".pdf" or ext in OCR.IMAGE_EXT:
+            if ext == ".pdf" or ext in OCR.IMAGE_EXT or TXT.kind(p) == "peaks":
                 new += self.load_report(p)
                 continue
             try:
@@ -202,16 +203,16 @@ class HplcTab(TABS.FigureTab):
         return out
 
     def load_report(self, p):
-        """Bericht (PDF oder Bild): nur Kandidaten, bestätigt wird in der Karte."""
+        """Bericht (PDF, Bild, Text): nur Kandidaten, bestätigt wird in der Karte."""
         try:
             from elucida.formats import report_tables as RT
-            RT.needs_ocr(p)
-            if Path(p).suffix.lower() != ".pdf":
+            RT.read_peaks(p) if RT.is_text(p) else RT.needs_ocr(p)
+            if Path(p).suffix.lower() in OCR.IMAGE_EXT:
                 from PIL import Image
                 with Image.open(p) as im:
                     im.verify()
-        except Exception as ex:                                # beschädigtes PDF oder Bild
-            self.main.error(f"{Path(p).name}: {ex}")
+        except Exception as ex:                                # beschädigtes PDF oder Bild, unvollständiger Textbericht
+            self.main.error(str(ex) if Path(p).name in str(ex) else f"{Path(p).name}: {ex}")
             return []
         e = {"uid": uuid.uuid4().hex[:8], "kind": "report", "file": self.main.import_file(p, PRJ.data_sub("hplc")),
              "label": Path(p).stem.replace("_", " "), "rows": []}

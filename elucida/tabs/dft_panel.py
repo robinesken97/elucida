@@ -79,7 +79,8 @@ class DftPanel(MolPanel, DFT.DFTTab):
     def build_eval(self):
         t = self.topic("orbitals", T("dft_orbitals"))
         self._add_dock("orbitals", "orbital", T("dft_orbitals"))
-        self.orbs = t.add(P.RowList(self._orb_row, 2, [("name", T("col_orb"), True), ("val", "<i>E</i>")]))
+        self.orbs = t.add(P.RowList(self._orb_row, 2, [("name", T("col_orb"), True), ("val", lambda: "" if all(
+            w.val.text().startswith("n") for w in self.orbs.rows) else "<i>E</i>")]))         # „n = …“ sagt selbst, was es ist
         self.mo_rows = t.add(P.Topic())
         add = P.IconButton("add", T("dft_orb_mo_tip"))
         add.clicked.connect(self.add_molden_mo)
@@ -252,6 +253,8 @@ class DftPanel(MolPanel, DFT.DFTTab):
             a = g.active(e) if frac else None
         except Exception:                                     # unlesbare Datei: der Hinweis steht auf der Seite
             return ""
+        if frac and any(r.get("natural") for r in rows):
+            return T("orp_natural")
         return "" if not frac or a and a["result"] else T("orp_active_occ" if a else "orp_active_unsure")
 
     def _drop_orbpanel(self):
@@ -296,7 +299,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
         known = g.rows(e) if rows else []
         self.orp_checks["energy"].setEnabled(any(r["ev"] is not None for r in known))
         self.orp_checks["occ"].setEnabled(any(r["occ"] is not None for r in known))
-        self.orp_checks["name"].setEnabled(any(r["front"] for r in known))
+        self.orp_checks["name"].setEnabled(any(OP.front_of(r) for r in known))
 
     def _acid_topic(self):
         t, g = self.topic("acid", "ACID"), self.acid_page
@@ -391,7 +394,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
             name = full.split(" (")[0].split(",")[0]
             w.on.setChecked(i == k)
             w.name.setText(html.escape(name))
-            n = re.search(r"n = \d\.\d+", full)                 # aktives Orbital: Besetzung statt Energie
+            n = re.search(r"n = [−-]?\d\.\d+", full)                 # aktives Orbital: Besetzung statt Energie
             w.val.setText(n.group(0) if n else m.group(0) if m else "")
             w.setToolTip(full)
         self.mo_rows.setVisible(self.cmb_mo.count() > 0)

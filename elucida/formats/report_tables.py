@@ -1,5 +1,5 @@
 """elucida/formats/report_tables.py - Berichte als PDF oder Bild: Elementaranalyse (`read_ea`) und Peaktabellen von HPLC/GC
-(`read_peaks`). Textebene zuerst (`ocr.text_items`), ohne sie Texterkennung (`ocr.recognise`).
+(`read_peaks`). Textebene zuerst (`ocr.text_items`), ohne sie Texterkennung (`ocr.recognise`). Textdateien: `report_text`.
 
 Ergebnis sind immer nur Kandidaten zum Bestätigen, nichts wird übernommen, ergänzt oder korrigiert. Jeder Kandidat trägt
 die gelesene Zeichenfolge (`text`), Seite, Zeile, Ort und Bildausschnitt. Zuordnungen (Element, berechnet/gefunden,
@@ -16,6 +16,7 @@ import numpy as np
 
 from elucida.app.i18n import T
 from elucida.core import ocr as OCR
+from elucida.formats import report_text as TXT
 from elucida.formats.ms_report import header_line
 
 ELEMENTS = {"C", "H", "N", "S", "O", "F", "Cl", "Br", "I", "P", "B", "Si", "Se", "Na", "K", "Li", "Mg", "Ca", "Al", "Fe", "Co",
@@ -32,8 +33,15 @@ _INLINE = re.compile(r"(?<![A-Za-z0-9])([A-Z][a-z]?)\s*(?:\[?\(?%\)?\]?)?\s*[,:=
 
 
 # ------------------------------------------------------------------------------------------------- Wörter, Zeilen, Zellen
+def is_text(path) -> bool:
+    """Weder PDF noch Bild: Textdatei eines Geräts (`report_text`), ohne Bildausschnitte."""
+    return Path(path).suffix.lower() not in (".pdf", *OCR.IMAGE_EXT)
+
+
 def needs_ocr(path) -> bool:
     """Bild oder PDF ohne Textebene (die Erkennung dauert etwa 1 s je Seite: im Hintergrund über `ocr.start`)."""
+    if is_text(path):
+        return False
     if Path(path).suffix.lower() != ".pdf":
         return True
     import pymupdf
@@ -222,6 +230,8 @@ def read_ea(path, items=None) -> dict:
     getrennt), unit („%“, wenn sie bei Zahl oder Kopf steht), dazu text/value/ambiguous/readings/page/line/row/bbox/crop.
     unlabelled: Zahlen 0–100 mit Nachkommastellen, deren Element nicht eindeutig ist (element None, why = Grund).
     Zeilen, die nach Kopfdaten aussehen (Probe, Name, Datum …), liefern außerhalb erkannter Tabellen nichts."""
+    if is_text(path):
+        return TXT.read_ea_text(path)
     items, source = _items(path, items)
     rows = _rows(items)
     dec = _evidence(rows)
@@ -368,6 +378,10 @@ def read_peaks(path, items=None) -> dict:
     in unassigned mit why = Spaltenkopf. Eine Zeile bleibt eine Einheit: ohne lesbare Retentionszeit endet die Tabelle.
     detector/wavelength aus den Zeilen über der Tabelle, nur wenn dort genau eine Angabe steht. area_pct_sum: Summe zur
     Kontrolle, None, sobald ein Wert fehlt oder mehrdeutig ist."""
+    if is_text(path):
+        if TXT.kind(path) != "peaks":
+            raise ValueError(T("rd_rep_file", name=Path(path).name))
+        return TXT.read_area_percent(path)
     items, source = _items(path, items)
     rows = _rows(items)
     tables, i, last = [], 0, 0

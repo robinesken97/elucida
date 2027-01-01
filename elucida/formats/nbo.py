@@ -4,7 +4,7 @@ Hybriden, E(2)-Tabelle (zweite Ordnung), NRT (Resonanzstrukturen mit Gewicht, na
 Valenzen) und die NRT-Strukturen der CML-Datei (Schlüsselwort NRTCML).
 
 Geprüft (Layout) nur an echten Ausgaben von NBO 7.0.10 über ORCA 6.0.0 (geschlossenschalig, eine NBO-Analyse je
-Datei, UTF-8 und UTF-16 aus PowerShell). Andere NBO-Versionen, Gaussian/GENNBO-Ausgaben und offenschalige Rechnungen
+Datei, UTF-8 und UTF-16 aus PowerShell) und öffentlichen von NBO 7.0.10 über ORCA 7.0.0. Andere NBO-Versionen, Gaussian/GENNBO-Ausgaben und offenschalige Rechnungen
 werden mit Meldung abgelehnt. Wiberg-Matrix (BNDIDX, „Wiberg bond index matrix in the NAO basis“ + „Totals by atom“):
 Layout wie im NBO-7.0-Handbuch (B.6.5), geprüft an öffentlichen echten Ausgaben (ORCA 6.1.1 + NBO 7.0, ORCA 5.0.4 +
 NBO 7.0.5, GENNBO 7.0.10), streng gelesen (Spaltenblöcke vollständig, symmetrisch, Diagonale 0), sonst nicht gelesen
@@ -20,7 +20,7 @@ from elucida.app.i18n import T
 from elucida.formats.calc import is_orca, parse_orca
 
 NBO_VERSIONS = ("7.0",)                 # geprüfte Hauptversionen (7.0.10)
-ORCA_MAJOR = ("6",)
+ORCA_VERSIONS = ("6.", "7.0")            # 7.0: öffentliche Ausgaben von 7.0.0 (Dublett; geschlossenschalig je Analyse geprüft)
 
 _TYPE = r"(?:BD\*|BD|3C\*|3Cn|3C|LP\*|LP|CR|RY\*|RY|LV\*|LV)"
 _ATOM = r"[A-Z][a-z]?\s*\d+"
@@ -136,11 +136,11 @@ def nbo_keys(text):
 
 
 def parse_nbo(text) -> dict:
-    """ORCA-6-Ausgabe mit NBO 7.0 -> dict (Werte als Text wie gedruckt). Fehlende Abschnitte fehlen (None/leer)."""
+    """Ausgabe von ORCA 6 oder 7.0 mit NBO 7.0 -> dict (Werte als Text wie gedruckt). Fehlende Abschnitte fehlen (None/leer)."""
     if not is_orca(text):
         raise ValueError(T("nbo_program"))
     c = parse_orca(text)
-    if not c["version"].split(".")[0] in ORCA_MAJOR:
+    if not c["version"].startswith(ORCA_VERSIONS):
         raise ValueError(T("nbo_orca_version", v=c["version"] or "?"))
     if c["mult"] not in (None, 1, 2):                    # geprüft: Dublett (Radikal, Radikalkation)
         raise ValueError(T("nbo_open_shell", m=c["mult"]))

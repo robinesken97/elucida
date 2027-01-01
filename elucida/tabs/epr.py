@@ -591,6 +591,7 @@ def spin_calibration(c, di):
 SPIN_COND = (("mod_mT", "modulation amplitude", None), ("power_mW", "microwave power", None),
              ("T_K", "temperature", None), ("mw_GHz", "microwave frequency", 0.01))   # 1 %: Abstimmung je Probe
 SPIN_SCALE = (("n_scans", "number of scans", None), ("gain_dB", "receiver gain", None),
+              ("gain", "receiver gain (linear)", None),                # WinEPR nennt den Faktor, nicht dB
               ("conv_ms", "conversion time", None))
 
 
@@ -1442,10 +1443,10 @@ class EPRTab(TABS.FigureTab):
         return ps
 
     def add_exp(self):
-        self.load_exp(self._pick(T("epr_add_exp"), "EPR (*.dsc *.DSC *.DTA *.txt *.asc *.csv);;" + T("flt_all")))
+        self.load_exp(self._pick(T("epr_add_exp"), "EPR (*.dsc *.DSC *.DTA *.par *.spc *.txt *.asc *.csv);;" + T("flt_all")))
 
     def load_exp(self, ps):
-        """Messungen übernehmen (auch beim Ablegen von BES3T-Dateien); .dsc und .DTA derselben Messung nur einmal."""
+        """Messungen übernehmen (auch beim Ablegen von BES3T-Dateien); .dsc und .DTA bzw. .par und .spc derselben Messung nur einmal."""
         seen = set()
         for p in ps:
             stem = str(Path(p).with_suffix(""))
@@ -1453,9 +1454,10 @@ class EPRTab(TABS.FigureTab):
                 continue
             seen.add(stem)
             try:
-                if Path(p).suffix.lower() in (".dsc", ".dta"):       # Partner unter einem gemeinsamen Namen
+                if Path(p).suffix.lower() in (".dsc", ".dta", ".par", ".spc"):       # Partner unter einem gemeinsamen Namen
                     parts, have = [Path(p)], {Path(p).suffix.lower()}
-                    for x in (".dsc", ".DSC", ".DTA", ".dta", ".YGF", ".ygf", ".xml"):
+                    esp = Path(p).suffix.lower() in (".par", ".spc")
+                    for x in (".par", ".PAR", ".spc", ".SPC") if esp else (".dsc", ".DSC", ".DTA", ".dta", ".YGF", ".ygf", ".xml"):
                         if Path(stem + x).exists() and x.lower() not in have:
                             parts.append(Path(stem + x))
                             have.add(x.lower())

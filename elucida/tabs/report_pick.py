@@ -1,4 +1,4 @@
-"""elucida/tabs/report_pick.py - Zahlen aus Berichten (PDF, Bild) bestätigen: Kandidaten mit Bildausschnitt, nichts vorgewählt.
+"""elucida/tabs/report_pick.py - Zahlen aus Berichten (PDF, Bild, Text) bestätigen: Kandidaten mit Bildausschnitt, nichts vorgewählt.
 
 Gemeinsam für Elementaranalyse (IR + EA) und Peaktabellen (HPLC + TGA); gelesen wird in formats/report_tables.py. Ohne Textebene
 läuft die Texterkennung im Hintergrund (core/ocr.start), bis dahin gibt es keine Kandidaten."""
@@ -38,6 +38,14 @@ def read(tab, path, reader):
         return tab.cache(key, lambda: reader(path, items)), ""
     except (OSError, ValueError) as ex:
         return None, str(ex)
+
+
+def signals(d):
+    """Signale eines Textberichts mit mehreren Tabellen -> [(„DAD1 A, 254 nm“, Nummer der Tabelle)], sonst []. Gleich benannte: wie gedruckt."""
+    names = [t.get("signal") for t in d["tables"]] if d else []
+    short = [f"{t['detector']}, {t['wavelength']:g} nm" if t["wavelength"] else s for t, s in zip(d["tables"], names)] if all(names) and names else []
+    names = short if len(set(short)) == len(names) else names
+    return [(s, i) for i, s in enumerate(names)] if len(names) > 1 and all(names) else []
 
 
 def state_text(state):

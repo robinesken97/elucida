@@ -205,7 +205,7 @@ def conf_source(m):
     th = c.get("thermo") or {}
     e_el = th.get("E_el") or c.get("energy")
     base = sp.get("energy") if sp is not None else e_el
-    out.update(els=list(f["els"]), xyz=f["xyz"], charge=c.get("charge"), mult=c.get("mult"), T=th.get("T"), P=th.get("P"),
+    out.update(els=list(f["els"]), xyz=f["xyz"], charge=c.get("charge"), mult=c.get("mult"), ms=(sp or c).get("ms"), T=th.get("T"), P=th.get("P"),
                level=" // ".join(x for x in (level_of_theory(sp) if sp else "", level_of_theory(c)) if x),
                n_imag=len(imaginary(c)) if c.get("freqs") else None)
     num = lambda s: Decimal(str(s).replace("D", "E").replace("d", "e"))      # noqa: E731
@@ -281,6 +281,7 @@ def conf_sentence(pages):
 # -- Methodentext und SI ------------------------------------------------------------------------------------------------------------
 def methods_html(pages):
     """Methodenabsatz zum gezeigten Profil (englisch): woraus die Größe entsteht, Bezug, Summen, Konformere, Barrieren."""
+    from elucida.tabs import excited as EXC
     from elucida.tabs.dft_pages import KINDS, UNITS, calcs_of, label_html, level_of_theory
     rows, _p, notes = pages.levels_spec()
     if not rows or pages.prof["mode"] != "levels":
@@ -307,7 +308,7 @@ def methods_html(pages):
     out += f" Relative values are given in {UNITS[pages.unit()][1]} with respect to {label_html(pages.ref_row(rows)['label'])}."
     if pages.particles_change(rows) and y == "G" and not (comp and (comp.eq or {}).get("std")):
         out += f" The number of particles changes along the path; free energies refer to a standard state of {pages.standard_state().replace('mol/L', 'mol L<sup>−1</sup>')}."
-    out += conf_sentence(pages)
+    out += (EXC.profile_sentence(rows) if not comp else "") + conf_sentence(pages)
     if barrier_rows(pages, rows)[0]:
         out += " Barriers and differences marked by arrows are differences between the levels shown."
     return out.strip()

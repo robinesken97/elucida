@@ -20,6 +20,7 @@ from elucida.tabs import xray as XRAY
 from elucida.tabs import dft_acid as ACID
 from elucida.tabs import dft_orbpanel as ORP
 from elucida.tabs import dft_pages as PAGES
+from elucida.tabs import excited as EXC
 from elucida.formats.elements import element_of
 from elucida.app import jobs as JOBS
 from elucida.app.i18n import T
@@ -59,6 +60,8 @@ def imaginary(c):
 def calc_warnings(c):
     """Hinweise für die Anzeige (nicht für den SI-Text)."""
     w = []
+    if EXC.warning(c):
+        w.append(EXC.warning(c))
     if not c["normal"]:
         w.append(T("dft_w_abnormal"))
     if c["opt_requested"] and not c["opt_converged"]:
@@ -70,10 +73,12 @@ def calc_warnings(c):
     if c["program"] == "ORCA" and not c["version"].startswith(ORCA_CHECKED):
         w.append(T("dft_w_orca_version", v=c["version"] or "?"))
     if c.get("mr_unread"):
-        w.append(T("o7_w_mr", v=c["version"] or "?"))
+        w.append(T("o7_w_mr_part" if c.get("multireference") else "o7_w_mr", v=c["version"] or "?"))
     if c.get("moist") is not None:
         w.append(T("o7_w_moist", c=" + ".join(c["moist"]) or "?"))
-    if c["freq_requested"] and not c["freqs"]:
+    if c.get("early_hessian"):
+        w.append(T("dft_w_early_hess"))
+    elif c["freq_requested"] and not c["freqs"]:
         w.append(T("dft_w_no_freq"))
     im = imaginary(c)
     if im:
@@ -85,8 +90,9 @@ def calc_warnings(c):
 
 def calc_notes(c):
     """Hinweise ohne Fehler (Solvatationsmodell): Hinweisfarbe statt Warnrot (unslop #10)."""
-    s = c.get("solvation")
-    return [T("dft_w_solv_smd" if s["model"] == "SMD" else "dft_w_solv_cpcm")] if s else []
+    s, ms = c.get("solvation"), EXC.broken(c)
+    return ([T("bs_note", ms=ms, m=c["mult"])] if ms else []) + \
+        ([T("dft_w_solv_smd" if s["model"] == "SMD" else "dft_w_solv_cpcm")] if s else [])
 
 
 CONV_NAMES = {"Energy change": "Energy change", "RMS gradient": "RMS gradient", "MAX gradient": "Max. gradient",
@@ -153,7 +159,9 @@ def si_parts(c, name, coord_lines, opts=None):
     f_pl, f_ht = [], []
     if c["charge"] is not None:
         f_pl.append(f"Charge: {mi(str(c['charge']))}")
-    if c["mult"] is not None:
+    if EXC.broken(c):                                     # nicht die Multiplizität des High-Spin-Starts
+        f_pl.append("Broken symmetry")
+    elif c["mult"] is not None:
         f_pl.append(f"Multiplicity: {c['mult']}")
     f_ht = [_h.escape(x) for x in f_pl]
     if c.get("point_group"):
@@ -196,6 +204,10 @@ def si_parts(c, name, coord_lines, opts=None):
         if s.get("e_cds"):
             t += f"; SMD cavity/dispersion term: {mi(s['e_cds'])} Eh"
         extra.append((t + ".", _h.escape(t).replace("Eh", "E<sub>h</sub>").replace("E_el", "<i>E</i><sub>el</sub>") + "."))
+    if t := EXC.spin_sentence(c):                          # <S²> offenschaliger Rechnungen, Broken Symmetry
+        extra.append((EXC.plain(t), XRAY.to_html(t)))
+    if t := EXC.sentence(c):                               # Energie eines angeregten Zustands
+        extra.append((EXC.plain(t), XRAY.to_html(t)))
     conv = (["Item", "Value", "Threshold", "Conv."],
             [[CONV_NAMES.get(r[0], r[0]), mi(r[1]), r[2], r[3].lower()] for r in c["conv"]]) \
         if o["conv"] and c["conv"] else None
@@ -293,10 +305,10 @@ def empty_columns(rows):
     return [j for j in range(1, len(SI_TABLE_HEAD)) if rows and all(r[j] == DASH for r in rows)]
 
 
-def si_table_note(rows, prog):
-    """Notiz unter der Energietabelle; steht in der Spalte H_corr ein „–“ einer ORCA-Rechnung, sagt sie warum."""
+def si_table_note(rows, prog, items=()):
+    """Notiz unter der Energietabelle, mit items = [(Name, Rechnung)] auch zu Energien angeregter Zustände; steht in der Spalte H_corr ein „–“ einer ORCA-Rechnung, sagt sie warum."""
     orca = "ORCA" in prog and any(r[6] == DASH for r in rows) and 6 not in empty_columns(rows)
-    return SI_TABLE_NOTE + (SI_TABLE_NOTE_ORCA if orca else "")
+    return SI_TABLE_NOTE + (SI_TABLE_NOTE_ORCA if orca else "") + EXC.table_note(items)
 
 
 def program_note(items):
@@ -321,8 +333,8 @@ def collection_text(items):
     (ACS/Org. Lett.: maschinenlesbar in einer Datei): Atomzahl, Kommentar „Name  E_el = … Eh“, je Atom „El x y z“
     in Å; Ziffern wie in der Ausgabe (keine Rundung), ASCII-Minus für Leseprogramme."""
     out = []
-    for name, fr, order, e in items:
-        out += [str(len(order)), " ".join(str(name).split()) + (f"  E_el = {e} Eh" if e else "")]
+    for name, fr, order, e, *state in items:              # state: Zustand, wenn E_el nicht die des Grundzustands ist
+        out += [str(len(order)), " ".join(str(name).split()) + (f"  E_el = {e} Eh" if e else "") + "".join(f" ({s})" for s in state if s and e)]
         for k in order:
             x, y, z = fr["lines"][k].split()[1:4]
             out.append(f"{fr['els'][k]:<2s} {x:>18s} {y:>18s} {z:>18s}")
@@ -361,7 +373,8 @@ def collection_from_state(st, root=None):
         o = e.get("order")
         order = list(o) if o and sorted(o) == list(range(n)) else list(range(n))
         mr = bool(c and c.get("multireference"))
-        items.append((e.get("name") or p.stem, frames[-1], order, si_energy(c, mr) if c else None))
+        items.append((e.get("name") or p.stem, frames[-1], order, si_energy(c, mr) if c else None,
+                      EXC.label_en(c)))
     return collection_text(items) if items else ""
 
 
@@ -1386,7 +1399,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         return e
 
     def molden_of(self, p):
-        return self.cache(("molden", p), lambda: ORB.parse_molden(read_text(p)))
+        return self.cache(("molden", p), lambda: dict(ORB.parse_molden(read_text(p)), natural=ORB.natural_file(p)))
 
     def basis_of(self, p):
         """Basis der Molden-Datei mit geprüfter Konvention (CᵀSC = 1), sonst ValueError."""
@@ -1448,10 +1461,11 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         self.render()
 
     def mo_label(self, m, i):
-        """Bezeichnung des i-ten MOs einer Molden-Datei: „HOMO (MO 7, −12.05 eV)“, aktives „MO 45 (n = 1.23, −8.20 eV)“."""
+        """Bezeichnung des i-ten MOs einer Molden-Datei: „HOMO (MO 7, −12.05 eV)“, aktives „MO 45 (n = 1.23, −8.20 eV)“,
+        natürliches Orbital „MO 45 (n = 1.23)“ (`ORB.natural_file`)."""
         if "_names" not in m:                              # alle auf einmal: die Liste zeigt jedes MO der Datei
             tab, act, count, names = ORB.molden_table(m), ORB.active_mos(m), {}, []
-            fronts = {} if act else {spin: ORB.frontier_names(spin, tab) for spin in tab}
+            fronts = {} if act or m.get("natural") else {spin: ORB.frontier_names(spin, tab) for spin in tab}
             for j, mo in enumerate(m["mos"]):
                 spin = mo["spin"] if "" not in tab else ""
                 k = count.get(mo["spin"], 0)
@@ -1460,7 +1474,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
                 fr = fronts.get(spin, {}).get(no)
                 sp = {"a": " α", "b": " β"}.get(spin, "")
                 en = f"{mo['energy'] * ORB.HARTREE_EV:.2f} eV".replace("-", "\u2212")
-                names.append(f"MO {no} (n = {act[j]:.2f}, {en})" if j in act else
+                names.append(f"MO {no}{sp} (n = {round(mo['occ'], 2) + 0.0:.2f})".replace("-", "\u2212") if m.get("natural") else
+                             f"MO {no} (n = {act[j]:.2f}, {en})" if j in act else
                              f"{fr}{sp} (MO {no}{sp}, {en})" if fr else f"MO {no}{sp}, {en}")
             m["_names"] = names
         return m["_names"][i]
@@ -1555,8 +1570,9 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         c = self.cube_of(item["file"])
         mo, spin = ORB.cube_mo(item["file"], c) if len(c["data"]) == 1 else (c["mos"][item.get("idx", 0)], "")
         tab = self.orb_table(e)
-        fr = ORB.frontier_name(mo, spin, tab) if mo is not None else None
-        en = ORB.orbital_energy(mo, spin, tab) if mo is not None else None
+        own = mo is not None and not ORB.natural_file(item["file"])      # die Tabelle der Ausgabe gehört zu den kanonischen Orbitalen
+        fr = ORB.frontier_name(mo, spin, tab) if own else None
+        en = ORB.orbital_energy(mo, spin, tab) if own else None
         sp = {"a": " α", "b": " β"}.get(spin, "")
         bits = [f"MO {mo}{sp}"] if mo is not None else []
         if en is not None:
@@ -2233,7 +2249,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
                 continue
             c = self.calc_of(e)
             out.append((e.get("name") or Path(e["file"]).stem, g[0][-1], self.order(e, len(g[1])),
-                        si_energy(c, bool(c.get("multireference"))) if c is not None else None))
+                        si_energy(c, bool(c.get("multireference"))) if c is not None else None,
+                        EXC.label_en(c)))
         return out
 
     def update_si_table(self):
@@ -2244,7 +2261,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         miss = self.missing_inputs()
         progs = [method_line(c)[0] for _, _, c in items]
         inp = [", ".join(f.name for f in input_files(e["file"])) for e, _, _ in items]
-        STYLE.fill_summary(self.tbl_si, [[r[j] for j in (0, 1, 2, 4, 5)] for r in rows])
+        STYLE.fill_summary(self.tbl_si, [[EXC.named(r[0], c)] + [r[j] for j in (1, 2, 4, 5)] for r, (_, _, c) in zip(rows, items)])
         empty = empty_columns(rows)
         hidden2 = [k for k, j in ((1, 3), (2, 6), (3, 7)) if j in empty] + [4] * (len(set(progs)) == 1) + [5] * (not miss)
         STYLE.fill_summary(self.tbl_si2, [[r[0], r[3], r[6], r[7], pg, T("dft_si_inp_yes") if f else DASH]
@@ -2259,6 +2276,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         n_geo = len(self.structure_items())
         bits = ([T("dft_si_prog", p=progs[0])] if len(set(progs)) == 1 else []) + \
             [T("dft_si_xyz_note", n=n_geo)] + ([T("dft_si_inp_all")] if not miss else [])
+        early = [n for _, n, c in items if c.get("early_hessian")]         # warum H, G und N_imag fehlen
+        bits += [T("dft_si_early_hess", names=", ".join(early))] if early else []
         self.lbl_si_tbl.setText(" ".join(bits) if rows else "", plain=bool(rows))
         self.lbl_si_inp.setText(T("dft_si_inp_missing", n=len(miss)) if miss else "", plain=True)
         self.lbl_si_inp.setVisible(bool(miss))
@@ -2289,7 +2308,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             return
         from elucida.tabs.ir_ea import copy_rich
         head = [h for _, h in SI_TABLE_HEAD]
-        note = si_table_note(rows, prog)
+        note = si_table_note(rows, prog, [x[1:] for x in self.calc_items()])
         pl = ("\n".join("\t".join(r) for r in [head] + rows) + "\n" + XRAY.to_plain(note) + " " + prog
               ).replace("\u2212", "-")                    # Excel: ASCII-Minus (Entscheidung 170)
         ht = XRAY.table_html([m for m, _ in SI_TABLE_HEAD], [[XRAY.esc_markup(v) for v in r] for r in rows])
@@ -2677,9 +2696,11 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         rows, prog = self.si_table()
         if rows:                                         # Energietabelle maschinenlesbar (dieselben Zahlen wie die SI)
             from elucida.core import tables as TBL
+            any_exc = any(EXC.label_en(c) for _, _, c in self.calc_items())      # Spalte nur, wenn sie etwas sagt
             files.append(TBL.write_csv(base.with_name(base.name + "_energies.csv"),
-                                       [h for _, h in SI_TABLE_HEAD] + ["Program"],
+                                       [h for _, h in SI_TABLE_HEAD] + ["Program"] + ["State"] * any_exc,
                                        [["" if v == DASH else v for v in r] + [method_line(c)[0]]   # fehlend = leer
+                                        + [EXC.label_en(c)] * any_exc
                                         for r, (_, _, c) in zip(rows, self.calc_items())]))
         files += self.composite.export_csv(base.with_name(base.name + "_composite.csv"))
         from elucida.tabs import dft_pop as POP          # Ladungen/Spinpopulationen als CSV (gedruckte Werte)
@@ -2734,7 +2755,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             blocks += FLOW.tag([("columns", 1), ("tabcap", SI_TABLE_CAPTION, ""),
                                 ("params", [SI_TABLE_HEAD[j][0] for j in keep],
                                  [[XRAY.esc_markup(r[j]) for j in keep] for r in rows], {"fit": True}),
-                                ("note", si_table_note(rows, prog) + " " + XRAY.esc_markup(prog))], topic=FLOW.ENERGIES)
+                                ("note", si_table_note(rows, prog, [x[1:] for x in self.calc_items()]) + " " + XRAY.esc_markup(prog))], topic=FLOW.ENERGIES)
         comp = FLOW.tag(self.composite.si_blocks(""), topic=FLOW.ENERGIES)
         blocks += ([] if rows or not comp else [("columns", 1)]) + comp
         from elucida.tabs import dft_pop as POP          # Ladungstabellen der Rechnungen mit „In die SI“
@@ -2750,7 +2771,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
     def orbital_caption(self, e, item, name):
         """Unterschrift (HTML, englisch): „HOMO (−5.43 eV) of <b>X</b>, isosurface enclosing 80% of the orbital
         density.“ bzw. mit absolutem Isowert."""
-        lab = self.orb_name(e, item)
+        lab = ("Natural orbital " if ORB.natural_file(item["file"]) else "") + self.orb_name(e, item)
         if self.st.get("orb_iso_mode", "frac") == "abs":
             iso = f"isovalue ±{self.st.get('orb_abs', ORB.ISO_ABS):g} a.u."
         else:

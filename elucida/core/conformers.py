@@ -38,6 +38,8 @@ def check(confs, kind="G", mode="lowest"):
     for key in ("charge", "mult"):
         if len({c.get(key) for c in confs}) > 1:
             out.append(C.issue(key, values=[str(c.get(key)) for c in confs]))
+    if len({c.get("ms") for c in confs}) > 1:                # Broken Symmetry und High-Spin haben dieselbe Multiplizität in der Eingabe
+        out.append(C.issue("ms", "warn"))
     for key, code in (("T", "temperature"), ("P", "pressure"), ("level", "level")):
         vals = [c.get(key) or "" for c in confs]
         if key != "level":                                  # „298.15“ und „298.150“ sind dieselbe Angabe

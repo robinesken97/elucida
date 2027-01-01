@@ -193,7 +193,7 @@ def read_trios(path) -> dict:
 
 
 # ------------------------------------------------------------------------------------------------- Mettler-Toledo STARe
-_MT_HEAD = re.compile(r"\s*Index\s+t\s+Ts\s+Tr\s+Value\s*")
+_MT_HEAD = re.compile(r"\s*Index\s+t\s+Ts\s+Tr\s+(?:Value|Wert)\s*")           # deutsch: öffentliche DSC-Dateien von STARe 16.10
 
 
 def is_mettler(path) -> bool:
@@ -206,14 +206,16 @@ def is_mettler(path) -> bool:
 
 def read_mettler(path) -> dict:
     """STARe-Textausgabe: je Kurve „Curve:“ mit Kopf „Index t Ts Tr Value“ und Einheitenzeile „[s] [°C] [°C] [mg]“. Die Kurvenart
-    steht unter „FileName:“ (z. B. Sample Weight, Heat Flow)."""
+    steht unter „FileName:“ (z. B. Sample Weight, Heat Flow), im deutschen Export („Kurvenname:“, „Wert“) der Name der Messung."""
     name = Path(path).name
     lines, _ = TD.read_lines(path)
     curves, mass, label = [], "", ""
     i = 0
     while i < len(lines):
         s = lines[i].strip()
-        if s == "FileName:":
+        if s == "Kurvenname:":
+            label = lines[i + 1].strip() if i + 1 < len(lines) and lines[i + 1].startswith(" ") else ""
+        elif s == "FileName:":
             label = lines[i + 2].strip() if i + 2 < len(lines) and lines[i + 2].startswith(" ") else ""
         elif s == "SampleID:" and i + 1 < len(lines):
             m = re.search(r",\s*([\d.,]+ (?:mg|g|µg))\s*$", lines[i + 1])

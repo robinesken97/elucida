@@ -150,6 +150,8 @@ def _check_source(t, src, ref):
         out.append(issue("aborted", **kw))
     if _missing(t, src):
         out.append(issue("quantity", qty=t["qty"], **kw))
+    if src.get("excited") and QUANTITIES[t["qty"]][1]:         # E(SCF) + Anregung; in G − E_el hebt sie sich auf
+        out.append(issue("excited", "warn", state=src["excited"], **kw))
     if src is not ref:
         if not same_atoms(src, ref):
             out.append(issue("atoms", **kw))
@@ -164,6 +166,8 @@ def _check_source(t, src, ref):
                 out.append(issue("unknown_" + k, "warn", **kw))
             elif src[k] != ref[k]:
                 out.append(issue(k, a=src[k], b=ref[k], **kw))
+        if (src.get("ms") or "") != (ref.get("ms") or ""):    # Broken Symmetry neben High-Spin: üblich, aber zu nennen
+            out.append(issue("ms", "warn", **kw))
     if t["role"] == "sol" and not src.get("solv"):
         out.append(issue("no_solvent", **kw))
     if t["role"] == "sol" and (src.get("solv") or ("",))[0] == "MOIST":
@@ -289,6 +293,10 @@ def check_all(eq, species):
             out.append(issue("levels", "warn", role=role, levels=lev))
         elif lev == [""]:
             out.append(issue("no_level", "warn", role=role))
+    full = [[bool(s["files"][t["role"]].get("excited")) for t in terms(eq) if t["src"] == "calc" and QUANTITIES[t["qty"]][1]
+             and (s.get("files") or {}).get(t["role"])] for s in species]
+    if len({x for xs in full for x in xs}) > 1:               # Grund- und angeregte Zustände in einem Vergleich
+        out.append(issue("excited_mixed", "warn"))
     for s in species:
         a, b = ((s.get("files") or {}).get(k) for k in ("sol", "gas"))
         if eq.get("template") == "solv" and a and b and not same_level(a, b):

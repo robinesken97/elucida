@@ -4,6 +4,7 @@ elucida/formats/calc.py - Geometrien und Rechnungen: xyz (auch Trajektorien, Ord
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from pathlib import Path
 import numpy as np
 from elucida.app.i18n import T
@@ -100,8 +101,14 @@ def _calc():
                 normal=False, geometry=None, nuc_rep=None)
 
 
+_ORCA_RELEASE = re.compile(r"(?m)^[ \t]*Program Version[ \t]+\d+\.\d+\.\d+[ \t]+-[ \t]+RELEASE[ \t]+-")
+
+
 def is_orca(text):
-    return "O   R   C   A" in text[:20000] or "Program Version 6" in text[:20000]
+    """Kopf mit Schriftzug oder, wenn er fehlt (gekürzte Ausgaben), die Zeile „Program Version x.y.z - RELEASE -“ bzw. die der
+    Version 6."""
+    head = text[:20000]
+    return "O   R   C   A" in head or "Program Version 6" in head or _ORCA_RELEASE.search(head) is not None
 
 
 def is_gaussian(text):
@@ -157,8 +164,71 @@ ORCA_KEYS = ("Program Version", "INPUT FILE", "Total Charge", "Multiplicity", "F
              "THE OPTIMIZATION HAS CONVERGED", "maximum number of optimization cycles", "CARTESIAN COORDINATES (ANGSTROEM)",
              "VIBRATIONAL FREQUENCIES", "CPCM SOLVATION MODEL", "SMD", "Solvent:", "Epsilon ", "CPCM Dielectric",
              "Free-energy (cav+disp)", "THERMOCHEMISTRY AT", "Temperature", "Pressure", "Point Group:", "Quasi RRHO",
-             "Nuclear Repulsion", "ORCA TERMINATED NORMALLY", "Number of atoms") + tuple(lab for _, lab in ORCA_THERMO)
+             "Nuclear Repulsion", "ORCA TERMINATED NORMALLY", "Number of atoms", "CIS/TD-DFT TOTAL ENERGY",
+             "Dispersion correction", "E(TOT)", "Second-order corrected state energy", "EOM-CCSD RESULTS", "ADC(2) RESULTS",
+             "EOM-DLPNO-CCSD CALCULATION", "ORCA ROCIS CALCULATION", "E[ 0] =", "Total Energy       :",
+             "Expectation value of <S**2>", "Ideal value S*(S+1)", "MS(BS)") + tuple(lab for _, lab in ORCA_THERMO)
+# Block „CIS/TD-DFT TOTAL ENERGY“ vor der Endenergie (gleich in ORCA 5.0, 6.0, 6.1 und 7.0; „SOC …“ geprüft an 7.0)
+_TD_SCF = re.compile(r"^\s*E\(SCF\)\s*=\s*(-?\d+\.\d+)\s+Eh\s*$")
+_TD_ROOT = re.compile(r"^\s*(?:DE\((?:CIS|TD-DFT|TDA)\)|E\((SOC CIS)\))\s*=\s*(-?\d+\.\d+)\s+Eh\s+\((?:SOC )?Root\s+(\d+)\)\s*$")
+_TD_FLIP = re.compile(r"(?m)^\s*(?:SF-TDA EXCITED STATES|\(SPIN-FLIP GROUND STATE\)|SPIN FLIP ABSORPTION SPECTRUM)")
+# EOM-CCSD, STEOM-CCSD, ADC(2): Endenergie = Grundzustand + Anregung (ORCA 5.0: alle; 6.0: ADC(2) und STEOM-DLPNO-CCSD) oder die
+# CCSD-Energie des Grundzustands (6.0: EOM-CCSD, STEOM-CCSD). Es entscheiden immer die gedruckten Zahlen, nie die Version.
+_CC_RESULTS = re.compile(r"^(STEOM-CCSD|EOM-CCSD|ADC\(2\)) RESULTS\b")
+_CC_GROUND = re.compile(r"^(E\(TOT\)|Second-order corrected state energy)\s+\.{3}\s+(-?\d+\.\d+)$")
+_CC_ROOT = re.compile(r"^\s*IROOT=\s*(\d+):\s+(-?\d+\.\d+)\s+au\b")
 _NOT_CONV = re.compile("OPTIMIZATION DID NOT CONVERGE", re.I)          # Schreibweise wechselt
+
+
+def _td_total(rows):
+    """Zeilen des Blocks „CIS/TD-DFT TOTAL ENERGY“ -> dict(root, de, e_scf, kind) als gedruckte Texte; nicht lesbar: leere Texte."""
+    d = dict(root="", de="", e_scf="", kind="td")
+    for ln in rows:
+        if m := _TD_SCF.match(ln):
+            d["e_scf"] = m[1]
+        elif m := _TD_ROOT.match(ln):
+            d.update(de=m[2], root=m[3], kind="soc" if m[1] else "td")
+    return d
+
+
+def _excited(td, energy, disp):
+    """Gehört die Endenergie zu einem Zustand der CIS/TD-DFT-Rechnung? -> `td` mit `clear` (die Summe der gedruckten Zahlen
+    ergibt die Endenergie) oder None, wenn sie die SCF-Energie ist. Eine Dispersionskorrektur zählt nur, wenn sie aufgeht."""
+    if td is None or energy is None:
+        return None
+    near = lambda v: any(abs(Decimal(energy) - v - x) < Decimal("3e-8") for x in {Decimal(0), Decimal(disp or 0)})      # noqa: E731
+    if td["root"] and td["e_scf"] and near(Decimal(td["e_scf"]) + Decimal(td["de"])):
+        return dict(td, clear=True)
+    if td["e_scf"] and near(Decimal(td["e_scf"])):
+        return None
+    return dict(td, clear=False)
+
+
+def _early_hessian(c, at):
+    """Gehören Frequenzen und Thermochemie (gedruckt bei der Geometrie `at`) zu einer früheren Geometrie? ORCA rechnet sie mit
+    Calc_Hess/Recalc_Hess auch am Anfang und mitten in der Optimierung. Zur Endgeometrie gehören sie, wenn die gedruckten
+    Koordinaten gleich sind oder die E_el der Thermochemie die Endenergie ist (letzter Recalc_Hess-Schritt: 1e-5 Å daneben)."""
+    if c["freqs"] is None and not c["thermo"] or at is None or c["geometry"] is at:
+        return False
+    if [r[1] for r in at] == [r[1] for r in c["geometry"]]:
+        return False
+    e = c["thermo"].get("E_el")
+    return not (e and c["energy"] and abs(Decimal(e) - Decimal(c["energy"])) < Decimal("1e-8"))
+
+
+def _excited_cc(cc, energy):
+    """Dasselbe für EOM-CCSD, STEOM-CCSD und ADC(2): Zustand, dessen Anregung (6 Nachkommastellen) die Endenergie ergibt."""
+    if energy is None:
+        return None
+    x = dict(root="", de="", e_scf=cc["ground"], kind="cc", method=cc["method"], ref=cc["ref"], clear=False)
+    if cc["ground"]:
+        gap = Decimal(energy) - Decimal(cc["ground"])
+        if abs(gap) < Decimal("3e-8"):
+            return None
+        fit = [(r, de) for r, de in cc["roots"] if abs(gap - Decimal(de)) < Decimal("1e-6")]
+        if fit:
+            x.update(root=fit[0][0], de=fit[0][1], clear=True)
+    return x
 
 
 def _key_lines(text, n):
@@ -176,6 +246,10 @@ def _key_lines(text, n):
 def _orca_job(text) -> dict:
     c = _calc()
     c["program"] = "ORCA"
+    spin, ms = {}, None                                  # <S**2> seit der letzten Endenergie; Ms der Broken-Symmetry-Lösung
+    hess = None                                          # Geometrie der letzten Frequenzen/Thermochemie
+    cc, dlpno, rocis, scf = {}, False, None, ""           # Blöcke der übrigen Methoden mit angeregten Zuständen, letzte SCF-Energie
+    td = disp = None                                     # CIS/TD-DFT-Block und Dispersion vor der nächsten Endenergie
     L = text.splitlines()
     n = len(L)
     in_input, input_done, solv = False, False, None
@@ -208,6 +282,52 @@ def _orca_job(text) -> dict:
         elif s.startswith("FINAL SINGLE POINT ENERGY"):
             m = re.search(_E, s)                 # danach evtl. „(Wavefunction not fully converged!)“
             c["energy"] = m.group(1) if m else c["energy"]
+            c.pop("excited", None)
+            got = None
+            if m and rocis is not None:                  # geprüft an 5.0 und 6.0: der im ROCIS-Schritt als E[ 0] gedruckte Wert, nicht das SCF
+                got = dict(root="0", de="", e_scf=scf, kind="rocis", method="ROCIS",
+                           clear=any(abs(Decimal(c["energy"]) - Decimal(e)) < Decimal("1e-9") for e in rocis))
+            elif m:
+                got = _excited_cc(cc, c["energy"]) if cc.get("method") else _excited(td, c["energy"], disp)
+            if got:
+                c["excited"] = got
+            c["s2"], spin = spin or None, {}
+            td = disp = rocis = None
+            cc, dlpno = {}, False
+        elif "CIS/TD-DFT TOTAL ENERGY" in s:
+            td = _td_total(L[i + 1:i + 8])
+        elif s.startswith("Expectation value of <S**2>"):
+            m = re.search(r":\s*(-?\d+\.\d+)$", s)
+            spin = dict(value=m.group(1)) if m else {}
+        elif s.startswith("Ideal value S*(S+1)") and spin:
+            m = re.search(r"for S=(\d+\.\d+)\s*:\s*(\d+\.\d+)$", s)
+            spin.update(S=m.group(1), ideal=m.group(2)) if m else None
+        elif s.startswith("MS(BS)"):
+            m = re.search(r"=\s*(-?\d+\.\d+)$", s)
+            ms = m.group(1) if m else ms
+        elif m := _CC_GROUND.match(s):
+            cc.update(ground=m[2], ref="ccsd" if m[1] == "E(TOT)" else "mp2")
+        elif "EOM-DLPNO-CCSD CALCULATION" in s:
+            dlpno = True
+        elif m := _CC_RESULTS.match(s):
+            cc.update(method=m[1].replace("-CCSD", "-DLPNO-CCSD") if dlpno else m[1], roots=[])
+            cc.setdefault("ground", "")
+            cc.setdefault("ref", "")
+            for ln in L[i + 1:i + 4000]:                 # Zustände mit ihren Anteilen, bis zur nächsten Überschrift
+                if r := _CC_ROOT.match(ln):
+                    cc["roots"].append((r[1], r[2]))
+                elif cc["roots"] and ln[:1].strip():
+                    break
+        elif "ORCA ROCIS CALCULATION" in s:
+            rocis = []
+        elif s.startswith("E[ 0] =") and rocis is not None:
+            rocis += re.findall(r"^E\[ 0\] =\s*(-?\d+\.\d+)", s)
+        elif s.startswith("Total Energy       :"):
+            m = re.search(r":\s*(-?\d+\.\d{1,12})\d*\s+Eh", s)          # ORCA 6: 14 Stellen, so viele wie die Endenergie
+            scf = m.group(1) if m else scf
+        elif s.startswith("Dispersion correction"):
+            m = re.match(r"Dispersion correction\s+(-?\d+\.\d+)$", s)
+            disp = m.group(1) if m else disp
         elif "|Geometry convergence|" in ln:
             rows, j = [], i + 1
             while j < n and j < i + 15:
@@ -250,7 +370,7 @@ def _orca_job(text) -> dict:
                 elif fr and L[j].strip():
                     break
                 j += 1
-            c["freqs"] = fr
+            c["freqs"], c["thermo"], hess = fr, {}, c["geometry"]          # Thermochemie folgt; nie die eines früheren Blocks
             i = j
             continue
         elif s == "CPCM SOLVATION MODEL" or s.startswith("SMD"):
@@ -273,7 +393,7 @@ def _orca_job(text) -> dict:
             if m and solv is not None:
                 solv["e_cds"] = m.group(1)
         elif s.startswith("THERMOCHEMISTRY AT"):
-            c["thermo"] = {}
+            c["thermo"], hess = {}, c["geometry"]
         elif s.startswith("Temperature") and "..." in s and "K" in s:
             c["thermo"]["T"] = s.split("...")[-1].replace("K", "").strip()
         elif s.startswith("Pressure") and "..." in s:
@@ -298,16 +418,25 @@ def _orca_job(text) -> dict:
                         c["thermo"][key] = m.group(1)
                     break
         i += 1
+    if _early_hessian(c, hess):                            # E_el = Endenergie, kein H und G, keine Frequenzen
+        c.update(freqs=None, thermo={}, point_group="", early_hessian=True)
     kw = " ".join(c["keywords"]).upper()
     c["opt_requested"] = c["opt_requested"] or bool(re.search(r"\b\w*OPT\b", kw))
     c["freq_requested"] = bool(re.search(r"\b(NUM|AN)?FREQ\b", kw)) or c["freqs"] is not None
-    from elucida.formats.multireference import parse_orca_mr
+    from elucida.formats.multireference import parse_orca_mr, unread
     c["multireference"] = parse_orca_mr(text)
     m = _ORCA_MOIST.search(text)                         # ORCA 7: eigene Tabelle, nur gemeldet (o7_w_moist)
     if m:
         c["moist"] = list(dict.fromkeys(_ORCA_MOIST_PART.findall(text, m.end())))
-    c["mr_unread"] = not c["version"].startswith("6.") and bool(_ORCA_MR.search(text))     # Leser: nur ORCA 6
+    # Ergebnisse, die der Leser für diese Version nicht liest (`multireference.PROVEN`); ORCA 6: wie bisher keine Meldung
+    c["mr_unread"] = not c["version"].startswith("6.") and bool(unread(text) if c["multireference"] else _ORCA_MR.search(text))
     c.pop("_natoms", None)
+    if c["multireference"]:
+        c["s2"] = None                                   # gehört zur Startrechnung, nicht zu den Zuständen
+    if ms is not None and not c["multireference"]:
+        c["ms"] = ms
+    if c.get("excited") and _TD_FLIP.search(text):
+        c["excited"]["kind"] = "sf"                      # Zustand 1 ist der Spin-Flip-Grundzustand, die Referenz hat hohen Spin
     return c
 
 
@@ -402,7 +531,6 @@ def _gaussian_job(text) -> dict:
                  or re.search(r"E2\([^)]*\)\s*=\s*\S+\s+E\([^)]*\)\s*=\s*(-?\d*\.\d+D[+-]\d+)", s)
                  or re.search(r"^CCSD\(T\)=\s*(-?\d*\.\d+D[+-]\d+)", s))
             if m:
-                from decimal import Decimal
                 c["energy"] = format(Decimal(m.group(1).replace("D", "E")), "f")
         elif s.startswith("Item") and "Value" in s and "Threshold" in s:
             rows = []
@@ -561,7 +689,8 @@ def parse_orca_epr(text) -> dict:
     """ORCA (4.0–4.2, 5.0, 6.0, 6.1 ungeprüft, 7.0 nur Spin; offenschalig): Spinpopulationen (letzter Block „MULLIKEN ATOMIC CHARGES AND SPIN
     POPULATIONS“, Löwdin als `spin_loewdin`) und je Kern des letzten Hyperfeinblocks A(FC) (Fermi-Kontakt, MHz wie
     gedruckt, Gauss mit g_e) sowie A(SD) als Dipol-Hauptwerte, nur ohne A(ORB) (sonst Diagonale im Achsensystem
-    des Gesamttensors). Gleiche Struktur wie `parse_gaussian_epr`; ohne `%eprnmr` bleibt fermi leer."""
+    des Gesamttensors). Gleiche Struktur wie `parse_gaussian_epr`; ohne `%eprnmr` bleibt fermi leer. Mit „NoPop“ druckt ORCA
+    keine Populationen (öffentliche Ausgaben von 6.0.0): dann ist `spin` None, die Kopplungen gelten."""
     if not is_orca(text):
         raise ValueError(T("epr_calc_orca_not_supported"))
     m = re.search(r"Program Version\s+(\d+)\.(\d+)", text)
@@ -627,11 +756,15 @@ def parse_orca_epr(text) -> dict:
     close(cur)
     if not c["normal"] and (hfc_seen or re.search(r"(?im)^\|\s*\d+>.*%eprnmr", text)):   # abgeschnitten: nie wie
         raise ValueError(T("r2l_epr_hfc_incomplete"))                               # ohne %eprnmr zeigen
-    if "MULLIKEN" not in pops:
+    if "MULLIKEN" in pops:
+        els, spin = [e for e, _ in pops["MULLIKEN"]], [v for _, v in pops["MULLIKEN"]]
+    elif not re.search(r"(?im)^\|\s*\d+>\s*![^#\n]*\bNoPop\b", text):
         raise ValueError(T("epr_calc_no_spin"))
-    els = [e for e, _ in pops["MULLIKEN"]]
-    spin = [v for _, v in pops["MULLIKEN"]]
-    if not c["geometry"] or len(c["geometry"]) != len(spin):
+    elif not fermi:
+        raise ValueError(T("epr_calc_nopop"))
+    else:                                                      # Populationen abgeschaltet: nur die Kopplungen, Elemente der Geometrie
+        els, spin = [element_of(tok[0], tok[0]) for _ln, tok in c["geometry"]], None
+    if not c["geometry"] or len(c["geometry"]) != len(els):
         raise ValueError(T("dft_no_geometry"))
     if len(inputs) > 1 and hfc_input is not None:             # mehrere Jobs: Niveau des Jobs mit dem Hyperfeinblock
         kw, j = [], hfc_input + 1
@@ -783,7 +916,7 @@ def read_ir_modes(path) -> dict:
     c = read_calc(path)
     freqs = [float(f) for f in c.get("freqs") or []]
     if not freqs:
-        raise ValueError(T("ir_calc_no_freq"))
+        raise ValueError(T("ir_calc_early_hess" if c.get("early_hessian") else "ir_calc_no_freq"))
     if c["program"] == "ORCA":
         ir = _orca_ir(text)
         if ir is None:

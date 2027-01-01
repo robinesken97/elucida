@@ -8,9 +8,9 @@ TEXTS = {
     "guide_hplc_title": ("HPLC + TGA: Peakflächen, ee und dr, Massenverlust, Schmelzenthalpie",
                          "HPLC + TGA: peak areas, ee and dr, mass loss, melting enthalpy"),
     "guide_hplc_files": ("Dateien: Textexporte von HPLC und GC (LabSolutions, ChemStation, Chromeleon, Empower) und von TGA und DSC "
-                         "(NETZSCH, TA, Mettler-Toledo, PerkinElmer), Berichte als PDF oder Bild",
+                         "(NETZSCH, TA, Mettler-Toledo, PerkinElmer), Berichte als PDF, Bild oder ChemStation-Text",
                          "Files: text exports from HPLC and GC (LabSolutions, ChemStation, Chromeleon, Empower) and from TGA and DSC "
-                         "(NETZSCH, TA, Mettler-Toledo, PerkinElmer), reports as PDF or image"),
+                         "(NETZSCH, TA, Mettler-Toledo, PerkinElmer), reports as PDF, image or ChemStation text"),
     "guide_hplc_steps": ("Datei hinzufügen\nPeaks bzw. Stufen im Bild aufziehen\nBasislinie oder Bezugsmasse wählen\nExportieren (Strg+E)",
                          "Add a file\nDrag over peaks or steps in the figure\nChoose the baseline or the reference mass\nExport (Ctrl+E)"),
     # Dateien
@@ -243,9 +243,93 @@ TEXTS = {
     "msx_pol_none": ("Die Datei nennt die Polarität nicht.", "The file does not state the polarity."),
     # Bericht der Elementaranalyse
     "eax_add": ("Aus Bericht …", "From Report …"),
-    "eax_add_tip": ("Bericht als PDF oder Bild; Sie bestätigen jede Zahl", "Report as PDF or image; you confirm every number"),
+    "eax_add_tip": ("Bericht als PDF, Bild oder Textdatei des Geräts; Sie bestätigen jede Zahl",
+                    "Report as PDF, image or text file of the instrument; you confirm every number"),
     "eax_title": ("Zahlen aus dem Bericht", "Numbers from the Report"),
     "eax_how": ("Mit dem Ausschnitt vergleichen, ankreuzen und übernehmen.", "Compare with the image, tick and take over."),
+    "eax_how_txt": ("Mit der Datei vergleichen, ankreuzen und übernehmen.", "Compare with the file, tick and take over."),
+    "eax_sample": ("Probe laut Datei: {s}", "Sample in the file: {s}"),
+    "rd_xrdml": ("{name}: diese Art XRDML-Datei wird nicht gelesen ({what}).", "{name}: this kind of XRDML file is not read ({what})."),
+    "rd_xrdml_scans": ("{n} Scans statt einem", "{n} scans instead of one"),
+    "fixt_epr_gain": ("Empfängerverstärkung (linear)", "receiver gain (linear)"),
+    # Broken Symmetry (`tabs/excited.py`)
+    "bs_tag": ("Broken Symmetry, Mₛ = {ms}", "broken symmetry, Mₛ = {ms}"),
+    "orp_natural": ("Natürliche Orbitale: nur mit Besetzung, ohne Energie und ohne HOMO/LUMO. Den Bereich nach Nummer wählen.",
+                    "Natural orbitals: occupation only, no energy and no HOMO/LUMO. Choose the range by number."),
+    "bs_note": ("Broken-Symmetry-Rechnung: Die Energie gehört zur Lösung mit Mₛ = {ms}, nicht zum Zustand mit der Multiplizität {m} aus der "
+                "Eingabe (High-Spin-Start).",
+                "Broken-symmetry calculation: the energy is that of the solution with Mₛ = {ms}, not of the state with multiplicity {m} from "
+                "the input (high-spin start)."),
+    "cmp_i_ms": ("„{file}“ ({role}): Broken-Symmetry- und High-Spin-Rechnung gemischt, bitte prüfen, ob das gewollt ist",
+                 "“{file}” ({role}): broken-symmetry and high-spin calculation mixed, please check that this is intended"),
+    "pf_c_ms": ("Konformere teils als Broken-Symmetry-, teils als High-Spin-Rechnung, bitte prüfen",
+                "conformers partly from broken-symmetry, partly from high-spin calculations, please check"),
+    # Frequenzen einer früheren Geometrie (ORCA: Calc_Hess, Recalc_Hess ohne Freq am Ende)
+    "dft_w_early_hess": ("⚠ Frequenzen, H und G dieser Ausgabe gehören zu einer früheren Geometrie der Optimierung (Calc_Hess oder "
+                         "Recalc_Hess), nicht zur endgültigen. Sie werden deshalb nicht gezeigt; E_el ist die Endenergie. Abhilfe: eine "
+                         "Freq-Rechnung mit der optimierten Geometrie.",
+                         "⚠ Frequencies, H and G in this output belong to an earlier geometry of the optimization (Calc_Hess or "
+                         "Recalc_Hess), not to the final one. They are therefore not shown; E_el is the final energy. To get them, run a "
+                         "Freq calculation with the optimized geometry."),
+    "dft_si_early_hess": ("Ohne Frequenzen, H und G: {names} (sie gehören dort zu einer früheren Geometrie der Optimierung, nicht zur endgültigen).",
+                          "No frequencies, H and G: {names} (there they belong to an earlier geometry of the optimization, not to the final one)."),
+    "ir_calc_early_hess": ("die Frequenzen gehören zu einer früheren Geometrie der Optimierung (Calc_Hess oder Recalc_Hess), nicht zur "
+                           "endgültigen; gebraucht wird eine Freq-Rechnung mit der optimierten Geometrie",
+                           "the frequencies belong to an earlier geometry of the optimization (Calc_Hess or Recalc_Hess), not to the final "
+                           "one; a Freq calculation with the optimized geometry is needed"),
+    # Endenergie einer TD-DFT/CIS-Rechnung (`tabs/excited.py`)
+    "exc_tag_td": ("angeregter Zustand {n}", "excited state {n}"),
+    "exc_tag_soc": ("angeregter Zustand {n} mit Spin-Bahn-Kopplung", "excited state {n} with spin-orbit coupling"),
+    "exc_tag_sf": ("Spin-Flip-Zustand {n}", "spin-flip state {n}"),
+    "exc_tag_cc": ("angeregter Zustand {n}, {m}", "excited state {n}, {m}"),
+    "exc_tag_rocis": ("ROCIS-Wert, nicht SCF", "ROCIS value, not SCF"),
+    "exc_tag_unclear": ("Zustand unklar", "state unclear"),
+    "exc_row": ("{name} ({tag})", "{name} ({tag})"),
+    "exc_w_td": ("⚠ Die Energie dieser Ausgabe gehört zum angeregten Zustand {n}, nicht zum Grundzustand. SCF-Energie des Grundzustands: {e} Eₕ.",
+                 "⚠ The energy in this output is that of excited state {n}, not of the ground state. SCF energy of the ground state: {e} Eₕ."),
+    "exc_w_soc": ("⚠ Die Energie dieser Ausgabe gehört zum angeregten Zustand {n} (mit Spin-Bahn-Kopplung), nicht zum Grundzustand. "
+                  "SCF-Energie des Grundzustands: {e} Eₕ.",
+                  "⚠ The energy in this output is that of excited state {n} (with spin-orbit coupling), not of the ground state. "
+                  "SCF energy of the ground state: {e} Eₕ."),
+    "exc_w_sf": ("⚠ Die Energie dieser Ausgabe gehört zu Zustand {n} der Spin-Flip-Rechnung (Zustand 1 ist ihr tiefster). "
+                 "SCF-Energie der Referenz: {e} Eₕ.",
+                 "⚠ The energy in this output is that of state {n} of the spin-flip calculation (state 1 is its lowest). "
+                 "SCF energy of the reference: {e} Eₕ."),
+    "exc_w_cc": ("⚠ Die Energie dieser Ausgabe gehört zum angeregten Zustand {n} der {m}-Rechnung, nicht zum Grundzustand. {ref}: {e} Eₕ.",
+                 "⚠ The energy in this output is that of excited state {n} of the {m} calculation, not of the ground state. {ref}: {e} Eₕ."),
+    "exc_ref_ccsd": ("{m}-Energie des Grundzustands", "{m} energy of the ground state"),
+    "exc_ref_mp2": ("Energie des Grundzustands mit Korrelation zweiter Ordnung", "Ground-state energy with second-order correlation"),
+    "exc_w_rocis": ("⚠ Die Endenergie dieser Ausgabe ist nicht die SCF-Energie, sondern ein Wert aus dem ROCIS-Schritt (dort als E[0] gedruckt). Was er "
+                    "als Gesamtenergie bedeutet, ist hier nicht bekannt: bitte nicht mit anderen Energien vergleichen. SCF-Energie: {e} Eₕ.",
+                    "⚠ The final energy in this output is not the SCF energy but a value from the ROCIS step (printed there as E[0]). What it means "
+                    "as a total energy is not known here: please do not compare it with other energies. SCF energy: {e} Eₕ."),
+    "exc_w_unclear": ("⚠ Diese Ausgabe enthält eine {m}-Rechnung. Zu welchem Zustand die Endenergie gehört, ist nicht erkennbar: bitte prüfen.",
+                      "⚠ This output contains a {m} calculation. The state the final energy belongs to cannot be identified: please check."),
+    "exc_profile": ("Energie aus einer Rechnung angeregter Zustände ({m}): {names}.",
+                    "Energy from an excited-state calculation ({m}): {names}."),
+    "exc_mixed": ("Die übrigen Energien stammen nicht aus solchen Rechnungen: bitte prüfen, ob der Vergleich gewollt ist.",
+                  "The other energies are not from such calculations: please check that the comparison is intended."),
+    "cmp_i_excited": ("„{file}“ ({role}): Die Energie gehört zu einer {m}-Rechnung ({state})",
+                      "“{file}” ({role}): the energy belongs to a {m} calculation ({state})"),
+    "cmp_i_excited_mixed": ("Energien aus Rechnungen mit und ohne angeregte Zustände gemischt: bitte prüfen, ob der Vergleich gewollt ist",
+                            "Energies from calculations with and without excited states are mixed: please check that the comparison is intended"),
+    "exc_cmp_tip": ("Energie nicht des Grundzustands: {tag}", "Not the ground-state energy: {tag}"),
+    "rd_esp_pair": ("{name}: .par und .spc werden zusammen gebraucht.", "{name}: .par and .spc are needed together."),
+    "rd_esp": ("{name}: diese Art WinEPR-Datei wird nicht gelesen ({what}).", "{name}: this kind of WinEPR file is not read ({what})."),
+    "rd_ea_txt_head": ("{name}: Die Datei nennt nicht, welche Zahl zu welchem Element gehört. Gelesen werden PDF, Bilder und Textdateien mit "
+                       "Zeilen wie „C [%]: …“.",
+                       "{name}: The file does not state which number belongs to which element. PDF, images and text files with lines such as "
+                       "“C [%]: …” are read."),
+    "rd_ea_txt_many": ("{name}: mehrere Analysen in einer Datei werden nicht gelesen. Bitte einzeln exportieren.",
+                       "{name}: several analyses in one file are not read. Please export them one by one."),
+    "rd_rep_txt_row": ("{name}: Zeile {n} der Peaktabelle ist nicht lesbar, nichts übernommen.",
+                       "{name}: line {n} of the peak table cannot be read, nothing taken over."),
+    "rd_rep_txt_total": ("{name}: Die Flächen von „{signal}“ ergeben nicht die gedruckte Summe. Vermutlich ist die Datei unvollständig.",
+                         "{name}: The areas of “{signal}” do not add up to the printed total. The file is probably incomplete."),
+    "lab_rows_how_txt": ("Zeilen mit der Datei vergleichen und ankreuzen. Nichts wird von selbst übernommen.",
+                         "Compare the rows with the file and tick them. Nothing is taken over automatically."),
+    "lab_rep_signal_tip": ("Bestätigte Zeilen gehören zu einem Signal. Beim Wechsel beginnt die Auswahl neu.",
+                           "Confirmed rows belong to one signal. Changing it starts the selection again."),
     "eax_take": ("Als „gefunden“", "As “found”"),
     "eax_take2": ("Als 2. Messung", "As 2nd run"),
     "eax_close": ("Bericht schließen", "Close Report"),

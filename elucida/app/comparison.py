@@ -181,7 +181,7 @@ def _epr_misread(e, st, cdir):
             continue
         if x["kind"] == "iso" and x.get("fit") and x.get("fit_to") not in uids:
             return True
-        if x["kind"] == "exp" and nu.get(x["uid"]) and Path(x["file"]).suffix.lower() not in (".dsc", ".dta") \
+        if x["kind"] == "exp" and nu.get(x["uid"]) and Path(x["file"]).suffix.lower() not in (".dsc", ".dta", ".par", ".spc") \
                 and mw_from_name(Path(x["file"]).stem)[0] is None:
             return True                                    # eine Frequenz, die der Name nicht (mehr) hergibt
     return False
@@ -506,7 +506,7 @@ def _dft_entry(main):
         homo, lumo = _frontier(tab.orb_table(e))
         calcs.append({"uid": e.get("uid") or e["file"], "name": e.get("name") or Path(e["file"]).stem,
                       "method": " ".join(c["keywords"]), "e_el": XRAY.minus(str(e_el)) if e_el else "",
-                      "g": XRAY.minus(str(th["G"])) if th.get("G") and not mr else "", "homo": homo, "lumo": lumo})
+                      "g": XRAY.minus(str(th["G"])) if th.get("G") and not mr else "", "homo": homo, "lumo": lumo, **({"excited": c["excited"]} if c.get("excited") and e_el else {})})
     return {"calcs": calcs}
 
 
@@ -3206,6 +3206,8 @@ class TableTab(CompareTab):
         bold.setBold(True)
         dev, rules = self._dev_cols(), self.si_rules()
         ms = {m["key"]: (self.rec(m)["tabs"].get("hrms") or {}) for m in self.drawn()} if dev else {}
+        from elucida.tabs import excited as EXC
+        exc = self.excited_cells()
         for i, r in enumerate(mat):
             for j, (t, role, rk, ck) in enumerate(r):
                 it = QTableWidgetItem(t)
@@ -3227,6 +3229,10 @@ class TableTab(CompareTab):
                     it.setForeground(QColor(STYLE.colors()["note"]))
                     it.setToolTip(T("cmp_hrms_dev_tip") if rules is None else T("pre_cmp_ms_tip", lim=PRE.hrms_text(rules), name=PRE.limit_note(rules, "hrms")))
                     it.setIcon(STYLE.icon("alert", STYLE.colors()["note"]))   # nicht nur an der Farbe zu erkennen
+                if role == "auto" and t and (ck, rk) in exc:              # Energie eines angeregten Zustands (DFT)
+                    it.setForeground(QColor(STYLE.colors()["note"]))
+                    it.setToolTip(T("exc_cmp_tip", tag=EXC.tag(exc[ck, rk])))
+                    it.setIcon(STYLE.icon("alert", STYLE.colors()["note"]))
                 self.grid.setItem(i, j, it)
         # gleiche Gruppen nebeneinander (bzw. untereinander, gedreht) zusammenfassen
         if self.tb.get("transpose"):
@@ -3331,12 +3337,29 @@ class TableTab(CompareTab):
                 a = b
         return [t for t, *_ in mat[n_head - 1]], [[t for t, *_ in r] for r in mat[n_head:]], top, (0,)
 
+    def excited_cells(self):
+        """{(Spalte, Zeile): Zustand} der DFT-Energien, die nicht zum Grundzustand gehören."""
+        cols = [c["id"] for c in self.tb["cols"] if c.get("key") in ("dft_eel", "dft_g")]
+        states = {m["key"]: (dft_calc(self.rec(m), m) or {}).get("excited") for m in self.drawn()} if cols else {}
+        return {(c, k): x for c in cols for k, x in states.items() if x}
+
+    def excited_note(self):
+        """Fußnote unter der ausgegebenen Tabelle (englisch, Markup) oder ""."""
+        from elucida.tabs import excited as EXC
+        cells = {k: x for (_c, k), x in self.excited_cells().items()}
+        names = [f"{_esc(name)} ({EXC.tag_en(cells[rk])})" for rk, name, _v in self.logical()[2] if rk in cells]
+        return f"Energies from {EXC.methods(cells.values())} calculations, not ground-state SCF energies: {', '.join(names)}." if names else ""
+
+    def table_blocks(self, name, header, rows, top, bold):
+        note = self.excited_note()
+        return [("tabcap", _esc(name), ""), ("params", header, rows, dict(bold_cols=bold, top=top, fit=True))] + ([("note", note)] if note else [])
+
     def si_blocks(self, out_dir, item):
         """„Table Sn: <Name>.“ und die Tabelle mit dem Schreiber des Word-Exports (Spaltenbreiten nach Inhalt)."""
         header, rows, top, bold = self.export_table()
         if not rows or len(header) < 2:
             return []
-        return [("tabcap", _esc(item["name"]), ""), ("params", header, rows, dict(bold_cols=bold, top=top, fit=True))]
+        return self.table_blocks(item["name"], header, rows, top, bold)
 
     def table_html(self):
         from elucida.tabs import xray as XRAY
@@ -3353,7 +3376,8 @@ class TableTab(CompareTab):
             h += "<tr>" + "".join(f'<td style="text-align:center;{st}">' + (f"<b>{XRAY.to_html(c)}</b>" if j in bold
                                                                               else XRAY.to_html(c)) + "</td>"
                                   for j, c in enumerate(r)) + "</tr>"
-        return h + "</table>"
+        note = self.excited_note()
+        return h + "</table>" + (f"<p>{XRAY.to_html(note)}</p>" if note else "")
 
     def copy_table(self):
         from elucida.si import lines as SI
@@ -3375,7 +3399,7 @@ class TableTab(CompareTab):
             raise RuntimeError(T("cmp_table_empty"))
         name = self.page.item["name"]
         docx = PRJ.with_ext(base, ".docx")
-        SI.write_docx(docx, [("tabcap", _esc(name), ""), ("params", header, rows, dict(bold_cols=bold, top=top, fit=True))])
+        SI.write_docx(docx, self.table_blocks(name, header, rows, top, bold))
         from openpyxl import Workbook
         wb = Workbook()
         ws = wb.active
@@ -3401,6 +3425,8 @@ class TableTab(CompareTab):
                 XL._put(ws, ri, 2 + c, num[0] if num else (XRAY.to_rich_xlsx(v) if v else None),
                         XL.F_BOLD if c in bold else XL.F_BASE, fmt=num[1] if num else None,
                         align=XL.LEFT if c == 0 else XL.CENTER, border=XL.ROW_LINE)
+        if note := self.excited_note():
+            XL._put(ws, r0 + len(rows) + 2, 2, XRAY.to_plain(note), XL.F_BASE, align=XL.LEFT)
         # mehrere Werte in einer Zelle (Banden, Paare): zweites Blatt mit einem Wert je Zeile
         groups = [t for t, n in top for _ in range(n)] if top else [""] * len(header)
         long = [[XRAY.to_plain(r[0]), " ".join(x for x in (XRAY.to_plain(groups[c]), XRAY.to_plain(header[c])) if x),

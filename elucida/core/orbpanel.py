@@ -33,6 +33,8 @@ def active_space(rows, results=()):
         if len(got) == norb and abs(sum(r["occ"] for r in got) - nel) < 1e-3 * norb and \
                 all(abs(r["occ"] - (2 if r["no"] < lo else 0)) < 1e-4 for r in rest):
             return dict(lo=lo, hi=lo + norb - 1, electrons=nel, orbitals=norb, result=res)
+    if any(r.get("natural") for r in rows):                     # gebrochen besetzt, aber kein aktiver Raum
+        return None
     part = [i for i, r in enumerate(rows) if min(abs(r["occ"]), abs(r["occ"] - 2)) > 1e-4]
     if not part or all(abs(rows[i]["occ"] - 1) < 1e-4 for i in part):
         return None
@@ -68,16 +70,22 @@ def minus(text):
     return text.replace("-", "\u2212")
 
 
-def rows_of(table, names, items, ids=None):
+def front_of(r):
+    """HOMO/LUMO-Name zum Zeigen; natürliche Orbitale haben keinen (er dient nur der Auswahl des Bereichs)."""
+    return None if r.get("natural") else r["front"]
+
+
+def rows_of(table, names, items, ids=None, natural=False):
     """Orbitale einer Tabelle {Spin: [(Nummer, Besetzung, eV)]} (`orbitals.molden_table`). names: {Spin: {Nummer: HOMO…}},
-    items: {(Nummer, Spin): item}; nur Orbitale mit item. Sind alle Energien 0 oder unbekannt, nennt die Datei keine."""
-    known = any(ev == ev and abs(ev) > 1e-9 for rows in table.values() for _, _, ev in rows)
+    items: {(Nummer, Spin): item}; nur Orbitale mit item. Sind alle Energien 0 oder unbekannt, nennt die Datei keine.
+    natural: natürliche Orbitale (`orbitals.natural_file`), nur mit Besetzung."""
+    known = not natural and any(ev == ev and abs(ev) > 1e-9 for rows in table.values() for _, _, ev in rows)
     out = []
     for spin, rows in table.items():
         for no, occ, ev in rows:
             if (no, spin) in items:
                 out.append(dict(id=f"{no}{spin}", no=no, spin=spin, occ=occ, ev=ev if known and ev == ev else None,
-                                front=names.get(spin, {}).get(no), item=items[no, spin]))
+                                front=names.get(spin, {}).get(no), item=items[no, spin], **({"natural": True} if natural else {})))
     return out
 
 
@@ -112,16 +120,16 @@ def parts(r, st, spin=False):
     """Zeilenteile unter einer Kachel: [[Name, Nummer], [Energie, Besetzung]]; spin: α/β nennen (Einzelbild ohne Überschrift)."""
     sp = " " + SPINS[r["spin"]] if spin and r["spin"] else ""
     first, second = [], []
-    if st["name"] and r["front"]:
-        first.append(r["front"] + sp)
+    if st["name"] and front_of(r):
+        first.append(front_of(r) + sp)
     if r["no"] is None:
         first.append(r["item"].get("label", ""))
     elif st["number"] or not first:                            # nie ganz ohne Kennung
         first.append(f"MO {r['no']}" + ("" if first else sp))
     if st["energy"] and r["ev"] is not None:
         second.append(minus(f"{r['ev']:.2f} eV"))
-    if st["occ"] and r["occ"] is not None:
-        second.append(f"$n$ = {r['occ']:.2f}")
+    if (st["occ"] or r.get("natural")) and r["occ"] is not None:
+        second.append(minus(f"$n$ = {round(r['occ'], 2) + 0.0:.2f}"))
     return [p for p in (first, second) if p]
 
 

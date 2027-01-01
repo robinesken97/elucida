@@ -977,6 +977,9 @@ def default_view(mol: Molecule, frag=0, use=None, n_dirs=240):
                                   and a["el"] not in ("H", "D")]
     pts = np.array([mol.atoms[k]["xyz"] for k in idx] or [a["xyz"] for a in mol.atoms] or [[0, 0, 0]], float)
     if len(pts) < 3:
+        u = pts[-1] - pts[0]
+        if np.hypot(u[0], u[1]) < 0.01 * np.linalg.norm(u):      # zwei Atome längs z (übliche Lage zweiatomiger Moleküle):
+            return np.array([[0.0, 0, 1], [0, 1, 0], [-1, 0, 0]])   # von der Seite zeigen, nicht ein Atom hinter dem anderen
         return np.eye(3)
     return _best_view(pts.tobytes(), n_dirs).copy()
 
@@ -2625,6 +2628,8 @@ class XrayFigure:
             return [A["x"], B["x"]], [A["y"], B["y"]]
         dx, dy = B["x"] - A["x"], B["y"] - A["y"]
         L = math.hypot(dx, dy)
+        if L == 0:                                     # Blick genau längs der Bindung: nichts von ihr zu sehen
+            return [np.nan, np.nan], [np.nan, np.nan]
         ra = 0.0 if A.get("kind") == "wire" else _radius_along(A, dx, dy)
         rb = 0.0 if B.get("kind") == "wire" else _radius_along(B, -dx, -dy)
         if L <= ra + rb:
@@ -6410,11 +6415,12 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
             return
         px = self.pxrd(e)
         if p:
-            from elucida.formats.xy import read_xy
+            from elucida.core import pxrd as PX
+            from elucida.formats.xrdml import read_powder
             try:
-                d = read_xy(p)
+                d = read_powder(p)
             except Exception as ex:
-                return self.main.error(f"{Path(p).name}: {ex}")
+                return self.main.error(str(ex) if Path(p).name in str(ex) else f"{Path(p).name}: {ex}")
             if not (0 < float(np.min(d["x"])) and float(np.max(d["x"])) < 180):
                 return self.main.error(f"{Path(p).name}: {T('pxrd_not_2theta')}")
             p = self.main.import_file(p, PRJ.data_sub(self.STATE_KEY))
@@ -6424,6 +6430,8 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
 
         def put():
             px["file"] = p
+            if p and d.get("anode") in PX.ANODES:          # die Datei nennt ihre Röhre (XRDML)
+                px["anode"] = d["anode"]
             self.sync_pxrd_widgets()
             self.show_pxrd()
             self.main.push_undo()
@@ -6434,11 +6442,11 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         p = self.pxrd(e).get("file")
         if not p or not Path(p).exists():
             return None
-        from elucida.formats.xy import read_xy
+        from elucida.formats.xrdml import read_powder
 
         def read():
             try:
-                d = read_xy(p)
+                d = read_powder(p)
             except Exception as ex:
                 return str(ex)
             o = np.argsort(d["x"])
