@@ -33,6 +33,7 @@ from PIL import Image
 
 from elucida.core import energy_draw  # noqa: E402
 from elucida.core import images as IMG  # noqa: E402
+from elucida.core import mathcache  # noqa: E402
 from elucida.app.i18n import T, T_en  # noqa: E402
 
 LOG = print          # GUI ersetzt das durch ihr Protokollfenster
@@ -1397,6 +1398,7 @@ def installed_fonts(names):
 
 
 def setup_fonts(plt, cfg):
+    mathcache.install()
     family = first_font(cfg["font"], "DejaVu Sans")
     sym = first_font(cfg.get("symbol_font") or DEFAULTS["symbol_font"], "DejaVu Serif")
     lc = cfg.get("labels") or {}
