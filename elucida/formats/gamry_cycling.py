@@ -55,8 +55,12 @@ def _table(lines, name, fname=""):
                     break
                 rows.append(row.split("\t")[1:])
             table_rows(lines, i, rows, fname)
+            units = [u.strip() for u in lines[i + 2].split("\t")[1:]]
             cols = {}
             for k, h in enumerate(head):
+                u = units[k] if k < len(units) else ""
+                if h.strip() == "Charge" and u and u != "C":          # Ladung wird als Coulomb gelesen: nie still umdeuten
+                    raise ValueError(T("hcell_charge_unit", f=fname, u=u))
                 try:
                     cols[h.strip()] = np.array([float(r[k]) for r in rows])
                 except (ValueError, IndexError):
