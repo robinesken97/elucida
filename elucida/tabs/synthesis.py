@@ -121,9 +121,10 @@ def parse_amounts(text):
     return out
 
 
-def check_amounts(items, table=None):
+def check_amounts(items, table=None, per_product=1.0):
     """Prüfung -> [(Stufe 'ok'|'warn'|'info', Text)]. table = {Name: dict(M, density, conc)} (Zahlen oder None).
-    Bezug für eq. und Ausbeute: der erste Eintrag mit 1.0 eq. (sonst der erste mit mmol)."""
+    Bezug für eq. und Ausbeute: der erste Eintrag mit 1.0 eq. (sonst der erste mit mmol). per_product: Moleküle davon je
+    Produktmolekül (Dimer: 2)."""
     table = table or {}
     res = []
     ref = next((it for it in items if it["eq"] and abs(mid(it["eq"]) - 1.0) < 1e-9 and it["mmol"]), None) or \
@@ -165,10 +166,11 @@ def check_amounts(items, table=None):
             res.append(("ok" if ok else "warn", T("syn_chk_eq_ok" if ok else "syn_chk_eq_bad", name=name,
                                                    eq=f"{mid(r):.2f}", ref=ref["name"])))
         if ref is not None and it is not ref and n and it["yld"]:
-            y = (n[0] / ref["mmol"][1] * 100, n[1] / ref["mmol"][0] * 100)
+            y = (n[0] / ref["mmol"][1] * 100 * per_product, n[1] / ref["mmol"][0] * 100 * per_product)
             ok = overlaps(y, it["yld"])
             res.append(("ok" if ok else "warn", T("syn_chk_yield_ok" if ok else "syn_chk_yield_bad", name=name,
-                                                   y=f"{mid(y):.1f}", ref=ref["name"])))
+                                                   y=f"{mid(y):.1f}", ref=ref["name"] + ("" if per_product == 1 else
+                                                                                         T("syn_per_short", n=f"{per_product:g}")))))
         if not n and (it["eq"] or it["yld"]):
             res.append(("info", T("syn_chk_no_mmol", name=name)))
     return res
@@ -216,9 +218,9 @@ def cell_num(x, units=None):
     return v if math.isfinite(v) else None
 
 
-def row_amounts(row, ref_mmol=None):
+def row_amounts(row, ref_mmol=None, per_product=1.0):
     """Zeile der Tabelle (M, m_mg, V_mL, c_M, rho, n_mmol, role) -> dict(M, mmol, eq, yld, given) (Zahlen oder None);
-    Zellen dürfen eine Einheit tragen („1.03 g“). Eingetragenes n zählt, wenn sich n nicht aus m bzw. V berechnen lässt (given = True; z. B. Harz/Polymer ohne M)."""
+    Ausbeute = n(Produkt) · per_product / n(Bezug); Zellen dürfen eine Einheit tragen („1.03 g“). Eingetragenes n zählt, wenn sich n nicht aus m bzw. V berechnen lässt (given = True; z. B. Harz/Polymer ohne M)."""
     M = molar_mass(row.get("M"))
     if "octet_values" in row:                              # altes Dateiformat: aus der Tabelle des früheren Zeichners
         return dict(M=M, given=True, **row["octet_values"])
@@ -238,7 +240,7 @@ def row_amounts(row, ref_mmol=None):
     n = out["mmol"]
     if n is not None and ref_mmol:
         if row.get("role") == "product":
-            out["yld"] = n / ref_mmol * 100
+            out["yld"] = n / ref_mmol * 100 * per_product
         else:
             out["eq"] = n / ref_mmol
     if out["eq"] is None and label_eq is not None and row.get("role") != "product":
@@ -403,7 +405,7 @@ def doc_to_html(doc):
 # ---------------------------------------------------------------------------- Tab
 from PySide6.QtCore import Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QFont, QImage, QPixmap, QTextCharFormat, QTextCursor  # noqa: E402
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame, QGroupBox,  # noqa: E402
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGroupBox,  # noqa: E402
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea, QSplitter, QStackedWidget,
                                QInputDialog, QMessageBox, QTableWidget, QTableWidgetItem, QTextBrowser, QTextEdit, QVBoxLayout, QWidget)
 
@@ -623,6 +625,16 @@ class SynthTab(QWidget):
         if not self.compact:                                                                           # sich die Breite
             row.addStretch(1)
         v.addLayout(row)
+        row = QHBoxLayout()
+        lab = QLabel(T("syn_per"), wordWrap=True)
+        self.sp_per = QDoubleSpinBox(decimals=1, minimum=0.5, maximum=24, singleStep=1, value=self.per_product())
+        self.sp_per.setAccessibleName(T("syn_per"))
+        for w in (lab, self.sp_per):
+            w.setToolTip(T("syn_per_tip"))
+        self.sp_per.valueChanged.connect(self.per_changed)
+        row.addWidget(lab, 1)
+        row.addWidget(self.sp_per)
+        v.addLayout(row)
         self.lv.addWidget(g)
 
         if self.compact:
@@ -681,6 +693,7 @@ class SynthTab(QWidget):
         self.sync_old_name()
         if doc_html(self.ed_proc) != (self.st.get("proc") or ""):
             self.ed_proc.setHtml(simple_to_qt(self.st.get("proc") or ""))
+        self.sp_per.setValue(self.per_product())
         self.fill_table()
         self._loading = False
         self.btn_gp.setText(f"GP {self.st['gp']}" if self.st.get("gp") else "GP")
@@ -705,7 +718,7 @@ class SynthTab(QWidget):
                     self.tbl.setCellWidget(r, c, cmb)
                     continue
                 self.tbl.setItem(r, c, QTableWidgetItem(str(row.get(k) or "")))
-            calc = row_amounts(row, ref)
+            calc = row_amounts(row, ref, self.per_product())
             # n eintragbar (zählt nur ohne m/V); berechnetes n grau
             n = (str(row.get("n_mmol")) if calc["given"] else f"{calc['mmol']:.3f}" if calc["mmol"] is not None
                  else str(row.get("n_mmol") or "–"))
@@ -751,6 +764,22 @@ class SynthTab(QWidget):
             if row.get("role") == "ref":
                 return row_amounts(row)["mmol"]
         return None
+
+    def per_product(self):
+        """Moleküle des Bezugsstoffs je Produktmolekül; nur gespeichert, wenn es nicht 1 ist."""
+        v = self.st.get("ref_per_product")
+        return float(v) if isinstance(v, (int, float)) and v > 0 else 1.0
+
+    def per_changed(self, v):
+        if self._loading:
+            return
+        if v == 1:
+            self.st.pop("ref_per_product", None)
+        else:
+            self.st["ref_per_product"] = float(v)
+        self.fill_table()
+        self.update_check()
+        self.main.push_undo()
 
     def table_info(self):
         """Name -> dict(M, density, conc) für die Prüfung der Vorschrift."""
@@ -911,7 +940,7 @@ class SynthTab(QWidget):
             return
         icon = {"ok": "✓", "warn": "⚠", "info": "ℹ"}
         col = {"ok": "#6fbf73" if STYLE._mode == "dark" else "#2e7d32", "warn": STYLE.WARN_COLOR, "info": STYLE.colors()["text2"]}
-        res = check_amounts(items, self.table_info())
+        res = check_amounts(items, self.table_info(), self.per_product())
         from elucida.si import lines as SI_                 # Stoffnamen wie in Vorschrift und Tabelle: N,N- kursiv, Formeln tief
         self.lbl_check.setText("<br>".join(f"<span style='color:{col[lv]}'>{icon[lv]} {STYLE.sci_html(SI_.chem_name_html(t))}</span>"
                                            for lv, t in res) or T("syn_check_none"))
@@ -1041,7 +1070,7 @@ class SynthTab(QWidget):
         if not rows or rows[0] >= len(self.st["reagents"]):
             return
         row = self.st["reagents"][rows[0]]
-        calc = row_amounts(row, self.ref_mmol())
+        calc = row_amounts(row, self.ref_mmol(), self.per_product())
         if row.get("role") == "ref" and calc["mmol"] is not None:
             calc["eq"] = 1.0
         txt = amount_text(row, calc)
