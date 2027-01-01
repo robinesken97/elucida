@@ -17,6 +17,10 @@ def install(fn):
     return old
 
 
+def active():
+    return _handler is not None
+
+
 def tick():
     if _handler is not None and threading.current_thread() is threading.main_thread():
         _handler()

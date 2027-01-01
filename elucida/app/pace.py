@@ -5,6 +5,8 @@ import time
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QAbstractSlider, QAbstractSpinBox, QApplication, QLineEdit, QPlainTextEdit, QTextEdit
 
+from elucida.core import progress
+
 CLICK_MS = 20             # mehrere Meldungen eines Klicks (Schalter und was er mitzieht) ergeben noch ein Bild
 
 
@@ -28,6 +30,13 @@ class RenderTimer(QTimer):
             self.began = now                                    # eine neue Folge; ihr erster Klick meldet sich oft mehrfach
         self.last = now
         super().start(*(ms or (CLICK_MS if now - self.began < 2 * CLICK_MS / 1000 and not typing() else self.pause,)))
+
+    def timerEvent(self, ev):
+        """Während eines Exports zeichnet keine Vorschau: sie setzte mitten in einer Datei andere Schriften."""
+        if progress.active():
+            super().start(self.pause)
+        else:
+            super().timerEvent(ev)
 
     def later(self):
         """Mausrad und Ähnliches: nie mitten in der Bewegung zeichnen."""

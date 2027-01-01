@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication
 
 ON = False
 PAUSE = 1.5                     # Sekunden ohne Maus und Tastatur vor dem ersten und zwischen zwei Tabs
-PACKAGES = ("pymupdf", "PIL.Image", "cv2", "onnxruntime", "rdkit.Chem", "rdkit.Chem.AllChem", "scipy.optimize", "docx", "openpyxl")
+PACKAGES = ("pymupdf", "PIL.Image", "cv2", "onnxruntime", "rdkit.Chem", "rdkit.Chem.AllChem", "docx", "openpyxl")
 _INPUT = {QEvent.MouseMove, QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.Wheel, QEvent.KeyPress, QEvent.KeyRelease,
           QEvent.TouchBegin, QEvent.TouchUpdate, QEvent.Resize}
 

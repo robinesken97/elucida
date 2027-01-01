@@ -96,6 +96,7 @@ def raster_threads(report):
 def pacing(report):
     from PySide6.QtWidgets import QDoubleSpinBox
     from elucida.app import pace as PACE
+    from elucida.core import progress
     w = QDoubleSpinBox()
     hits = []
     t = PACE.RenderTimer(w, 300)
@@ -114,6 +115,15 @@ def pacing(report):
     assert t.interval() == 300 and t.isActive()
     t.stop()
     assert not hits
+    old = progress.install(lambda: None)                      # Export läuft: Vorschau wartet
+    try:
+        t.start()
+        pump(0.1)
+        assert not hits and t.isActive()
+    finally:
+        progress.install(old)
+    pump(0.5)
+    assert hits == [1], hits
     w.deleteLater()
     report.append("Drawing follows a click at once, typing and zooming after a pause: OK")
 

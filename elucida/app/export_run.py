@@ -7,6 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
+import matplotlib
 from PySide6.QtCore import QEventLoop, Qt
 from PySide6.QtWidgets import QApplication, QProgressDialog, QPushButton
 
@@ -50,8 +51,11 @@ class Run:
         t = time.monotonic()
         if not now and t - self.last < PULSE:
             return
+        kept = dict(matplotlib.rcParams)                      # was dabei sonst zeichnet, lässt die Schriften der Datei in Ruhe
         # erst der gezeigte Dialog sperrt das Fenster; bis dahin bleiben Klicks liegen und gelten danach
         QApplication.processEvents(QEventLoop.AllEvents if self.dialog.isVisible() else QEventLoop.ExcludeUserInputEvents)
+        if kept != matplotlib.rcParams:
+            dict.update(matplotlib.rcParams, kept)
         self.last = time.monotonic()
         if self.dialog.wasCanceled() and not self.stopped:
             self.stopped = True                               # nur einmal: das Aufräumen danach läuft durch
