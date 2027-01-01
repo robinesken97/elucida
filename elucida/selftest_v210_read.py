@@ -607,6 +607,7 @@ def method_names(bench, report, d):
 
 def natural_orbitals(bench, report, d):
     """Natürliche Orbitale (.uno, .unso): nur Besetzung, keine Energie, kein HOMO/LUMO; Gegenprobe dieselbe Datei ohne den Namen."""
+    from elucida.app.i18n import T
     from elucida.core import orbitals as ORB
     from elucida.selftest_orbpanel import make_molden
     assert [ORB.natural_file(n) for n in ("a.uno.molden.input", "a.unso.molden", "a.UNO", "sulfonat.molden", "a.uno2.molden", "uno.molden", "x.molden.input")] == \
