@@ -482,6 +482,48 @@ def overlays(bench, report):
     report.append("Comparison overlay of structures: crystal against calculation, RMSD recalculated from the exported pairs, rotation, H atoms, other compounds, exports: OK")
 
 
+def slides(bench, report):
+    """„Folien aus Auswahl“: Packung, PXRD, Orbitale, NTO und „Weitere“ kommen auf Folien, abgewählte Karten nicht."""
+    import re
+    import zipfile
+    w = bench.win
+    assert w.open_project(bench.pub / "S3", ask=False, recent=False)
+    w.show_tab("export")
+    pump(0.5)
+    t = w.export_tab
+    pdir = Path(w.project_dir)
+
+    def made(*pick):
+        """Karten wählen, Folien schreiben -> [Unterschrift je Folie]"""
+        t.select_all(False)
+        for c in list(t.cards):
+            if c.cid in pick:
+                t.toggle(c)
+        pump(0.1)
+        assert t.btn_slides.isEnabled(), pick
+        t.run_slides()
+        with zipfile.ZipFile(pdir / "figures" / "S3_slides.pptx") as z:
+            names = sorted((n for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)), key=lambda n: int(re.search(r"\d+", n).group()))
+            return ["".join(re.findall(r"<a:t>([^<]*)</a:t>", z.read(n).decode("utf-8"))) for n in names]
+    cids = {c.cid: c for c in t.cards}
+    orb = next(c for c in cids if c.startswith("dft:orb:"))
+    want = {"xray:pxrd": "iffraction", orb: "orbital density", "overlay:nto": "atural transition", "other": ""}
+    want = {k: v for k, v in want.items() if k in cids}
+    assert {"xray:pxrd", orb} <= set(want), sorted(cids)
+    for cid, word in want.items():
+        got = made(cid)
+        assert got and all(word in g for g in got), (cid, got)
+    if "xray:packing" in cids:
+        got = made("xray:packing")
+        assert len(got) == 1 and "crystal" in got[0].lower() or "pack" in got[0].lower(), got
+    both = made("xray:structure", "xray:pxrd")
+    assert len(both) == 2 and len(made("xray:structure")) == 1, both
+    for c, b in cids.items():
+        assert "pptx" not in b.feeds or c.split(":")[0] not in ("syn", "nmr")
+    t.select_all(True)
+    report.append("Slides from the selection: " + ", ".join(k.split(":")[0] + ":" + k.split(":")[1] if ":" in k else k for k in want) + ", packing, each only when selected: OK")
+
+
 def CMP_status(rec):
     from elucida.app import comparison as CMP
     return CMP.status(rec, "geo", {})
@@ -522,6 +564,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210_cmp: Strukturen überlagert
             overlays(bench(), report)
+        with section:
+            # v210_cmp: Folien aus Auswahl mit Packung, PXRD, Orbitalen, NTO und Weiteren
+            slides(bench(), report)
     finally:
         if b is not None:
             b.close()

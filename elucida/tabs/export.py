@@ -181,11 +181,11 @@ def feeds(key, pid, si_only=False):
         return {"img"}
     out = {"img", "tab"} if key != "other" else {"img"}   # Weitere: fremde Bilder, keine Tabellen
     if key == "xray":
-        return out | ({"pptx"} if pid == "structure" else {"si"} if pid in ("packing", "pxrd") else set())
+        return out | ({"pptx"} if pid == "structure" else {"si", "pptx"} if pid in ("packing", "pxrd") else set())
     if key == "dft":
-        return out | ({"pptx", "si"} if pid in ("nics", "orbpanel", "report") else {"si"} if pid.startswith("orb:") else set())
+        return out | ({"pptx", "si"} if pid in ("nics", "orbpanel", "report") else {"si", "pptx"} if pid.startswith("orb:") else set())
     if key == "overlay" and pid == "nto":
-        return out | {"si"}                               # NTO-Bilder: SI über si_calc_tables, keine Folie
+        return out | {"si", "pptx"}                       # NTO-Bilder: SI über si_calc_tables, Folien über slides_more
     return out | {"si"} | ({"pptx"} if key in PPTX_KEYS else set())
 
 
