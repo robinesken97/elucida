@@ -122,23 +122,25 @@ def orbital_zones(report):
     report.append("Orbital picture: cells skipped as surely inside or outside change no byte: OK")
 
 
-def png_bytes(report, out):
+def file_order(report, out):
+    """Die Formate einer Abbildung entstehen in der gewählten Reihenfolge: ein Pfeil, der an einem anderen Text hängt (EPR, mehrere
+    Ziele), liegt je nach der Auflösung der vorigen Zeichnung anders; eine andere Reihenfolge änderte das PDF."""
+    from types import SimpleNamespace
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
-    from matplotlib.transforms import Bbox
-    from elucida.core import pngthread
-    a, b = Path(out) / "tempo_a.png", Path(out) / "tempo_b.png"
-    for kw in (dict(dpi=300, bbox_inches=Bbox.from_bounds(0.1, 0.1, 1.8, 1.3), facecolor="white"),
-               dict(dpi=150, bbox_inches=Bbox.from_bounds(0, 0, 2, 1.5), facecolor="none", transparent=True)):
-        for pil in (None, {"compress_level": 1}):
-            fig = Figure(figsize=(2, 1.5))
+    from elucida.core import uvvis
+    from elucida.tabs import xray
+    for cls in (xray.XrayFigure, uvvis.Figure):
+        for first, more in (("pdf", ["svg", "png"]), ("svg", ["png"]), ("png", ["pdf"])):
+            fig, got = Figure(figsize=(2, 1.5)), []
             FigureCanvasAgg(fig)
-            fig.add_subplot().plot(np.sin(np.arange(200)))
-            fig.savefig(a, pil_kwargs=pil, **kw)
-            with pngthread.packing() as save:
-                save(fig, b, pil, **kw)
-            assert a.read_bytes() == b.read_bytes(), (kw, pil)
-    report.append("PNG files packed in a thread have the same bytes as before: OK")
+            fig.add_subplot().plot([0, 1])
+            save = fig.savefig
+            fig.savefig = lambda p, save=save, got=got, **kw: (got.append(Path(p).suffix[1:]), save(p, **kw))
+            cfg = dict(output=str(Path(out) / f"tempo_order.{first}"), extra_formats=more, dpi=100, size_cm=[5, 4])
+            cls.export(SimpleNamespace(cfg=cfg, fig=fig, axes_items={}, bg_face="white", bg_transparent=False))
+            assert got == [first, *more], (cls.__name__, got)
+    report.append("Files of one figure are written in the chosen order (positions depend on it): OK")
 
 
 def pacing(report):
@@ -438,7 +440,7 @@ def run(section, report, out, demo_pub):
     with section:
         orbital_zones(report)
     with section:
-        png_bytes(report, out)
+        file_order(report, out)
     with section:
         pacing(report)
     bench = Bench(Path(out) / "v210_tempo", demo_pub)
