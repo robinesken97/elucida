@@ -164,7 +164,7 @@ Im Reiter **Computerchemie** baust du Energieprofile und IRCs über mehrere Verb
 
 1. Im Tab oben rechts **Exportieren** klicken (**Strg+E**).
 2. **Diese Abbildung** oder **Alles in diesem Tab** wählen und Formate ankreuzen: SVG, PowerPoint, PDF, PNG, CSV, Excel, Word.
-3. **Speichern**. **Im Ordner zeigen** öffnet den Zielordner.
+3. **Speichern**. **Im Ordner zeigen** öffnet den Zielordner. Während des Exports zeigt ein Fenster den aktuellen Schritt. Mit **Abbrechen** hörst du jederzeit auf, und die Dateien des vorigen Exports bleiben unverändert. Nur der Export von Synthese oder NMR allein lässt sich nicht abbrechen.
 
 Die Dateien landen in `figures/`, `tables/` und `SI/` der Verbindung. Gleichnamige Dateien werden überschrieben. Eine Abbildung für PowerPoint kopierst du mit **Bearbeiten → Abbildung kopieren (SVG)** (**Strg+Umschalt+C**).
 
@@ -646,6 +646,7 @@ Kann der Editor etwas nicht darstellen, sagt er das und überschreibt die Datei 
 ### Mengen rechnen und prüfen
 
 - Mengen dürfen eine Einheit in der Zelle tragen („1.03 g“, „150 µL“, „800 mM“). n kannst du eintragen.
+- **Bezugsstoff je Produktmolekül** ist meist 1. Entsteht aus zwei Molekülen eines (Dimer), trage 2 ein, sonst ist die Ausbeute nur halb so groß.
 - **+ Zeile** legt eine Zeile an. Wähle sie aus für **Rolle**, **M / Formel**, Dichte und Konzentration.
 - **Aus dem Schema** übernimmt Edukte (erstes = Bezug 1.0 eq.), Reagenzien am Pfeil, Lösungsmittel und Produkt, auch Werte einer ChemDraw-Reagenzientabelle.
 - **In den Text** setzt die berechnete Klammer der gewählten Zeile an die Schreibmarke.
@@ -940,6 +941,8 @@ Neben den üblichen Ionen ([M+Na]⁺, [M]⁺, [M−H]⁻ …) gibt es **Eigenes 
 
 Ist die Verbindung ein Salz, wählt **Ion des Salzes** den gemessenen Teil. Molmasse und EA gelten weiter für das ganze Salz.
 
+**Ionisierung:** „Laut Datei“ nimmt, was Bericht oder Rohdaten nennen. Nennen sie nichts, steht **HR-MS(+)** in der Zeile, bis du die Ionisierung wählst.
+
 ### Mit Rohdaten arbeiten
 
 - Die Abbildung zeigt das gemittelte Spektrum, darunter gespiegelt das berechnete Isotopenmuster (**Berechnetes darunter zeigen**).
@@ -1092,6 +1095,8 @@ Unter **Messungen** wählst du jede Konzentration einzeln ab. Sie zählt dann ni
 - Das Feld **A ≤** an einer Bande setzt einen eigenen Grenzwert, z. B. um einen Punkt knapp über A = 1 mitzunehmen.
 - Unter **Fit, alle Banden** stehen **min. Punkte** und **min. R² fürs Bild**.
 - Die Karte **Basislinie** legt fest, was vor dem Fit abgezogen wird.
+- **Lage der Banden:** Elucida sucht Banden auf einer leicht geglätteten Kurve, damit Rauschen keine Banden vortäuscht. λ und ε nimmt es am Maximum der gemessenen Kurve, höchstens 4 nm daneben. Hebt sich dieses nicht vom Rauschen ab, bleibt die Stelle der geglätteten Kurve, und der Methodentext sagt es.
+- **Neu bestimmen:** Verbindungen aus älteren Versionen behalten ihre Werte. Würde sich etwas ändern, steht unter dem Bild ein Hinweis mit alten und neuen Werten. Der Link übernimmt die neuen.
 
 ### Struktur, Küvettenfoto und Farbe
 
@@ -1221,6 +1226,8 @@ Die Absorbanz wird nicht auf Schichtdicke oder Konzentration korrigiert.
 
 Jede Reihe ist oben ein Chip. Dort benennst du sie um, färbst sie, blendest sie aus oder entfernst sie.
 
+**Mit Endwert:** einschalten, wenn am Ende ein Rest bleibt, zum Beispiel weil das Produkt auch absorbiert. Dafür braucht es mindestens vier Punkte, und die Kurve muss sichtbar flacher werden. Meldet Elucida, dass die Punkte abschnittsweise über und unter der Kurve liegen, passt die Gleichung nicht gut.
+
 ### Titration
 
 1. Trage je Spektrum die Äquivalente in der Spalte **Äq.** ein. Namen wie `0.5eq` werden erkannt.
@@ -1282,7 +1289,7 @@ Absorption und Emission in einer Abbildung, mit Stokes-Verschiebung. Dazu auf Wu
 
 ### In vier Schritten zur Abbildung
 
-1. Klick oben auf **Dateien** und wähle nacheinander die Datei für Absorption und für Emission. λex kommt aus der Emissionsdatei.
+1. Klick oben auf **Dateien** und wähle nacheinander die Datei für Absorption und für Emission. λex kommt aus der Emissionsdatei. Steht sie dort nicht, trage sie ein.
 2. Prüfe bei der Absorption das Feld **Bande**: Dort wird auf 1 normiert und λabs gelesen.
 3. Lies **Stokes-Verschiebung** und **Absorbanz bei λex** ab.
 4. Exportiere mit Strg+E.
@@ -1302,7 +1309,7 @@ Lade es zusätzlich (Cary-Eclipse-CSV oder .FBSW). Es wird strichpunktiert gezei
 ### Lebensdauer und Kennwerte
 
 1. Lade die **Abklingkurve** als Textdatei (Zeit, Intensität), optional die **IRF**.
-2. Prüfe **Zeit in der Datei**.
+2. Prüfe **Zeit in der Datei**. Unter **Messwerte sind** wählst du, ob es gezählte Photonen sind; sie werden nach ihrer Zählstatistik gewichtet. Für ganze Zahlen von einem Oszilloskop wähle **Andere Intensität**.
 3. Wähle unter **Fit** **1 Exponential** oder **2 Exponentiale**.
 4. Trage unter **Angaben** die **Quantenausbeute Φ** ein, wenn du k_r und k_nr willst.
 
@@ -1372,7 +1379,7 @@ Liegt eine .DTA-Datei im falschen Tab, sortiert Elucida sie nach Inhalt: CV in d
 
 ### Referenz ohne internen Standard
 
-Unter **Standard in** wählst du sonst **Keine Referenz** (Potentiale wie gemessen, mit Feld **Elektrode**) oder **Verschiebung von Hand**. Mit Fc-Bezug heißt die Achse „E [V vs. Fc⁰/⁺]“.
+Unter **Standard in** wählst du sonst **Keine Referenz** (Potentiale wie gemessen, mit Feld **Elektrode**) oder **Verschiebung von Hand**. Mit Fc-Bezug heißt die Achse „E [V vs. Fc⁰/⁺]“. Trage ein, gegen welche Elektrode gemessen wurde, zum Beispiel Ag/AgNO₃. Gamry-Dateien nennen sie nicht. Ohne Eintrag steht „reference electrode (not specified)“ an der Achse.
 
 Entfernst du die Referenzmessung, ist die Referenz leer, bis du neu wählst.
 
@@ -1496,7 +1503,7 @@ Diese Dateien enthalten keine Zeiten. Die Serie läuft zuerst nach Nummer, ohne 
 
 ### Potentialachse referenzieren
 
-Unter **Referenz** bleibt die Achse wie gemessen, wird um **E(Fc⁰/⁺) gemessen** verschoben oder folgt mit **Referenz aus dem CV-Tab** dem CV-Tab.
+Unter **Referenz** bleibt die Achse wie gemessen, wird um **E(Fc⁰/⁺) gemessen** verschoben oder folgt mit **Referenz aus dem CV-Tab** dem CV-Tab. Auch hier trägst du die Elektrode selbst ein, Gamry-Dateien nennen sie nicht.
 
 ### Zahlen eingeben
 
@@ -1675,7 +1682,7 @@ Die Zeit zählt ab dem frühesten Spektrum im Tab, auch ab dem Dunkelspektrum.
 
 ### Zerfälle und Arrhenius
 
-Für isotherme Zerfälle: Ansicht gegen **Zeit**, **Zerfall fitten** einschalten. Je Temperatur gibt es ab drei Spektren eine Geschwindigkeitskonstante. **Fit bis Verlust** beschränkt den Fit auf den Anfang jeder Serie.
+Für isotherme Zerfälle: Ansicht gegen **Zeit**, **Zerfall fitten** einschalten. Je Temperatur gibt es ab drei Spektren eine Geschwindigkeitskonstante. **Fit bis Verlust** beschränkt den Fit auf den Anfang jeder Serie. **Mit Endwert** nimmst du für Kurven, die nicht auf null fallen (mindestens vier Punkte).
 
 Unter **Intensität gegen** zeigt **Arrhenius (ln k, 1/T)** E_a und ln A.
 

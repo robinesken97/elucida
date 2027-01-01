@@ -164,7 +164,7 @@ In the tab **Computational Chemistry** you build energy profiles and IRCs across
 
 1. In a tab, click **Export** at the top right (**Ctrl+E**).
 2. Choose **This figure** or **Everything in this tab** and tick formats: SVG, PowerPoint, PDF, PNG, CSV, Excel, Word.
-3. **Save**. **Show in folder** opens the target folder.
+3. **Save**. **Show in folder** opens the target folder. A window shows the current step during an export. **Cancel** stops it at any time, and the files of the previous export stay unchanged. Only an export of Synthesis or NMR alone cannot be cancelled.
 
 The files go into `figures/`, `tables/` and `SI/` of the compound. Files of the same name are overwritten. To paste a figure into PowerPoint, use **Edit → Copy Figure (SVG)** (**Ctrl+Shift+C**).
 
@@ -646,6 +646,7 @@ If the editor cannot show part of a file, it says so and does not overwrite it. 
 ### Calculate and check amounts
 
 - Amounts may carry a unit in the cell ("1.03 g", "150 µL", "800 mM"). You can enter n.
+- **Reference molecules per product** is usually 1. If two molecules form one (a dimer), enter 2; otherwise the yield is only half as large.
 - **+ Row** adds a row. Select it for **Role**, **M / formula**, density and concentration.
 - **From the scheme** takes reactants (first = reference 1.0 eq.), reagents at the arrow, solvents and product, including values of a ChemDraw reagent table.
 - **Into the text** puts the calculated bracket of the selected row at the cursor.
@@ -940,6 +941,8 @@ Besides the usual ions ([M+Na]⁺, [M]⁺, [M−H]⁻ …) there is **Own ion �
 
 If the compound is a salt, **Salt ion** selects the measured part. Molar mass and EA still refer to the whole salt.
 
+**Ionization:** “From the file” takes what the report or raw data state. If they state nothing, the line reads **HR-MS(+)** until you choose the ionization.
+
 ### Working with raw data
 
 - The figure shows the averaged spectrum with the calculated isotope pattern mirrored below (**Show calculated below**).
@@ -1092,6 +1095,8 @@ Under **Measurements** you can untick each concentration. It then counts nowhere
 - The **A ≤** field of a band sets its own limit, e.g. to include a point just above A = 1.
 - **Fit, All Bands** holds **min. points** and **min. R² for figure**.
 - The **Baseline** card defines what is subtracted before the fit.
+- **Band position:** Elucida looks for bands on a slightly smoothed curve, so that noise is not taken for a band. It takes λ and ε at the maximum of the measured curve, at most 4 nm away. If this maximum does not stand out from the noise, the position on the smoothed curve is kept, and the methods text says so.
+- **Determine again:** compounds from older versions keep their values. If something would change, a note below the figure shows the old and new values. The link takes the new ones.
 
 ### Structure, cuvette photo and colour
 
@@ -1221,6 +1226,8 @@ Absorbance is not corrected for path length or concentration.
 
 Each series is a chip at the top. There you rename, colour, hide or remove it.
 
+**With final value:** switch it on if something remains at the end, for example because the product also absorbs. It needs at least four points, and the curve must visibly level off. If Elucida reports that the points lie above and below the curve in stretches, the equation does not describe them well.
+
 ### Titration
 
 1. Enter the equivalents of each spectrum in the **Equiv.** column. Names such as `0.5eq` are recognized.
@@ -1282,7 +1289,7 @@ Absorption and emission in one figure, with the Stokes shift. Optionally lifetim
 
 ### Four steps to the figure
 
-1. Click **Files** at the top and choose the absorption file, then the emission file. λex comes from the emission file.
+1. Click **Files** at the top and choose the absorption file, then the emission file. λex comes from the emission file. If it is not stated there, enter it.
 2. Check the **Band** field of the absorption: it is normalized to 1 there, and λabs is read there.
 3. Read the **Stokes shift** and the **Absorbance at λex**.
 4. Export with Ctrl+E.
@@ -1302,7 +1309,7 @@ Load it in addition (Cary Eclipse CSV or .FBSW). It is drawn dash-dotted. Enter 
 ### Lifetime and photophysical properties
 
 1. Load the **Decay** as a text file (time, intensity), optionally the **IRF**.
-2. Check **Time in file**.
+2. Check **Time in file**. Under **Data are** you choose whether they are photon counts; these are weighted by their counting statistics. For whole numbers from an oscilloscope choose **Other intensity**.
 3. Under **Fit** choose **1 exponential** or **2 exponentials**.
 4. Enter the **Quantum yield Φ** under **Details** if you want k_r and k_nr.
 
@@ -1372,7 +1379,7 @@ A .DTA file dropped in the wrong tab is sorted by content: CV to the CV tab, cha
 
 ### Referencing without an internal standard
 
-Under **Standard in** you can instead choose **No reference** (potentials as measured, with an **Electrode** field) or **Manual shift**. With an Fc scale the axis reads "E [V vs. Fc⁰/⁺]".
+Under **Standard in** you can instead choose **No reference** (potentials as measured, with an **Electrode** field) or **Manual shift**. With an Fc scale the axis reads "E [V vs. Fc⁰/⁺]". Enter the electrode the potential was measured against, for example Ag/AgNO₃. Gamry files do not state it. Without an entry the axis says “reference electrode (not specified)”.
 
 If you remove the reference run, the reference is empty until you choose again.
 
@@ -1496,7 +1503,7 @@ These files contain no times. The series first runs by number, without potential
 
 ### Reference the potential axis
 
-Under **Reference** the axis stays as measured, is shifted by **E(Fc⁰/⁺) measured**, or follows the CV tab with **Reference from CV tab**.
+Under **Reference** the axis stays as measured, is shifted by **E(Fc⁰/⁺) measured**, or follows the CV tab with **Reference from CV tab**. Here too you enter the electrode yourself; Gamry files do not state it.
 
 ### Enter numbers
 
@@ -1675,7 +1682,7 @@ Time counts from the earliest spectrum in the tab, the dark spectrum included.
 
 ### Decays and Arrhenius
 
-For isothermal decays: view against **Time**, turn on **Fit decay**. Each temperature with at least three spectra gets a rate constant. **Fit up to loss** restricts the fit to the start of each series.
+For isothermal decays: view against **Time**, turn on **Fit decay**. Each temperature with at least three spectra gets a rate constant. **Fit up to loss** restricts the fit to the start of each series. Use **With final value** for curves that do not fall to zero (at least four points).
 
 Under **Intensity against**, **Arrhenius (ln k, 1/T)** gives E_a and ln A.
 
