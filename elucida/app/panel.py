@@ -595,6 +595,8 @@ class Stepper(QWidget):
     def pull(self, *_):
         sp, src = self.spin, self.src
         sp.blockSignals(True)
+        if hasattr(src, "decimals") and sp.decimals() != src.decimals():      # sonst rundet das Feld die Grenzen (Isowert 1e-5 auf 0)
+            sp.setDecimals(src.decimals())
         sp.setRange(src.minimum(), src.maximum())
         if sp.suffix() != self._suffix():                     # Einheit kommt erst mit den Daten
             sp.setSuffix(self._suffix())
