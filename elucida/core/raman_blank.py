@@ -107,7 +107,7 @@ def factor_text(r):
 def methods_text(r, opts, exc=None):
     """Englischer Methodentext zum Abzug mit den benutzten Werten."""
     f = factor_text(r)
-    t = [f"The Raman spectrum of a blank was subtracted from that of the sample (`I` = `I`_sample − `f`·`I`_blank, `f` = {f}"
+    t = [f"The Raman spectrum of a blank was subtracted from that of the sample (`I` = I_sample − `f`·I_blank, `f` = {f}"
          + (", fixed" if r["how"] == "one" else ", set by hand" if r["how"] == "hand" else "") + ")."]
     a, b = exc, opts.get("exc")
     t.append(f"Both spectra were recorded with excitation at {plain(a)} nm." if a and b else

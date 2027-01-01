@@ -49,6 +49,8 @@ def raman_core(report):
     r = RB.subtract(s, b, o, 532.0)
     assert abs(r["factor"] - 1.15) < 1e-6 and r["share"] > 0.999999 and not r["warnings"], r["factor"]
     t = RB.methods_text(r, o)
+    from elucida.si.lines import methods_html
+    assert "_" not in methods_html(t) and "<sub>sample</sub>" in methods_html(t), methods_html(t)
     assert "f = 1.150" in t.replace("`", "") and "between 3000 and 3650 cm-1" in t and "negative values were kept" in t, t
     r = RB.subtract(s, b, dict(how="hand", factor=3.0, exc=532), 532.0)
     assert r["y"].min() < -4000 and np.array_equal(r["y"], s["y"] - 3.0 * b["y"])          # nicht abgeschnitten
