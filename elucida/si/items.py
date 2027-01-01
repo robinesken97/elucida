@@ -22,6 +22,7 @@ from pathlib import Path
 
 from elucida.app.i18n import T
 from elucida.core import lab_curves as LAB
+from elucida.core import nmr_calc_eval as NCE
 from elucida.si import lines as SI
 
 GLUE = ("gap", "pagebreak", "columns")                     # Satzanweisungen ohne eigenen Inhalt
@@ -121,6 +122,8 @@ def flag(state, ref):
             return ("xray", ("entries", uid), "pack" if what == "packing" else "pxrd", "si"), what == "pxrd"
         if what == "homa":
             return ("xray", "homa_si"), False
+    if tab == "nmr" and name in NCE.PARTS:
+        return ("nmr", name, "si"), True
     return {"overlay:nto": (("overlay", "nto", "si"), True), "overlay:tdt_table": (("overlay", "tdt_si"), True),
             "irms:irc_table": (("irms", "irc_si"), True), "dft:homa": (("dft", "homa_si"), False)}.get(ref)
 
@@ -190,6 +193,8 @@ def items_from_state(state, legacy_off=(), setup=()):
         if (nmr.get("cmp") or {}).get("mode", "single") != "single":
             head = (nmr["cmp"].get("heading") or "").strip() or "NMR Comparisons"        # wie NMRTab.cmp_heading
             add("nmr:compare", "figure", T("si_item_nmr_cmp"), "nmr", "nmr", paged=True, head=head, sub=("nmr", head))
+    for k in NCE.present(nmr):                             # qNMR, Evans, DOSY: je ein Unterkapitel wie der Vergleich
+        add("nmr:" + k, "mixed" if k == "dosy" else "table", T("nc_evans" if k == "evans" else "nc_" + k), "nmr", "nmr", head=NCE.HEADS[k], sub=("nmr", NCE.HEADS[k]))
 
     def fig(ref, title):
         key = tab_of(ref)
@@ -398,7 +403,7 @@ def items(main, want=None, whole=False, skip_figs=None):
             add("syn:text", blocks[:k])
             if blocks[k:]:
                 add("compound:data", blocks[k:])
-    if "nmr" in want and main.nmr_tab.spectra() and pdir:
+    if "nmr" in want and main.nmr_tab.has_si() and pdir:
         main.si_step(T("tab_nmr"))
 
         def spectra():
@@ -413,6 +418,8 @@ def items(main, want=None, whole=False, skip_figs=None):
         if cb:
             head = main.nmr_tab.cmp_heading()
             add("nmr:compare", cb, paged=True, head=head, sub=("nmr", head))
+        for k, head, bl in main.si_part("nmr", lambda: main.nmr_tab.calc.si_parts(img), []):
+            add("nmr:" + k, bl, head=head, sub=("nmr", head))
     figs = [k for k in FIG_TABS if k in want and pdir and k != "dft_figs" and k not in off]
     for key in figs:
         if key != "other" or not whole:

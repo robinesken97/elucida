@@ -104,6 +104,7 @@ def collect(state, project_dir, missing=None) -> list[Item]:
             no = name
         used[(folder, no)] = True
         add("nmr", r["path"], f"NMR/{folder}/{no}")
+    add("nmr", (nmr.get("dosy") or {}).get("ser"), "NMR/DOSY/" + Path((nmr.get("dosy") or {}).get("ser") or "").name)   # Diffusionsmessung
     # Mnova-Dokumente (.mnova) nie im Datenpaket (FB-10): Arbeitsdateien, Rohdaten liegen als TopSpin-Experimente bei
     for s in nmr.get("spectra") or []:                 # Mnova-Exporte (Abbildungen): wählbar, Standard aus
         if s.get("mnova_doc"):                         # aus einem .mnova nachgebaut: Rohdatum ist das Dokument
@@ -116,6 +117,8 @@ def collect(state, project_dir, missing=None) -> list[Item]:
     for k in ("ir_file", "ir_pdf", "ir_doc"):
         add("ir", ir.get(k), f"IR/{Path(ir.get(k) or '').name}")
     add("ir", ir.get("ram_file"), f"Raman/{Path(ir.get('ram_file') or '').name}")   # Raman-Rohdaten (1.2.0)
+    bg = (ir.get("ram_bg") or {}).get("file")
+    add("ir", bg, f"Raman/{Path(bg or '').name}")           # Leerwert
     hr = state.get("hrms") or {}
     for d in (hr, ir):                                 # alte Projekte: MS im Tab IR + MS
         for k in ("ms_file", "ms_raw"):

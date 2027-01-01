@@ -16,6 +16,7 @@ from elucida.core import uvvis as core
 from elucida.si import lines as SI
 from elucida.tabs.hand_panel import Slot, SlotPanelTab
 from elucida.tabs.ir_ea import IRMSTab
+from elucida.tabs.raman_blank import BlankRows
 from elucida.tabs.ea_report import EaReport
 
 
@@ -72,7 +73,7 @@ class EaGrid(QWidget):
                                 "background: transparent; font-weight: 600;")
 
 
-class IRMSPanel(EaReport, SlotPanelTab, IRMSTab):
+class IRMSPanel(BlankRows, EaReport, SlotPanelTab, IRMSTab):
     OPEN = "bands"
     SLOTS = (Slot("ir", "ir_group", ("ir_file", "ir_pdf", "ir_doc"), "ir_color"),
              Slot("calc", "pan_ir_calc", ("irc_file",), "irc_color"),
@@ -165,6 +166,8 @@ class IRMSPanel(EaReport, SlotPanelTab, IRMSTab):
         if key == "calc" and self.st.get("irc_file") and self.calc_modes() is None:
             e = self.main.extra_cache.get(("irmodes", self.st["irc_file"]))
             return T("ir_calc_bad", e=e if isinstance(e, str) else "")
+        if key == "raman" and self.blank().get("file") and self.blank_spectrum() is None:
+            return T("rb_unreadable")
         return T("raman_unreadable") if key == "raman" and self.st.get("ram_file") and self.raman_spectrum() is None else ""
 
     def _shown(self):
@@ -222,6 +225,7 @@ class IRMSPanel(EaReport, SlotPanelTab, IRMSTab):
             self.color_row(t, key)
             self.entry(t, T("raman_exc"), self.sp_ram_exc)
             self.number(t, T("pan_line_w"), self.sp_ir_lw, T("pan_ir_lw_tip"))
+            self.blank_rows(t)
         t.add(P.Note(lambda: "" if key == "ir" and self._ir_ask_text() else self.slot_warn(key), css=STYLE.WARN_CSS))
 
     # -- Banden -------------------------------------------------------------------------------------------
@@ -412,8 +416,8 @@ class IRMSPanel(EaReport, SlotPanelTab, IRMSTab):
     def curve_clicked(self, curve):
         """Klick auf ein Spektrum: seine Bandenliste, die nächste Bande ist gewählt."""
         kind, self._hit = curve.get("uid"), True
-        if kind == "calc":
-            return self.pick_slot("calc")
+        if kind in ("calc", "blank"):
+            return self.pick_slot("calc" if kind == "calc" else "raman")
         tb = self.tbl_ram if kind == "raman" else self.tbl_ir
         self.pview["kind"] = kind
         self.show_topic("bands")

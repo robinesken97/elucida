@@ -1102,9 +1102,11 @@ class NmrSource(Source):
     def __init__(self, owner, tab):
         super().__init__(owner)
         self.tab, self._caps, self._cmp = tab, {}, {}
+        if tab.calc.present():                               # qNMR, Evans, DOSY bringen Tabellen mit
+            self.ALL = KINDS
 
     def missing(self):
-        return "" if self.tab.spectra() or self.tab.nmr_lines() else T("exp_missing", w=T("guide_nmr_files"))
+        return "" if self.tab.spectra() or self.tab.nmr_lines() or self.tab.calc.present() else T("exp_missing", w=T("guide_nmr_files"))
 
     def name(self):
         return self.tab.compound_name() or self.owner.export_name()
@@ -1139,6 +1141,8 @@ class NmrSource(Source):
             while part in used:
                 part, n = f"{first}_{n}", n + 1
             used.add(part)
+            if len(b) > 4 and b[4] and Path(b[4]).stem.endswith("_DOSY"):        # schreibt `calc.export_to`
+                continue
             stem = base.with_name(f"{base.name}_{part}")
             self._caps[stem.name] = cap
             specs = self._specs(b[4]) if len(b) > 4 and b[4] else None
@@ -1160,14 +1164,42 @@ class NmrSource(Source):
         blocks = self.tab.docx_blocks(PRJ.work_dir(self.owner.project_dir, self.tab.STATE_KEY))
         p = PRJ.with_ext(base, ".docx")
         out = self._figures(blocks, base)
-        if any(b[0] == "image" for b in blocks) or self.texts():
+        if blocks or self.texts():
             out.append(SI.write_docx(p, blocks + self.texts()) or p)
         lines = self.tab.nmr_lines()
         if lines:
             t = PRJ.with_ext(base, ".txt")
             t.write_text("; ".join(x for x, _ in lines) + "\n", encoding="utf-8")
             out.append(t)
-        return out
+        return out + self._calc_files(base)
+
+    def _calc_files(self, base, keys=None):
+        """Tabellen und Abbildung der Rechnungen (`nmr_calc`)."""
+        calc = self.tab.calc
+        if "dosy" in calc.present() and calc.result("dosy")["res"] is not None:
+            self._caps[base.name + "_DOSY"] = calc.caption(self.name())
+        return calc.export_to(base, keys)
+
+    def _calc_key(self):
+        """Gezeigte Rechnung (Seite „Rechnungen“) oder None."""
+        t = self.tab
+        there = not getattr(t, "web_on", lambda: True)() and getattr(t, "_page", "") == "calc"
+        return t.calc.shown if there else None
+
+    def tables(self):
+        return self._calc_tables(self.tab.calc.present())
+
+    def _calc_tables(self, keys):
+        from elucida.app.i18n import T_en
+        name = f"<b>{html.escape(self.name())}</b>"
+        return [grid_table(f"{s} results for {name}.", h, r) for k in keys for _n, s, h, r in self.tab.calc.tables(k, T_en)[:1]]
+
+    def view_tables(self):
+        return self._calc_tables([self._calc_key()])
+
+    def shown_grids(self):
+        k = self._calc_key()
+        return [self.tab.calc.grids[k]] if k and self.tab.calc.grids[k].rowCount() else []
 
     def texts(self):
         return [("text", h) for _, h in self.tab.nmr_lines()]
@@ -1188,14 +1220,24 @@ class NmrSource(Source):
     def view(self):
         if getattr(self.tab, "text_shown", lambda: False)():
             return "text", TEXT, "_text"
+        k = self._calc_key()
+        if k is not None:
+            r = self.tab.calc.result(k)
+            return None if r is None or r["res"] is None else ("table", KINDS, "_" + self.tab.calc.tables(k)[0][0])
         return ("figure", FIGS + TEXT, "_view") if self.tab.current() is not None else None
 
     def si_text(self):
         return [("text", h) for h in self.tab.si_texts()] if hasattr(self.tab, "si_texts") else []
 
     def write_view(self, base):
-        if self.view()[0] == "text":
+        v = self.view()
+        if v[0] == "text":
             return []
+        if v[0] == "table":                                  # Rechnung: Werte als CSV und Excel, das Bild der Tabelle bzw. des Abfalls
+            k, out = self._calc_key(), []
+            want = [x for x, on in self.main.__dict__["_fmt_override"].items() if on]
+            out = self._calc_files(base, [k])
+            return out if k == "dosy" else out + table_picture(self.view_tables(), base.with_name(base.name + v[2]), want)
         got = self._current()
         if isinstance(got, str):
             raise RuntimeError(got)

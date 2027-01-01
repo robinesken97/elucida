@@ -5114,7 +5114,7 @@ class MainWindow(QMainWindow):
     def si_available(self):
         """Teile der SI, für die Daten da sind."""
         xt = self.xray_tab
-        return dict(char=True, nmr=bool(self.nmr_tab.spectra()),
+        return dict(char=True, nmr=self.nmr_tab.has_si(),
                     figs=bool(self.groups) or any(t.F is not None or getattr(getattr(t, "qy", None), "res", None) for t in self.figure_tabs()),
                     methods=bool(self.si_methods_blocks()),
                     xray=any(xt.structure(e) is not None for e in xt.entries()),
@@ -5402,7 +5402,7 @@ class MainWindow(QMainWindow):
         elif title:
             blocks = [("heading", title)]
         self._si_plain = plain
-        if "nmr" in parts and self.nmr_tab.spectra() and self.project_dir:
+        if "nmr" in parts and self.nmr_tab.has_si() and self.project_dir:
             self.si_step(T("tab_nmr"))
             blocks += [("pagebreak",)] + FLOW.tag(self.si_part(
                 "nmr", self.si_nmr_blocks), "nmr")
@@ -5464,7 +5464,7 @@ class MainWindow(QMainWindow):
             items.insert(0, ("nmr", "NMR spectroscopy", self.nmr_tab.methods_text(marked=True)))
         except Exception as ex:
             self.skip_part(ex, part="NMR spectroscopy")
-        for key, title, t in (("hplc", "Chromatography and thermal analysis", self.hplc_tab), ("uvvis", "UV-Vis kinetics", self.uvkin_tab),
+        for key, title, t in (("irms", "Raman spectroscopy", self.irms_tab), ("hplc", "Chromatography and thermal analysis", self.hplc_tab), ("uvvis", "UV-Vis kinetics", self.uvkin_tab),
                               ("uvvis", "Time-resolved fluorescence", self.fl_tab), ("cv", "Cyclic voltammetry", self.cv_tab),
                               ("sec", "UV-Vis spectroelectrochemistry", self.sec_tab),
                               ("hcell", "H-cell charge–discharge cycling", self.hcell_tab),
@@ -5473,7 +5473,7 @@ class MainWindow(QMainWindow):
                 drawn = t.figure_spec() is not None                    # Ergebnisse/Fits aktuell
                 # Lebensdauer auch ohne Spektren; EPR-Rechnung ohne Messung: gleiche Bedingung wie ihre Abbildungen
                 calc = t is self.epr_tab and bool(t.calc_pages.figures())
-                txt = t.methods_text(marked=True) if drawn or calc or t in (self.fl_tab, self.hcell_tab, self.hplc_tab) else ""   # Word: Größen kursiv
+                txt = t.methods_text(marked=True) if drawn or calc or t in (self.fl_tab, self.hcell_tab, self.hplc_tab, self.irms_tab) else ""   # Word: Größen kursiv
             except Exception as ex:
                 self.skip_part(ex, part=title)
                 txt = ""
@@ -5527,11 +5527,12 @@ class MainWindow(QMainWindow):
             char = self.si_part("syn", lambda: self.si_char_blocks(comp, title)[0], [("synthesis", title)])
             if char != [("synthesis", title)]:           # ohne Vorschrift und Daten keine leere „Synthesis of X“
                 parts["char"] = char
-        if "nmr" in sections and self.nmr_tab.spectra():
+        if "nmr" in sections and self.nmr_tab.has_si():
             parts["nmr"] = self.si_part("nmr", lambda: self.nmr_tab.docx_blocks(out_dir, cmp=False))
             cb = self.si_part("nmr", lambda: self.nmr_tab.cmp_blocks(out_dir))     # Vergleiche: eigenes Unterkapitel
             if cb:
                 parts["nmr_cmp"] = [(self.nmr_tab.cmp_heading(), cb)]
+            parts["nmr_cmp"] = (parts.get("nmr_cmp") or []) + [(h, b) for _k, h, b in self.si_part("nmr", lambda: self.nmr_tab.calc.si_parts(out_dir), [])]
         if "irms" in sections:
             parts["irms"] = figs([self.irms_tab, self.hrms_tab])
         if "hplc" in sections:

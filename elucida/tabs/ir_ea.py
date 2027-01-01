@@ -635,12 +635,14 @@ def exc_text(nm):
     return wn_text(nm)
 
 
-def raman_line(peaks, exc=None):
-    """-> (Klartext, HTML) wie in der SI: Raman (λexc = 785 nm): ṽ = 1601, 1175, … cm-1 (ganze Zahlen, absteigend)."""
-    body = ", ".join(wn_text(p["wn"]) for p in sorted(peaks, key=lambda p: -p["wn"]))
+def raman_line(peaks, exc=None, also=()):
+    """-> (Klartext, HTML) wie in der SI: Raman (λexc = 785 nm): ṽ = 1601, 1175, … cm-1 (ganze Zahlen, absteigend). also: gerundete
+    Lagen, die auch der Leerwert zeigt: mit Stern und Erklärung am Ende."""
+    body = ", ".join(wn_text(p["wn"]) + "*" * (round(p["wn"]) in also) for p in sorted(peaks, key=lambda p: -p["wn"]))
+    end = " (*also in blank)" if "*" in body else ""
     ex = f" (λexc = {exc_text(exc)} nm)" if exc else ""
     ex_h = f" (<i>λ</i><sub>exc</sub> = {exc_text(exc)} nm)" if exc else ""
-    return f"Raman{ex}: ṽ = {body} cm-1", f"<b>Raman</b>{ex_h}: ṽ = {body} cm<sup>-1</sup>"
+    return f"Raman{ex}: ṽ = {body} cm-1{end}", f"<b>Raman</b>{ex_h}: ṽ = {body} cm<sup>-1</sup>{end}"
 
 
 def norm01(y):
@@ -663,6 +665,7 @@ import os  # noqa: E402
 from elucida.si import lines as SI  # noqa: E402
 from elucida.si import presets as PRE  # noqa: E402
 from elucida.tabs import base as TABS  # noqa: E402
+from elucida.tabs.raman_blank import BlankPart  # noqa: E402
 from elucida.app.i18n import T, T_en, to_en  # noqa: E402
 from elucida.app import project as PRJ  # noqa: E402
 from elucida.app import removal as RM  # noqa: E402
@@ -836,7 +839,7 @@ def read_ir_checked(p):
     return r
 
 
-class IRMSTab(TABS.FigureTab):
+class IRMSTab(BlankPart, TABS.FigureTab):
     """Tab „IR + EA“ (der MS-Teil steht seit 1.21 im Tab HRMS, tabs/hrms.py)."""
     LABEL_CARD = True                    # Karte „Beschriftungen im Bild“
 
@@ -1309,12 +1312,14 @@ class IRMSTab(TABS.FigureTab):
         self.cb_ram_calc.setChecked(bool(st["ram_calc"]))
         self.cb_ram_calc.setProperty("chip_here", True)     # vor der Tabelle, nicht darunter
         f.addRow(self.cb_ram_calc)
-        self.tbl_ram = QTableWidget(0, 2)
-        self.tbl_ram.setHorizontalHeaderLabels(["", "ṽ [cm⁻¹]"])
+        self.tbl_ram = QTableWidget(0, 3)
+        self.tbl_ram.setHorizontalHeaderLabels(["", "ṽ [cm⁻¹]", T("rb_blank")])
+        self.tbl_ram.setColumnHidden(2, True)
         self.tbl_ram.verticalHeader().setVisible(False)
         hh = self.tbl_ram.horizontalHeader()
         hh.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         hh.setSectionResizeMode(1, QHeaderView.Stretch)
+        hh.setSectionResizeMode(2, QHeaderView.ResizeToContents)
         self.tbl_ram.setMinimumHeight(130)
         STYLE_ = TABS.STYLE
         STYLE_.empty_note(self.tbl_ram, T("raman_none"))
@@ -1366,8 +1371,10 @@ class IRMSTab(TABS.FigureTab):
         self.timer.start()
 
     def raman_spectrum(self):
-        """-> dict(wn, y) aufsteigend nach der Raman-Verschiebung oder None."""
-        p = self.st.get("ram_file")
+        """Rohdaten -> dict(wn, y) aufsteigend nach der Raman-Verschiebung oder None; gezeigt wird `raman_shown`."""
+        return self._read_raman(self.st.get("ram_file"))
+
+    def _read_raman(self, p):
         if not p or not Path(p).exists():
             return None
         from elucida.formats.xy import read_xy
@@ -1384,7 +1391,7 @@ class IRMSTab(TABS.FigureTab):
 
     def raman_peaks(self):
         """Maxima des Raman-Spektrums (auf 0–1 normiert, Mindesttiefe relativ zur stärksten Bande) im gezeigten Bereich."""
-        sp = self.raman_spectrum()
+        sp = self.raman_shown()
         if sp is None:
             return []
         lo, hi = self.raman_xlim(sp)
@@ -1413,7 +1420,7 @@ class IRMSTab(TABS.FigureTab):
         """Peaktabelle und SI-Zeile des Raman-Spektrums."""
         peaks = self.raman_peaks()
         self._loading = True
-        off = set(self.st.get("ram_off") or [])
+        off, also = set(self.st.get("ram_off") or []), self.blank_shared(peaks)
         self.tbl_ram.setRowCount(len(peaks))
         for i, p in enumerate(sorted(peaks, key=lambda q: -q["wn"])):
             k = round(p["wn"])
@@ -1425,9 +1432,13 @@ class IRMSTab(TABS.FigureTab):
             it = QTableWidgetItem(wn_text(p["wn"]))
             it.setFlags(Qt.ItemIsEnabled)
             self.tbl_ram.setItem(i, 1, it)
+            it = QTableWidgetItem(T("rb_also") if k in also else "")
+            it.setFlags(Qt.ItemIsEnabled)
+            self.tbl_ram.setItem(i, 2, it)
+        self.tbl_ram.setColumnHidden(2, not also)
         self._loading = False
         use = [p for p in peaks if round(p["wn"]) not in off]
-        self._ram_line = raman_line(use, self.st.get("ram_exc")) if use else ("", "")
+        self._ram_line = raman_line(use, self.st.get("ram_exc"), also) if use else ("", "")
         self.txt_ram.setHtml(self._ram_line[1])
 
     def calc_raman(self):
@@ -1439,7 +1450,10 @@ class IRMSTab(TABS.FigureTab):
         """Abbildung „Raman“ (Maxima nach oben, Achse Raman shift, Intensität ohne Zahlen) oder „übereinander“ (IR oben,
         Raman unten auf gemeinsamer Wellenzahlachse, beide auf ihre Spannweite normiert) -> wie figure_spec."""
         st = self.st
-        rs = self.raman_spectrum()
+        rs = self.raman_shown()
+        self._blank_drawn = self._blank_marked = False
+        for n in self.blank_notes():
+            self.add_note(n)
         cfg = self.base_cfg()
         cfg["y_axis"] = "no_numbers"
         cfg["legend"] = False
@@ -1493,12 +1507,22 @@ class IRMSTab(TABS.FigureTab):
                 self._ram_calc_drawn = fw
         elif self.calc_modes() is not None and st.get("ram_calc", True):
             self.add_note(T("raman_calc_none"))
+        for c in self.blank_curves(lw):
+            curves[0]["label"] = curves[0]["label"] or ("sample − blank" if isinstance(self.blank_result(), dict) else "sample")
+            curves.append(c)
+            cfg.update(legend=True, legend_beside=True)
+            self._blank_drawn = True
+            near = c["y"][(c["x"] >= x0) & (c["x"] <= x1)]
+            if near.size:                                  # nichts abschneiden
+                ymin, ymax = min(ymin, float(near.min())), max(ymax, float(near.max()))
+                span = (ymax - ymin) or 1.0
         if st.get("ir_labels"):
-            o = np.argsort(rs["wn"])
+            o, also = np.argsort(rs["wn"]), self.blank_shared(self.raman_used())
+            self._blank_marked = bool(also)
             for p in self.raman_used():
                 yv = float(np.interp(p["wn"], rs["wn"][o], y[o]))
                 labels.append({"key": f"label_ram_{round(p['wn'])}", "lam": p["wn"], "y": yv, "side": "above",
-                               "text": wn_text(p["wn"])})
+                               "text": wn_text(p["wn"]) + "*" * (round(p["wn"]) in also)})
         cfg.update(xlim=[x0, x1], ylim=[ymin - 0.04 * span, ymax + 0.06 * span],
                    xlabel="Raman shift [cm$^{-1}$]", ylabel="intensity [arb. u.]")
         self._ir_fig = {"side": "above", "fixed": False}
@@ -1506,7 +1530,11 @@ class IRMSTab(TABS.FigureTab):
         return cfg, curves, labels, []
 
     def raman_caption(self, name):
-        """Bildunterschrift der Raman-Abbildungen (HTML); Anregung aus dem Feld, Rechnung wie beim IR."""
+        """Bildunterschrift der Raman-Abbildungen (HTML) samt Leerwert."""
+        return self._raman_caption(name) + self.blank_caption(getattr(self, "_blank_marked", False))
+
+    def _raman_caption(self, name):
+        """Anregung aus dem Feld, Rechnung wie beim IR."""
         import html as _h
         nm = "<b>" + _h.escape(name) + "</b>"
         exc = self.st.get("ram_exc")
@@ -1722,12 +1750,14 @@ class IRMSTab(TABS.FigureTab):
     def remove_data(self, *keys):
         """Dateien entfernen, mit allem, was daran hing: ir_file, ir_pdf, ir_doc, irc_file (Rechnung), ram_file (Raman)."""
         st = self.st
-        gone = [st[k] for k in keys if st.get(k)]
+        gone = [st[k]["file"] if k == "ram_bg" else st[k] for k in keys if st.get(k)]
         if not gone:
             return False
 
         def drop():
-            st.update({k: None for k in keys})
+            st.update({k: None for k in keys if k != "ram_bg"})
+            if {"ram_bg", "ram_file"} & set(keys):           # ohne Probe kein Leerwert
+                st.pop("ram_bg", None)
             if {"ir_file", "ir_pdf"} & set(keys):            # Bereich, abgewählte Peaks, Schwellen, Zuordnung zur Rechnung
                 st.update(ir_lo=None, ir_hi=None, ir_off=[], ir_thr=[], irc_pairs=[])
                 st.pop("ir_opts", None)
@@ -2316,4 +2346,4 @@ class IRMSTab(TABS.FigureTab):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("\n".join(x for x in (self._ir_line[0], self._ram_line[0], self._ea_line[0]) if x) + "\n",
                      encoding="utf-8")
-        return files + [p]
+        return files + [p] + self.blank_csv(base)

@@ -117,6 +117,7 @@ def _path_slots(state):
     slots.append((state.get("compound") or {}, "structure", STRUCTURES))
     ir = state.get("irms") or {}
     slots += [(ir, k, data_sub("irms")) for k in ("ir_file", "ir_pdf", "ir_doc", "ms_file", "ms_raw", "irc_file", "ram_file", "ea_doc")]
+    slots.append((ir.get("ram_bg") or {}, "file", data_sub("irms")))     # Leerwert des Raman-Spektrums
     for e in (state.get("hplc") or {}).get("entries") or []:   # Chromatogramme und Berichte, TGA/DSC
         slots.append((e, "file", data_sub("thermal" if e.get("kind") in ("tga", "dsc") else "hplc")))
     hr = state.get("hrms") or {}
@@ -174,6 +175,7 @@ def _path_slots(state):
         slots += [(e, "file", data_sub("nmr")), (e, "bruker", data_sub("nmr")), (e, "mnova_doc", data_sub("nmr") + "/mnova")]
     for r in (state.get("nmr") or {}).get("raw") or []:      # TopSpin-Experimente, nach Art sortiert
         slots.append((r, "path", data_sub("nmr") + "/" + (r.get("kind") or "other")))
+    slots.append(((state.get("nmr") or {}).get("dosy") or {}, "ser", data_sub("nmr") + "/DOSY"))
     mn = (state.get("nmr") or {}).get("mnova") or []          # Mnova-Dokumente
     slots += [(mn, i, data_sub("nmr") + "/mnova") for i in range(len(mn))]
     for e in (state.get("uvkin") or {}).get("entries") or []:   # UV-Vis-Kinetik: eine Datei je Zeile
