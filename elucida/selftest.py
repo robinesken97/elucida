@@ -4666,7 +4666,7 @@ def _g_electrochem(ctx):
             ov_.render()
             assert len(ov_.F.curves) == 70 and len(st_ov["entries"]) == 1, len(ov_.F.curves)
             named_ = [c_["label"] for c_ in ov_.F.curves if c_.get("label")]
-            assert len(named_) == 2 and all("V vs. Ag/AgNO" in n_ for n_ in named_), named_
+            assert len(named_) == 2 and all("V vs. reference electrode (not specified)" in n_ for n_ in named_), named_
             raw0, raw1 = (SECMOD.read_bwspec(sec_files[i_]) for i_ in (0, 69))
             start_ = next(c_ for c_ in ov_.F.curves if c_["color"] == SECMOD.START_COLOR)
             end_ = next(c_ for c_ in ov_.F.curves if c_["color"] == SECMOD.END_COLOR)
