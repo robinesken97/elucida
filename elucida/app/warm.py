@@ -2,7 +2,7 @@
 Verbindung in Pausen aufbauen und zeichnen, je Pause einen. Der erste Klick auf einen Tab zeigt ihn dann nur noch.
 
 Nur in der laufenden App (`main_window.main()` setzt `ON`); Selbsttest und Werkzeuge bauen Tabs wie bisher erst beim Zeigen.
-Ein Aufbau dauert 0,2-1 s und lässt sich nicht unterbrechen, deshalb nur nach einer echten Pause und nie, während etwas läuft."""
+Ein Aufbau dauert 0,2-1 s (DFT 2-3 s) und lässt sich nicht unterbrechen, deshalb nur nach einer echten Pause und nie, während etwas läuft."""
 import contextlib
 import copy
 import gc
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QApplication
 
 ON = False
 PAUSE = 1.5                     # Sekunden ohne Maus und Tastatur vor dem ersten Schritt
+LONG = 4.0                      # Sekunden Pause vor einem Tab, der am Stück länger braucht (DFT: 2-3 s)
 BREAK = 0.5                     # und zwischen zwei Schritten (jede Eingabe beginnt die Pause neu)
 PACKAGES = ("pymupdf", "PIL.Image", "cv2", "onnxruntime", "rdkit.Chem", "rdkit.Chem.AllChem", "docx", "openpyxl")
 _INPUT = {QEvent.MouseMove, QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.Wheel, QEvent.KeyPress, QEvent.KeyRelease,
@@ -91,10 +92,10 @@ class TabWarmer(QTimer):
         if gc.get_count()[2] >= 5 and self.quiet():
             gc.collect()
 
-    def quiet(self):
+    def quiet(self, pause=None):
         w, app = self.main, QApplication
         self.input.attach()
-        if time.monotonic() - self.input.last < PAUSE or app.mouseButtons() != Qt.NoButton:
+        if time.monotonic() - self.input.last < (pause or PAUSE) or app.mouseButtons() != Qt.NoButton:
             return False
         if not w.isActiveWindow() or app.activeModalWidget() is not None or app.activePopupWidget() is not None:
             return False
@@ -130,6 +131,9 @@ class TabWarmer(QTimer):
         if key is None and tab is None:
             return self.stop()
         if not self.quiet():
+            return
+        long = key == "dft" and self.ready == w.project_dir if tab is None else tab.STATE_KEY == "dft"
+        if long and not self.quiet(max(PAUSE, LONG)):
             return
         if tab is not None:
             self.draw(tab)
