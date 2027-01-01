@@ -166,6 +166,24 @@ def tab_key(w, report):
     report.append("Topics built later: the Tab key goes through them from top to bottom, before the dock: OK")
 
 
+def chip_widths(w, report):
+    """Dateileiste: beim ersten Zeigen eines Tabs hat jeder sichtbare Eintrag die Breite seines Namens (war: abgeschnitten)."""
+    from elucida.app.panel import Chips
+    n = 0
+    w.resize(1600, 1000)
+    pump(0.2)
+    for key in ("epr", "cv", "nmr", "hplc", "fluo"):
+        w.show_tab(key)
+        pump(0.4)
+        for row in w.__dict__[w._tab_spec(key)[0]].findChildren(Chips):
+            for c in row.chips:
+                if c.isVisible():
+                    n += 1
+                    assert c.width() == c.sizeHint().width(), (key, c.d["plain"], c.width(), c.sizeHint().width())
+    assert n >= 12, n
+    report.append(f"File chips keep the width of their names when a tab is shown first ({n}): OK")
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -177,6 +195,9 @@ def run(section, report, out, pub=None):
             pump(0.5)
         return b.win
     try:
+        with section:
+            # v210 Tempo: Dateileiste beim ersten Zeigen
+            chip_widths(win(), report)
         with section:
             # v210 Tempo: gemeinsame Themen entstehen erst beim Öffnen
             hidden_cost(win(), report)

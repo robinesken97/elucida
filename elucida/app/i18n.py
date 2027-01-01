@@ -8393,6 +8393,8 @@ TEXTS.update({
     "si_reset_tip": ("Nimmt eigene Reihenfolge, Texte, Breiten und Unterschriften zurück. Häkchen der Elemente und gewählte Vorgaben bleiben.",
                      "Discards own order, texts, widths and captions. The check marks of the elements and the chosen presets stay."),
     "si_reset_done": ("Üblicher Aufbau wiederhergestellt.", "Usual structure restored."),
+    "si_n_parts": ("{n} Elemente", "{n} items"),
+    "si_one_part": ("1 Element", "1 item"),
     "si_n_in": ("In der SI: {n}", "In the SI: {n}"),
     "si_add_text": ("Text", "Text"),
     "si_add_chapter": ("Kapitel", "Chapter"),

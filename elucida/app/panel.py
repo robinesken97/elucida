@@ -2152,6 +2152,9 @@ class Chips(QScrollArea):
             w.setVisible(many)
             w.setEnabled(on)
             w.move(min(x, self.width() - 30), (CHIP_H - 30) // 2)
+        self.inner.resize(self.viewport().size())            # beim ersten Zeigen sonst noch schmaler: die Namen blieben abgeschnitten
+        self.h.invalidate()
+        self.h.activate()
 
     def set_items(self, items, current):
         """items: [dict(title (HTML), plain, tip, color, visible, ref)]; baut nur bei Änderungen neu."""

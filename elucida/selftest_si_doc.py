@@ -862,6 +862,8 @@ def project_page(w, pub, out):
         inner = [x for x in pg.list.lines if x.key == "uvvis" and x.depth]
         assert {"S3|eps:fig/S3", "S3|uvkin:main", "S3|other:" + next(e["uid"] for e in SIDOC.state_of(pub / "S3")[1]["other"]["entries"])} <= \
             {x.id for x in inner} and not any(x.title.startswith("S3 · ") for x in inner), inner
+        assert len({x.box.x() for x in pg.list.rows.values()}) == 1, "check boxes in one column"
+        assert pg.list.rows["S3|uvkin:main"]._room().x() > pg.list.rows["uvvis//S3"]._room().x() == pg.list.rows["uvvis"]._room().x()
         r = pg.list.rows["S3|uvkin:main"]
         to = pg.list.rows["S3|eps:fig/S3"].y() + 3
         QTest.mousePress(r, Qt.LeftButton, pos=QPoint(180, 15))

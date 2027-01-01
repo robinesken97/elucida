@@ -70,6 +70,8 @@
 - **IRC and NICS:** The caption says what the reaction coordinate is. The legend of a NICS scan along the normal gives its range.
 - **EPR calculation without population analysis:** ORCA outputs with `NoPop` now show their hyperfine couplings. The Spin Density page says why it is empty.
 - **Reaction paths, Draw freely:** in the chosen **Figure Style**, the composed picture gets the width, fonts and line widths of the publisher, in the export and in the SI. Structures and pictures shrink with it. The drawing itself and its CDXML/CDX stay as drawn.
+- **SI structure:** the outline reads like a table: one block per chapter, check box, name and number in fixed columns, texts with their own sign.
+- **File bar:** names are no longer cut off when a tab is opened for the first time and there is room.
 - **Export tab, SI Structure of a compound:** a line names the place of the complete SI of the project.
 - **One name:** "Combined SI" is now called "Complete SI" everywhere.
 - **Speed:** The program starts faster, opens compounds and tabs faster and draws right after a click. Undo is faster, most of all for moved labels and on the DFT tab. While you type it still waits until you pause. It prepares the tabs with data while you pause, as long as enough memory is free, so the first click on a tab shows it sooner. Switching between light and dark, zooming in 3D pictures and reading large cube, AICD and NICS files are faster. Numbers and figures are unchanged.

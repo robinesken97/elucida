@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QFontMetricsF, QPen, QTextCursor, QTextDocument, QTextLine
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QFontMetricsF, QPainterPath, QPen, QTextCursor, QTextDocument, QTextLine
 from PySide6.QtWidgets import QCheckBox, QScrollArea, QWidget
 
 from elucida.app import outputs as C
@@ -19,6 +19,10 @@ from elucida.app import style as STYLE
 from elucida.app.i18n import T
 
 DRAG_PX = 6
+# Spalten wie in einer Tabelle: Griff | Häkchen | Pfeil, Farbpunkt oder Textzeichen | Name | Nummer. Häkchen stehen immer
+# untereinander; was zu einer Verbindung gehört, rückt ab dem Zeichen um INDENT ein.
+BOX_X, SIGN_X, NAME_X, INDENT, RIGHT = 20, 58, 72, 22, 14
+GAP, RADIUS = 10, 10                                       # zwischen den Kapiteln; Ecken eines Kapitels
 
 
 @dataclass
@@ -38,6 +42,7 @@ class Line:
     checkable: bool = True
     locked: bool = False                                   # Häkchen nur zum Ansehen (in der Verbindung abgewählt)
     depth: int = 0                                         # Zeile unter einer Verbindung
+    words: bool = False                                    # Text statt Abbildung oder Tabelle
     rich: str = ""                                         # Titel mit Hoch- und Tiefstellung, falls er welche hat
 
 
@@ -65,21 +70,18 @@ class Row(QWidget):
         self.box.blockSignals(False)
         self.box.setVisible(d.checkable)
         self.box.setEnabled(not d.locked)
-        self.setFixedHeight(40 if d.kind == "chapter" else 34)
-        self.box.setGeometry(self._x(), (self.height() - 24) // 2, 24, 24)
+        self.setFixedHeight(36 if d.kind == "chapter" else 34)
+        self.box.setGeometry(BOX_X, (self.height() - 24) // 2, 24, 24)
         self.trash.setVisible(d.status == "missing")
-        self.trash.move(self._x() - 4, (self.height() - 26) // 2)
+        self.trash.move(BOX_X - 4, (self.height() - 26) // 2)
         state = T("si_acc_missing") if d.status == "missing" else T("si_acc_on" if d.on else "si_acc_off")
         self.setAccessibleName(", ".join(x for x in (P.plain(d.title), state, T("si_new") if d.status == "new" else "", d.tag) if x))
         self.setToolTip(P.plain(d.title) if self._cut() else "")
         self.update()
 
-    def _x(self):
-        return 46 if self.d.kind == "chapter" else 74 if self.d.kind == "group" else 60 + 40 * self.d.depth
-
     def _fold_x(self):
         """Mitte des Pfeils zum Zuklappen oder None."""
-        return {"chapter": 32, "group": 60}.get(self.d.kind)
+        return SIGN_X if self.d.kind in ("chapter", "group") else None
 
     def sizeHint(self):
         return QSize(300, 34)
@@ -92,12 +94,12 @@ class Row(QWidget):
     def _tag(self):
         d = self.d
         return (T("si_missing_tag"), "warn") if d.status == "missing" else (T("si_new"), "accent") if d.status == "new" else \
-            (str(d.count) if d.kind in ("chapter", "group") and d.folded else d.tag, "text2")
+            ((T("si_n_parts", n=d.count) if d.count != 1 else T("si_one_part")) if d.kind in ("chapter", "group") and d.folded and d.count else d.tag, "text2")
 
     def _room(self):
         t = self._tag()[0]
-        w = QFontMetrics(C.font(self, 12, QFont.DemiBold)).horizontalAdvance(t) + 22 if t else 12
-        x = self._x() + 30 + (0 if self.d.kind in ("chapter", "group") else 15)
+        w = QFontMetrics(C.font(self, 12, QFont.DemiBold)).horizontalAdvance(t) + RIGHT + 18 if t else RIGHT
+        x = NAME_X + INDENT * self.d.depth
         return QRect(x, 0, self.width() - x - w, self.height())
 
     def _cut(self):
@@ -106,15 +108,15 @@ class Row(QWidget):
 
     def paintEvent(self, _ev):
         c, p, d = STYLE.colors(), P._painter(self), self.d
-        r = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
+        r = QRectF(self.rect()).adjusted(3.5, 2.5, -3.5, -2.5)
         hot = self.underMouse()
         if self.selected:
             p.setPen(QPen(QColor(c["border_strong"]), 1))
             p.setBrush(QColor(c["sel"]))
-            p.drawRoundedRect(r, 9, 9)
+            p.drawRoundedRect(r, 7, 7)
         elif hot:
             p.setBrush(QColor(c["hover"]))
-            p.drawRoundedRect(r, 9, 9)
+            p.drawRoundedRect(r, 7, 7)
         p.setPen(Qt.NoPen)
         if hot or self.selected:                           # Griff: hier fassen (die ganze Zeile lässt sich ziehen)
             p.setBrush(QColor(c["text2"]))
@@ -128,12 +130,15 @@ class Row(QWidget):
             p.restore()
         faint = not d.on or d.pale or d.status == "missing"
         room = self._room()
-        if d.color:
+        x = SIGN_X + INDENT * d.depth
+        p.setOpacity(0.4 if faint else 1.0)
+        if d.words:                                        # Text: Zeichen statt Farbpunkt
+            P.draw_icon(p, self, "type", c["text2"], QRect(x - 8, self.height() // 2 - 8, 16, 16), 14)
+        elif d.color:
             p.setBrush(QColor(d.color))
-            p.setOpacity(0.4 if faint else 1.0)
             p.setPen(Qt.NoPen)
-            p.drawEllipse(QRectF(room.x() - 14, self.height() / 2 - 3.5, 7, 7))
-            p.setOpacity(1.0)
+            p.drawEllipse(QRectF(x - 4, self.height() / 2 - 4, 8, 8))
+        p.setOpacity(1.0)
         f = self._font()
         p.setFont(f)
         p.setPen(QColor(c["text2" if faint else "text"]))
@@ -145,7 +150,7 @@ class Row(QWidget):
         if tag:
             p.setFont(C.font(self, 12, QFont.DemiBold))
             p.setPen(P.tint("text", "accent", 0.45 if QColor(c["card"]).lightness() < 128 else 0.0) if role == "accent" else QColor(c[role]))
-            p.drawText(QRect(0, 0, self.width() - 12, self.height()), Qt.AlignRight | Qt.AlignVCenter, tag)
+            p.drawText(QRect(0, 0, self.width() - RIGHT, self.height()), Qt.AlignRight | Qt.AlignVCenter, tag)
 
     def _doc(self, f, color="#000000"):
         doc = QTextDocument()
@@ -255,12 +260,34 @@ class SiList(QWidget):
             w = self.rows[d.id]
             w.resize(self.width(), w.height())             # erst die Breite: danach richtet sich der Tooltip langer Namen
             w.show_line(d, d.id == self.current)
-            y += 6 if d.kind == "chapter" and y else 0
+            y += GAP if d.kind == "chapter" and y else 0
             w.setGeometry(0, y, self.width(), w.height())
             y += w.height()
             w.show()
         self.setFixedHeight(y + 12)
         self._stops()
+        self.update()
+
+    def paintEvent(self, _ev):
+        """Unter den Zeilen: je Kapitel ein Block mit abgesetztem Kopf wie eine Tabelle der App, Linien zwischen den Zeilen."""
+        c, p = STYLE.colors(), P._painter(self)
+        heads = [i for i, d in enumerate(self.lines) if d.kind == "chapter"]
+        line = QPen(QColor(c["border"]), 1)
+        for a, b in zip(heads, heads[1:] + [len(self.lines)]):
+            rows = [self.rows[d.id] for d in self.lines[a:b]]
+            area = QRectF(0.5, rows[0].y() + 0.5, self.width() - 1, rows[-1].geometry().bottom() - rows[0].y())
+            shape = QPainterPath()
+            shape.addRoundedRect(area, RADIUS, RADIUS)
+            p.save()
+            p.setClipPath(shape)
+            p.fillRect(rows[0].geometry(), QColor(STYLE.head_color(c)))
+            p.restore()
+            p.setPen(line)
+            for d, w in zip(self.lines[a + 1:b], rows[1:]):
+                x = 1 if w is rows[1] else SIGN_X - 8 + INDENT * d.depth       # unter dem Kopf ganz, in einer Verbindung eingerückt
+                p.drawLine(x, w.y(), self.width() - 2, w.y())
+            p.setBrush(Qt.NoBrush)
+            p.drawPath(shape)
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
@@ -360,7 +387,7 @@ class SiList(QWidget):
 
     def _bottom(self, i):
         w = self.rows[self.lines[i].id]
-        return w.y() + w.height() + 1
+        return w.y() + w.height()
 
     def _autoscroll(self):
         area = self.parentWidget().parentWidget() if self.parentWidget() else None

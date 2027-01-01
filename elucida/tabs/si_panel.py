@@ -445,10 +445,10 @@ class SiPage(QWidget):
         self.left = _Sheet()
         self.left.setMinimumWidth(320)
         v = QVBoxLayout(self.left)
-        v.setContentsMargins(6, 10, 6, 8)
-        v.setSpacing(6)
+        v.setContentsMargins(10, 10, 10, 10)
+        v.setSpacing(8)
         row = QHBoxLayout()
-        row.setContentsMargins(12, 0, 8, 0)
+        row.setContentsMargins(8, 0, 4, 0)
         row.setSpacing(14)
         self.count = P.label("", "text", strong=True)
         self.b_text, self.b_chapter = P.TextButton(T("si_add_text"), "add"), P.TextButton(T("si_add_chapter"), "add")
@@ -650,7 +650,8 @@ class SiPage(QWidget):
         title = title[len(strip):] if strip and title.startswith(strip) else title
         return Line(r.id, ch.key, "text" if text else "item", title, r.on, r.status,
                     "" if r.status else self._tag(r.id) if r.on and ch.on else "", STYLE.method_color(tab) if tab else "", not ch.on,
-                    checkable=r.status != "missing", locked=self.src.locked(r), depth=depth, rich=self._rich(r, title))
+                    checkable=r.status != "missing", locked=self.src.locked(r), depth=depth, rich=self._rich(r, title),
+                    words=text or r.item is not None and r.item.kind == "text")
 
     def _lines(self):
         v, out, n = self.view, [], 0

@@ -23437,6 +23437,7 @@ def _g_lanes(ctx):
                     assert t_m2.isVisible() and "part0.dat" in t_m2.text() and "used line" in t_m2.text() \
                         and "Link" in t_m2.text() and T("notice_details") not in t_m2.text()
                     assert t_m2.height() > 2 * t_m2.fontMetrics().height() and len(log_m2) == n_log_m2
+                    w.statusBar().clearMessage()                              # Meldung der Vorbereitung (10 s) käme sonst wieder zum Vorschein
                     w._notice_clicked(str(len(w._notice[1]) - 1))             # Schließen
                     pump_m2()
                     assert w._notice is None and (not t_m2.isVisible() or t_m2.text() == T("autosaved")), t_m2.text()

@@ -70,6 +70,8 @@
 - **IRC und NICS:** Die Unterschrift sagt, was die Reaktionskoordinate ist. Die Legende eines NICS-Scans entlang der Normalen nennt den Bereich.
 - **EPR-Rechnung ohne Populationsanalyse:** ORCA-Ausgaben mit `NoPop` zeigen jetzt ihre Hyperfeinkopplungen. Die Seite „Spindichte“ nennt den Grund, warum sie leer ist.
 - **Reaktionspfade, Frei zeichnen:** Mit gewähltem **Bildstil** bekommt das zusammengesetzte Bild Breite, Schriften und Linienstärken des Verlags, im Export und in der SI. Strukturen und Bilder schrumpfen mit. Die Zeichnung selbst und ihre CDXML/CDX bleiben, wie sie gezeichnet sind.
+- **SI-Aufbau:** Die Liste der Kapitel liest sich wie eine Tabelle: je Kapitel ein Block, Häkchen, Name und Nummer in festen Spalten, Texte mit eigenem Zeichen.
+- **Dateileiste:** Namen sind beim ersten Öffnen eines Tabs nicht mehr abgeschnitten, wenn Platz ist.
 - **Tab Export, SI-Aufbau einer Verbindung:** Eine Zeile nennt, wo die Gesamt-SI des Projekts steht.
 - **Ein Name:** In der englischen Oberfläche heißt die Gesamt-SI überall „Complete SI“.
 - **Tempo:** Das Programm startet schneller, öffnet Verbindungen und Tabs schneller und zeichnet nach einem Klick sofort. „Rückgängig“ geht schneller, am deutlichsten bei verschobenen Beschriftungen und im DFT-Tab. Beim Tippen wartet es wie bisher, bis du kurz innehältst. In Pausen bereitet es die Tabs mit Daten vor, solange genug Arbeitsspeicher frei ist. Der erste Klick auf einen Tab zeigt ihn dann schneller. Der Wechsel zwischen hell und dunkel, das Zoomen in 3D-Bildern und das Lesen großer Cube-, AICD- und NICS-Dateien gehen schneller. Zahlen und Abbildungen sind dabei unverändert.
