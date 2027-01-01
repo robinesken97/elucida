@@ -1436,7 +1436,9 @@ def _g_uvvis(ctx):
                 t_k30.cb_em_auto.setChecked(True)
                 t_k30.cb_mask.setChecked(True)                               # Streulicht ausgeblendet: kein Hinweis
                 t_k30.render()
-                assert t_k30.info["lam_em"] == 520 and t_k30.lbl_note.isHidden() and t_k30.si_caption("X") == cap_
+                assert t_k30.info["lam_em"] == 520 and t_k30.lbl_note.isHidden(), t_k30.lbl_note.text()
+                assert t_k30.si_caption("X").startswith(cap_ + " Scattered light is omitted from the emission spectrum (352 and 704 ±"), \
+                    t_k30.si_caption("X")
                 t_k30.cb_em_auto.setChecked(False)
                 t_k30.reset_defaults()                                       # „Darstellung zurücksetzen“ laesst die Auswertung
                 assert w.fl_state["em_auto"] is False and w.fl_state["elo"] == 420.0 and not w.fl_tab.cb_em_auto.isChecked()
