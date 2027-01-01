@@ -2766,13 +2766,11 @@ class CVTab(TABS.FigureTab):
                 f"at the initial potential: {', '.join(names)}."]
 
     def scale_sentences(self, vis):
-        """Sätze zur y-Achse: Stromdichte mit ihrer Fläche, versetzte Kurven."""
+        """Satz zur y-Achse: Stromdichte mit ihrer Fläche (versetzte Kurven nennt die Unterschrift)."""
         A, out = self.area_used(vis), []
         if A:
             out.append(f"Current densities were calculated as `j` = `I`/`A` with the electrode area `A` = {A[0]} cm2"
                        + (" stated in the measurement file." if A[1] else "."))
-        if self.st["stack"] and len(vis) > 1 and self.st["plot"] == "cv":
-            out.append("The voltammograms are offset vertically for clarity.")
         return out
 
     @staticmethod

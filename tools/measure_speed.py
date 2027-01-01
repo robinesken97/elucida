@@ -237,6 +237,13 @@ def feel(w, clock, work):
         v = sp.value()
         clock.step(f"{k}: typed value", lambda: sp.setValue(v + sp.singleStep()), canvas=canvas, quiet=1.3)
         clock.step(f"{k}: undo", lambda: w.undo(), quiet=1.0)
+        if k in ("cv", "irms", "hcell", "epr", "fluo", "uvkin"):
+            tab = w.main_tabs.widget(w._tab_keys.index(k))      # „Rückgängig“ hat ihn ersetzt
+            lay = tab.F.current_layout()
+            n = next((n for n, v in lay.items() if n != "legend" and len(v) == 2), None)
+            if n is not None:
+                clock.step(f"{k}: label moved", lambda: (tab.layout_changed({n: [lay[n][0], lay[n][1] * 0.9]}), tab.render()), canvas=tab.canvas, quiet=1.3)
+                clock.step(f"{k}: undo of a moved label", lambda: w.undo(), quiet=1.0)
         if k in ("eps", "cv", "irms", "dft"):
             clock.step(f"{k}: export one figure (svg, pdf, png)", lambda: EXP.source(w).run(["svg", "pdf", "png"], "view"), most=200)
     w.show_tab("eps")

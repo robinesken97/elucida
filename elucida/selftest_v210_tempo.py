@@ -237,8 +237,11 @@ def warming(bench, report):
         w.warmer.step()                                       # wenig Speicher frei: nichts auf Vorrat
         assert not calls and w.warmer.missing()
         memory.free_gb = lambda: 64.0
-        w.warmer.step()
-        assert len(calls) == 1, calls
+        for _ in range(4):                                    # zuerst die Karten und das Bild des ε-Tabs, falls noch ausstehend
+            w.warmer.step()
+            if calls:
+                break
+        assert len(calls) == 1 and "eps_panel" in w.__dict__ and w._eps_wait is None, calls
     finally:
         memory.free_gb, w.warmer.build, w.warmer.quiet = keep, build, quiet
     steps, dirty, warmer = len(w._undo), w._snap() != w._saved_snap, w.warmer

@@ -334,6 +334,14 @@ def check_files(out):
 
 
 # -- Prüfungen im Fenster --------------------------------------------------------------------------------------------------------
+def changed(a, b):
+    """Geänderte Dateien samt den ersten geänderten Zeilen."""
+    import difflib
+    lines = lambda d, k: (d.get(k) or b"").decode("utf-8", "replace").splitlines()       # noqa: E731
+    return [(k, [x for x in difflib.unified_diff(lines(b, k), lines(a, k), lineterm="", n=0) if x[:1] in "+-"][2:14])
+            for k in sorted({*a, *b}) if a.get(k) != b.get(k)]
+
+
 def disk(pub):
     return {p.relative_to(pub).as_posix(): p.read_bytes() for p in sorted(Path(pub).rglob("*.elucida")) if p.is_file()}
 
@@ -462,7 +470,7 @@ def whole(w, pub, out, report, args):
     try:
         with written() as got:
             assert w.export_publication_si(pub, dirs, ALL, path=out / "full_0.docx")
-            assert disk(pub) == before, "Export ändert die Projektdateien"
+            assert disk(pub) == before, ("Export ändert die Projektdateien", changed(disk(pub), before))
             skips = list(w.last_skips)
             avail = SIDOC.project_items(pub, dirs, main=w)
             auto = D.default_project(ALL)
@@ -474,7 +482,7 @@ def whole(w, pub, out, report, args):
             before[SIDOC.FILE] = SIDOC.path(pub).read_bytes()
             D.project_items = keep("items", real[2])       # der letzte Aufruf hat die fertigen Teile
             assert w.export_publication_si(pub, dirs, [], path=out / "full_1.docx")       # das Dokument nennt die Kapitel
-            assert disk(pub) == before, "Export ändert die Projektdateien"
+            assert disk(pub) == before, ("Export ändert die Projektdateien", changed(disk(pub), before))
             assert w.last_skips == skips, (skips, w.last_skips)
     finally:
         PSI.assemble, D.compile_project, D.project_items = real

@@ -135,7 +135,8 @@ def caption(tab):
     """Sätze der Unterschrift (HTML, mit führendem Leerzeichen) oder ""."""
     from elucida.si.lines import chem_html
     rows = [(X.bare_label(e["label"]), record(tab, e)) for e in _visible(tab, "calc")]
-    t = " ".join(x for x in (sentences(rows, esc=chem_html) if rows else "", _esd(tab, chem_html)) if x)
+    dashed = "Dashed marks of fixed height show spin-forbidden transitions without intensity." if rows and tab.st.get("triplets") else ""
+    t = " ".join(x for x in (sentences(rows, esc=chem_html) if rows else "", _esd(tab, chem_html), dashed) if x)
     return " " + t if t else ""
 
 
@@ -152,7 +153,4 @@ def methods(tab):
         m.append("The shift was added to the excitation energies of the figure; tabulated energies are unshifted.")
     if any(len(r["sources"]) > 1 for _n, r in rows):
         m.append("For combined calculations the oscillator strengths were multiplied by the weights before the contributions were summed.")
-    st = tab.st
-    if st.get("triplets"):
-        m.append("Dashed marks of fixed height show spin-forbidden transitions without intensity.")
     return " ".join(x for x in m + [_esd(tab, str)] if x)

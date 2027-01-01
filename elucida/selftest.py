@@ -688,9 +688,13 @@ def _display_reset_check(w, key, out, pump):
         tab_().reset_defaults()
         show()
         fc = _rs_fp(w, key, out)
-        bad += [f"{key}: {n} changes with display settings: {str(fa[n])[:300]} -> {str(fb.get(n))[:300]}"
+        def parts(a, b):                                     # um die erste abweichende Stelle
+            a, b = str(a), str(b)
+            i = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+            return f"{a[max(0, i - 80):i + 160]} -> {b[max(0, i - 80):i + 160]}"
+        bad += [f"{key}: {n} changes with display settings: {parts(fa[n], fb.get(n))}"
                 for n in fa if fa[n] != fb.get(n)]
-        bad += [f"{key}: {n} changes with reset: {str(fa[n])[:300]} -> {str(fc.get(n))[:300]}"
+        bad += [f"{key}: {n} changes with reset: {parts(fa[n], fc.get(n))}"
                 for n in fa if fa[n] != fc.get(n)]
         bad += [f"{key}: {k} not reset" for k in moved if st.get(k) != dflt[k]]
         kept_c = {k: st.get(k) for k in kept_a}
@@ -22611,7 +22615,7 @@ def _g_lanes(ctx):
             pump_a1(0.5)
             fl_a1 = dict(w.fl_tab.st)
             w.dropEvent(Drop_a1([kin_a1]))
-            assert errs_a1 and T("fl_em") in errs_a1[-1] and w.csv_paths == eps_a1 and w.fl_tab.st == fl_a1, errs_a1
+            assert errs_a1 and T("fl_abs") in errs_a1[-1] and w.csv_paths == eps_a1 and w.fl_tab.st == fl_a1, errs_a1
             w.error = keep_a1
             w.main_tabs.setCurrentIndex(w._tab_keys.index("cv"))
             pump_a1(0.5)
@@ -23784,7 +23788,7 @@ def _g_lanes(ctx):
             secs_y = [k_ for k_, _, _ in PSI_y.SECTIONS]
             whole_y = w.export_publication_si(dp_y_pub, PUB_y.sync(dp_y_pub)[0], secs_y, methods=False,
                                               path=out / "a2y_whole_si.docx")
-            assert whole_y and "voltammograms of" not in docx_y(whole_y) and "UV-Vis spectra" in docx_y(whole_y)
+            assert whole_y and "voltammograms of S3" not in docx_y(whole_y) and "voltammograms of S2" in docx_y(whole_y) and "UV-Vis spectra" in docx_y(whole_y)
             assert "S3: " + T("tab_cv") in w.last_notice[0], w.last_notice[0]
             w._notice_done()
             assert w.project_dir and Path(w.project_dir).name == "S3"
@@ -25594,7 +25598,7 @@ def _g_lanes(ctx):
                     run_()
                     pump_ft(0.3)
                     return {p_ for p_ in s3_ft.rglob("*") if p_.is_file() and ".elucida" not in p_.parts
-                            and p_.name != PRJ.PROJECT_FILE and b0_.get(p_) != p_.stat().st_mtime_ns}
+                            and p_.name not in (PRJ.PROJECT_FILE, "README.txt") and b0_.get(p_) != p_.stat().st_mtime_ns}
                 for cid_ in ("cv", "fluo:decay", "epr:hfc", "xray:packing", "syn"):
                     w.export_tab.select_all(False)
                     w.export_tab.toggle(card_ft(cid_))
