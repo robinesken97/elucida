@@ -129,7 +129,8 @@ class FitTab(CMP.CompareTab):
         self.st["ready"] = True
         ms = self.members()
         have = {m["key"]: self.sources(m) for m in ms}
-        both = next((m for m in ms if {s["kind"] for s in have[m["key"]]} == {"xray", "dft"}), None)
+        pairs = [m for m in ms if {s["kind"] for s in have[m["key"]]} == {"xray", "dft"}]
+        both = next((m for m in pairs if not self._single_point(m, have[m["key"]])), pairs[0] if pairs else None) if len(pairs) > 1 else (pairs or [None])[0]
         if both is None:
             pair = [m for m in ms if have[m["key"]]][:2]
             for m in ms:
@@ -142,6 +143,16 @@ class FitTab(CMP.CompareTab):
         for m in ms:
             m["on"] = m is both
         self.st["members"].insert(self.st["members"].index(both) + 1, new)
+
+    def _single_point(self, m, srcs):
+        """Ist die erste Rechnung der Verbindung nur ein Einzelpunkt auf ihrer Kristallgeometrie (RMSD 0)? Dann lieber die nächste Verbindung zeigen."""
+        from elucida.app import compare_geo as GEO
+        try:
+            geos = [GEO.geometry(self.main, self.page.records[m["dir"]], next(s for s in srcs if s["kind"] == k)) for k in ("xray", "dft")]
+            a, b = (GEO.particle(g, 0) for g in geos)
+            return SUP.superpose(a, b, False, False)["heavy_rmsd"] < XRAY.CALC_SAME_GEOM
+        except Exception:
+            return True                                                                # nicht überlagerbar: auch keine gute Vorgabe
 
     def kind_controls(self):
         self.det = QGroupBox(T("cmp_member"))

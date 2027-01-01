@@ -986,7 +986,7 @@ TEXTS = {
     "guide_xray_files": ('Dateien: CIF, auch per Ziehen ins Fenster; jeder data_-Block mit Atomen wird ein Eintrag', 'Files: CIF, also by dragging into the window; every data_ block with atoms becomes an entry'),
     "guide_xray_steps": ('CIF hinzufügen\nZiehen dreht, rechte Taste verschiebt, Mausrad zoomt; Stil, Labels und ausgeblendete Atome links\nAtome anklicken: 2 = Abstand, 3 = Winkel, 4 = Diederwinkel – Werte mit esd aus der CIF\nTabellen kopieren; Exportieren und SI im Tab „Export“ (Strg+E exportiert den Tab)', 'Add a CIF\nDrag rotates, right button pans, wheel zooms; style, labels and hidden atoms on the left\nClick atoms: 2 = distance, 3 = angle, 4 = torsion – values with esd from the CIF\nCopy the tables; Export and SI in the Export tab (Ctrl+E exports the tab)'),
     "guide_dft_title": ('DFT: Geometrien darstellen, umnummerieren und den SI-Block (Koordinaten, Energien) erzeugen', 'DFT: show geometries, renumber them and create the SI block (coordinates, energies)'),
-    "guide_dft_files": ('Dateien: xyz (auch Trajektorien), ORCA-6-Ausgabe (.out) oder Gaussian-Ausgabe (.log), auch per Ziehen ins Fenster', 'Files: xyz (also trajectories), ORCA 6 output (.out) or Gaussian output (.log), also by dragging into the window'),
+    "guide_dft_files": ('Dateien: xyz (auch Trajektorien), ORCA-Ausgabe (.out) oder Gaussian-Ausgabe (.log), auch per Ziehen ins Fenster', 'Files: xyz (also trajectories), ORCA output (.out) or Gaussian output (.log), also by dragging into the window'),
     "guide_dft_steps": ('Datei hinzufügen\nDrehen und messen wie im X-Ray-Tab\nOptional umnummerieren: „Nummerieren“ und die Atome der Reihe nach anklicken, oder „Wie Vorlage“\nSI-Text kopieren, „Word speichern …“ in der Karte oder SI im Tab „Export“', 'Add a file\nRotate and measure as in the X-ray tab\nOptionally renumber: “Number atoms” and click the atoms in order, or “Like template”\nCopy the SI text, “Save Word …” in the card or SI in the Export tab'),
     "guide_more": ("Ausführliche Anleitung öffnen", "Open the detailed guide"),
     "guide_add": ("Dateien hinzufügen …", "Add files …"),
@@ -1432,10 +1432,10 @@ TEXTS = {
                      "Measured m/z from the spectra in the report and the mean from the raw data; preselected is the "
                      "report value closest to the calculated one (SmartFormula PDF: the row of the chosen ion), without "
                      "a report the raw-data mean. From another PDF only by a click; plus the manual value."),
-    "ms_no_formula": ("keine – im Tab Verbindung festlegen oder MS-Bericht laden",
-                      "none – set it in the Compound tab or load an MS report"),
-    "ea_no_formula": ("keine – im Tab Verbindung festlegen oder im Tab HRMS den MS-Bericht laden",
-                      "none – set it in the Compound tab or load the MS report in the HRMS tab"),
+    "ms_no_formula": ("Summenformel fehlt: im Tab „Verbindung“ eintragen oder zeichnen oder den MS-Bericht laden",
+                      "Formula missing: enter or draw it in the Compound tab or load an MS report"),
+    "ea_no_formula": ("Summenformel fehlt: im Tab „Verbindung“ eintragen oder zeichnen oder im Tab HRMS den MS-Bericht laden",
+                      "Formula missing: enter or draw it in the Compound tab or load the MS report in the HRMS tab"),
     "ms_src_project": ("Verbindung",
                        "compound"),
     "ms_src_report_struct": ("aus der Struktur im MS-Bericht", "from the structure in the MS report"),

@@ -85,7 +85,7 @@ def columns(bench, report):
     occ = [float(r[3]) for r in rows if float(r[1]) > 1]
     vir = [float(r[3]) for r in rows if float(r[1]) == 0]
     assert abs(float(v["dx_gap"]) - (min(vir) - max(occ))) <= 0.00501, (v["dx_gap"], min(vir), max(occ))
-    assert all(not x for x in got["S2"].values()), got["S2"]
+    assert {k for k, x in got["S2"].items() if x} == {"dft_homo", "dft_lumo", "dx_gap"}, got["S2"]      # S2: nur eine Rechnung, Rest leer
     foot = t.foot_notes()
     assert len(foot) == 3 and "biexponential" in foot[0] and "standard errors" in foot[1] and "B3LYP" in foot[2] and not t.lbl_foot.isHidden(), foot
     files, bad = bench.export("all", bench.pub)
@@ -95,7 +95,8 @@ def columns(bench, report):
     # von Hand überschrieben: nicht mehr der Wert des Tabs, also auch keine Fußnote dazu
     k3 = next(m["key"] for m in t.members() if t.rec(m)["name"] == "S3")
     k4 = next(m["key"] for m in t.members() if t.rec(m)["name"] == "S4")
-    t.tb["cells"].update({f"{k3}|c8": "3.1", f"{k4}|c8": "3.1"})
+    k2 = next(m["key"] for m in t.members() if t.rec(m)["name"] == "S2")
+    t.tb["cells"].update({f"{k}|c8": "3.1" for k in (k2, k3, k4)})
     assert len(t.foot_notes()) == 2
     # Projekt aus 2.0 (Stand ohne die neuen Schlüssel): bisherige Spalten gültig, die neuen melden „fehlt“ statt leer zu bleiben
     p = CMP.snapshot_path(bench.prj)
@@ -405,10 +406,12 @@ def orbitals(bench, report):
     import re
     page(bench)
     cp, t = fresh(bench, "mo", pics=True)
+    assert [r["name"] for _m, r, _c in t.data()["rows"]] == ["S2", "S3", "S4"], t._notes
+    pick(t, "S3", off=("S2",))
     t = cp.tab
     t.render()
     rows = t.data()["rows"]
-    assert [r["name"] for _m, r, _c in rows] == ["S3", "S4"] and any("S2" in n for n in t._notes), t._notes
+    assert [r["name"] for _m, r, _c in rows] == ["S3", "S4"], t._notes
     for _m, rec, c in rows:                                                                     # unabhängig vom Leser der App
         text = next((Path(rec["dir"]) / "data" / "dft").glob("*opt_freq*.out")).read_text(encoding="utf-8")
         lines = re.findall(r"^\s*\d+\s+(\d\.\d{4})\s+-?\d+\.\d+\s+(-?\d+\.\d+)\s*$", text[text.rindex("ORBITAL ENERGIES"):], re.M)

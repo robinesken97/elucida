@@ -323,8 +323,8 @@ def check_pptx(path):
             x, y, w, h = int(o.get("x")), int(o.get("y")), int(e.get("cx")), int(e.get("cy"))
             if x < 0 or y < 0 or x + w > W + 1 or y + h > H + 1:
                 out.append(f"Folie {k}: ragt über die Folie")
-            boxes.append((y, y + h))
-        boxes.sort()
+            boxes.append((y, y + h, x, w))
+        boxes = sorted(set(boxes))                                  # eingebettetes Objekt: Rahmen und Vorschaubild liegen genau aufeinander
         if any(b[0] < a[1] - 2 for a, b in zip(boxes, boxes[1:])):
             out.append(f"Folie {k}: Bild oder Tabelle und Text überlappen")
         for t in tabs:

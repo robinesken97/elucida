@@ -17813,7 +17813,7 @@ def _g_comparison(ctx):
             # ohne Stand (z. B. ältere Verbindung): fehlt -> Aktualisieren öffnet sie kurz
             CMP.snapshot_path(dcmp_ / "S2").unlink()
             r2_ = CMP.read_compound(dcmp_ / "S2")
-            assert [k_ for k_ in r2_["missing"] if k_[:2] != "x_"] == ["eps", "epr", "irms", "xray", "nmr", "uvkin", "hrms", "syn"] and CMP.status(r2_, "table") == "missing", r2_
+            assert [k_ for k_ in r2_["missing"] if k_[:2] != "x_"] == ["eps", "cv", "epr", "irms", "xray", "dft", "nmr", "overlay", "uvkin", "hrms", "syn"] and CMP.status(r2_, "table") == "missing", r2_
             w.open_publication(dcmp_)
             pp_c_ = w.pub_page
             cp_ = pp_c_.compare_page
@@ -27893,7 +27893,7 @@ def _panels_nmr(ctx):
             t_ = build_(False, True)
             assert type(t_) is NW_.NMRWebTab and t_.web_pages() == [] and t_.api.boot()["pages"] == []
             t_ = build_(True, True)
-            assert type(t_) is NP_.NMRPanel and [p_[0] for p_ in t_.api.boot()["pages"]] == ["web", "figure", "si"]
+            assert type(t_) is NP_.NMRPanel and [p_[0] for p_ in t_.api.boot()["pages"]] == ["web", "figure", "calc", "si"]
             assert len(t_.kpi_box.items) == min(2, t_.tbl_count.rowCount()) > 0                # Kernzahl gleich nach dem Öffnen
             assert t_.web_on() and t_.btn_export_web.parentWidget().isHidden()                # Export steht oben, auf allen drei Seiten
             t_.api.do_figure("spectra")                                                     # nächster Schritt: Schalter „In die SI“
@@ -28037,7 +28037,7 @@ def _panels_nmr(ctx):
             t_.changed()
             t_.show_front("figure")
             pump(0.3)
-            assert t_._pages == ["", "si"] and t_._kind() == "mnova" and t_.host.image is not None
+            assert t_._pages == ["", "calc", "si"] and t_._kind() == "mnova" and t_.host.image is not None
             assert not t_.topic_on("look1") and t_.topic_on("struct") and t_.topic_on("spectra")
             w.nmr_state.clear()
             w.nmr_state.update(keep_)

@@ -266,7 +266,7 @@ def nmr_tab(bench, report, out):
         lb.resize(lb.word_width() + 30, 22)
         assert 0 <= lb.word_x() <= 15
         # Zeile direkt unter dem Titel mittig; Schalter der Titelzeile: die ganze Fläche schaltet
-        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtCore import QPoint
         from PySide6.QtTest import QTest
         from PySide6.QtWidgets import QLabel
         lead = [x for x in t.calc.g_in.findChildren(QLabel) if x.isVisible() and not isinstance(x, STYLE.RuleTitle)][0]
