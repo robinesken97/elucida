@@ -340,6 +340,11 @@ def ionisation(bench, report):
     assert t._ms_line[0].startswith("HR-MS-APCI(+)") and T("ms_ionis_none") not in t.lbl_ms_warn.text(), t._ms_line[0]
     cap = t.si_caption("X")
     assert "isotope pattern calculated for" in cap and "scan" in cap and cap.endswith("."), cap
+    w.show_tab("cv")                                               # erster Export, Tab noch nie gezeichnet: dieselbe Unterschrift
+    w.replace_tab("hrms")
+    t = w.hrms_tab
+    assert t.F is None and t.si_figure(bench.out, "X")[1][1] == cap, t.si_caption("X")
+    w.show_tab("hrms")
     w.hrms_state.pop("ms_ionis")
     w.replace_tab("hrms")
     t = w.hrms_tab

@@ -1467,7 +1467,7 @@ class HRMSTab(TABS.FigureTab):
     def si_caption(self, name):
         cap = super().si_caption(name)
         s = getattr(self, "_shown", None)
-        if s and self.F is not None and self.report_image() is None:
+        if s and self.report_image() is None:
             how = (f"mean of {s['n']} scans at {s['lo']:.2f}–{s['hi']:.2f} min, peaks within 5 ppm combined" if s["n"] > 1 else
                    f"one scan at {s['lo']:.2f} min")
             cap = cap[:-1] + (f": measured (top; {how}) and isotope pattern calculated for {s['ion']} (bottom)" if s["ion"] else f" ({how})")
