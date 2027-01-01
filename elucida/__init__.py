@@ -3,6 +3,9 @@ import os
 import time
 from pathlib import Path
 
+# numpys Rechenbibliothek belegt je Thread rund 30 MB, auf einem Rechner mit 20 Kernen 0,6 GB; hier reichen vier. Vor numpy setzen.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", str(min(4, os.cpu_count() or 1)))
+
 APP_NAME = "Elucida"
 APP_VERSION = "2.0.4"
 def drawing_enabled():
