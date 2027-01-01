@@ -178,7 +178,7 @@ def _orca_spectra(lines):
         if "$new_job" in s.lower():                    # eine TD-DFT nach CASSCF ist kein CASSCF-Spektrum
             method = ""
         if "UV, CD spectra and dipole moments" in s:
-            method = ("QD-NEVPT2" if s.startswith("QDNEVPT2") else
+            method = ("QD-NEVPT2" if s.startswith(("QD-NEVPT2", "QDNEVPT2")) else        # mit Bindestrich geprüft an 6.1.1
                       "NEVPT2" if "NEVPT2 diagonal energies" in s else
                       "CASSCF" if s.startswith("CASSCF") else "")
         if "S O R C I (DDCI" in s:                     # nur der DDCI3-Schritt ist ein Ergebnis (DDCI2 baut die Orbitale)
@@ -195,6 +195,23 @@ def _orca_spectra(lines):
             key = f"{stem}:{occurrence}" if method else stem
             spectra.append(dict(key=key, method=method, variant=variant, index=i))
     return spectra
+
+
+_ORCA_METHODS = (("STEOM-CCSD RESULTS", "STEOM-CCSD"), ("EOM-CCSD RESULTS", "EOM-CCSD"), ("ADC(2) RESULTS", "ADC(2)"),
+                 ("ORCA ROCIS CALCULATION", "ROCIS"), ("TD-DFT/TDA EXCITED STATES", ""), ("TD-DFT EXCITED STATES", ""),
+                 ("CIS EXCITED STATES", ""), ("CIS/TD-DFT TOTAL ENERGY", ""))
+
+
+def _orca_method(lines):
+    """Methode der Absorptionstabelle nach dem letzten Ergebnisblock davor: „STEOM-CCSD“, „ADC(2)“, „ROCIS“, …; "" = TD-DFT."""
+    for k in range(len(lines) - 1, -1, -1):
+        got = next((m for text, m in _ORCA_METHODS if text in lines[k]), None)
+        if got is None:
+            continue
+        if got.endswith("EOM-CCSD") and any("EOM-DLPNO-CCSD CALCULATION" in ln for ln in lines[:k]):
+            got = got.replace("-CCSD", "-DLPNO-CCSD")
+        return got
+    return ""
 
 
 def _ev_nm_consistent(lines):
@@ -215,7 +232,7 @@ def variant_label(variant):
 
 def bare_label(label):
     """Beschriftung eines Rechnungs-Eintrags ohne die angehängte Methode „(TD-DFT)“, „(CASSCF)“, …"""
-    return re.sub(r" \((?:TD-DFT|CASSCF|NEVPT2|QD-NEVPT2|SORCI)(?: and [A-Z0-9-]+)*\)", "", label)
+    return re.sub(r" \((?:TD-DFT|CASSCF|NEVPT2|QD-NEVPT2|SORCI|S?T?EOM-(?:DLPNO-)?CCSD|ADC\(2\)|ROCIS)(?: and [A-Z0-9()-]+)*\)", "", label)
 
 
 def parse_tddft(path, variant=None) -> dict:
@@ -280,8 +297,9 @@ def parse_tddft(path, variant=None) -> dict:
                 mult = [m or 1 for m in mult] + [3] * len(trip)
                 E, f = np.append(E, trip), np.append(f, np.zeros(len(trip)))
         if len(E):
+            method = _orca_method(lines[:idx[-1]])
             return {"program": "ORCA", "E": E, "f": f, "mult": mult, "variant": variant, "index": idx[-1],
-                    "spin_flip": "SPIN FLIP" in lines[idx[-1]]}
+                    **({"method": method} if method else {}), "spin_flip": "SPIN FLIP" in lines[idx[-1]]}
     raise ValueError(f"{Path(path).name}: keine TD-DFT-Anregungen gefunden (ORCA/Gaussian)")
 
 
