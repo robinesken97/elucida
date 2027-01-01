@@ -181,7 +181,7 @@ def _epr_misread(e, st, cdir):
             continue
         if x["kind"] == "iso" and x.get("fit") and x.get("fit_to") not in uids:
             return True
-        if x["kind"] == "exp" and nu.get(x["uid"]) and Path(x["file"]).suffix.lower() not in (".dsc", ".dta") \
+        if x["kind"] == "exp" and nu.get(x["uid"]) and Path(x["file"]).suffix.lower() not in (".dsc", ".dta", ".par", ".spc") \
                 and mw_from_name(Path(x["file"]).stem)[0] is None:
             return True                                    # eine Frequenz, die der Name nicht (mehr) hergibt
     return False

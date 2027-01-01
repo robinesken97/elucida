@@ -1,5 +1,5 @@
 """
-elucida/formats/epr.py - CW-EPR-Dateien: Bruker BES3T (.dsc/.DTA, 2D mit .YGF), ASCII (MS400, EasySpin), EasySpin-Parameter.
+elucida/formats/epr.py - CW-EPR-Dateien: Bruker BES3T (.dsc/.DTA, 2D mit .YGF), Bruker WinEPR (.par/.spc), ASCII (MS400, EasySpin), EasySpin-Parameter.
 """
 from __future__ import annotations
 
@@ -89,6 +89,64 @@ def read_bes3t(path) -> list:
         I = y[k * nx:(k + 1) * nx]
         out.append({"B": B[::-1] if flip else B, "I": I[::-1] if flip else I, "meta": m})
     return out
+
+
+def _esp_params(path):
+    """Parameter einer WinEPR-Datei (.par, Zeilenende CR) -> dict oder {} (kein Kopf „DOS  Format“)."""
+    try:
+        raw = Path(path).read_bytes()[:100_000].decode("latin-1")
+    except OSError:
+        return {}
+    lines = re.split(r"[\r\n]+", raw)
+    if not re.fullmatch(r"DOS\s+Format\s*", lines[0]):
+        return {}
+    return {m[1]: m[2].strip() for m in (re.match(r"([A-Za-z]{2,12})\s+(\S.*)$", ln) for ln in lines[1:]) if m}
+
+
+def _esp_pair(path):
+    p = Path(path)
+    return tuple(next((p.with_suffix(s) for s in ext if p.with_suffix(s).exists()), None) for ext in ((".par", ".PAR"), (".spc", ".SPC")))
+
+
+def is_esp(path) -> bool:
+    """.par oder .spc einer WinEPR-Messung: die .par daneben beginnt mit „DOS  Format“ (.spc gibt es auch von anderen Geräten)."""
+    if Path(path).suffix.lower() not in (".par", ".spc"):
+        return False
+    par, _spc = _esp_pair(path)
+    return par is not None and bool(_esp_params(par))
+
+
+def read_esp(path) -> list:
+    """Bruker WinEPR/EMX (.par + .spc) -> wie `read_bes3t`. Gelesen wird nur, was öffentliche Dateien (X- und Q-Band) belegen: „DOS  Format“
+    = float32 in Intel-Reihenfolge, ein eindimensionaler Feldscan in Gauss, GST bis GST + GSI. Kleinster und größter Wert müssen MIN und
+    MAX der .par ergeben, Mitte und Weite HCF und HSW: sonst ist die Kodierung oder Achse eine andere."""
+    from elucida.app.i18n import T
+    p = Path(path)
+    par, spc = _esp_pair(p)
+    if par is None or spc is None:
+        raise ValueError(T("rd_esp_pair", name=p.name))
+    h = _esp_params(par)
+    bad = lambda what: ValueError(T("rd_esp", name=p.name, what=what))                     # noqa: E731
+    if not h:
+        raise bad("DOS  Format")
+    for key, want in (("JSS", "0"), ("JUN", "G"), ("JEX", "field-sweep")):
+        if h.get(key) != want:
+            raise bad(f"{key} {h.get(key, '-')}")
+    n, lo, width = _f(h, "ANZ", 0), _f(h, "GST"), _f(h, "GSI", 0.0)
+    if n < 2 or n != int(n) or spc.stat().st_size != 4 * n or lo is None or not width > 0:
+        raise bad("ANZ, GST, GSI")
+    y = np.fromfile(spc, dtype="<f4").astype(float)
+    for key, v in (("MIN", y.min()), ("MAX", y.max())):
+        if _f(h, key) is None or not abs(v - _f(h, key)) <= 1e-6 * max(1.0, abs(v)):
+            raise bad(key)
+    for key, v in (("HCF", lo + width / 2), ("HSW", width)):
+        if _f(h, key) is not None and abs(_f(h, key) - v) > 1e-3 * width:
+            raise bad(key)
+    B = (lo + np.arange(len(y)) * width / (len(y) - 1)) / 10.0
+    meta = {"mw_GHz": _f(h, "MF"), "T_K": None, "mod_mT": (_f(h, "RMA") or 0) / 10.0 or None, "power_mW": _f(h, "MP"),
+            "n_scans": int(_f(h, "JSD") or 0) or None, "gain_dB": None, "conv_ms": _f(h, "RCT"), "date": h.get("JDA", ""), "time": h.get("JTM", ""),
+            "title": p.stem, "device": "Bruker WinEPR"}
+    return [{"B": B, "I": y, "meta": meta}]
 
 
 def _text(path):
@@ -199,6 +257,8 @@ def read_any(path, unit=None) -> list:
     p = Path(path)
     if p.suffix.lower() in (".dsc", ".dta"):
         return read_bes3t(p)
+    if p.suffix.lower() in (".par", ".spc"):
+        return read_esp(p)
     return [read_ascii(p, unit)]
 
 

@@ -101,6 +101,10 @@ def detect(path) -> tuple[str | None, str, Path]:
         if tag.startswith("PWR800"):                     # Kapazität ohne Schrittdateien: der Ordner gehört dazu
             return (("hcell", "", p) if (p.parent / "CHARGE_DISCHARGE").is_dir() else (None, "qc_why_hcell", p))
         return "cv", "", p
+    if ext in (".par", ".spc"):
+        from elucida.formats.epr import is_esp
+        if is_esp(p):
+            return "epr", "", p
     if ext == ".pdf":
         return None, "qc_why_pdf", p                    # HRMS-Bericht oder IR? Im Hauptfenster entscheidet der Tab
     from elucida.formats.spectra_kind import device_kind

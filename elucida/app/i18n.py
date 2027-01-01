@@ -972,7 +972,7 @@ TEXTS = {
                           'first-order decay\nExport (Ctrl+E or the Export tab)'),
     "guide_sec_steps": ('Spektren und Potentialdatei wählen – jedes Spektrum bekommt sein Potential über die Uhrzeit\nAnsicht: Spektrenserie, Differenzspektren oder A bei λ gegen E (scheinbarer Nernst-Fit)\nZwischenspezies über ihr Potential hervorheben, Felder der Bildunterschrift ausfüllen\nExportieren (Strg+E oder Tab „Export“)', 'Choose spectra and potential file – each spectrum gets its potential from the clock time\nView: spectrum series, difference spectra or A at λ versus E (apparent Nernst fit)\nHighlight intermediate species by their potential, fill in the caption fields\nExport (Ctrl+E or the Export tab)'),
     "guide_epr_title": ('EPR: CW-EPR-Spektren mit Simulation, S = ½-Fit und Kinetik', 'EPR: CW EPR spectra with simulation, S = ½ fit and kinetics'),
-    "guide_epr_files": ('Dateien: Bruker BES3T (.dsc + .DTA) oder zweispaltiger Text (z. B. MS400); Simulationen aus EasySpin als Text', 'Files: Bruker BES3T (.dsc + .DTA) or two-column text (e.g. MS400); simulations from EasySpin as text'),
+    "guide_epr_files": ('Dateien: Bruker BES3T (.dsc + .DTA), Bruker WinEPR (.par + .spc) oder zweispaltiger Text (z. B. MS400); Simulationen aus EasySpin als Text', 'Files: Bruker BES3T (.dsc + .DTA), Bruker WinEPR (.par + .spc) or two-column text (e.g. MS400); simulations from EasySpin as text'),
     "guide_epr_steps": ('Messung hinzufügen; optional ein Dunkelspektrum abziehen\nBasislinie, Ausblenden und Glätten unter „Verarbeitung“\nSimulation laden oder eine S = ½-Simulation anlegen und fitten; Feldkalibrierung mit TEMPO möglich\nExportieren mit Strg+E oder im Tab „Export“ (Abbildung und Textdateien für EasySpin)', 'Add a measurement; optionally subtract a dark spectrum\nBaseline, masking and smoothing under “Processing”\nLoad a simulation or create and fit an S = ½ simulation; field calibration with TEMPO possible\nExport with Ctrl+E or in the Export tab (figure and text files for EasySpin)'),
     "guide_xray_title": ('X-Ray: ORTEP-Abbildung und Kristalldatentabellen aus der CIF', 'X-ray: ORTEP figure and crystal data tables from the CIF'),
     "guide_xray_files": ('Dateien: CIF, auch per Ziehen ins Fenster; jeder data_-Block mit Atomen wird ein Eintrag', 'Files: CIF, also by dragging into the window; every data_ block with atoms becomes an entry'),
@@ -5206,7 +5206,7 @@ TEXTS = {
                       "Calculate the powder pattern from the single-crystal structure and compare it with a measured "
                       "one (calculation, no Rietveld fit)"),
     "pxrd_file": ("Messung", "Measured"),
-    "pxrd_flt": ("Diffraktogramm (*.xy *.xye *.txt *.csv *.dat)", "Diffractogram (*.xy *.xye *.txt *.csv *.dat)"),
+    "pxrd_flt": ("Diffraktogramm (*.xrdml *.xy *.xye *.txt *.csv *.dat)", "Diffractogram (*.xrdml *.xy *.xye *.txt *.csv *.dat)"),
     "pxrd_not_2theta": ("erste Spalte ist kein 2θ in Grad (0–180°)", "first column is not 2θ in degrees (0–180°)"),
     "pxrd_anode": ("Strahlung", "Radiation"),
     "pxrd_anode_item": ("{a} Kα ({l1}/{l2} Å)", "{a} Kα ({l1}/{l2} Å)"),

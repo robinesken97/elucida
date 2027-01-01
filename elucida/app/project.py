@@ -255,7 +255,8 @@ def save(project_dir, state, side=None) -> dict:
             copied[str(src)] = str(_copy_unique(src, pdir / sub))
             # zur CDXML gehörige ChemDraw-Exporte (gleicher Name) mitnehmen
             sibs = {".cdxml": (".svg", ".pdf", ".png", ".tif", ".tiff", ".cdx", ".emf"),
-                    ".dsc": (".dta", ".ygf", ".xml"), ".dta": (".dsc", ".ygf", ".xml")}   # Bruker BES3T
+                    ".dsc": (".dta", ".ygf", ".xml"), ".dta": (".dsc", ".ygf", ".xml"),   # Bruker BES3T
+                    ".par": (".spc",), ".spc": (".par",)}                                         # Bruker WinEPR
             if src.suffix.lower() in sibs:
                 target = Path(copied[str(src)])
                 for sib in src.parent.glob(src.stem + ".*"):

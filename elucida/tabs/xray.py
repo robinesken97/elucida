@@ -6410,11 +6410,12 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
             return
         px = self.pxrd(e)
         if p:
-            from elucida.formats.xy import read_xy
+            from elucida.core import pxrd as PX
+            from elucida.formats.xrdml import read_powder
             try:
-                d = read_xy(p)
+                d = read_powder(p)
             except Exception as ex:
-                return self.main.error(f"{Path(p).name}: {ex}")
+                return self.main.error(str(ex) if Path(p).name in str(ex) else f"{Path(p).name}: {ex}")
             if not (0 < float(np.min(d["x"])) and float(np.max(d["x"])) < 180):
                 return self.main.error(f"{Path(p).name}: {T('pxrd_not_2theta')}")
             p = self.main.import_file(p, PRJ.data_sub(self.STATE_KEY))
@@ -6424,6 +6425,8 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
 
         def put():
             px["file"] = p
+            if p and d.get("anode") in PX.ANODES:          # die Datei nennt ihre Röhre (XRDML)
+                px["anode"] = d["anode"]
             self.sync_pxrd_widgets()
             self.show_pxrd()
             self.main.push_undo()
@@ -6434,11 +6437,11 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         p = self.pxrd(e).get("file")
         if not p or not Path(p).exists():
             return None
-        from elucida.formats.xy import read_xy
+        from elucida.formats.xrdml import read_powder
 
         def read():
             try:
-                d = read_xy(p)
+                d = read_powder(p)
             except Exception as ex:
                 return str(ex)
             o = np.argsort(d["x"])

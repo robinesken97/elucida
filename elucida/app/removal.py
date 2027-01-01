@@ -31,7 +31,8 @@ MANAGED = ("data", "structures", "images")                  # images/: Verbindun
 SIBLINGS = {                                                 # Begleitdateien gleichen Namens (project.save/import_file)
     ".cdxml": (".svg", ".pdf", ".png", ".tif", ".tiff", ".cdx", ".emf", ".elucida-drawing.json"),
     ".out": (".xyz", ".inp", ".gjf", ".com"), ".log": (".xyz", ".inp", ".gjf", ".com"),
-    ".dsc": (".dta", ".ygf", ".xml"), ".dta": (".dsc", ".ygf", ".xml")}
+    ".dsc": (".dta", ".ygf", ".xml"), ".dta": (".dsc", ".ygf", ".xml"),
+    ".par": (".spc",), ".spc": (".par",)}
 
 
 def to_trash(path) -> bool:

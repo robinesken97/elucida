@@ -40,6 +40,7 @@ GROUPS = (("nmr", "NMR", True), ("ir", "IR", True), ("ms", "MS", True), ("hplc",
           ("elucida", "Elucida", False))
 GROUP_ON = {g: on for g, _, on in GROUPS}
 BES3T = (".dsc", ".dta", ".ygf", ".xml")
+WINEPR = (".par", ".spc")
 
 
 @dataclass
@@ -167,9 +168,9 @@ def collect(state, project_dir, missing=None) -> list[Item]:
                 continue
             add("epr", f, f"EPR/{Path(f).name}")
             p = Path(f)
-            if p.suffix.lower() in BES3T:              # Bruker BES3T: Partnerdateien mit
-                for sib in p.parent.glob(p.stem + ".*"):
-                    if sib.suffix.lower() in BES3T:
+            for family in (BES3T, WINEPR):             # Bruker BES3T und WinEPR: Partnerdateien mit
+                for sib in p.parent.glob(p.stem + ".*") if p.suffix.lower() in family else ():
+                    if sib.suffix.lower() in family:
                         add("epr", sib, f"EPR/{sib.name}")
 
     for e in (state.get("xray") or {}).get("entries") or []:      # PXRD-Messung (1.2.0); die CIF nie (CCDC)
@@ -291,7 +292,7 @@ def replace_codes(s: str, repl: dict) -> str:
 _MONTHS = ("Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mär|Mai|Okt|Dez|January|February|March|April|June|July|"
            "August|September|October|November|December|Januar|Februar|März|Juni|Juli|Oktober|Dezember")
 DATE_RE = re.compile(r"(?<![\d.])(?:\d{1,2}(?P<sep>[./])\d{1,2}(?P=sep)(?:\d{4}|\d{2})|\d{4}-\d{2}-\d{2}|"
-                     rf"\d{{1,2}}\.?\s(?:{_MONTHS})\.?\s\d{{4}}|"
+                     rf"\d{{1,2}}\.?\s(?:{_MONTHS})\.?\s\d{{4}}|\d{{1,2}}\.(?:{_MONTHS})\.\d{{4}}|"     # „06.Mar.2023“: WinEPR
                      rf"(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+)?(?:{_MONTHS})\s+\d{{1,2}}\s+\d{{1,2}}:\d{{2}}:\d{{2}}\s+\d{{4}}|"
                      rf"(?:{_MONTHS})\d{{1,2}}-\d{{4}})"                    # TopSpin-Probenwechsler „Apr11-2024-0602“
                      r"(?:[ T,]+\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:\s?[AP]M)?(?:\s?[+-]\d{2}:?\d{2})?|_\d{2}-\d{2}-\d{2})?"
@@ -326,11 +327,13 @@ _USER_RES = (re.compile(r"^##OWNER=[ \t]*([^\s<>]+)[ \t]*$", re.M),             
              re.compile(r"^User\s*:\s*(\S+)", re.M),                                # uxnmr.info
              re.compile(r'\b(?:creator|owner)="([^"]+)"'),                           # peaklist.xml
              re.compile(r"^OPER\s+(\S.*?)\s*$", re.M),                               # BES3T .dsc
+             re.compile(r"(?:^|[\r\n])JON[ \t]+([^\r\n]*[^\s])"),                       # WinEPR .par (Zeilenende CR)
+             re.compile(r"<author>\s*<name>([^<>]+)</name>"), re.compile(r"\bOwner=([^,<>]+),"),      # XRDML
              # Windows-Benutzerordner, auch „Vorname Nachname“, mit „/“ und mit verdoppeltem „\\“ (JSON)
              re.compile(r'(?i)[A-Z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/)([^\\/:*?"<>|\r\n\t\x00]{1,60})[\\/]'),
              re.compile(r"/(?:Users|home)/([^/\s]+)/"),
              re.compile(r"/data/([^/\s]+)/nmr/"))                                   # TopSpin-Datenpfad
-_NOT_USERS = {"user", "public", "shared", "default", "all users"}
+_NOT_USERS = {"bruker biospin gmbh", "user", "public", "shared", "default", "all users"}
 _USER_LINE = re.compile(r"^(User\s*:\s*)\S.*$", re.M)                                # „nmrsu (NMR Administrator …)“
 _OPUS_OPERATOR = re.compile(rb"CNM\x00\x02\x00(.)\x00", re.S)                       # OPUS: Operator (Text, n Wörter)
 

@@ -1,0 +1,394 @@
+"""elucida/selftest_v210_read.py - Selbsttest-Gruppe „v210_read“: CASSCF aus ORCA 5.0 und 7.0, NBO aus ORCA 7.0, Ausgaben ohne
+Kopfzeile, Textberichte von ChemStation und Elementaranalysator, Hyperfeinkopplungen ohne Spinpopulationen, STARe auf Deutsch, XRDML,
+WinEPR.
+Alle Dateien und Zahlen erfunden, eigenes Fenster. Meldungen nur mit cp1252-Zeichen."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from elucida.selftest_exports import Bench, pump
+
+HEAD = {"5.0": "5.0.4", "7.0": "7.0.0"}
+
+
+def refused(f, *a, word=""):
+    """ValueError mit einer Meldung, die `word` nennt."""
+    try:
+        f(*a)
+    except ValueError as ex:
+        assert word in str(ex), str(ex)
+        return str(ex)
+    raise AssertionError(f"{f.__name__}: nicht abgelehnt")
+
+
+# ---------------------------------------------------------------------------- ORCA
+def casscf(version, more="", mult7=None, end=True):
+    """Gemitteltes CASSCF (ein Triplett, zwei Singuletts) im Layout von 5.0 bzw. 7.0; Mittel der Energien -10.2."""
+    new = version == "7.0"
+    L = [f"                         Program Version {HEAD[version]} -  RELEASE  -", "| 12> %casscf nel 2", "ORCA-CASSCF",
+         "Number of active electrons          ...    2", "Number of active orbitals           ...    2", "Max. number of iterations           ...   75",
+         "  Active       3 -    4 (   2 orbitals)", "Active Orbitals                     ... canonical",
+         "BLOCK  1 WEIGHT=   0.5000", "  ROOT=  0 WEIGHT=    0.500000", "BLOCK  2 WEIGHT=   0.5000", "  ROOT=  0 WEIGHT=    0.250000",
+         "  ROOT=  1 WEIGHT=    0.250000", "  ROOT   0:  E=     -99.0000000000 Eh",
+         "                 ---- THE CAS-SCF GRADIENT HAS CONVERGED ----", "CASSCF RESULTS", "Final CASSCF energy       : -10.200000000 Eh",
+         "ORBITAL ENERGIES", "  NO   OCC          E(Eh)            E(eV)", "   2   2.0000      -1.000000       -27.2114", "   3   1.2500      -0.300000        -8.1634",
+         "   4   0.7500       0.100000         2.7211", ""]
+    for block, mult, states in ((1, 3, [("-10.4000000001", "11")]), (2, 1, [("-10.1000000002", "20"), ("-9.9000000003", "02")])):
+        L += ["---------------------------------------------", f"CAS-SCF STATES FOR BLOCK  {block} MULT= {mult} NROOTS= {len(states)}",
+              "---------------------------------------------", ""]
+        for k, (e, occ) in enumerate(states):
+            m = mult7 if mult7 and block == 2 else mult
+            L += [f"STATE   {k} MULT {m}: E= {e}0 [Eh]    0.0000 [eV]      0.0 [cm**-1]", f"      0.9500 : {occ}", "      0.0400 : 11"] if new else \
+                 [f"ROOT   {k}:  E= {e} Eh", f"      0.9500 [     {k}]: {occ}", "      0.0400 [     2]: 11"]
+            L.append("")
+    return "\n".join(L + more.splitlines() + (["                             ****ORCA TERMINATED NORMALLY****"] if end else [])) + "\n"
+
+
+def orca_casscf(report):
+    from elucida.app.i18n import T
+    from elucida.formats import calc, multireference as MR
+    from elucida.tabs import dft as DFT
+    for v in ("5.0", "7.0"):
+        r, = MR.parse_orca_mr(casscf(v))
+        z = "0" if v == "7.0" else ""
+        assert [(s["multiplicity"], s["root"], s["energy"]) for s in r["states"]] == [
+            (3, 0, "-10.4000000001" + z), (1, 0, "-10.1000000002" + z), (1, 1, "-9.9000000003" + z)], r["states"]
+        assert [s["configurations"][0]["occupation"] for s in r["states"]] == ["11", "20", "02"]
+        assert not r["warnings"] and r["convergence"] == "converged" and (r["active_electrons"], r["active_orbitals"]) == (2, 2)
+        text = "\n".join(MR.report_lines(r))
+        assert "-10.200000000" not in text and "-99.0" not in text and "-10.2000" not in text        # Mittelwert und Startwert sind keine Zustände
+        assert r["occupations"][0]["scope"] == "state-averaged over 3 roots" and "state-averaged over 3 roots" in text
+        assert MR.luno_indicator(r) is None                  # Besetzung des Mittels: kein Diradikalindex
+        cut = casscf(v, end=False).partition("-9.9000000003")[0]
+        r, = MR.parse_orca_mr(cut)                           # abgeschnitten: gemeldet, nie vollständig
+        assert any("Incomplete" in w for w in r["warnings"]) and len(r["states"]) == 2
+        c = calc.parse_orca(casscf(v))
+        assert c["multireference"] and not c["mr_unread"]
+        # NEVPT2 dieser Version ist an keiner Datei belegt: Kopf nennt es, Werte kommen nicht an das CASSCF-Ergebnis
+        pt2 = "NEVPT2 Results\nMULT 3, ROOT 0\nTotal Energy (E0+dE) : E = -11.500000000000\n"
+        r = MR.parse_orca_mr(casscf(v, pt2))
+        assert [x["method"] for x in r] == ["CASSCF"] and "-11.5" not in repr(r) and MR.unread(casscf(v, pt2)) == ["NEVPT2"]
+        c = calc.parse_orca(casscf(v, pt2))
+        assert c["mr_unread"] and T("o7_w_mr_part", v=HEAD[v]) in "\n".join(str(x) for x in DFT.calc_warnings(c)), DFT.calc_warnings(c)
+    r, = MR.parse_orca_mr(casscf("7.0", mult7=5))            # Zeile widerspricht ihrem Block
+    assert [s["multiplicity"] for s in r["states"]] == [3] and any("Incomplete" in w for w in r["warnings"])
+    for v in ("5.1", "7.1", "4.2"):
+        assert MR.parse_orca_mr(casscf("7.0").replace("7.0.0", v + ".0")) == [], v
+    report.append("CASSCF of ORCA 5.0 and 7.0: states, averaged occupations marked, truncated and unproven parts reported: OK")
+
+
+def orca_release(report):
+    from elucida.formats import calc
+    for v in ("5.0.3", "6.0.1", "7.0.0", "12.10.3"):
+        for line in (f"                         Program Version {v}  -   RELEASE  -", f"Program Version {v} -  RELEASE  -"):
+            assert calc.is_orca("leer\n" + line + "\n"), line
+    for bad in ("Program Version 7.0.0", "We used Program Version 7.0.0 - RELEASE - of it", "Program Version 7 - RELEASE -", "Entering Gaussian System"):
+        assert not calc.is_orca(bad), bad
+    report.append("ORCA outputs are recognised by the release line: OK")
+
+
+# ---------------------------------------------------------------------------- Textberichte
+SIGNALS = (("DAD1 A, Sig=254,4 Ref=off", [(2.005, "BV", 0.1, "150.00000", "12.50000", "1.4778"), (7.501, "VB", 0.2, "1.00000e4", "800.00000", "98.5222")],
+            "1.01500e4", "812.50000"),
+           ("DAD1 B, Sig=280,4 Ref=off", [(7.502, "BBA", 0.2, "25.50000", "5.12500e-1", "100.0000")], "25.50000", "5.12500e-1"))
+
+
+def area_report(path, signals=SIGNALS, enc="utf-16", change=lambda s: s):
+    """Erfundener „Area Percent Report“ der ChemStation."""
+    bar = "=" * 69
+    L = ["Data File C:\\CHEM32\\1\\DATA\\TEST.D", "Sample Name: probe", "", bar, "                         Area Percent Report                         ", bar,
+         "", "Sorted By             :      Signal", "Multiplier:                   :      1.0000", "", ""]
+    for i, (name, rows, area, height) in enumerate(signals, 1):
+        L += [f"Signal {i}: {name}", "", "Peak RetTime Type  Width     Area      Height     Area  ", "  #   [min]        [min]   [mAU*s]     [mAU]        %",
+              "----|-------|----|-------|----------|----------|--------|"]
+        L += [f"{k:4d} {t:7.3f} {q:<4s} {w:7.4f} {a:>10s} {h:>10s} {p:>8s}" for k, (t, q, w, a, h, p) in enumerate(rows, 1)]
+        L += [f"Totals :                 {area:>10s} {height:>10s}", "", ""]
+    L += [bar, "                          *** End of Report ***", ""]
+    with open(path, "w", encoding=enc, newline="") as fh:
+        fh.write(change("\r\n".join(L)))
+    return Path(path)
+
+
+def ea_text(path, change=lambda s: s):
+    """Erfundener Textexport eines Elementaranalysators."""
+    L = ["Weight  [mg]: 2.000", "Name: probe-1", "Method: Standard", "C  [%]: 60.12", "H  [%]: 5.125", "N  [%]: 7.5", "S/IR  [%]: 0", "S/TCD  [%]: 0.25",
+         "Info: ok", "C  Factor: 1.0100", "H  Factor: 0.9900", "C  Blank: 31", "H  Blank: 17", "C  Area: 20110", "H  Area: 15000", "Date: 2030-01-02", "Time: 10:00:00"]
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(change("\n".join(L)))
+    return Path(path)
+
+
+def text_reports(report, d):
+    from elucida.formats import report_tables as RT, report_text as TXT, spectra_kind as SK
+    for enc in ("utf-16", "utf-8"):
+        f = area_report(d / f"flaeche_{enc}.txt", enc=enc)
+        assert TXT.kind(f) == "peaks" == SK.device_kind(f) and not RT.needs_ocr(f)
+        a, b = RT.read_peaks(f)["tables"]
+        assert (a["detector"], a["wavelength"], a["signal"], b["detector"], b["wavelength"]) == ("DAD1 A", 254.0, SIGNALS[0][0], "DAD1 B", 280.0)
+        got = {k: (c["text"], c["value"], c["unit"]) for k, c in a["rows"][1]["cells"].items()}
+        assert got == {"number": ("2", 2.0, ""), "rt": ("7.501", 7.501, "min"), "type": ("VB", None, ""), "area": ("1.00000e4", 10000.0, "mAU*s"),
+                       "height": ("800.00000", 800.0, "mAU"), "area_pct": ("98.5222", 98.5222, "%")}, got
+        assert abs(a["area_pct_sum"] - 100) < 1e-9 and b["rows"][0]["cells"]["height"]["value"] == 0.5125
+        assert [c["why"] for c in a["rows"][0]["unassigned"]] == ["Width"] and a["rows"][0]["crop"] is None
+    f = d / "flaeche_x.txt"
+    for change in (lambda s: s[:s.index("Totals")],                                      # abgeschnitten
+                   lambda s: s.replace("150.00000", "151.00000", 1),                     # Summe passt nicht
+                   lambda s: s.replace("   1   2.005", "   1  12.005x"),                 # Zeichen auf der Trennstelle
+                   lambda s: s.replace("   2   7.501", "   3   7.501"),                  # Zeile fehlt
+                   lambda s: s.replace("150.00000", "   n.a.   "[:9])):
+        refused(RT.read_peaks, area_report(f, change=change), word=f.name)
+    assert RT.read_peaks(area_report(f, signals=()))["tables"] == []
+    refused(RT.read_peaks, ea_text(f))                                                   # anderer Bericht
+    f = ea_text(d / "ea.txt")
+    assert TXT.kind(f) == "ea" == SK.device_kind(f)
+    r = RT.read_ea(f)
+    assert [(c["element"], c["text"], c["value"], c["role"], c["crop"]) for c in r["values"]] == [
+        ("C", "60.12", 60.12, None, None), ("H", "5.125", 5.125, None, None), ("N", "7.5", 7.5, None, None)]
+    assert [(c["element"], c["why"], c["text"]) for c in r["unlabelled"]] == [(None, "S/IR", "0"), (None, "S/TCD", "0.25")] and r["sample"] == "probe-1"
+    r = RT.read_ea(ea_text(d / "ea_de.txt", lambda s: s.replace(".", ",")))
+    assert [(c["value"], c["ambiguous"]) for c in r["values"]] == [(60.12, False), (5.125, True), (7.5, False)], r["values"]
+    with open(d / "ea_zeile.txt", "w", encoding="utf-8", newline="") as fh:
+        fh.write("1\tprobe-1\tx1\t02.01.2030\t10:00\tUNK\t2.000\t7.51\t5.12\t60.11\t5.13")
+    assert TXT.kind(d / "ea_zeile.txt") is None
+    refused(RT.read_ea, d / "ea_zeile.txt", word="ea_zeile.txt")
+    refused(RT.read_ea, ea_text(d / "ea_zwei.txt", lambda s: s + "\n" + s), word="ea_zwei.txt")
+    refused(RT.read_ea, ea_text(d / "ea_ohne.txt", lambda s: s.replace("[%]", "Gehalt")))
+    (d / "bin.txt").write_bytes(b"\0\1\2" * 50)
+    assert TXT.kind(d / "bin.txt") is None
+    refused(RT.read_ea, d / "bin.txt")
+    report.append("Text reports of ChemStation and elemental analysers: columns by the ruler, totals checked, factors, blanks and areas never offered: OK")
+
+
+def report_cards(bench, report, d):
+    """Bestätigen in den Karten, Ablegen im Fenster, Signalwechsel."""
+    from elucida.app.i18n import T
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    errors = []
+    w.error = lambda m: errors.append(str(m))
+    try:
+        w.show_tab("hplc")
+        t = w.hplc_tab
+        f, ea = area_report(d / "bericht.txt"), ea_text(d / "analyse.txt")
+        assert w._drop_devices([str(f), str(ea)], "hplc") == []
+        pump(0.8)
+        e = t.current_entry()
+        assert e["kind"] == "report" and t.pview["open"] == "rows" and e["rows"] == [] and len(t._cands) == 2, (e, t._cands)
+        assert t.row_rep_signal.isVisibleTo(t.topics["rows"]) and t.sel_rep_signal.count() == 2 and t.sel_rep_signal.currentData() == 0
+        rows = t.list_rows.rows
+        assert not any(r.box.isChecked() for r in rows) and rows[1].name.text() == "7.501 min · 1.00000e4 · 98.5222 %", rows[1].name.text()
+        shown = t.tbl_peaks.rowCount()
+        rows[1].box.click()
+        pump(0.6)
+        e = t.current_entry()
+        assert (e["rows"][0]["t_R"], e["rows"][0]["area"], e["lam"], e["t_unit"]) == (7.501, 10000.0, 254.0, "min") and t.tbl_peaks.rowCount() == shown + 1
+        assert "98.5 area%" in t.methods_text()
+        t.sel_rep_signal.setCurrentIndex(1)
+        t.sel_rep_signal._push(1)
+        pump(0.6)
+        e = t.current_entry()
+        assert not e.get("rows") and not e.get("lam") and len(t._cands) == 1, e
+        t.list_rows.rows[0].box.click()
+        pump(0.6)
+        assert t.current_entry()["lam"] == 280.0 and t.current_entry()["rows"][0]["id"] == "1.0"
+        n = len(t.entries())
+        assert t.load_files([str(area_report(d / "halb.txt", change=lambda s: s[:s.index("Totals")]))]) == [] and len(t.entries()) == n
+        assert len(errors) == 1 and errors[0].count("halb.txt") == 1, errors
+        errors.clear()
+        # Elementaranalyse
+        w.show_tab("irms")
+        ir = w.irms_tab
+        before = dict(ir.st.get("ea_found") or {})
+        assert Path(ir.st["ea_doc"]).name == "analyse.txt"
+        ir.show_topic("ea")
+        pump(0.8)
+        names = [r.name.text() for r in ir.list_ea.rows]
+        assert names == ["C 60.12", "H 5.125", "N 7.5", "? 0 (S/IR)", "? 0.25 (S/TCD)"], names
+        assert not any(r.box.isChecked() for r in ir.list_ea.rows) and ir._ea_sample == "probe-1" and (ir.st.get("ea_found") or {}) == before
+        for i in (0, 1):
+            ir.list_ea.rows[i].box.click()
+        assert ir.take_ea("ea_found") and {k: ir.st["ea_found"][k] for k in "CH"} == {"C": "60.12", "H": "5.125"}
+        ir.list_ea.rows[3].box.click()
+        assert not ir.take_ea("ea_found") and errors == [T("eax_no_el", t="0")], errors       # Detektorwert: erst das Element wählen
+        errors.clear()
+        doc = ir.st["ea_doc"]
+        (d / "ea_zeile.txt").write_text("1\tprobe-1\t60.11\t5.13", encoding="utf-8")
+        ir.load_ea_doc(str(d / "ea_zeile.txt"))
+        assert ir.st["ea_doc"] == doc and errors == [T("rd_ea_txt_head", name="ea_zeile.txt")], errors
+    finally:
+        del w.error
+    report.append("Text reports in the HPLC tab and the elemental analysis card: nothing preselected, one signal at a time, drag and drop: OK")
+
+
+# ---------------------------------------------------------------------------- EPR
+def nopop(path):
+    """Erfundene Ausgabe mit „NoPop“: ohne Populationen, mit Hyperfeinblock."""
+    import re
+    from elucida.tabs import epr_calc as EC
+    s = EC.make_test_orca_epr(path).read_text(encoding="utf-8")
+    s = re.sub(r"-+\nMULLIKEN ATOMIC.*?(?=\n\nFINAL SINGLE)", "", s, flags=re.S).replace("TightSCF", "TightSCF NoPop", 1)
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(s)
+    return Path(path)
+
+
+def epr_nopop(bench, report, d):
+    from elucida.app.i18n import T
+    from elucida.formats import calc
+    f = nopop(d / "nopop.out")
+    s = f.read_text(encoding="utf-8")
+    r = calc.parse_orca_epr(s)
+    assert r["spin"] is None and r["els"] == ["C", "C", "H", "H", "H", "H"] and r["fermi"][2][:2] == ("1H", -40.0)
+    refused(calc.parse_orca_epr, s.replace(" NoPop", ""), word=T("epr_calc_no_spin"))
+    cut = s[:s.index("ELECTRIC AND MAGNETIC")] + "****ORCA TERMINATED NORMALLY****\n"
+    refused(calc.parse_orca_epr, cut.replace("%eprnmr", "%scf"), word=T("epr_calc_nopop"))
+    w = bench.win
+    w.show_tab("epr")
+    t = w.epr_tab
+    cp = t.calc_pages
+    t.st["hfc_dipole"] = False
+    cp.calc.update(file=str(f), orb="", assign={}, view=None)
+    cp.sync()
+    cp.changed()
+    assert cp.figures() == ["hfc"], cp.figures()
+    for page in ("hfc", "spin"):
+        cp.show_page(page)
+        pump(0.8)
+    assert T("epr_calc_nopop") in cp.hints["spin"].text() and cp.tables["spin"].rowCount() == 0 and cp.tables["hfc"].rowCount() == 6
+    cp.hover("hfc", 2)
+    assert cp.hints["hfc"].text().startswith("H3") and "%" not in cp.hints["hfc"].text(), cp.hints["hfc"].text()
+    m = cp.methods_text()
+    assert m.startswith("Isotropic hyperfine coupling constants") and "population" not in m
+    files = [Path(x).name for x in cp.export_to(d / "nopop_x")]
+    assert any("_hfc" in x for x in files) and not any("_spin" in x for x in files), files
+    report.append("EPR calculation with NoPop: couplings shown, no spin populations invented, reason given: OK")
+
+
+# ---------------------------------------------------------------------------- STARe, XRDML, WinEPR
+def stare_de(path):
+    """Erfundener deutscher STARe-Export einer DSC (Latin-1, Dezimalkomma)."""
+    L = ["Kurvenname:", "  Probe 1, 02.01.2030 10:00:00", "  Durchgeführt am02.01.2030 10:00:00", "Kurvenwerte:",
+         "       Index           t          Ts          Tr        Wert", "                           [s]           [°C]           [°C]           [mW]"]
+    L += [f"{k:15d}{k:15d}{20 + k / 2 + 0.01:15.3f}{20 + k / 2:15.3f}{-0.5 - k / 100:15.6g}".replace(".", ",") for k in range(40)]
+    with open(path, "w", encoding="latin-1", newline="") as fh:
+        fh.write("\r\n".join(L + ["", "Methode:", "  10K", ""]))
+    return Path(path)
+
+
+def xrdml(path, change=lambda s: s):
+    """Erfundenes Diffraktogramm im Schema 1.6."""
+    s = """<?xml version="1.0" encoding="UTF-8"?>
+<xrdMeasurements xmlns="http://www.xrdml.com/XRDMeasurement/1.6" status="Completed">
+ <xrdMeasurement measurementType="Scan" status="Completed"><incidentBeamPath><xRayTube><anodeMaterial>Co</anodeMaterial></xRayTube></incidentBeamPath>
+  <scan appendNumber="0" mode="Continuous" scanAxis="Gonio" status="Completed"><header><author><name>operator7</name></author></header><dataPoints>
+   <positions axis="2Theta" unit="deg"><startPosition>10.0</startPosition><endPosition>20.0</endPosition></positions>
+   <positions axis="Omega" unit="deg"><startPosition>5.0</startPosition><endPosition>10.0</endPosition></positions>
+   <intensities unit="counts">""" + " ".join(str(100 + 7 * (k % 9)) for k in range(101)) + """</intensities>
+  </dataPoints></scan></xrdMeasurement></xrdMeasurements>"""
+    with open(path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(change(s))
+    return Path(path)
+
+
+def winepr(path, n=200, change=lambda s: s):
+    """Erfundene WinEPR-Messung (.par mit CR, .spc float32); -> .par"""
+    p, x = Path(path), np.linspace(-6, 6, n)
+    y = (-x * np.exp(-x * x / 2) * 1000).astype("<f4")
+    y.tofile(p.with_suffix(".spc"))
+    L = ["DOS  Format", f"ANZ {n}", f"MIN {y.min():.6f}", f"MAX {y.max():.6f}", "JSS 0", "GST 3200.000000", "GSI 300.000000", "JUN G", "JON operator7",
+         "JDA 02.Jan.2030", "JTM 10:00", "JEX field-sweep", "JSD 2", "HCF 3350.000000", "HSW 300.000000", "RCT 40.960000", "RMA 2.000000", "MF  9.400000", "MP  1.000e+000"]
+    with open(p, "w", encoding="latin-1", newline="") as fh:
+        fh.write(change("\r".join(L) + "\r"))
+    return p
+
+
+def more_formats(bench, report, d):
+    from elucida.core import lab_curves as LC
+    from elucida.exchange import datapack as DP
+    from elucida.formats import epr as EPR, thermal_text as TT, xrdml as X
+    f = stare_de(d / "stare.txt")
+    c, = TT.read_mettler(f)["curves"]
+    assert LC.detect(f) == "thermal" and c["label"].startswith("Probe 1") and c["q"]["hf"]["unit"] == "mW" and c["q"]["hf"]["v"][10] == -0.6
+    assert c["q"]["T"]["v"][10] == 25.01 and len(c["q"]["t"]["v"]) == 40
+    f = xrdml(d / "pulver.xrdml")
+    r = X.read_powder(f)
+    assert r["anode"] == "Co" and len(r["x"]) == 101 and abs(r["x"][37] - 13.7) < 1e-9 and r["y"][1] == 107
+    g = d / "pulver_x.xrdml"
+    for a, b in (('status="Completed"><header>', 'status="Aborted"><header>'), ('"Gonio"', '"Phi"'), ('unit="counts"', 'unit="cps"'),
+                 ("<intensities", "<beamAttenuationFactors>1 1</beamAttenuationFactors><intensities"), ("</dataPoints></scan>", "</dataPoints></scan><scan/>"),
+                 ("<startPosition>10.0</startPosition><endPosition>20.0</endPosition>", "<listPositions>10 20</listPositions>"), ("</xrdMeasurements>", "")):
+        assert a in f.read_text(encoding="utf-8")
+        refused(X.read_powder, xrdml(g, lambda s: s.replace(a, b)), word=g.name)
+    f = winepr(d / "messung.par")
+    for p in (f, f.with_suffix(".spc")):
+        r, = EPR.read_any(p)
+        m = r["meta"]
+        assert EPR.is_esp(p) and (r["B"][0], r["B"][-1]) == (320.0, 350.0) and (m["mw_GHz"], m["mod_mT"], m["power_mW"], m["n_scans"]) == (9.4, 0.2, 1.0, 2)
+    for a, b in (("DOS  Format", "ASCII"), ("JSS 0", "JSS 2"), ("JUN G", "JUN MHz"), ("field-sweep", "time-sweep"), ("MAX ", "MAX 9"), ("HCF 3350", "HCF 3400"),
+                 ("ANZ 200", "ANZ 400")):
+        refused(EPR.read_any, winepr(d / "x.par", change=lambda s: s.replace(a, b)), word="x.par")
+    (d / "allein.spc").write_bytes(b"\0" * 800)
+    assert not EPR.is_esp(d / "allein.spc")
+    refused(EPR.read_any, d / "allein.spc")
+    texts = [x.read_text(encoding="latin-1") for x in (d / "pulver.xrdml", f)]
+    assert DP.find_users(texts[:1]) == DP.find_users(texts[1:]) == ["operator7"] and "2030" not in DP.scrub_text(texts[1], {}, True)
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    errors = []
+    w.error = lambda m: errors.append(str(m))
+    try:
+        t = w.epr_tab
+        n = len(t.st["entries"])
+        w._drop([str(f), str(f.with_suffix(".spc"))])                                     # beide Dateien: eine Messung
+        pump(0.8)
+        e = t.st["entries"][-1]
+        assert len(t.st["entries"]) == n + 1 and Path(e["file"]).with_suffix(".spc").exists() and bench.prj in Path(e["file"]).parents and not errors, errors
+        w.show_tab("epr")
+        pump(0.8)
+        assert t.F is not None
+        xr = w.xray_tab
+        w.show_tab("xray")
+        pump(0.8)
+        en = xr.entry()
+        xr.set_pxrd_file(str(d / "pulver.xrdml"))
+        pump(0.8)
+        assert xr.pxrd(en)["anode"] == "Co" and len(xr.pxrd_measured(en)["x"]) == 101 and not errors, errors
+        xr.set_pxrd_file(str(g))
+        assert len(errors) == 1 and Path(xr.pxrd(en)["file"]).name == "pulver.xrdml", errors
+    finally:
+        del w.error
+    report.append("German STARe export, XRDML diffractograms and WinEPR pairs: read as written, unknown variants refused, names removed from data packages: OK")
+
+
+def run(section, report, out, pub=None):
+    b, d = None, Path(out) / "v210_read"
+    d.mkdir(parents=True, exist_ok=True)
+
+    def bench():
+        nonlocal b
+        b = b or Bench(Path(out) / "v210_read_win", pub)
+        return b
+    try:
+        with section:
+            # v210: CASSCF aus ORCA 5.0 und 7.0
+            orca_casscf(report)
+        with section:
+            # v210: ORCA an der Versionszeile erkannt
+            orca_release(report)
+        with section:
+            # v210: Textberichte ChemStation und Elementaranalyse
+            text_reports(report, d)
+        with section:
+            # v210: Textberichte bestätigen
+            report_cards(bench(), report, d)
+        with section:
+            # v210: EPR-Rechnung ohne Populationen
+            epr_nopop(bench(), report, d)
+        with section:
+            # v210: STARe deutsch, XRDML, WinEPR
+            more_formats(bench(), report, d)
+    finally:
+        if b is not None:
+            b.close()

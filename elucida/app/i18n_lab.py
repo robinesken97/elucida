@@ -249,6 +249,10 @@ TEXTS = {
     "eax_how": ("Mit dem Ausschnitt vergleichen, ankreuzen und übernehmen.", "Compare with the image, tick and take over."),
     "eax_how_txt": ("Mit der Datei vergleichen, ankreuzen und übernehmen.", "Compare with the file, tick and take over."),
     "eax_sample": ("Probe laut Datei: {s}", "Sample in the file: {s}"),
+    "rd_xrdml": ("{name}: diese Art XRDML-Datei wird nicht gelesen ({what}).", "{name}: this kind of XRDML file is not read ({what})."),
+    "rd_xrdml_scans": ("{n} Scans statt einem", "{n} scans instead of one"),
+    "rd_esp_pair": ("{name}: .par und .spc werden zusammen gebraucht.", "{name}: .par and .spc are needed together."),
+    "rd_esp": ("{name}: diese Art WinEPR-Datei wird nicht gelesen ({what}).", "{name}: this kind of WinEPR file is not read ({what})."),
     "rd_ea_txt_head": ("{name}: Die Datei nennt nicht, welche Zahl zu welchem Element gehört. Gelesen werden PDF, Bilder und Textdateien mit "
                        "Zeilen wie „C [%]: …“.",
                        "{name}: The file does not state which number belongs to which element. PDF, images and text files with lines such as "

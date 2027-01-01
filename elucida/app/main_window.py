@@ -6379,6 +6379,7 @@ class MainWindow(QMainWindow):
                 return
         # .DTA: Gamry (Text ab „EXPLAIN“) -> CV, Lade-/Entladedateien (TAG PWR800_…) -> H-Cell; Bruker BES3T (.DTA/.DSC,
         # binär, gleiche Endung) -> EPR. Nur am Inhalt erkannt, nie an der Endung
+        from elucida.formats.epr import is_esp
         from elucida.formats.gamry import gamry_tag
         tags = {p: gamry_tag(p) for p in files if Path(p).suffix.lower() == ".dta" and Path(p).is_file()}
         # U1: Chronoamperometrie -> H-Cell, Seite „Elektrolyse“; mit Zeit und Strom, aber unbekanntem Verfahren: fragen
@@ -6392,7 +6393,7 @@ class MainWindow(QMainWindow):
         cvs = [p for p, t in tags.items() if t is not None and not t.startswith("PWR800")]
         cells = [p for p, t in tags.items() if t is not None and t.startswith("PWR800")]
         bes = [p for p in files if Path(p).is_file() and ((Path(p).suffix.lower() == ".dta" and tags.get(p) is None)
-                                                          or Path(p).suffix.lower() == ".dsc")]
+                                                          or Path(p).suffix.lower() == ".dsc" or is_esp(p))]
         if (cvs or cells or bes) and self.ensure_project():
             for key, ps, tab, load in (("cv", cvs, "cv_tab", "load_files"), ("hcell", cells, "hcell_tab", "load_files"),
                                        ("epr", bes, "epr_tab", "load_exp")):
