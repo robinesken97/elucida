@@ -436,7 +436,7 @@ def excited_parse(report, d):
     assert same(job(td_block("-99.850000000", "0.150000000"))) is None                      # Endenergie = SCF-Energie
     assert same(job(td_block("-100.000000000", "0.15").replace("DE(CIS)", "DE(NEW)"))) is False
     unclear = calc.parse_orca(job(td_block("-99.980000000", "0.150000000")))
-    assert EXC.warning(unclear) == T("exc_w_unclear") and "could not be identified" in EXC.sentence(unclear)
+    assert EXC.warning(unclear) == T("exc_w_unclear", m="TD-DFT/CIS") and "could not be identified" in EXC.sentence(unclear)
     # es zählt der Block vor der LETZTEN Endenergie; mehrere Jobs: der gelesene Job
     last = td.replace("****ORCA TERMINATED", "FINAL SINGLE POINT ENERGY     -100.000000000000\n\n****ORCA TERMINATED")
     assert "excited" not in calc.parse_orca(last) and calc.parse_orca(last)["energy"] == "-100.000000000000"
@@ -450,6 +450,51 @@ def excited_parse(report, d):
     assert "E_el = -1 Eh (excited state 1)" in DFT.collection_text([("A", fr, [0], "-1", EXC.tag_en(c["excited"]))])
     assert DFT.collection_text([("A", fr, [0], "-1")]) == DFT.collection_text([("A", fr, [0], "-1", "")])
     report.append("ORCA TD-DFT total energies: state of the final energy from the printed numbers, last energy only, unclear cases said, plain single points unmarked: OK")
+
+
+def excited_methods(report, d):
+    """ADC(2), EOM-CCSD, STEOM-CCSD, STEOM-DLPNO-CCSD, ROCIS: Layout wie ORCA 5.0/6.0, Zahlen erfunden."""
+    from elucida.app import demo as DEMO
+    from elucida.app.i18n import T
+    from elucida.formats import calc
+    from elucida.tabs import dft as DFT
+    from elucida.tabs import excited as EXC
+    xyz = [(0.0, 0.0, 0.0), (0.0, 0.0, 1.2), (0.0, 0.9, -0.6), (0.0, -0.9, -0.6)]
+    s = DEMO.make_orca_sp(d / "cc.out", "cc", ["C", "O", "H", "H"], xyz, -99.85, "STEOM-CCSD def2-SVP").read_text(encoding="utf-8")
+    mark = "-------------------------   --------------------\nFINAL SINGLE"
+    read = lambda block: calc.parse_orca(s.replace(mark, block + mark))      # noqa: E731
+
+    def states(title, roots):
+        out = ["", "-" * len(title), title, "-" * len(title), ""]
+        for k, de in enumerate(roots, 1):
+            out += [f"IROOT={k:3d}:  {de} au     4.000 eV   32262.0 cm**-1", "  Amplitude    Excitation", "   0.690000    31 ->  36",
+                    "  Ground state amplitude: -0.000001", ""]
+        return "\n".join(out + [title.split()[0] + " done (    1.0 sec)", ""])
+    ccsd = lambda e: f"E(0)                                       ...    -99.000000000\nE(TOT)                                     ...    {e}\n"      # noqa: E731
+    mp2 = "Second-order corrected state energy     ...   -100.000000300\n"
+    eom = states("EOM-CCSD RESULTS (RHS)", ["0.210000", "0.260000"])
+    dlpno = "            RHF EOM-DLPNO-CCSD CALCULATION\n"
+    for block, method, root, ref in (
+            (mp2 + states("ADC(2) RESULTS (RHS)", ["0.150000", "0.250000"]), "ADC(2)", "1", "mp2"),
+            (ccsd("-100.000000300") + states("EOM-CCSD RESULTS (RHS)", ["0.120000", "0.150000"]), "EOM-CCSD", "2", "ccsd"),
+            (ccsd("-100.000000300") + eom + states("STEOM-CCSD RESULTS", ["0.150000", "0.250000"]), "STEOM-CCSD", "1", "ccsd"),
+            (ccsd("-100.000000300") + dlpno + eom + states("STEOM-CCSD RESULTS (SINGLETS) ", ["0.150000", "0.250000"]), "STEOM-DLPNO-CCSD", "1", "ccsd")):
+        c = read(block)
+        x = c["excited"]
+        assert (x["method"], x["root"], x["ref"], x["clear"], x["e_scf"]) == (method, root, ref, True, "-100.000000300"), x
+        assert c["energy"] == "-99.850000000000" and "TD-DFT" not in EXC.warning(c) + EXC.sentence(c) + EXC.tag(x)
+        assert f"to excited state {root} of {'an' if method[0] in 'AE' else 'a'} {method} calculation, not to the ground state" in EXC.sentence(c), EXC.sentence(c)
+        assert method in EXC.warning(c) and "\u2212100.000000300" in EXC.warning(c) and DFT.calc_warnings(c)[0] == EXC.warning(c)
+    # Gegenprobe: Endenergie = CCSD-Grundzustand (wie ORCA 6.0 bei EOM- und STEOM-CCSD), CCSD ohne angeregte Zustände: keine Marke
+    assert "excited" not in read(ccsd("-99.850000000") + eom) and "excited" not in read(ccsd("-99.900000000"))
+    x = read(ccsd("-100.100000000") + eom)
+    assert x["excited"]["clear"] is False and EXC.warning(x) == T("exc_w_unclear", m="EOM-CCSD") and "EOM-CCSD states" in EXC.sentence(x)
+    rocis = lambda e: ("Total Energy       :          -99.70000000 Eh           -2712.97 eV\n                          ORCA ROCIS CALCULATION\n"      # noqa: E731
+                       f"    E[ 0] =   {e} (change=  {e})\n    E[ 0] =   -90.0000000000 (change=  -90.0000000000)\n")
+    c = read(rocis("-99.8500000000"))
+    assert c["excited"]["clear"] and "lowest state of a ROCIS" in EXC.sentence(c) and "\u221299.70000000" in EXC.warning(c), c["excited"]
+    assert read(rocis("-99.8400000000"))["excited"]["clear"] is False
+    report.append("ORCA ADC(2), EOM-CCSD, STEOM-CCSD, STEOM-DLPNO-CCSD and ROCIS: state of the final energy from the printed numbers, ground-state energies unmarked: OK")
 
 
 def excited_views(bench, report, d):
@@ -527,8 +572,8 @@ def excited_views(bench, report, d):
         pg.prof["sp"] += [sp1, sp2]
         got, _p, notes = pg.levels_spec()
         said = [n for n in notes if "TD-DFT" in n]
-        assert len(got) == 2 and said == [T("exc_profile", names=f"eth ({tag})") + " " + T("exc_mixed")] and isinstance(said[0], PG.Hint), notes
-        assert "TD-DFT/CIS calculations (eth: excited state 1)" in PP.methods_html(pg) and got[1]["value"] != value[1]
+        assert len(got) == 2 and said == [T("exc_profile", names=f"eth ({tag})", m="TD-DFT/CIS") + " " + T("exc_mixed")] and isinstance(said[0], PG.Hint), notes
+        assert "excited-state calculations with TD-DFT/CIS (eth: excited state 1)" in PP.methods_html(pg) and got[1]["value"] != value[1]
         pg.prof["sp"] = [sp("gs_a", P, -78.45, False), sp2]
         assert not any("TD-DFT" in n for n in pg.levels_spec()[2]) and "TD-DFT" not in PP.methods_html(pg)
     finally:
@@ -581,6 +626,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210: Endenergie einer TD-DFT-Rechnung, Leser und Sätze
             excited_parse(report, d)
+        with section:
+            # v210: Endenergie bei ADC(2), EOM-CCSD, STEOM-CCSD und ROCIS
+            excited_methods(report, d)
         with section:
             # v210: Endenergie einer TD-DFT-Rechnung in den Ansichten
             excited_views(bench(), report, d)

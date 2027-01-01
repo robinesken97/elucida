@@ -3348,7 +3348,7 @@ class TableTab(CompareTab):
         from elucida.tabs import excited as EXC
         cells = {k: x for (_c, k), x in self.excited_cells().items()}
         names = [f"{_esc(name)} ({EXC.tag_en(cells[rk])})" for rk, name, _v in self.logical()[2] if rk in cells]
-        return f"DFT energies from TD-DFT/CIS calculations, not ground-state energies: {', '.join(names)}." if names else ""
+        return f"Energies from {EXC.methods(cells.values())} calculations, not ground-state SCF energies: {', '.join(names)}." if names else ""
 
     def table_blocks(self, name, header, rows, top, bold):
         note = self.excited_note()

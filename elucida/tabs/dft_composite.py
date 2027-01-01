@@ -89,7 +89,7 @@ def issue_text(i, eq):
     if "role" in kw:
         kw["role"] = role_name(kw["role"], eq)
     if "state" in kw:
-        kw["state"] = EXC.tag(kw["state"])
+        kw.update(state=EXC.tag(kw["state"]), m=EXC.method(kw["state"]))
     if "solv" in kw:
         kw["solv"] = ", ".join(x for x in kw["solv"] if x)
     if "shift" in kw:
@@ -679,7 +679,7 @@ class CompositePage:
             exc = {sp["name"]: sp["files"][t["role"]]["excited"] for _e, sp, _r in rows if t["src"] == "calc" and C.QUANTITIES[t["qty"]][1]
                    and (sp["files"].get(t["role"]) or {}).get("excited")}
             if exc:
-                out += (f" The term {XRAY.to_html(C.term_markup(t))} comes from TD-DFT/CIS calculations for "
+                out += (f" The term {XRAY.to_html(C.term_markup(t))} comes from {EXC.methods(exc.values())} calculations for "
                         + "; ".join(f"{html.escape(n)} ({EXC.tag_en(x)})" for n, x in exc.items()) + ".")
             if t["src"] == "std":
                 out += (" The change of standard state from an ideal gas at 1 atm to a solution of 1 mol L<sup>−1</sup>, "

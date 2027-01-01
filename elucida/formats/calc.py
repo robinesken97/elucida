@@ -165,11 +165,17 @@ ORCA_KEYS = ("Program Version", "INPUT FILE", "Total Charge", "Multiplicity", "F
              "VIBRATIONAL FREQUENCIES", "CPCM SOLVATION MODEL", "SMD", "Solvent:", "Epsilon ", "CPCM Dielectric",
              "Free-energy (cav+disp)", "THERMOCHEMISTRY AT", "Temperature", "Pressure", "Point Group:", "Quasi RRHO",
              "Nuclear Repulsion", "ORCA TERMINATED NORMALLY", "Number of atoms", "CIS/TD-DFT TOTAL ENERGY",
-             "Dispersion correction") + tuple(lab for _, lab in ORCA_THERMO)
+             "Dispersion correction", "E(TOT)", "Second-order corrected state energy", "EOM-CCSD RESULTS", "ADC(2) RESULTS",
+             "EOM-DLPNO-CCSD CALCULATION", "ORCA ROCIS CALCULATION", "E[ 0] =", "Total Energy       :") + tuple(lab for _, lab in ORCA_THERMO)
 # Block „CIS/TD-DFT TOTAL ENERGY“ vor der Endenergie (gleich in ORCA 5.0, 6.0, 6.1 und 7.0; „SOC …“ geprüft an 7.0)
 _TD_SCF = re.compile(r"^\s*E\(SCF\)\s*=\s*(-?\d+\.\d+)\s+Eh\s*$")
 _TD_ROOT = re.compile(r"^\s*(?:DE\((?:CIS|TD-DFT|TDA)\)|E\((SOC CIS)\))\s*=\s*(-?\d+\.\d+)\s+Eh\s+\((?:SOC )?Root\s+(\d+)\)\s*$")
 _TD_FLIP = re.compile(r"(?m)^\s*(?:SF-TDA EXCITED STATES|\(SPIN-FLIP GROUND STATE\)|SPIN FLIP ABSORPTION SPECTRUM)")
+# EOM-CCSD, STEOM-CCSD, ADC(2): Endenergie = Grundzustand + Anregung (ORCA 5.0: alle; 6.0: ADC(2) und STEOM-DLPNO-CCSD) oder die
+# CCSD-Energie des Grundzustands (6.0: EOM-CCSD, STEOM-CCSD). Es entscheiden immer die gedruckten Zahlen, nie die Version.
+_CC_RESULTS = re.compile(r"^(STEOM-CCSD|EOM-CCSD|ADC\(2\)) RESULTS\b")
+_CC_GROUND = re.compile(r"^(E\(TOT\)|Second-order corrected state energy)\s+\.{3}\s+(-?\d+\.\d+)$")
+_CC_ROOT = re.compile(r"^\s*IROOT=\s*(\d+):\s+(-?\d+\.\d+)\s+au\b")
 _NOT_CONV = re.compile("OPTIMIZATION DID NOT CONVERGE", re.I)          # Schreibweise wechselt
 
 
@@ -197,6 +203,21 @@ def _excited(td, energy, disp):
     return dict(td, clear=False)
 
 
+def _excited_cc(cc, energy):
+    """Dasselbe für EOM-CCSD, STEOM-CCSD und ADC(2): Zustand, dessen Anregung (6 Nachkommastellen) die Endenergie ergibt."""
+    if energy is None:
+        return None
+    x = dict(root="", de="", e_scf=cc["ground"], kind="cc", method=cc["method"], ref=cc["ref"], clear=False)
+    if cc["ground"]:
+        gap = Decimal(energy) - Decimal(cc["ground"])
+        if abs(gap) < Decimal("3e-8"):
+            return None
+        fit = [(r, de) for r, de in cc["roots"] if abs(gap - Decimal(de)) < Decimal("1e-6")]
+        if fit:
+            x.update(root=fit[0][0], de=fit[0][1], clear=True)
+    return x
+
+
 def _key_lines(text, n):
     """Aufsteigende Nummern der Zeilen (von n), in denen ein Text aus ORCA_KEYS steht."""
     pos = [m.start() for m in _NOT_CONV.finditer(text)]
@@ -212,6 +233,7 @@ def _key_lines(text, n):
 def _orca_job(text) -> dict:
     c = _calc()
     c["program"] = "ORCA"
+    cc, dlpno, rocis, scf = {}, False, None, ""           # Blöcke der übrigen Methoden mit angeregten Zuständen, letzte SCF-Energie
     td = disp = None                                     # CIS/TD-DFT-Block und Dispersion vor der nächsten Endenergie
     L = text.splitlines()
     n = len(L)
@@ -246,11 +268,38 @@ def _orca_job(text) -> dict:
             m = re.search(_E, s)                 # danach evtl. „(Wavefunction not fully converged!)“
             c["energy"] = m.group(1) if m else c["energy"]
             c.pop("excited", None)
-            if m and (got := _excited(td, c["energy"], disp)):
+            got = None
+            if m and rocis is not None:                  # geprüft an 5.0 und 6.0: tiefster ROCIS-Zustand (Zustand 0), nicht das SCF
+                got = dict(root="0", de="", e_scf=scf, kind="rocis", method="ROCIS",
+                           clear=any(abs(Decimal(c["energy"]) - Decimal(e)) < Decimal("1e-9") for e in rocis))
+            elif m:
+                got = _excited_cc(cc, c["energy"]) if cc.get("method") else _excited(td, c["energy"], disp)
+            if got:
                 c["excited"] = got
-            td = disp = None
+            td = disp = rocis = None
+            cc, dlpno = {}, False
         elif "CIS/TD-DFT TOTAL ENERGY" in s:
             td = _td_total(L[i + 1:i + 8])
+        elif m := _CC_GROUND.match(s):
+            cc.update(ground=m[2], ref="ccsd" if m[1] == "E(TOT)" else "mp2")
+        elif "EOM-DLPNO-CCSD CALCULATION" in s:
+            dlpno = True
+        elif m := _CC_RESULTS.match(s):
+            cc.update(method=m[1].replace("-CCSD", "-DLPNO-CCSD") if dlpno else m[1], roots=[])
+            cc.setdefault("ground", "")
+            cc.setdefault("ref", "")
+            for ln in L[i + 1:i + 4000]:                 # Zustände mit ihren Anteilen, bis zur nächsten Überschrift
+                if r := _CC_ROOT.match(ln):
+                    cc["roots"].append((r[1], r[2]))
+                elif cc["roots"] and ln[:1].strip():
+                    break
+        elif "ORCA ROCIS CALCULATION" in s:
+            rocis = []
+        elif s.startswith("E[ 0] =") and rocis is not None:
+            rocis += re.findall(r"^E\[ 0\] =\s*(-?\d+\.\d+)", s)
+        elif s.startswith("Total Energy       :"):
+            m = re.search(r":\s*(-?\d+\.\d{1,12})\d*\s+Eh", s)          # ORCA 6: 14 Stellen, so viele wie die Endenergie
+            scf = m.group(1) if m else scf
         elif s.startswith("Dispersion correction"):
             m = re.match(r"Dispersion correction\s+(-?\d+\.\d+)$", s)
             disp = m.group(1) if m else disp
