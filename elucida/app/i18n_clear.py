@@ -86,9 +86,9 @@ TEXTS = {
     "kin_end_col": ("Endwert", "Final value"),
     "kin_end_none": ("kein Fit mit Endwert (mindestens vier Punkte, und die Kurve muss sichtbar flacher werden)",
                      "no fit with a final value (at least four points, and the curve must visibly level off)"),
-    "kin_trend": ("{what}: Die Punkte liegen abschnittsweise über und unter der Fitkurve, die Gleichung passt also nicht gut. Bleibt am Ende "
+    "kin_trend": ("{what}: Die Punkte weichen mehr als zufällig von der Fitkurve ab, die Gleichung passt also nicht gut. Bleibt am Ende "
                   "ein Rest, „Mit Endwert“ einschalten.",
-                  "{what}: the points lie above and below the fitted curve in stretches, so the equation does not describe them well. If "
+                  "{what}: the points deviate from the fitted curve by more than chance, so the equation does not describe them well. If "
                   "something remains at the end, switch on “With final value”."),
     "kin_trend_end": ("{what}: Auch mit Endwert liegen die Punkte abschnittsweise über und unter der Fitkurve. Vermutlich ist es kein "
                       "einfacher Zerfall erster Ordnung.",
