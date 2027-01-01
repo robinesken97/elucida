@@ -136,3 +136,56 @@ def iso_text(r):
     return f"isosurface enclosing {r.st.get('orb_frac', ORB.ISO_FRACTION):g}% of the orbital density"
 
 
+
+
+# ============================================================================ Molekülgeometrien (Überlagerung)
+MIN_HEAVY = 4                                               # kleinere Teilchen (Lösungsmittel, Ionen) stehen nicht zur Wahl
+
+
+def sources(main, rec):
+    """Strukturen einer Verbindung aus Kristall und Rechnung -> [dict(id, kind „xray“/„dft“, name)]; öffnet keine Messdatei."""
+    out = [dict(id=f"x:{e.get('name') or ''}:{e.get('block') or ''}", kind="xray", name=e.get("name") or e.get("block") or "", e=e)
+           for e in state_of(main, rec, "xray").get("entries") or [] if e.get("file")]
+    return out + [dict(id=f"d:{e.get('uid') or e['file']}", kind="dft", name=e.get("name") or Path(e["file"]).stem, e=e)
+                  for e in state_of(main, rec, "dft").get("entries") or [] if e.get("file")]
+
+
+def geometry(main, rec, src):
+    """Struktur einer Quelle -> dict(mol, parts [Atomnummern je Teilchen mit ≥ MIN_HEAVY Nicht-H-Atomen], view oder None, level, disorder,
+    truncated). Fehlordnung: nur die Hauptlage. ValueError mit Text, wenn die Datei fehlt oder nicht lesbar ist."""
+    e = src["e"]
+    if not Path(e["file"]).exists():
+        raise ValueError(T("cmp_geo_gone", f=Path(e["file"]).name))
+    slot = ("cmpgeo", _stamp(e["file"]), src["id"])
+
+    def read():
+        if src["kind"] == "xray":
+            b = next((b for b in XRAY.structure_blocks(e["file"]) if b.name == e.get("block")), None)
+            if b is None:
+                raise ValueError(T("cmp_geo_gone", f=Path(e["file"]).name))
+            S = XRAY.Structure(b)
+            mol = XRAY.Molecule(S, "main")
+            level, parts = "", bool(S.parts())
+        else:
+            from elucida.tabs import dft_pages as PG
+            r = dft(main, rec)
+            mol = r.molecule(e, False)
+            if mol is None:
+                raise ValueError("; ".join(r.notes) or Path(e["file"]).name)
+            level, parts = PG.level_of_theory(r.calc_of(e)), False
+        big = [f["atoms"] for f in mol.fragments if sum(mol.atoms[k]["el"] not in ("H", "D") for k in f["atoms"]) >= MIN_HEAVY]
+        return dict(mol=mol, parts=big, level=level, disorder=parts, truncated=bool(mol.truncated))
+    got = main.extra_cache.get(slot)
+    if got is None:
+        got = main.extra_cache[slot] = read()
+    v = e.get("view")
+    return dict(got, view=np.array(v, float).reshape(3, 3) if v and len(v) == 9 else None)
+
+
+def particle(geo, k):
+    """Teilchen k einer Struktur für `core.superpose`: els, xyz, bonds, labels."""
+    mol, idx = geo["mol"], sorted(geo["parts"][k])
+    pos = {a: i for i, a in enumerate(idx)}
+    return dict(els=[mol.atoms[a]["el"] for a in idx], xyz=np.array([mol.atoms[a]["xyz"] for a in idx], float),
+                bonds=[(pos[a], pos[b]) for a, b in mol.bonds if a in pos and b in pos], labels=[mol.atoms[a]["label"] for a in idx],
+                disorder=any(mol.atoms[a].get("part") for a in idx))

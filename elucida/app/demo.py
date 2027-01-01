@@ -358,10 +358,10 @@ def mol_cdxml(m) -> str:
     return "".join(xml)
 
 
-def mol_3d(smiles, twist=None):
+def mol_3d(smiles, twist=None, angle=8.0):
     """Erfundene 3D-Geometrie: RDKit ETKDG (fester Startwert) + MMFF, im Hauptachsensystem der Nicht-H-Atome (x zeigt
     zum ersten Atom, y zum ersten N). twist=(a, b): Den Rest hinter b um die Achse a→b drehen, bis die Ringe an a und
-    b 8° einschließen (MMFF lässt Arylalkine beliebig verdreht, Kristall und DFT sind fast planar).
+    b `angle` Grad einschließen (MMFF lässt Arylalkine beliebig verdreht, Kristall und DFT sind fast planar).
     -> (Molekül mit H, Koordinaten in Å)"""
     from rdkit import Chem
     from rdkit.Chem import AllChem
@@ -379,7 +379,7 @@ def mol_3d(smiles, twist=None):
             v -= (v @ ax) * ax
             return v / np.linalg.norm(v)
         na, nb = normal(a), normal(b)
-        ang = np.radians(8.0) - np.arctan2(np.cross(na, nb) @ ax, na @ nb)
+        ang = np.radians(angle) - np.arctan2(np.cross(na, nb) @ ax, na @ nb)
         K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
         R = np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
         dist = Chem.GetDistanceMatrix(m)
@@ -1061,7 +1061,8 @@ def load_data(w, inp, name="S3"):
     _tick()
     # X-Ray: erfundene Struktur aus der 3D-Geometrie des Moleküls
     m3, P = mol_3d(c["smiles"], c.get("twist"))
-    w.xray_tab.load_cif(str(make_cif(inp / "xray" / f"{name}.cif", name, m3, P, c["cell"], c["place"])))
+    w.xray_tab.load_cif(str(make_cif(inp / "xray" / f"{name}.cif", name, m3, mol_3d(c["smiles"], c.get("twist"), 1.0)[1],
+                                       c["cell"], c["place"])))     # im Kristall flacher als in der Rechnung: RMSD der Überlagerung nicht 0
     w.xray_state["current"] = w.xray_state["entries"][0]["uid"]
     # ausgewählte Parameter: C≡C und der Winkel davor (in S2 und S3 dieselben Labels: eine Spalte im Vergleich)
     w.xray_state["entries"][0]["params"] = [{"atoms": ["C6", "C7"]}, {"atoms": ["C5", "C6", "C7"]}]

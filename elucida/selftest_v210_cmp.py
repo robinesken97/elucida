@@ -391,6 +391,102 @@ def orbitals(bench, report):
     report.append("Comparison HOMO/LUMO: energies and gap read from the output, pictures, other methods and programs flagged, open shells left out, exports: OK")
 
 
+def superposition(report):
+    """`core.superpose` gegen RDKit (`GetBestRMS`): erfundene Konformere mit vertauschter Atomfolge; Mehrdeutiges wird abgelehnt."""
+    from rdkit import Chem
+    from rdkit.Chem import AllChem, rdMolAlign
+    from elucida.core import superpose as SUP
+    rng = np.random.default_rng(3)
+
+    def mol(smiles, seed=1, mix=False):
+        m = Chem.AddHs(Chem.MolFromSmiles(smiles))
+        assert AllChem.EmbedMolecule(m, randomSeed=seed) == 0
+        if mix:
+            m = Chem.RenumberAtoms(m, [int(i) for i in rng.permutation(m.GetNumAtoms())])
+        return m, dict(els=[a.GetSymbol() for a in m.GetAtoms()], xyz=m.GetConformer().GetPositions(),
+                       bonds=[(b.GetBeginAtomIdx(), b.GetEndAtomIdx()) for b in m.GetBonds()])
+    for smiles in ("CCOc1ccc(C#N)cc1", "CC(C)(C)c1ccccc1C(F)(F)F", "C[C@H](N)C(=O)OCC", "CC(C)c1cccc(C(C)C)c1N"):
+        (ma, A), (mb, B) = mol(smiles), mol(smiles, 2, True)
+        f = SUP.superpose(A, B)
+        want = rdMolAlign.GetBestRMS(Chem.RemoveHs(mb), Chem.RemoveHs(ma))
+        assert abs(f["rmsd"] - want) < 1e-3 and np.linalg.det(f["R"]) > 0.999 and f["same"], (smiles, f["rmsd"], want)
+        ha, hb = SUP.heavy(A), SUP.heavy(B)                                                     # Weg für sehr viele Zuordnungen: dasselbe Ergebnis
+        maps = SUP._terminal_maps(A, B, SUP.graph(A, ha), SUP.graph(B, hb), ha, hb, False)
+        assert abs(SUP._rmsds(A["xyz"][ha], B["xyz"][hb], maps, False).min() - want) < 1e-3, smiles
+        h = SUP.superpose(A, B, with_h=True)
+        assert h["n_h"] == A["els"].count("H") and len({j for _i, j in h["pairs"]}) == len(A["els"])
+        d = [A["xyz"][i] - ((B["xyz"][j] - h["cB"]) @ h["R"].T + h["cA"]) for i, j in h["pairs"]]
+        assert abs(np.sqrt(np.mean(np.sum(np.square(d), axis=1))) - h["rmsd"]) < 1e-9
+    A = mol("C[C@H](N)C(=O)OCC")[1]                                                             # Spiegelbild: nur auf Wunsch
+    B = dict(A, xyz=A["xyz"] * [1, 1, -1])
+    plain = SUP.superpose(A, B)
+    assert plain["rmsd"] > 0.2 and plain["other"] < 1e-6 and SUP.superpose(A, B, mirror=True)["rmsd"] < 1e-6
+    f = SUP.superpose(mol("CCOc1ccc(C#N)cc1")[1], mol("CCOc1ccc(N)cc1", 2)[1])                  # gemeinsamer Teil
+    assert not f["same"] and f["heavy"] == 9 and f["full"] == (11, 10)
+    for a, b, why in (("Cc1ccc(CC)cc1", "Cc1ccccc1", "ambiguous"), ("CCCCO", "c1ccncc1", "none"), ("CCO", "CCO", "small")):
+        try:
+            SUP.superpose(mol(a)[1], mol(b)[1])
+        except SUP.Refused as ex:
+            assert ex.why == why, (a, b, ex.why)
+        else:
+            raise AssertionError((a, b))
+    report.append("Superposition of structures: RMSD equals RDKit's best RMS, H atoms, mirror image only on request, ambiguous matches refused: OK")
+
+
+def overlays(bench, report):
+    """Überlagerung: Vorgabe Kristall gegen Rechnung, RMSD aus den Koordinaten der CSV-Paare nachgerechnet, Ansicht, Ablehnung, Export."""
+    import csv
+    from types import SimpleNamespace as NS
+    from elucida.app import compare_geo as GEO
+    cp, t = fresh(bench, "geo")
+    t.render()
+    mols = t.data()["mols"]
+    assert [x["src"]["kind"] for x in mols] == ["xray", "dft"] and [x["name"] for x in mols] == ["S3 (X-ray)", "S3 (calc.)"], t._notes
+    f = mols[1]["fit"]
+    assert f["heavy"] == 18 and 0.01 < f["rmsd"] < 0.5 and f["same"], f["rmsd"]
+    assert f"RMSD {f['rmsd']:.3f} Å" in t.si_caption("") and "18 non-hydrogen atoms" in t.si_caption("") and "crystal structure" in t.si_caption("")
+    assert "Hydrogen atoms were not used" in t.si_caption("") and "assignments" in t.methods_text()
+    files, bad = bench.export("all", bench.pub)
+    assert not bad, bad
+    rows = list(csv.reader(next(p for p in files if p.suffix == ".csv").read_text(encoding="utf-8-sig").splitlines()))[1:]
+    assert len(rows) == 18 and abs(np.sqrt(np.mean([float(r[4]) ** 2 for r in rows])) - f["rmsd"]) < 1e-3
+    assert all(r[1][0] == r[3][0] for r in rows)
+    # Drehen mit der Maus ändert nur die Ansicht
+    view, box = t.F.view.copy(), t.F.fig.bbox
+    at = lambda x, y: NS(x=x * box.width, y=y * box.height, button=1, canvas=t.canvas, guiEvent=None, inaxes=t.F.ax, name="")     # noqa: E731
+    t.turn_press(at(0.5, 0.4))
+    t.turn_drag(at(0.7, 0.5))
+    t.turn_release(at(0.7, 0.5))
+    assert t.st["view"] and not np.allclose(t.F.view, view) and t.data()["mols"][1]["fit"]["rmsd"] == f["rmsd"]
+    t.render()
+    assert np.allclose(t.F.view.ravel(), t.st["view"], atol=1e-5)
+    t.btn_view.click()
+    assert t.st["view"] is None and np.allclose(t.F.view, view)
+    # mit H-Atomen
+    t.cb["with_h"].setChecked(True)
+    t.timer.stop()
+    t.render()
+    g = t.data()["mols"][1]["fit"]
+    assert g["n_h"] == sum(e == "H" for e in mols[0]["P"]["els"]) and "hydrogen atoms, RMSD" in t.si_caption("") and "systematically shorter" in t.methods_text()
+    t.cb["with_h"].setChecked(False)
+    # zwei Verbindungen: nur der gemeinsame Teil oder mit Grund gar nicht
+    for m in t.members():
+        m["on"] = t.page.records[m["dir"]]["name"] == "S2" or m is t.members()[1]
+    t.timer.stop()
+    t.render()
+    d = t.data()
+    assert (len(d["mols"]) == 2 and not d["mols"][1]["fit"]["same"] and any("S2" in n for n in d["told"])) or any("S2" in n for n in d["skipped"]), d
+    rec = t.page.records[t.members()[1]["dir"]]
+    assert len(GEO.sources(t.main, rec)) >= 2 and CMP_status(rec) == "ok"
+    cp.save()
+    report.append("Comparison overlay of structures: crystal against calculation, RMSD recalculated from the exported pairs, rotation, H atoms, other compounds, exports: OK")
+
+
+def CMP_status(rec):
+    from elucida.app import comparison as CMP
+    return CMP.status(rec, "geo", {})
+
+
 def CMP_text(ann):
     return ann.get_text().replace("\u2212", "-").replace("$", "")
 
@@ -420,6 +516,12 @@ def run(section, report, out, pub=None):
         with section:
             # v210_cmp: HOMO und LUMO mehrerer Verbindungen
             orbitals(bench(), report)
+        with section:
+            # v210_cmp: Überlagerung zweier Moleküle gegen RDKit
+            superposition(report)
+        with section:
+            # v210_cmp: Strukturen überlagert
+            overlays(bench(), report)
     finally:
         if b is not None:
             b.close()

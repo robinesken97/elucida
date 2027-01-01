@@ -280,12 +280,12 @@ class XYTab(CMP.CompareTab):
         x, y = (np.array([p[a] for p in pts]) for a in "xy")
         curves = [{"x": x, "y": y, "val": y, "ls": "none", "label": None, "tag": "points", "names": [p["rec"]["name"] for p in pts]}]
         labels = []
-        for p in pts:                                        # jeder Punkt für sich: Farbe, Klick und Anzeige der Verbindung
-            curves.append({"member": p["m"]["key"], "x": np.array([p["x"]]), "y": np.array([p["y"]]), "val": np.array([p["y"]]), "ls": "none",
+        for p in pts:                                        # jeder Punkt für sich: Farbe, Klick und Anzeige der Verbindung (doppelt: Labels meiden ihn)
+            curves.append({"member": p["m"]["key"], "x": np.array([p["x"]] * 2), "y": np.array([p["y"]] * 2), "val": np.array([p["y"]] * 2), "ls": "none",
                            "marker": "o", "ms": 6, "color": p["m"]["color"], "label": None, "tag": p["rec"]["name"], "aux": True})
             if st["names"]:
                 labels.append({"key": f"label_{p['m']['key']}", "lam": p["x"], "y": p["y"], "text": p["rec"]["name"], "color": p["m"]["color"],
-                               "off_lines": True})
+                               "off_lines": True, "_p": p})
         f = d["fit"]
         if f:
             xf = np.array([x.min(), x.max()])                 # nur zwischen den Punkten, nie darüber hinaus
@@ -296,6 +296,12 @@ class XYTab(CMP.CompareTab):
             cfg[k] = [float(v.min()) - pad * h, float(v.max()) + (pad + (0.06 if k == "ylim" else 0.0)) * h]
         if not st["x_auto"]:
             cfg["xlim"] = [st["x_min"], st["x_max"]]
+        x0, x1 = cfg["xlim"]
+        for lab in labels:                                   # Seite: weg von der Geraden; am Rand nach innen, damit der Name ganz im Bild steht
+            p, half = lab.pop("_p"), 0.5 * core.label_kw(cfg)["fontsize"] * 0.6 * len(lab["text"]) / (72 * cfg["figsize_in"][0] * 0.8)
+            at = (p["x"] - x0) / ((x1 - x0) or 1.0)
+            under = f and p["y"] < f["a"] + f["b"] * p["x"]
+            lab["side"] = "right" if at - half < 0.015 else "left" if at + half > 0.985 else "below" if under else "above"
         if st["ymax"] > 0:
             cfg["ylim"][1] = st["ymax"]
         cfg["xlabel"], cfg["ylabel"], cfg["legend"] = d["ax"]["x"][2], d["ax"]["y"][2], False

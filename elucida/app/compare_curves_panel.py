@@ -8,3 +8,13 @@ class CurvesPanel(ComparePanel):
         if k == "y" and not own and (getattr(self.F, "cfg", None) or {}).get("y_log"):
             return 10.0 ** lo, 10.0 ** hi, own
         return lo, hi, own
+
+
+class PicturePanel(ComparePanel):
+    """Niveaus und Moleküle: keine Kurven, die Karte heißt „Darstellung“."""
+    CARDS = tuple((g, k, icon, "cv_display" if k == "display" else title, where) for g, k, icon, title, where in ComparePanel.CARDS)
+
+
+class MoleculesPanel(PicturePanel):
+    """Überlagerte Moleküle haben keine Achsen und keine Labels."""
+    SKIP = ("axes", "texts")

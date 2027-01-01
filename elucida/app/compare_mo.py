@@ -164,19 +164,19 @@ class OrbitalsTab(CMP.CompareTab):
         pic = st["pic_h"] / 100 if pics else 0.0
         pad = text + (pic + 0.02 if pics else 0.03)          # Anteil der Achse über dem höchsten und unter dem tiefsten Niveau
         full = span / (1 - 2 * pad)
-        cfg["xlim"], cfg["ylim"] = [-0.5, n - 0.5], [min(e) - pad * full, max(e) + pad * full]
+        cfg["xlim"], cfg["ylim"] = [-0.5, n - 0.5] if st["x_auto"] else [st["x_min"], st["x_max"]], [min(e) - pad * full, max(e) + pad * full]
         if st["ymax"] != 0:
             cfg["ylim"][1] = st["ymax"]
-        lo, hi = cfg["ylim"]
+        (lo, hi), (x0, x1) = cfg["ylim"], cfg["xlim"]
         for (k, which), (asset, _iso) in pics.items():
             at = (rows[k][2]["mo"][which == "LUMO"] - lo) / (hi - lo)
             rh, rw = asset["rgba"].shape[:2]
-            wide = 0.94 / n * cfg["figsize_in"][0] * 0.84 / (cfg["figsize_in"][1] * 0.84)       # Platz in Einheiten der Achsenhöhe
+            wide = 0.94 / abs(x1 - x0) * cfg["figsize_in"][0] * 0.84 / (cfg["figsize_in"][1] * 0.84)       # Platz in Einheiten der Achsenhöhe
             h = min(pic, wide * rh / rw)
             w = h * rw / rh * cfg["figsize_in"][1] / cfg["figsize_in"][0]
             y = at + text if which == "LUMO" else at - text - h
             cfg["images"].append({"file": f"{which}.png", "id": f"{which.lower()}_{rows[k][0]['key']}", "_asset": asset, "width": w, "height": h,
-                                  "pos": [(k + 0.5) / n - w / 2, y], "keep_width": True})
+                                  "pos": [(k - x0) / (x1 - x0) - w / 2, y], "keep_width": True})
         cfg.update(arrows=arrows, x_names=names, xlabel="", ylabel="$\\mathit{E}$ [eV]", legend=False)
         return cfg, curves, labels, []
 

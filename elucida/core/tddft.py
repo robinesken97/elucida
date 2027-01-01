@@ -487,7 +487,7 @@ class SimpleFigure(core.Figure):
         self.plt, self.cfg, self.layout = plt, cfg, layout or {}
         self.results = []
         self.curves = curves
-        self.spectra = [c for c in curves if len(c["x"])]
+        self.spectra = [c for c in curves if len(c["x"]) and not c.get("names")]     # names: lose Punkte, keine Linie
         if fig is None:
             fig = plt.figure(figsize=cfg["figsize_in"])
         else:

@@ -56,7 +56,7 @@ ALL_SOURCES = SOURCES + MORE.EXTRA                  # dazu die weiteren Stände 
 CURVE_POINTS = 600                                  # glatte Kurven (TD-DFT verbreitert): weniger Punkte genügen
 MAX_POINTS = 1500                                  # Kurven im Stand: höchstens so viele Punkte (Datei bleibt klein)
 MAX_CYCLES = 10                                    # CV: Zyklen 1 … 10 je Messung im Stand (dazu der ausgewertete)
-KINDS = ("cv", "spectra", "nmr", "hcell", "uvkin", "curves", "xy", "mo", "table", "panels")   # Reihenfolge im Menü „Neuer Vergleich …“
+KINDS = ("cv", "spectra", "nmr", "hcell", "uvkin", "curves", "xy", "mo", "geo", "table", "panels")   # Reihenfolge im Menü „Neuer Vergleich …“
 KIND_SOURCES = {"cv": ("cv",), "hcell": ("hcell",), "uvkin": ("uvkin",), "table": SOURCES}    # ohne Zustand des Vergleichs: alles, was er lesen könnte
 NORM_MIN = 0.02                                    # Normierungsbereich: Maximum darin mindestens 2 % des Spektrenmaximums
 EPR_NU_TOL = 2e-4                                  # gleiche Mikrowellenfrequenz (relativ), wie der EPR-Tab beim Dunkelspektrum
@@ -836,7 +836,8 @@ def read_compound(cdir, rel=None) -> dict:
             "formula": comp.get("formula") or "", "mw": comp.get("mw"), "mp": comp.get("mp") or "",
             "oil": bool(comp.get("oil")), "structure": struct if struct and Path(struct).exists() else None,
             "tabs": tabs, "stale": stale, "missing": missing, "old": [k for k, e in tabs.items() if old_rule(k, e, state.get(state_key(k)), cdir)],
-            "kept": [k for k in tabs if kept_rule(k, state.get(state_key(k)))], "nmr1d": NC.entries(state.get("nmr"), cdir)}
+            "kept": [k for k in tabs if kept_rule(k, state.get(state_key(k)))], "nmr1d": NC.entries(state.get("nmr"), cdir),
+            "geo": sum(bool(e.get("file")) for k in ("xray", "dft") for e in (state.get(k) or {}).get("entries") or [])}
 
 
 def nmr_specs(rec, nuc=None) -> list:
@@ -891,6 +892,8 @@ def status(rec, kind, st=None) -> str:
     """„ok“, „outdated“ (Stand passt nicht mehr), „missing“ (Daten ohne Stand) oder „none“ (keine Daten)."""
     if kind == "nmr":                                     # liest Rohdaten und Verarbeitung der Projektdatei, keinen Stand
         return "ok" if nmr_specs(rec, (st or {}).get("nucleus")) else "none"
+    if kind == "geo":                                     # liest CIF und Ausgaben der Projektdatei, keinen Stand
+        return "ok" if rec.get("geo") else "none"
     keys = needs(kind, st)
     if kind in ("table", "xy") and st is not None and not keys:   # nur Formel/M/Smp. oder eigene Spalten: Projektdatei, immer aktuell
         return "ok"
@@ -1445,7 +1448,7 @@ class CompareTab(TABS.FigureTab):
 
     def _say_no_data(self):
         """Hat keine Verbindung Daten für diesen Inhalt, nennt die leere Fläche die Tabs, aus denen sie kommen."""
-        g, keys = self.empty_guide, needs(self.KIND, self.st) or (("nmr",) if self.KIND == "nmr" else ())
+        g, keys = self.empty_guide, needs(self.KIND, self.st) or {"nmr": ("nmr",), "geo": ("xray", "dft")}.get(self.KIND, ())
         if g is None or not keys or self.quick or not self.members():
             return
         none = all(status(self.page.records[m["dir"]], self.KIND, self.st) == "none" for m in self.members())
@@ -4105,6 +4108,8 @@ class ComparePage(QWidget):
             from elucida.app.compare_panels import PanelsTab as cls
         elif kind == "nmr":
             from elucida.app.nmr_stack import NMRStackTab as cls
+        elif kind == "geo":
+            from elucida.app.compare_fit import FitTab as cls
         elif kind == "mo":
             from elucida.app.compare_mo import OrbitalsTab as cls
         elif kind == "xy":

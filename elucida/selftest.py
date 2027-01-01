@@ -17782,12 +17782,12 @@ def _g_comparison(ctx):
             pf_.write_text(yaml_c_.safe_dump(raw_, allow_unicode=True, sort_keys=False), encoding="utf-8")
             r3_ = CMP.read_compound(dcmp_ / "S3")
             # 1.5.0: SEC von S3 nimmt die Referenz aus dem CV-Tab -> sein Stand veraltet mit (Fingerabdruck fp_part)
-            assert r3_["stale"] == ["cv", "sec"] and "cv" not in r3_["tabs"] and CMP.status(r3_, "cv") == "outdated", r3_["stale"]
+            assert r3_["stale"] == ["cv", "sec", "x_sec"] and "cv" not in r3_["tabs"] and CMP.status(r3_, "cv") == "outdated", r3_["stale"]
             assert CMP.auto_value("cv1_e12", r3_, {}) == ""   # veraltet: kein Wert (nie der alte)
             # ohne Stand (z. B. ältere Verbindung): fehlt -> Aktualisieren öffnet sie kurz
             CMP.snapshot_path(dcmp_ / "S2").unlink()
             r2_ = CMP.read_compound(dcmp_ / "S2")
-            assert r2_["missing"] == ["eps", "epr", "irms", "xray", "nmr", "uvkin", "hrms", "syn"] and CMP.status(r2_, "table") == "missing", r2_
+            assert [k_ for k_ in r2_["missing"] if k_[:2] != "x_"] == ["eps", "epr", "irms", "xray", "nmr", "uvkin", "hrms", "syn"] and CMP.status(r2_, "table") == "missing", r2_
             w.open_publication(dcmp_)
             pp_c_ = w.pub_page
             cp_ = pp_c_.compare_page
@@ -17823,9 +17823,9 @@ def _g_comparison(ctx):
             assert pp_c_.project_tabs.currentWidget() is cp_ and w.project_dir is None
             r_ = cp_.records["S2"]
             assert not r_["stale"] and not r_["missing"], r_
-            assert cp_.records["S3"]["stale"] == ["cv", "sec"] and CMP.status(cp_.records["S3"], "table", cp_.item["st"]) == "ok"
+            assert cp_.records["S3"]["stale"] == ["cv", "sec", "x_sec"] and CMP.status(cp_.records["S3"], "table", cp_.item["st"]) == "ok"
             assert cp_.tab.btn_refresh.isHidden()
-            assert CMP.refresh_compounds(w, dcmp_, [dcmp_ / "S3"], ("cv", "sec")) == 1     # für die folgenden Abschnitte
+            assert CMP.refresh_compounds(w, dcmp_, [dcmp_ / "S3"], ("cv", "sec", "x_sec")) == 1     # für die folgenden Abschnitte
             cp_._dirty = True
             cp_.load("demo00table")
             assert not cp_.records["S3"]["stale"] and not cp_.records["S3"]["missing"], cp_.records["S3"]
