@@ -13,7 +13,7 @@ import os
 import re
 
 import shiboken6
-from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (QAccessible, QAccessibleAnnouncementEvent, QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplication,
                            QIcon, QImage, QPainter, QPalette, QPen, QPixmap)
 from PySide6.QtSvg import QSvgRenderer
