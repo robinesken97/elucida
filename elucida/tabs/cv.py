@@ -1102,6 +1102,8 @@ class CVTab(TABS.FigureTab):
             conv = self.shown_convention(metas)
             if conv and ((pub.get("conv") and pub["conv"] != conv) or (not pub.get("conv") and st.get("invert"))):
                 h += "; " + CONVENTIONS[conv]
+            elif conv is None and st.get("invert"):        # Konvention der Aufnahme nicht belegt: nur, was gezeichnet ist
+                h += "; current plotted with reversed sign"
             refs, manual = {}, []                      # interner Standard -> E½ vs. Fc0/+ (Vorgabe); eingegebene Werte
             for e in vis:
                 ref = e.get("ref") or {}
@@ -2760,15 +2762,6 @@ class CVTab(TABS.FigureTab):
             out.append("The voltammograms are offset vertically for clarity.")
         return out
 
-    def invert_sentence(self):
-        """[Satz] zur umgekehrt gezeichneten Abbildung: Tabelle und Ergebnis-CSV sind nicht umgekehrt."""
-        if not self.st["invert"] or self.st["plot"] != "cv":
-            return []
-        conv = self.shown_convention([])
-        return ["In the voltammograms shown, the current is plotted with reversed sign"
-                + (f" ({CONVENTIONS[conv]})" if conv else "")
-                + ("; the peak currents given are not reversed." if self.results else ".")]
-
     @staticmethod
     def sign_sentence(vis):
         """[Satz] zu Messungen mit umgekehrtem Strom (`flip`), leer ohne."""
@@ -2800,7 +2793,7 @@ class CVTab(TABS.FigureTab):
             pp = pulse_params(metas)
             m = [self.setup_sentence(), ref_txt,
                  f"{title} are shown as the difference current against the step potential"
-                 + (f" ({pp})" if pp else "") + "."] + self.scale_sentences(vis) + self.sign_sentence(vis) + self.invert_sentence()
+                 + (f" ({pp})" if pp else "") + "."] + self.scale_sentences(vis) + self.sign_sentence(vis)
             return " ".join(x for x in m if x)
         m = [self.setup_sentence(), ref_txt]           # nur die Mathematik, kein Programmname (Nutzerwunsch)
         vis = [e for e in st["files"] if e["visible"]]
@@ -2811,13 +2804,13 @@ class CVTab(TABS.FigureTab):
             short = [core.si_units(e["label"]) for e in vis if len(self.data(e["file"])["cycles"]) < st["cycle"]]
             if short:
                 m.append(f"For {', '.join(short)} (fewer cycles), the last cycle was used.")
-            return " ".join(x for x in m + self.split_sentence(vis) + self.sign_sentence(vis) + self.invert_sentence() if x)
+            return " ".join(x for x in m + self.split_sentence(vis) + self.sign_sentence(vis) if x)
         m.append("Peak potentials (Epa, Epc) were obtained by a parabolic fit to the current extremum (±3 data points) "
                  f"of cycle {st['cycle']}; E1/2 = (Epa + Epc)/2 and ΔEp = Epa − Epc.")
         short = [core.si_units(e["label"]) for e in vis if len(self.data(e["file"])["cycles"]) < st["cycle"]]
         if short:
             m.append(f"For {', '.join(short)} (fewer cycles), the last cycle was used.")
-        m += self.split_sentence(vis) + self.sign_sentence(vis) + self.invert_sentence()
+        m += self.split_sentence(vis) + self.sign_sentence(vis)
         if st["baseline"]:
             m.append("Peak currents were measured against a linear baseline fitted to the current of the forward "
                      f"scan before the onset of the wave (ending at least {st['bl_gap'] * 1000:.0f} mV before the "

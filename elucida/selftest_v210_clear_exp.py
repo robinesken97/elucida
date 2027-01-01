@@ -220,14 +220,19 @@ def electrode(bench, report):
     t.collect()
     t.render()
     assert "Ag/AgCl" in t.F.cfg["xlabel"] and T("ec_ref_empty") not in t.note and w.cv_state["ref_electrode_named"], t.note
+    meth = t.methods_text()
     t.cb_invert.setChecked(True)
     t.collect()
     t.render()
-    assert T("cv_invert_note") in t.note and "cathodic currents positive" in t.methods_text(), (t.note, t.methods_text())
+    assert T("cv_invert_note") in t.note and "cathodic currents positive" in t.si_caption("X"), (t.note, t.si_caption("X"))
+    assert t.methods_text() == meth                                # Darstellung ändert den Methodentext nie
+    t.shown_convention = lambda metas: None                        # Konvention der Aufnahme nicht belegt
+    assert "; current plotted with reversed sign" in t.si_caption("X"), t.si_caption("X")
+    del t.shown_convention
     t.cb_invert.setChecked(False)
     t.collect()
     t.render()
-    assert T("cv_invert_note") not in t.note and "reversed sign" not in t.methods_text()
+    assert T("cv_invert_note") not in t.note and "cathodic currents" not in t.si_caption("X")
     # Projekt von früher: die Vorgabe steht im Zustand und ist als solche nicht zu erkennen -> bleibt, mit Hinweis
     w.cv_state.update(ref_electrode="Ag/AgNO₃")
     w.cv_state.pop("ref_electrode_named")
