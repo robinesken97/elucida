@@ -312,6 +312,8 @@ class ExportPanel(ExportTab):
         self.si_head.setVisible(i == 1)
         self.b_check.setVisible(i == 1 and bool(self.b_check.text()))
         if i == 1:
+            whole = self.main.publication_dir is not None     # wo die Gesamt-SI steht: die Seite hier wurde für die einzige gehalten
+            self.si_head.setText(T("si_page_hint") + ("\n" + T("si_page_whole") if whole else ""))
             self.si_page.refresh()
         QTimer.singleShot(0, self, self.main._sync_export_top)      # erst dann ist der Tab der offene
 

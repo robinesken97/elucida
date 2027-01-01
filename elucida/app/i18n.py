@@ -133,10 +133,10 @@ TEXTS = {
                        "part, then “Alpha/Beta spin orbitals”) are read."),
     "nbo_nrt_open": ("NRT einer offenschaligen Rechnung: an keiner echten Ausgabe geprüft, nicht gelesen.",
                      "NRT of an open-shell calculation: not checked against a real output, not read."),
-    "nbo_open_lists": ("NBO-Liste und E(2) je Spin nur am Layout von NBO 6 (Gaussian) geprüft; Werte gegen die Ausgabe "
-                       "vergleichen.",
-                       "NBO list and E(2) per spin checked only against the layout of NBO 6 (Gaussian); compare values "
-                       "with the output."),
+    "nbo_open_lists": ("Offenschalige Rechnung: NBO-Liste und E(2) je Spin sind noch an keiner echten ORCA-Ausgabe geprüft. "
+                       "Werte mit der Ausgabe vergleichen.",
+                       "Open-shell calculation: NBO list and E(2) per spin have not been checked with a real ORCA output yet. "
+                       "Compare the values with the output."),
     "nbo_version": ("NBO {v}: nur NBO 7.0 wird gelesen (andere Versionen ungeprüft).",
                     "NBO {v}: only NBO 7.0 is read (other versions unchecked)."),
     "nbo_e2_overflow": ("E(2)-Zeile mit übergelaufenem Wert ausgelassen: {row}", "E(2) row with overflowed value skipped: {row}"),
@@ -723,7 +723,7 @@ TEXTS = {
     "dft_pop_tab": ("Ladungen", "Charges"),
     "dft_pop_si": ("In die SI", "Include in SI"),
     "dft_pop_si_tip": ("Tabelle dieser Rechnung in den SI-Export (Word, Gesamt-SI) übernehmen",
-                       "Add the table of this calculation to the SI export (Word, combined SI)"),
+                       "Add the table of this calculation to the SI export (Word, complete SI)"),
     "dft_pop_none": ("Keine Ladungen in dieser Rechnung. Gelesen werden ORCA (Mulliken, Löwdin, mit Spinpopulationen) "
                      "und Gaussian (Mulliken, mit Spindichten); Hirshfeld wird noch nicht gelesen.",
                      "No charges in this calculation. Read are ORCA (Mulliken, Löwdin, with spin populations) and "
@@ -749,13 +749,13 @@ TEXTS = {
     "fidpack_done": ("FID for Publication geschrieben: {p} ({n} Verbindungen)",
                      "FID for Publication written: {p} ({n} compounds)"),
     # -- Bezeichner der Gesamt-SI ---------------------------------------------------------------------------------
-    "sinames_grp": ("Gesamt-SI: Bezeichner", "Combined SI: Labels"),
+    "sinames_grp": ("Gesamt-SI: Bezeichner", "Complete SI: Labels"),
     "sinames_hint": ("Gilt für Unterschriften und Verweise im Text der Gesamt-SI. Nature-Zeitschriften verlangen "
                      "„Supplementary Figure 1“ mit eigener Zählung.",
-                     "Applies to captions and references in the text of the combined SI. Nature journals require "
+                     "Applies to captions and references in the text of the complete SI. Nature journals require "
                      "“Supplementary Figure 1” with its own numbering."),
     "sinames_label": ("Bezeichner", "Labels"),
-    "sinames_tpl": ("Wie die Vorlage der Gesamt-SI", "As the template of the combined SI"),
+    "sinames_tpl": ("Wie die Vorlage der Gesamt-SI", "As the template of the complete SI"),
     "sinames_s": ("Figure S1 / Table S1", "Figure S1 / Table S1"),
     "sinames_supplementary": ("Supplementary Figure 1 / Supplementary Table 1",
                               "Supplementary Figure 1 / Supplementary Table 1"),
@@ -1051,9 +1051,9 @@ TEXTS = {
                     "128/50), computed in absorbance. Affects figure and peak search, never the file; with an OPUS PDF its "
                     "peak values apply."),
     "ir_base_hint": ("Laut OPUS-Verlauf wurde die Basislinie in OPUS korrigiert, die Datei enthält aber das Rohspektrum – "
-                     "Haken „Basislinie korrigieren“ setzen?",
+                     "„Basislinie abziehen“ einschalten?",
                      "According to the OPUS history the baseline was corrected in OPUS, but the file holds the raw "
-                     "spectrum – tick “Correct baseline”?"),
+                     "spectrum – switch on “Subtract baseline”?"),
     "ir_thr": ("Schwelle setzen", "Set threshold"),
     "ir_thr_tip": ("Im Bild: Klick = Stützpunkt der Schwellenlinie, Rechtsklick = nächsten entfernen. Peaks = Minima "
                    "(%T) bzw. Maxima (A) jenseits der Linie; ersetzt die Mindesttiefe, solange Stützpunkte da sind.",
@@ -2201,7 +2201,7 @@ TEXTS = {
     "cv_acs_group": ("Messbedingungen", "Measurement Conditions"),
     "cv_acs_in_project": ("Der Messaufbau steht einmal im Projekt (Projektseite → Angaben) und in der Gesamt-SI am Anfang "
                           "des Kapitels:", "The setup is recorded once in the project (project page → Details) and "
-                          "opens the chapter of the combined SI:"),
+                          "opens the chapter of the complete SI:"),
     "cv_acs_in_project_none": ("Der Messaufbau steht einmal im Projekt (Projektseite → Angaben), dort ist noch nichts "
                                "eingetragen.", "The setup is recorded once in the project (project page → Details); "
                                "nothing entered there yet."),
@@ -2211,7 +2211,7 @@ TEXTS = {
     "pub_cv_hint": ("Einmal für das Projekt. Daraus entsteht ein Fließtext als erster Absatz des Kapitels „Cyclic "
                     "Voltammetry“ der Gesamt-SI (englisch eintragen); ein leeres Feld lässt seinen Satzteil weg.",
                     "Once for the project. The fields form a running text that opens the chapter “Cyclic Voltammetry” "
-                    "of the combined SI; an empty field drops its part of the sentence."),
+                    "of the complete SI; an empty field drops its part of the sentence."),
     "pub_cv_device": ("Gerät", "Instrument"),
     "pub_cv_we": ("Arbeitselektrode", "Working electrode"),
     "pub_cv_area": ("Fläche", "Area"),
@@ -3464,7 +3464,7 @@ TEXTS = {
                    "einfügen. Die GP steht in der SI vor dieser Verbindung (Gesamt-SI: einmal, vor der ersten Verbindung, "
                    "die sie benutzt).",
                    "Choose a general procedure (GP) of the project and insert “according to GP A” at the cursor. The "
-                   "GP precedes this compound in the SI (combined SI: once, before the first compound using it)."),
+                   "GP precedes this compound in the SI (complete SI: once, before the first compound using it)."),
     "syn_gp_none_defined": ("Keine GP im Projekt", "No GP in the project"),
     "syn_gp_left": ("Die Vorschrift verweist noch auf GP {key} – Text anpassen.",
                     "The procedure still refers to GP {key} – edit the text."),
@@ -4038,10 +4038,10 @@ TEXTS = {
     "dft_orb_iso_frac": ("Dichte", "Density"),
     "dft_orb_iso_abs": ("Absolut", "Absolute"),
     "dft_orb_thr": ("Schwelle", "Threshold"),
-    "dft_orb_iso_tip": ("Wie IboView: „Dichte“ = die Fläche umschließt diesen Anteil von |ψ|² (Standard 80 %); "
-                        "„Absolut“ = fester Isowert ±ψ in a.u. (Standard 0.01, üblich 0.02–0.05).",
-                        "As in IboView: “Density” = the surface encloses this fraction of |ψ|² (default 80%); "
-                        "“Absolute” = fixed isovalue ±ψ in a.u. (default 0.01, typically 0.02–0.05)."),
+    "dft_orb_iso_tip": ("Wie IboView: „Anteil der Dichte“ = die Fläche umschließt diesen Anteil von |ψ|² (Standard 80 %); "
+                        "„Isowert“ = fester Wert ±ψ in a.u. (Standard 0.01, üblich 0.02–0.05).",
+                        "As in IboView: “Share of density” = the surface encloses this fraction of |ψ|² (default 80%); "
+                        "“Isovalue” = fixed value ±ψ in a.u. (default 0.01, typically 0.02–0.05)."),
     "dft_orb_alpha": ("Deckkraft", "Opacity"),
     "dft_orb_alpha_tip": ("Deckkraft der Isoflächen (IboView: 0.6); Ränder werden wie in IboView deckender.",
                           "Opacity of the isosurfaces (IboView: 0.6); edges become more opaque as in IboView."),
@@ -4480,10 +4480,11 @@ TEXTS = {
                            "Name of the compound (also the folder name), e.g. 3b:"),
     "pub_add_project": ("Verbindung hinzufügen …",
                         "Add compound …"),
-    "pub_add_project_tip": ("Vorhandene Verbindung aufnehmen (der Ordner bleibt, wo er ist). Verbindungen in Unterordnern des "
-                            "Projekts werden automatisch aufgenommen.",
-                            "Add an existing compound (the folder stays where it is). Compounds in subfolders of the project are "
-                            "added automatically."),
+    "pub_add_project_tip": ("Vorhandene Verbindung aufnehmen. Liegt ihr Ordner außerhalb des Projekts, fragt Elucida: in den "
+                            "Projektordner verschieben oder kopieren. Verbindungen im Projektordner werden automatisch "
+                            "aufgenommen.",
+                            "Add an existing compound. If its folder is outside the project, Elucida asks whether to move or copy it "
+                            "into the project folder. Compounds in the project folder are added automatically."),
     "pub_datapack": ("Datenpakete (Zip)", "Data packages (zip)"),
     "pub_datapack_tip": ("Rohdaten aller Verbindungen wie der Datensatz der Gruppe: je Verbindung ein Zip, "
                          "CompChem.zip, README.txt und Lizenz",
@@ -4589,7 +4590,7 @@ TEXTS = {
                        "direkt vor der ersten Verbindung, die sie benutzt. Absätze durch Leerzeilen, Formeln wie CH2Cl2. "
                        "Ein umbenanntes Kürzel ändert sich in allen Verbindungen mit (Zuordnung und „GP A“ im Text).",
                        "One procedure per reaction type (GP A, GP B …). In the Synthesis tab each compound chooses its GP "
-                       "(button “GP”) and holds only the specific details. The combined SI shows each GP once, right "
+                       "(button “GP”) and holds only the specific details. The complete SI shows each GP once, right "
                        "before the first compound using it. Paragraphs separated by blank lines, formulas like CH2Cl2. "
                        "A renamed key changes in all compounds (assignment and “GP A” in the text)."),
     "pub_procs_add": ("Neu", "New"),
@@ -4872,14 +4873,14 @@ TEXTS = {
                          "gemischt; „Frequenz angleichen“ oder g-Achse): {names}",
                          "Other microwave frequency than the first spectrum ({nu} GHz), not shown (never mixed "
                          "silently; “Scale to frequency” or g axis): {names}"),
-    "cmp_si": ("Gesamt-SI", "Combined SI"),
+    "cmp_si": ("Gesamt-SI", "Complete SI"),
     "cmp_si_on": ("Aufnehmen", "Include"),
     "cmp_si_on_tip": ("Vergleich in die Gesamt-SI des Projekts aufnehmen (Abbildung mit „Figure Sn“, Tabelle mit "
                       "„Table Sn“), im gewählten Kapitel nach den Verbindungen",
-                      "Include the comparison in the project's combined SI (figure with “Figure Sn”, table with "
+                      "Include the comparison in the project's complete SI (figure with “Figure Sn”, table with "
                       "“Table Sn”), in the chosen chapter after the compounds"),
     "cmp_si_heading_tip": ("Überschrift des eigenen Kapitels am Ende der Gesamt-SI (leer: Name des Vergleichs)",
-                           "Heading of the own chapter at the end of the combined SI (empty: name of the comparison)"),
+                           "Heading of the own chapter at the end of the complete SI (empty: name of the comparison)"),
     # UV-Vis-Kinetik (tabs/uvkin.py)
     "uvkin_spectra": ("Spektren", "Spectra"),
     "uvkin_series": ("Reihe", "Series"),
@@ -5915,8 +5916,8 @@ TEXTS.update({
                          "There are no calculations yet: load them via “Data” or take them from compounds."),
     "exp_pick_format": ("Mindestens ein Format wählen.", "Choose at least one format."),
     "exp_nothing": ("Dabei ist keine Datei entstanden.", "No file was created."),
-    "exp_no_view": ("Hier gibt es keine einzelne Auswertung. Exportieren steht in jedem Tab unten rechts.",
-                    "There is no single evaluation here. Export is at the bottom right of every tab."),
+    "exp_no_view": ("Hier gibt es keine einzelne Auswertung. In jedem Tab steht „Exportieren“ oben rechts.",
+                    "There is no single evaluation here. “Export” is at the top right of every tab."),
     "exp_locked": ("Nichts gespeichert: {p} ist in einem anderen Programm geöffnet oder schreibgeschützt. Schließen und "
                    "noch einmal exportieren. Ordner: {d}",
                    "Nothing saved: {p} is open in another program or read-only. Close it and export again. Folder: {d}"),
@@ -6795,9 +6796,9 @@ TEXTS.update({
     "lab_empty": ("Keine Labels im Bild", "No labels in the figure"),
     "lab_text": ("Eigener Text", "Own text"),
     "lab_text_tip": ("Text im Bild für die gewählte Beschriftung; gilt beim Verlassen des Felds. Leer = automatischer "
-                     "Text. Formeln wie im Bild zwischen $…$.",
+                     "Text. Kursiv, hoch- und tiefgestellt über die Knöpfe darüber.",
                      "Text in the figure for the selected label; applies when leaving the field. Empty = automatic "
-                     "text. Formulas as in the figure between $…$."),
+                     "text. Italics, superscript and subscript with the buttons above."),
     "lab_reset": ("Zurücksetzen", "Reset"),
     "lab_reset_tip": ("Automatischer Text und wieder im Bild", "Automatic text and shown again"),
     "lab_reset_all": ("Alle zurücksetzen", "Reset all"),
@@ -8343,12 +8344,14 @@ TEXTS.update({
     "si_doc_caption": ("eigene Unterschrift nicht verwendet, dazu gehören mehrere Abbildungen",
                        "own caption not used, it belongs to more than one figure"),
     "si_doc_text_loose": ("eigener Text steht neben keinem Element und fehlt deshalb in der Gesamt-SI",
-                          "own text is next to no element and is therefore missing in the SI of the project"),
+                          "own text is next to no element and is therefore missing in the complete SI"),
     # Seite „SI-Aufbau“ (tabs/si_panel.py)
     "si_build": ("SI-Aufbau", "SI Structure"),
     "si_files": ("Dateien", "Files"),
     "si_page_hint": ("Reihenfolge, eigene Texte und Breiten der SI. Ohne Änderung gilt der übliche Aufbau.",
                      "Order, own texts and widths in the SI. Without changes the usual structure applies."),
+    "si_page_whole": ("Nur diese Verbindung. Die Gesamt-SI des Projekts steht auf der Projektseite unter „Export“.",
+                      "This compound only. The complete SI of the project is on the project page under “Export”."),
     "si_whole": ("Ganzes Dokument", "Whole Document"),
     "si_back_tip": ("Zurück zu den Einstellungen des ganzen Dokuments", "Back to the settings of the whole document"),
     "si_state_usual": ("Üblicher Aufbau. Zeilen ziehen oder mit Strg+Pfeil verschieben, Häkchen setzen, eine Zeile für ihre Einstellungen wählen.",
@@ -8527,7 +8530,7 @@ TEXTS.update({
     "pre_no_limit": ("nicht geprüft", "not checked"),
     "pre_table_off": ("Die Tabelle im Bild passt nicht in diese Breite; R² steht in der Legende.",
                       "The table in the figure does not fit this width; R² is in the legend."),
-    "pre_whole_only": ("{name} (Gesamt-SI)", "{name} (SI of the project)"),
+    "pre_whole_only": ("{name} (Gesamt-SI)", "{name} (complete SI)"),
     "pre_used": ("Bildstil {name}", "Figure style {name}"),
     "pre_used_w": ("Bildstil {name}, {w} mm breit", "Figure style {name}, {w} mm wide"),
     "pre_ms_high": ("⚠ Abweichung über {lim} ({name})", "⚠ deviation above {lim} ({name})"),
