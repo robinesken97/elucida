@@ -166,6 +166,8 @@ def _check_source(t, src, ref):
                 out.append(issue("unknown_" + k, "warn", **kw))
             elif src[k] != ref[k]:
                 out.append(issue(k, a=src[k], b=ref[k], **kw))
+        if (src.get("ms") or "") != (ref.get("ms") or ""):    # Broken Symmetry neben High-Spin: üblich, aber zu nennen
+            out.append(issue("ms", "warn", **kw))
     if t["role"] == "sol" and not src.get("solv"):
         out.append(issue("no_solvent", **kw))
     if t["role"] == "sol" and (src.get("solv") or ("",))[0] == "MOIST":

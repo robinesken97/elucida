@@ -502,6 +502,132 @@ def early_hessian(report, d):
     report.append("ORCA frequencies and thermochemistry of an earlier geometry (Calc_Hess) not combined with the final one, same geometry or energy kept: OK")
 
 
+def broken_symmetry(bench, report, d):
+    """⟨S²⟩ offenschaliger Rechnungen und Broken Symmetry (Layout wie ORCA 7.0, Zahlen erfunden)."""
+    from elucida.app import demo as DEMO
+    from elucida.app.i18n import T
+    from elucida.core import composite as CP
+    from elucida.formats import calc
+    from elucida.tabs import dft as DFT
+    from elucida.tabs import excited as EXC
+    xyz = [(0.0, 0.0, 0.0), (0.0, 0.0, 1.2), (0.0, 0.9, -0.6), (0.0, -0.9, -0.6)]
+    f = DEMO.make_orca_sp(d / "hs.out", "hs", ["C", "O", "H", "H"], xyz, -99.85, "UKS B3LYP def2-SVP")
+    s = f.read_text(encoding="utf-8").replace("Mult            ....    1", "Mult            ....    3")
+    mark = "-------------------------   --------------------\nFINAL SINGLE"
+    assert s.count(mark) == 1 and "....    3" in s
+
+    def spin(v, S, ideal):
+        return ("----------------------\nUHF SPIN CONTAMINATION\n----------------------\n\n"
+                f"Expectation value of <S**2>     :     {v}\nIdeal value S*(S+1) for S={S}   :     {ideal}\nDeviation                       :     0.000000\n\n")
+    hs, bs = spin("2.011000", "1.0", "2.000000"), spin("1.022000", "0.0", "0.000000")
+    head = "                           Broken Symmetry SCF calculation\n                                   MS(BS) =   0.0\n"
+    plain, high = calc.parse_orca(s), calc.parse_orca(s.replace(mark, hs + mark))
+    block = lambda c: DFT.si_plain(DFT.si_parts(c, "A", ["C 0 0 0"]))                  # noqa: E731
+    assert not plain.get("s2") and "S²" not in block(plain) and "Multiplicity: 3" in block(plain)
+    assert "Multiplicity: 3" in block(high) and "⟨S²⟩ = 2.011000 (ideal value for S = 1: 2.000000)." in block(high) and not EXC.broken(high), block(high)
+    for text in (hs + head + bs, hs + bs):                                            # mit und ohne die Überschrift (FlipSpin: anderer Spin als in der Eingabe)
+        c = calc.parse_orca(s.replace(mark, text + mark))
+        t = block(c)
+        assert EXC.broken(c) == "0" and c["energy"] == plain["energy"] and "Multiplicity: 3" not in t and "Broken symmetry" in t, t
+        assert "Broken-symmetry solution with MS = 0 (multiplicity of the high-spin start: 3); ⟨S²⟩ = 1.022000." in t, t
+        assert T("bs_note", ms="0", m=3) in DFT.calc_notes(c) and not DFT.calc_notes(high)
+        assert EXC.named("A", c) == T("exc_row", name="A", tag=T("bs_tag", ms="0")) and EXC.label_en(c) == "broken symmetry, Ms = 0"
+        note = DFT.si_table_note([DFT.si_table_row("A", c)], "ORCA", [("A", c), ("B", high)])
+        assert "Broken-symmetry solutions: A (*M*_{S} = 0, ⟨*S*^{2}⟩ = 1.022000)." in note, note
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("dft")
+    t = w.dft_tab
+    keep = list(t.st["entries"])
+    t.st["entries"] = []
+    for name, text in (("hs", hs), ("bs", hs + head + bs)):
+        p = d / f"{name}.out"
+        p.write_text(s.replace(mark, text + mark), encoding="utf-8", newline="")
+        t.load_xyz(str(p))
+    t.update_si()
+    pump(0.3)
+    assert [t.tbl_si.item(k, 0).text() for k in range(2)] == ["hs", f"bs ({T('bs_tag', ms='0')})"]
+    from elucida.tabs import dft_composite as DC
+    a, b = (DC.source(t, e["file"]) for e in t.st["entries"])
+    codes = lambda x, y: [i["code"] for i in CP._check_source(dict(role="sp", qty="E"), x, y)]      # noqa: E731
+    assert "ms" in codes(b, a) and "ms" not in codes(dict(a), a)
+    t.st["entries"] = keep
+    report.append("ORCA open-shell calculations: <S2> as printed, broken symmetry named with Ms instead of the input multiplicity: OK")
+
+
+def state_table(rows):
+    """Absorptionstabelle im Layout von ORCA 5.0."""
+    line = "-" * 77
+    return "\n".join([line, "         ABSORPTION SPECTRUM VIA TRANSITION ELECTRIC DIPOLE MOMENTS", line,
+                      "State   Energy  Wavelength   fosc         T2         TX        TY        TZ  ",
+                      "        (cm-1)    (nm)                  (au**2)     (au)      (au)      (au) ", line]
+                     + [f"{k:4d} {1e7 / nm:9.1f} {nm:8.1f}   {f:.9f}   0.10000   0.30000   0.00000   0.00000" for k, (nm, f) in enumerate(rows, 1)] + ["", ""])
+
+
+def method_names(bench, report, d):
+    """Methode der berechneten Spektren in Name, Unterschrift und Tabelle."""
+    from elucida.app import demo as DEMO
+    from elucida.core import tddft as X
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("overlay")
+    t = w.ov_tab
+    keep = list(t.st["entries"])
+    s = DEMO.make_orca_sp(d / "x.out", "x", ["C", "O"], [(0.0, 0.0, 0.0), (0.0, 0.0, 1.2)], -99.85, "def2-SVP").read_text(encoding="utf-8")
+    end = s.rindex("\n", 0, s.index("****ORCA TERMINATED")) + 1
+    eom = "----------------------\nEOM-CCSD RESULTS (RHS)\n----------------------\n"
+    steom = "------------------\nSTEOM-CCSD RESULTS\n------------------\n"
+    td = "-----------------------------------\nTD-DFT/TDA EXCITED STATES (SINGLETS)\n-----------------------------------\n"
+    cases = {"eom": (eom, "EOM-CCSD"), "steom": (eom + steom, "STEOM-CCSD"), "dlpno": ("            RHF EOM-DLPNO-CCSD CALCULATION\n" + eom + steom, "STEOM-DLPNO-CCSD"),
+             "adc": ("ADC(2) RESULTS (RHS)\n", "ADC(2)"), "rocis": ("                          ORCA ROCIS CALCULATION\n", "ROCIS"),
+             "qd": ("QD-NEVPT2 UV, CD spectra and dipole moments\n", "QD-NEVPT2"), "td": (td, "TD-DFT"), "later": (eom + td, "TD-DFT")}
+    for name, (head, method) in cases.items():
+        p = d / f"{name}.out"
+        p.write_text(s[:end] + head + state_table([(400.0, 0.2), (310.0, 0.05)]) + s[end:], encoding="utf-8", newline="")
+        t.st["entries"] = []
+        t.add_calc([str(p)])
+        pump(0.1)
+        e = t.st["entries"][0]
+        assert e["label"] == f"{name} ({method})" and X.bare_label(e["label"]) == name, e["label"]
+        assert t.calc_methods([e]) == [method] and t.table_methods() == method and f"Calculated ({method}) UV" in t.si_caption("A"), t.si_caption("A")
+        r = X.parse_tddft(e["file"])
+        assert np.allclose(1239.84198 / r["E"], [400.0, 310.0], atol=0.1) and list(r["f"]) == [0.2, 0.05]
+    # alte Projekte: gespeicherte Wahl „nosoc“ einer QD-NEVPT2-Ausgabe zeigt weiter dieselbe Tabelle
+    assert X.parse_tddft(d / "qd.out", "nosoc")["method"] == "QD-NEVPT2"
+    t.st["entries"] = keep
+    report.append("Calculated spectra of EOM-CCSD, STEOM-CCSD, STEOM-DLPNO-CCSD, ADC(2), ROCIS and QD-NEVPT2 named by their method, TD-DFT as before: OK")
+
+
+def natural_orbitals(bench, report, d):
+    """Natürliche Orbitale (.uno, .unso): nur Besetzung, keine Energie, kein HOMO/LUMO; Gegenprobe dieselbe Datei ohne den Namen."""
+    from elucida.core import orbitals as ORB
+    from elucida.selftest_orbpanel import make_molden
+    assert [ORB.natural_file(n) for n in ("a.uno.molden.input", "a.unso.molden", "a.UNO", "sulfonat.molden", "a.uno2.molden", "uno.molden", "x.molden.input")] == \
+        [True, True, True, False, False, False, False]
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("dft")
+    t = w.dft_tab
+    keep = list(t.st["entries"])
+    for name, nat in (("bsp.uno.molden.input", True), ("bsp.molden.input", False)):
+        t.st["entries"] = []
+        e = t.load_molden(str(make_molden(d / name, occ={22: 1.9, 23: 0.1})))
+        m = t.molden_of(e["molden"])
+        labels = [t.mo_label(m, i) for i in range(len(m["mos"]))]
+        assert all((" eV" in s) != nat for s in labels) and not any("HOMO" in s or "LUMO" in s for s in labels), labels[20:24]
+        assert not nat or labels[21:23] == ["MO 22 (n = 1.90)", "MO 23 (n = 0.10)"], labels[20:24]
+        cap = t.orbital_caption(e, e["orbitals"][0], "X")
+        assert cap.startswith("Natural orbital MO 2") == nat and (" eV" in cap) != nat, cap
+        g = t.orbpanel
+        assert g.create()
+        g.put(energy=True, occ=False, mode="abs", lo=21, hi=24)
+        pump(0.3)
+        cap = g.caption(e, "X")
+        assert ("Natural orbitals" in cap) == nat and ("orbital energies" in cap) != nat and ("occupation numbers" in cap) == nat, cap
+    t.st["entries"] = keep
+    report.append("Natural orbitals (.uno, .unso): occupation only, no orbital energy and no HOMO/LUMO, other files unchanged: OK")
+
+
 def excited_methods(report, d):
     """ADC(2), EOM-CCSD, STEOM-CCSD, STEOM-DLPNO-CCSD, ROCIS: Layout wie ORCA 5.0/6.0, Zahlen erfunden."""
     from elucida.app import demo as DEMO
@@ -679,6 +805,15 @@ def run(section, report, out, pub=None):
         with section:
             # v210: Frequenzen einer früheren Geometrie (Calc_Hess)
             early_hessian(report, d)
+        with section:
+            # v210: Broken Symmetry und <S2>
+            broken_symmetry(bench(), report, d)
+        with section:
+            # v210: Methode der berechneten Spektren
+            method_names(bench(), report, d)
+        with section:
+            # v210: natürliche Orbitale ohne Energie
+            natural_orbitals(bench(), report, d)
         with section:
             # v210: Endenergie bei ADC(2), EOM-CCSD, STEOM-CCSD und ROCIS
             excited_methods(report, d)

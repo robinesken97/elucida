@@ -73,7 +73,7 @@ def source(tab, p):
         lev = base + f"({solv[0]}{':' + solv[1] if solv[1] else ''})"
     return dict(file=Path(p).name, path=p, energy=c.get("energy"), thermo=c.get("thermo") or {}, charge=c.get("charge"),
                 mult=c.get("mult"), els=list(f["els"]), xyz=f["xyz"], normal=bool(c.get("normal")), mr=bool(c.get("multireference") or c.get("mr_unread")),
-                opt_ok=c.get("opt_converged"), solv=solv, base=base, level=lev, excited=c.get("excited"))
+                opt_ok=c.get("opt_converged"), solv=solv, base=base, level=lev, excited=c.get("excited"), ms=EXC.broken(c))
 
 
 def role_name(role, eq):

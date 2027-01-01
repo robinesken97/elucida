@@ -90,8 +90,9 @@ def calc_warnings(c):
 
 def calc_notes(c):
     """Hinweise ohne Fehler (Solvatationsmodell): Hinweisfarbe statt Warnrot (unslop #10)."""
-    s = c.get("solvation")
-    return [T("dft_w_solv_smd" if s["model"] == "SMD" else "dft_w_solv_cpcm")] if s else []
+    s, ms = c.get("solvation"), EXC.broken(c)
+    return ([T("bs_note", ms=ms, m=c["mult"])] if ms else []) + \
+        ([T("dft_w_solv_smd" if s["model"] == "SMD" else "dft_w_solv_cpcm")] if s else [])
 
 
 CONV_NAMES = {"Energy change": "Energy change", "RMS gradient": "RMS gradient", "MAX gradient": "Max. gradient",
@@ -158,7 +159,9 @@ def si_parts(c, name, coord_lines, opts=None):
     f_pl, f_ht = [], []
     if c["charge"] is not None:
         f_pl.append(f"Charge: {mi(str(c['charge']))}")
-    if c["mult"] is not None:
+    if EXC.broken(c):                                     # nicht die Multiplizität des High-Spin-Starts
+        f_pl.append("Broken symmetry")
+    elif c["mult"] is not None:
         f_pl.append(f"Multiplicity: {c['mult']}")
     f_ht = [_h.escape(x) for x in f_pl]
     if c.get("point_group"):
@@ -201,6 +204,8 @@ def si_parts(c, name, coord_lines, opts=None):
         if s.get("e_cds"):
             t += f"; SMD cavity/dispersion term: {mi(s['e_cds'])} Eh"
         extra.append((t + ".", _h.escape(t).replace("Eh", "E<sub>h</sub>").replace("E_el", "<i>E</i><sub>el</sub>") + "."))
+    if t := EXC.spin_sentence(c):                          # ⟨S²⟩ offenschaliger Rechnungen, Broken Symmetry
+        extra.append((EXC.plain(t), XRAY.to_html(t)))
     if t := EXC.sentence(c):                               # Energie eines angeregten Zustands
         extra.append((EXC.plain(t), XRAY.to_html(t)))
     conv = (["Item", "Value", "Threshold", "Conv."],
@@ -369,7 +374,7 @@ def collection_from_state(st, root=None):
         order = list(o) if o and sorted(o) == list(range(n)) else list(range(n))
         mr = bool(c and c.get("multireference"))
         items.append((e.get("name") or p.stem, frames[-1], order, si_energy(c, mr) if c else None,
-                      EXC.tag_en(c["excited"]) if c and c.get("excited") else ""))
+                      EXC.label_en(c)))
     return collection_text(items) if items else ""
 
 
@@ -2245,7 +2250,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
             c = self.calc_of(e)
             out.append((e.get("name") or Path(e["file"]).stem, g[0][-1], self.order(e, len(g[1])),
                         si_energy(c, bool(c.get("multireference"))) if c is not None else None,
-                        EXC.tag_en(c["excited"]) if c and c.get("excited") else ""))
+                        EXC.label_en(c)))
         return out
 
     def update_si_table(self):
@@ -2691,11 +2696,11 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         rows, prog = self.si_table()
         if rows:                                         # Energietabelle maschinenlesbar (dieselben Zahlen wie die SI)
             from elucida.core import tables as TBL
-            any_exc = any(c.get("excited") for _, _, c in self.calc_items())      # Spalte nur, wenn sie etwas sagt
+            any_exc = any(EXC.label_en(c) for _, _, c in self.calc_items())      # Spalte nur, wenn sie etwas sagt
             files.append(TBL.write_csv(base.with_name(base.name + "_energies.csv"),
                                        [h for _, h in SI_TABLE_HEAD] + ["Program"] + ["State"] * any_exc,
                                        [["" if v == DASH else v for v in r] + [method_line(c)[0]]   # fehlend = leer
-                                        + [EXC.tag_en(c["excited"]) if c.get("excited") else ""] * any_exc
+                                        + [EXC.label_en(c)] * any_exc
                                         for r, (_, _, c) in zip(rows, self.calc_items())]))
         files += self.composite.export_csv(base.with_name(base.name + "_composite.csv"))
         from elucida.tabs import dft_pop as POP          # Ladungen/Spinpopulationen als CSV (gedruckte Werte)

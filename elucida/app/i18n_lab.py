@@ -252,6 +252,16 @@ TEXTS = {
     "rd_xrdml": ("{name}: diese Art XRDML-Datei wird nicht gelesen ({what}).", "{name}: this kind of XRDML file is not read ({what})."),
     "rd_xrdml_scans": ("{n} Scans statt einem", "{n} scans instead of one"),
     "fixt_epr_gain": ("Empfängerverstärkung (linear)", "receiver gain (linear)"),
+    # Broken Symmetry (`tabs/excited.py`)
+    "bs_tag": ("Broken Symmetry, Mₛ = {ms}", "broken symmetry, Mₛ = {ms}"),
+    "bs_note": ("Broken-Symmetry-Rechnung: Die Energie gehört zur Lösung mit Mₛ = {ms}, nicht zum Zustand mit der Multiplizität {m} aus der "
+                "Eingabe (High-Spin-Start).",
+                "Broken-symmetry calculation: the energy is that of the solution with Mₛ = {ms}, not of the state with multiplicity {m} from "
+                "the input (high-spin start)."),
+    "cmp_i_ms": ("„{file}“ ({role}): Broken-Symmetry- und High-Spin-Rechnung gemischt, bitte prüfen, ob das gewollt ist",
+                 "“{file}” ({role}): broken-symmetry and high-spin calculation mixed, please check that this is intended"),
+    "pf_c_ms": ("Konformere teils als Broken-Symmetry-, teils als High-Spin-Rechnung, bitte prüfen",
+                "conformers partly from broken-symmetry, partly from high-spin calculations, please check"),
     # Frequenzen einer früheren Geometrie (ORCA: Calc_Hess, Recalc_Hess ohne Freq am Ende)
     "dft_w_early_hess": ("⚠ Frequenzen, H und G dieser Ausgabe gehören zu einer früheren Geometrie der Optimierung (Calc_Hess oder "
                          "Recalc_Hess), nicht zur endgültigen. Sie werden deshalb nicht gezeigt; E_el ist die Endenergie. Abhilfe: eine "

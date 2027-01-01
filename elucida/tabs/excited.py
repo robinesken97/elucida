@@ -45,10 +45,38 @@ def _ground(x):
         ("DLPNO-CCSD" if "DLPNO" in method(x) else "CCSD") + " energy of the ground state"
 
 
+def broken(c):
+    """Ms einer Broken-Symmetry-Lösung („0“, „0.5“) oder "". Die Multiplizität der Eingabe ist dann die des High-Spin-Starts."""
+    return "" if not c or c.get("ms") is None else f"{float(c['ms']):g}".replace("-", "\u2212")
+
+
+def s2_text(c):
+    """„⟨S²⟩ = 1.010706“ wie gedruckt (Markup) oder ""; bei angeregten Zuständen ist es der Wert der SCF-Referenz."""
+    s = (c or {}).get("s2")
+    return (f"⟨*S*^{{2}}⟩{' of the SCF reference' if c.get('excited') else ''} = {s['value']}") if s else ""
+
+
 def named(name, c):
-    """Name der Struktur, mit dem Zustand dahinter, wenn die Energie nicht die des Grundzustands ist."""
-    x = state(c)
-    return T("exc_row", name=name, tag=tag(x)) if x else name
+    """Name der Struktur, dahinter der Zustand, wenn die Energie nicht die des Grundzustands ist, und Broken Symmetry."""
+    x, ms = state(c), broken(c)
+    tags = ([tag(x)] if x else []) + ([T("bs_tag", ms=ms)] if ms else [])
+    return T("exc_row", name=name, tag="; ".join(tags)) if tags else name
+
+
+def label_en(c):
+    """Dasselbe für Dateien (englisch) oder ""."""
+    ms = broken(c)
+    return "; ".join(([tag_en(c["excited"])] if c and c.get("excited") else []) + ([f"broken symmetry, Ms = {ms}"] if ms else []))
+
+
+def spin_sentence(c):
+    """Satz des SI-Blocks zu ⟨S²⟩ und Broken Symmetry (englisch, Markup) oder ""."""
+    ms, s2 = broken(c), s2_text(c)
+    if ms:
+        return (f"Broken-symmetry solution with *M*_{{S}} = {ms} (multiplicity of the high-spin start: {c['mult']})"
+                + (f"; {s2}" if s2 else "") + ".")
+    s = c.get("s2") or {}
+    return s2 + (f" (ideal value for *S* = {float(s['S']):g}: {s['ideal']})" if s.get("S") else "") + "." if s2 else ""
 
 
 def warning(c):
@@ -91,7 +119,9 @@ def plain(markup):
 
 def table_note(items):
     """Sätze unter der Energietabelle; items = [(Name, Rechnung)]."""
-    return "".join(" " + sentence(c, n) for n, c in items if state(c))
+    out = "".join(" " + sentence(c, n) for n, c in items if state(c))
+    got = [f"{XRAY.esc_markup(n)} (*M*_{{S}} = {broken(c)}" + (f", {s2_text(c)}" if s2_text(c) else "") + ")" for n, c in items if broken(c)]
+    return out + (f" Broken-symmetry solutions: {', '.join(got)}." if got else "")
 
 
 def used(rows):

@@ -205,7 +205,7 @@ def conf_source(m):
     th = c.get("thermo") or {}
     e_el = th.get("E_el") or c.get("energy")
     base = sp.get("energy") if sp is not None else e_el
-    out.update(els=list(f["els"]), xyz=f["xyz"], charge=c.get("charge"), mult=c.get("mult"), T=th.get("T"), P=th.get("P"),
+    out.update(els=list(f["els"]), xyz=f["xyz"], charge=c.get("charge"), mult=c.get("mult"), ms=(sp or c).get("ms"), T=th.get("T"), P=th.get("P"),
                level=" // ".join(x for x in (level_of_theory(sp) if sp else "", level_of_theory(c)) if x),
                n_imag=len(imaginary(c)) if c.get("freqs") else None)
     num = lambda s: Decimal(str(s).replace("D", "E").replace("d", "e"))      # noqa: E731

@@ -166,7 +166,8 @@ ORCA_KEYS = ("Program Version", "INPUT FILE", "Total Charge", "Multiplicity", "F
              "Free-energy (cav+disp)", "THERMOCHEMISTRY AT", "Temperature", "Pressure", "Point Group:", "Quasi RRHO",
              "Nuclear Repulsion", "ORCA TERMINATED NORMALLY", "Number of atoms", "CIS/TD-DFT TOTAL ENERGY",
              "Dispersion correction", "E(TOT)", "Second-order corrected state energy", "EOM-CCSD RESULTS", "ADC(2) RESULTS",
-             "EOM-DLPNO-CCSD CALCULATION", "ORCA ROCIS CALCULATION", "E[ 0] =", "Total Energy       :") + tuple(lab for _, lab in ORCA_THERMO)
+             "EOM-DLPNO-CCSD CALCULATION", "ORCA ROCIS CALCULATION", "E[ 0] =", "Total Energy       :",
+             "Expectation value of <S**2>", "Ideal value S*(S+1)", "MS(BS)") + tuple(lab for _, lab in ORCA_THERMO)
 # Block „CIS/TD-DFT TOTAL ENERGY“ vor der Endenergie (gleich in ORCA 5.0, 6.0, 6.1 und 7.0; „SOC …“ geprüft an 7.0)
 _TD_SCF = re.compile(r"^\s*E\(SCF\)\s*=\s*(-?\d+\.\d+)\s+Eh\s*$")
 _TD_ROOT = re.compile(r"^\s*(?:DE\((?:CIS|TD-DFT|TDA)\)|E\((SOC CIS)\))\s*=\s*(-?\d+\.\d+)\s+Eh\s+\((?:SOC )?Root\s+(\d+)\)\s*$")
@@ -245,6 +246,7 @@ def _key_lines(text, n):
 def _orca_job(text) -> dict:
     c = _calc()
     c["program"] = "ORCA"
+    spin, ms = {}, None                                  # <S**2> seit der letzten Endenergie; Ms der Broken-Symmetry-Lösung
     hess = None                                          # Geometrie der letzten Frequenzen/Thermochemie
     cc, dlpno, rocis, scf = {}, False, None, ""           # Blöcke der übrigen Methoden mit angeregten Zuständen, letzte SCF-Energie
     td = disp = None                                     # CIS/TD-DFT-Block und Dispersion vor der nächsten Endenergie
@@ -289,10 +291,20 @@ def _orca_job(text) -> dict:
                 got = _excited_cc(cc, c["energy"]) if cc.get("method") else _excited(td, c["energy"], disp)
             if got:
                 c["excited"] = got
+            c["s2"], spin = spin or None, {}
             td = disp = rocis = None
             cc, dlpno = {}, False
         elif "CIS/TD-DFT TOTAL ENERGY" in s:
             td = _td_total(L[i + 1:i + 8])
+        elif s.startswith("Expectation value of <S**2>"):
+            m = re.search(r":\s*(-?\d+\.\d+)$", s)
+            spin = dict(value=m.group(1)) if m else {}
+        elif s.startswith("Ideal value S*(S+1)") and spin:
+            m = re.search(r"for S=(\d+\.\d+)\s*:\s*(\d+\.\d+)$", s)
+            spin.update(S=m.group(1), ideal=m.group(2)) if m else None
+        elif s.startswith("MS(BS)"):
+            m = re.search(r"=\s*(-?\d+\.\d+)$", s)
+            ms = m.group(1) if m else ms
         elif m := _CC_GROUND.match(s):
             cc.update(ground=m[2], ref="ccsd" if m[1] == "E(TOT)" else "mp2")
         elif "EOM-DLPNO-CCSD CALCULATION" in s:
@@ -419,6 +431,13 @@ def _orca_job(text) -> dict:
     # Ergebnisse, die der Leser für diese Version nicht liest (`multireference.PROVEN`); ORCA 6: wie bisher keine Meldung
     c["mr_unread"] = not c["version"].startswith("6.") and bool(unread(text) if c["multireference"] else _ORCA_MR.search(text))
     c.pop("_natoms", None)
+    if c["multireference"]:
+        c["s2"] = None                                   # gehört zur Startrechnung, nicht zu den Zuständen
+    s2 = c.get("s2") or {}
+    if ms is None and s2.get("S") and c["mult"] and abs(2 * float(s2["S"]) + 1 - c["mult"]) > 1e-6:
+        ms = s2["S"]                                     # anderer Spin als in der Eingabe: mit umgeklapptem Spin gerechnet
+    if ms is not None and not c["multireference"]:
+        c["ms"] = ms
     if c.get("excited") and _TD_FLIP.search(text):
         c["excited"]["kind"] = "sf"                      # Zustand 1 ist der Spin-Flip-Grundzustand, die Referenz hat hohen Spin
     return c
