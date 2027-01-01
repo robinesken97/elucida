@@ -438,7 +438,7 @@ class HplcTab(TABS.FigureTab):
             color = curve["color"]
             own_c = {} if x is e else {"color": color}
             out.append(dict(curve, x=curve["x"] * fx, y=curve["y"] * f + off, val=curve["y"], ylabel=c["ylabel"],
-                            moved=", ".join([T("cp_h_norm")] * (f != 1.0) + [T("cp_up")] * (off != 0.0))))
+                            moved=", ".join([T("cp_h_norm"), T("cp_up")][:1 + (off != 0.0)]) if f != 1.0 else ""))
             cfg["fills"] += [(a * fx, y * f + off, b * f + off, col if x is e else color) for a, y, b, col in c.get("fills") or []]
             cfg["aux_lines"] += [(np.asarray(a, float) * fx, np.asarray(y, float) * f + off, ls) for a, y, ls in c.get("aux_lines") or []]
             labs += [dict(q, key=q["key"] if x is e else f"label_{x['uid']}_{q['key'][6:]}", lam=q["lam"] * fx, y=q["y"] * f + off, off_lines=True, **own_c)

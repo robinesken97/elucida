@@ -77,6 +77,20 @@ class EntryPanelTab(AutoPanelTab):
         if i >= 0 and (self.pview["open"] != "item" or self.listed()[i]["uid"] != self.pview["sel"]):
             self.pick_item(i)
 
+    def curve_tools(self, c, i):
+        """Gewählte Kurve (`tabs/curve_panel.py`): dieselben Funktionen wie Chip und Karte ihrer Messung."""
+        k = next((k for k, e in enumerate(self.listed()) if e["uid"] == c.get("uid")), -1)
+        if k < 0:
+            return {}
+        out = {"hide": (T("pan_hide"), lambda: self.show_item(k, False)), "acts": self.point_acts(self.listed()[k], c, i)}
+        if self.entry_color(self.listed()[k]) is not None:
+            out["color"] = lambda color: self.color_item(k, color)
+        return out
+
+    def point_acts(self, e, c, i):
+        """Befehle des Tabs für Messpunkt i der Kurve c dieser Messung (`curve_panel`: acts)."""
+        return []
+
     def show_item(self, i, on):
         self.listed()[i][self.SHOW] = bool(on)
         self.fill_table()

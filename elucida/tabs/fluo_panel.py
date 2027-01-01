@@ -16,6 +16,9 @@ from elucida.tabs.hand_panel import Slot, SlotPanelTab
 from elucida.tabs.panel_tab import PageFigure
 
 
+BAND_NM = 20                                                # Suchbereich um die angeklickte Stelle, je Seite
+
+
 class FluoPanel(PhiTopics, SlotPanelTab, FluoTab):
     MORE = ("qy", "size")                                    # Quantenausbeute: unter „⋯“, bis ihre Seite Daten hat
     SLOTS = (Slot("abs", "fl_abs", ("abs_file",), "c_abs", ""),
@@ -128,6 +131,25 @@ class FluoPanel(PhiTopics, SlotPanelTab, FluoTab):
     def _a_ex(self):
         a = (self.info or {}).get("a_ex")
         return f"{a:.3f}" if a is not None else ""
+
+    def point_acts(self, key, c, i):
+        """Bande an dieser Stelle auswerten: der Suchbereich von λ_abs bzw. λ_em (er legt auch das Maximum 1 fest)."""
+        x = round(float(c["x"][i]))
+        a, b = x - BAND_NM, x + BAND_NM
+        if key not in ("abs", "em"):
+            return []
+
+        def search(sps):
+            for sp, v in zip(sps, (a, b)):
+                sp.setValue(v)
+            if key == "em":
+                self.cb_em_auto.setChecked(False)
+            self.sync_soon()
+        out = [(T("cp_fl_max", a=a, b=b), "target", lambda: search((self.sp_alo, self.sp_ahi) if key == "abs" else (self.sp_elo, self.sp_ehi)),
+                T("cp_fl_max_tip"))]
+        if key == "em" and not self.cb_em_auto.isChecked():
+            out.append((T("cp_fl_whole"), "reset", lambda: (self.cb_em_auto.setChecked(True), self.sync_soon())))
+        return out
 
     # -- Seiten -------------------------------------------------------------------------------------------
     def own_pages(self):

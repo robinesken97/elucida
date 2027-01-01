@@ -3268,7 +3268,7 @@ class FigureTab(OwnRanges, QWidget):
 
     def hover_note(self, c, i):
         """Wie der Wert an Punkt i der Kurve c aus der Messung entstand (normiert, Basislinie …), "" = unverändert gezeigt."""
-        return c.get("how", "") if c.get("raw") is None or not c.get("how") else T("cp_raw", q=c.get("raw_q", "I"), v=f"{float(c['raw'][i]):.4g}", how=c["how"])
+        return c.get("how", "") if c.get("raw") is None or not c.get("how") else T("cp_raw", q=c.get("raw_q", "I"), v=f"{float(c['raw'][i]):.4g}{c.get('raw_u', '')}", how=c["how"])
 
     def layout_changed(self, layout):
         if not layout:                                 # nichts bewegt
@@ -4960,7 +4960,7 @@ class OverlayTab(FigureTab):
                 calc_x.append(sl if st.get("triplets") or trip.all() else sl[~trip])   # ohne ausgeblendete Tripletts
                 if st["sticks"]:
                     sticks.append({"x": sl[~trip], "h": (h * sc)[~trip], "color": e["color"], "base": off, "uid": e["uid"],
-                                   "name": e["label"], "val": np.asarray(f, float)[~trip]})
+                                   "name": e["label"], "val": np.asarray(f, float)[~trip], "fmt": CURVES.stick_f})
                     fa, hs = np.asarray(f, float), h * sc
                     ok = ~trip & (fa > 0) & (hs > 0)
                     if mode == "faxis" and ok.any():
@@ -4971,7 +4971,8 @@ class OverlayTab(FigureTab):
                     # formal spinverboten (f = 0): gestrichelte Marken fester Höhe, kein Beitrag zur Kurve
                     ht = 0.15 * sc * (float(np.nanmax(y)) if eps_mode and np.nanmax(y) > 0 else 1.0)
                     sticks.append({"x": sl[trip], "h": np.full(int(trip.sum()), ht), "color": e["color"],
-                                   "base": off, "ls": "dashed"})
+                                   "base": off, "ls": "dashed", "uid": e["uid"], "name": e["label"], "val": np.asarray(f, float)[trip],
+                                   "fmt": CURVES.stick_f})
             if (eps_mode or abs_mode) and (sc != 1 or e.get("offset")):
                 self._scaled.append((e["label"], sc, e.get("offset", 0.0)))
             if e.get("lw"):

@@ -238,6 +238,23 @@ class SlotPanelTab(HandPanelTab):
     def curve_clicked(self, curve):
         self.pick_slot(curve.get("uid"))
 
+    def curve_tools(self, c, i):
+        """Gewählte Kurve (`tabs/curve_panel.py`): dieselben Funktionen wie Chip und Karte ihres Platzes."""
+        ss = self.filled()
+        k = next((k for k, s in enumerate(ss) if s.key == c.get("uid")), -1)
+        if k < 0:
+            return {}
+        out = {"acts": self.point_acts(ss[k].key, c, i)}
+        if ss[k].color:
+            out["color"] = lambda color: self.color_item(k, color)
+        if self.slot_shown(ss[k].key) is not None:
+            out["hide"] = T("pan_hide"), lambda: self.slot_show(ss[k].key, False)
+        return out
+
+    def point_acts(self, key, c, i):
+        """Befehle des Tabs für Messpunkt i der Kurve c dieses Platzes (`curve_panel`: acts)."""
+        return []
+
     def move_item(self, src, dst):
         """Die Reihenfolge der Plätze steht fest."""
 

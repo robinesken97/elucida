@@ -1001,14 +1001,16 @@ class PanelTab:
         if not self.axis_topics:
             return
         box = self.F.ax.bbox
-        if box.x0 <= ev.x <= box.x1 and ev.y < box.y0:
+        edge = self.hover is not None and hasattr(self.hover, "in_axes") and self.hover.in_axes(ev.x, ev.y)     # Kurve genau auf der Achse
+        edge = edge and not box.contains(ev.x, ev.y) and self.hover.nearest(ev.x, ev.y) is not None
+        if not edge and box.x0 <= ev.x <= box.x1 and ev.y < box.y0:
             return self.open_row("x")
-        if box.y0 <= ev.y <= box.y1 and ev.x < box.x0:
+        if not edge and box.y0 <= ev.y <= box.y1 and ev.x < box.x0:
             return self.open_row("y")
-        if self._second_axis_box(ev):
+        if not edge and self._second_axis_box(ev):
             self.second_axis_clicked()
             return self._mark_element("ax2")
-        if box.contains(ev.x, ev.y) and self.hover is not None and not self.hover._blocked_click(ev):
+        if (edge or box.contains(ev.x, ev.y)) and self.hover is not None and not self.hover._blocked_click(ev):
             hit = self.hover.nearest(ev.x, ev.y)
             if hit is not None:
                 self._picked = hit

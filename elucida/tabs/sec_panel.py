@@ -412,10 +412,38 @@ class SECPanel(FilePanelTab, SECTab):
         row = next((k for k, (_r, j) in self._mid_seen.items() if j == i), None)
         w = self.row_first if i == sel[0] else self.row_last if i == sel[-1] else None if row is None else self.list_mid.rows[row]
         self._cand = i if w is None else None
+        top = next((c for c in self.hover.curves if c.get("uid") == i), None) if self._picked is not None and i != curve.get("uid") else None
+        if top is not None:                                    # gemeint ist die hervorgehobene: auch sie wird gewählt
+            self._picked = top, int(np.nanargmin(np.abs(np.asarray(top["x"]) - self._picked[0]["x"][self._picked[1]])))
         self._sync_species()
         self.open_row("which")
         if w is not None and w.isVisible():
             w.flash()
+
+    def curve_tools(self, c, i):
+        if self.st["mode"] == "trace":                         # A gegen E: die Kurve einer Wellenlänge
+            lams = self._lams(self.st["trace_lams"])
+            k = next((k for k, lam in enumerate(lams) if f"{lam:g} nm" == c.get("label")), None)
+            return {} if k is None else {"hide": (T("pan_sec_band_off"), lambda: self.drop_band(k))}
+        j, (sel, Eax), acts = c.get("uid"), self.current_series(), []
+        if self.st["mode"] != "spectra" or j not in sel:
+            return {}
+        out = {}
+        if self._species_shown():
+            e = f" ({CV._fmt_e(Eax[j], 2)} V)" if Eax is not None else ""
+            row = next((k for k, (_r, m) in self._mid_seen.items() if m == j), None)
+            role = "col_start" if j == sel[0] else "col_end" if j == sel[-1] else None
+            if role is not None and not self.st["gradient"]:
+                out["color"] = lambda color: self.tf_card._set_role(role, self.tf_card.role_btns[role][1], color)
+            if row is not None:
+                acts.append((T("cp_sec_plain"), "trash", lambda: self.drop_mid(row)))
+            elif role is None and len(self._mid_seen) < len(MID_COLORS):
+                acts.append((T("cp_sec_mark", n=j + 1) + e, "add", lambda: (setattr(self, "_cand", j), self.add_mid()), T("pan_sec_mid_add_tip")))
+        lam, lams = float(round(float(c["x"][i]))), self._lams(self.st["bands"])
+        k = min((k for k, v in enumerate(lams) if abs(v - lam) <= 3), key=lambda k: abs(lams[k] - lam), default=None)
+        acts.append((T("cp_band_drop", lam=f"{lams[k]:g}"), "trash", lambda: self.drop_band(k)) if k is not None else
+                    (T("cp_sec_band", lam=f"{lam:g}"), "tag", lambda: self.set_bands(lams + [lam])))
+        return dict(out, acts=acts)
 
     def _on_top(self, i):
         """Liegt am Klick eine hervorgehobene Kurve, ist sie gemeint: die grauen darunter unterscheiden sich dort kaum."""

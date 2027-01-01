@@ -125,6 +125,42 @@ class CVPanelTab(PanelTab, CVTab):
         if (self.pview["open"] != "item" or self.st["files"][i]["uid"] != self.pview["sel"]):
             self.pick_item(i)
 
+    def curve_tools(self, c, i):
+        uids = c.get("uids")
+        uid = uids[i] if c.get("uid") is None and uids and i < len(uids) else c.get("uid")
+        k = next((k for k, e in enumerate(self.st["files"]) if e["uid"] == uid), -1)
+        if k < 0:
+            return {}
+        out = {"color": lambda color: self.color_item(k, color), "hide": (T("pan_hide"), lambda: self.show_item(k, False))}
+        if self.st["plot"] == "cv" and c.get("_off_e") is not None:
+            out["acts"] = self._couple_acts(self.st["files"][k], float(c["x"][i]) + c["_off_e"])
+        return out
+
+    def _couple_acts(self, e, em):
+        """Redoxpaar an dieser Stelle (em: Potential wie gemessen): auswerten oder nicht, Basislinie, als Standard nehmen."""
+        cyc, half = self.cycle_of(e), 0.25
+        shift = self.file_offset(e)[0] - self.reference_offset()[0]      # Fenster stehen in Potentialen der globalen Referenz
+        mid = lambda w: abs((w[0] + w[1]) / 2 - em)                                                 # noqa: E731
+        found = min((w for w in (suggest_couples(cyc["E"], cyc["I"]) if one_cycle(cyc) else []) if w[0] <= em <= w[1]), key=mid, default=None)
+        cs, on = self.st["couples"], self.st["baseline"]
+        k = min((k for k, w in enumerate(cs) if min(w) <= em - shift <= max(w)), key=lambda k: abs(sum(cs[k]) / 2 - em + shift), default=None)
+        if k is None:
+            lo, hi = found or (round(em - half, 2), round(em + half, 2))
+            def add():
+                self.st["couples"].append([lo - shift, hi - shift])
+                self.fill_couples()
+                self.timer.start()
+            out = [(T("cp_cv_add"), "redox", add, T("cp_cv_add_tip", a=f"{lo - self.file_offset(e)[0]:.2f}".replace("-", "−"), b=f"{hi - self.file_offset(e)[0]:.2f}".replace("-", "−")))]
+        else:
+            out = [(T("cp_cv_base_off" if on else "cp_cv_base_on"), "baseline", self.cb_baseline.toggle, self.cb_baseline.toolTip()),
+                   (T("cp_cv_drop", n=k + 1), "trash", lambda: self.drop_couple(k))]
+        st = self.st
+        if found and not (st["ref_mode"] == "internal" and st.get("ref_uid") == e["uid"] and st["ref_lo"] <= sum(found) / 2 <= st["ref_hi"]):
+            r = couple_of(cyc, *found)
+            if r is not None and not r["invalid"] and r["epa"] > r["epc"]:
+                out.append((T("cp_cv_ref", name=self.cmb_compound.currentText()), "target", lambda: self.apply_ref_pick(e["uid"], r["epa"], r["epc"]), T("cp_cv_ref_tip")))
+        return out
+
     def show_item(self, i, on):
         self.st["files"][i]["visible"] = bool(on)
         self.fill_table()

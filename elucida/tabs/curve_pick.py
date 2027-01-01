@@ -51,9 +51,14 @@ def curves_of(F, note=None):
         x, h, b = np.asarray(c["x"], float), np.asarray(c["h"], float), float(c.get("base", 0.0))
         y = np.column_stack([np.full(len(x), b), b + h, np.full(len(x), np.nan)]).ravel()
         out.append(dict(x=np.repeat(x, 3), y=y, val=np.repeat(np.asarray(c.get("val", h), float), 3), name=c.get("name", ""), ls="-", extra=True,
-                        stick=True, uid=c.get("uid"), key=("stick", c.get("uid"), c.get("name", "")), color=c.get("color"), note=c.get("note"),
+                        stick=True, uid=c.get("uid"), key=("stick", c.get("uid"), c.get("name", "")), color=c.get("color"), note=c.get("note"), fmt=c.get("fmt"),
                         **({"ax": ax} if ax is not None else {})))
     return out
+
+
+def stick_f(x, v, name):
+    """Berechneter Übergang: Wellenlänge und Oszillatorstärke (die Strichhöhe ist skaliert)."""
+    return f"λ = {x:.1f} nm    f = {v:.4f}    {name}"
 
 
 def shifted(c):
@@ -74,7 +79,7 @@ class Scene:
 
     def __init__(self, curves, ax, cuts):
         self.curves, self.axes = curves, [c.get("ax") or ax for c in curves]
-        self.px, self.inside, seg = [], [], []
+        self.px, self.inside, seg, self.first = [], [], [], []
         n = 0
         box = ax.bbox
         for k, (c, a) in enumerate(zip(curves, self.axes)):
@@ -86,6 +91,7 @@ class Scene:
             self.px.append(P)
             self.inside.append(ok & (P[:, 0] >= box.x0 - 1) & (P[:, 0] <= box.x1 + 1) & (P[:, 1] >= box.y0 - 1) & (P[:, 1] <= box.y1 + 1))
             i = np.arange(len(P))
+            self.first.append(n)
             line = np.zeros(0, int) if only_points(c) else i[:-1][ok[:-1] & ok[1:]]
             lone = ok.copy()
             lone[line] = False
@@ -95,10 +101,10 @@ class Scene:
             n += len(P)
         P = np.concatenate(self.px) if self.px else np.zeros((0, 2))
         S = np.concatenate(seg).astype(int) if seg else np.zeros((0, 3), int)
-        self.a, self.b, self.k = P[S[:, 0]], P[S[:, 1]], S[:, 2]
+        self.a, self.b, self.k, self.i = P[S[:, 0]], P[S[:, 1]], S[:, 2], S[:, 0]
         self.lo, self.hi = np.minimum(self.a, self.b), np.maximum(self.a, self.b)
         keep = ((self.hi >= (box.x0, box.y0)) & (self.lo <= (box.x1, box.y1))).all(axis=1)
-        for n_ in ("a", "b", "k", "lo", "hi"):
+        for n_ in ("a", "b", "k", "i", "lo", "hi"):
             setattr(self, n_, getattr(self, n_)[keep])
 
     def near(self, x0, y0, x1, y1):
@@ -119,9 +125,10 @@ class Scene:
             return None
         ks = set(self.k[s][dist <= dist.min() + same].tolist())
         k = prefer if prefer in ks else max(ks)
+        if self.curves[k].get("stick"):                       # der getroffene Strich; sein Wert steht an der Spitze
+            own = self.k[s] == k
+            return k, int(self.i[s][own][np.argmin(dist[own])] - self.first[k]) + 1
         D = np.hypot(*(self.px[k] - q).T)
-        if self.curves[k].get("stick"):                       # Messwert ist die Spitze, nicht der Fuß
-            D = np.where(np.arange(len(D)) % 3 == 1, D, np.nan)
         seen = np.where(self.inside[k], D, np.nan)
         return k, int(np.nanargmin(seen if np.isfinite(seen).any() else D))
 
@@ -178,7 +185,7 @@ class CurveHover:
             return 0
         if self.inset_at(ev.x, ev.y) is not None:
             return REACH * self.ratio()
-        if not self.F.ax.bbox.contains(ev.x, ev.y):
+        if not self.in_axes(ev.x, ev.y):
             return 0
         over = [k for k, a in self.F.axes_items.items() if a.get_visible() and a.get_window_extent().contains(ev.x, ev.y)]
         if "inset" in over:
@@ -187,6 +194,11 @@ class CurveHover:
         if over or leg is not None and leg.contains(ev)[0] or any(a.contains(ev)[0] for a in self.F.ann_items.values()):
             return CLOSE * self.ratio()
         return REACH * self.ratio()
+
+    def in_axes(self, px, py):
+        """In der Achse? Mit 1.5 px Rand: Mauspixel sind ganze Zahlen, eine Kurve auf der Achse läge sonst draußen."""
+        b = self.F.ax.bbox
+        return b.x0 - 1.5 <= px <= b.x1 + 1.5 and b.y0 - 1.5 <= py <= b.y1 + 1.5
 
     def nearest(self, px, py, r=None):
         """Nächste Kurve zum Pixel (px, py) und ihr nächster Messpunkt -> (Kurve, Nummer) oder None."""

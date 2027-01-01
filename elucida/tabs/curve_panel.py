@@ -7,6 +7,7 @@ dict, alles freiwillig:
   width   (Wert, Funktion(Wert))                Linienbreite nur dieser Kurve [pt]; ohne: die gemeinsame der Stilkarte
   hide    (Text, Funktion)                      aus dem Bild nehmen
   acts    [(Text, Symbol, Funktion[, Tooltip])] Befehle des Tabs für diesen Punkt
+  note    Text                                  was gerade noch fehlt (zweite Grenze)
 Die Funktionen sind die vorhandenen des Tabs: gerechnet, gespeichert und rückgängig gemacht wird dort.
 
 Die Auswahl steht in `pview` (Ansicht im Fenster), nie im Zustand: Sie ist nicht Teil des Projekts und kein Rückgängig-Schritt."""
@@ -21,16 +22,28 @@ from elucida.app.i18n import T
 from elucida.tabs.curve_pick import only_points
 
 
+def _base(c):
+    for k in ("key", "uid", "uids"):
+        if c.get(k) is not None:
+            return str(c[k])
+    return str(c.get("label") or c.get("tag") or c.get("name") or "")
+
+
 def key_of(curves, c):
     """Kennung einer Kurve, die einen Neuaufbau der Abbildung übersteht: eigene Kennung (sonst Name) und die Wievielte davon."""
-    def base(x):
-        for k in ("key", "uid", "uids"):
-            if x.get(k) is not None:
-                return str(x[k])
-        return str(x.get("label") or x.get("tag") or x.get("name") or "")
-    me = base(c)
-    same = [x for x in curves if base(x) == me]
-    return me, next(i for i, x in enumerate(same) if x is c)
+    me = _base(c)
+    return me, next(i for i, x in enumerate([x for x in curves if _base(x) == me]) if x is c)
+
+
+def find(curves, want):
+    """Gewählte Kurve in der neuen Abbildung wiederfinden. Hat eine Messung mehrere Kurven und ihre Zahl ändert sich (Zyklus
+    ausgelassen), ist es die mit dem gewählten Messpunkt."""
+    me, n = want["key"]
+    same = [c for c in curves if _base(c) == me and len(c["x"])]
+    first = [c for i, c in enumerate([c for c in curves if _base(c) == me]) if i == n and len(c["x"])]
+    has = lambda c: bool(np.isclose(np.asarray(c["x"], float), want["x"], rtol=1e-9, atol=1e-12).any())               # noqa: E731
+    both = lambda c: has(c) and np.isclose(np.asarray(c["val"], float)[np.nanargmin(np.abs(np.asarray(c["x"], float) - want["x"]))], want["val"])  # noqa: E731
+    return next((c for test in (both, has) for c in first + same if test(c)), first[0] if first else None)
 
 
 class CurveBar(QWidget):
@@ -106,8 +119,9 @@ class CurveBar(QWidget):
         self.sw.setEnabled("color" in tools)
         self.sw.setToolTip(T("pan_color_tip") if "color" in tools else "")
         self.sw.update()
-        self.value.setText(h.line((c, i), False))
-        notes = h.notes((c, i))
+        text = h.line((c, i), False)                         # umbrechen nur zwischen den Größen, nie vor dem Wert
+        self.value.setText("\u00a0\u00a0\u00a0 ".join(x.replace(" ", "\u00a0") for x in text.split("\u00a0\u00a0\u00a0 ")))
+        notes = h.notes((c, i)) + [x for x in (tools.get("note"),) if x]
         self.note.setText("\n".join(notes))
         self.note.setVisible(bool(notes))
         hide = tools.get("hide")
@@ -162,11 +176,12 @@ class Picker:
         want, h = self.tab.pview.get("curve"), self.hover
         if not self.on or want is None or h is None or self.tab.F is None:
             return None
-        c = next((c for c in h.curves if key_of(h.curves, c) == want["key"]), None)
-        if c is None or not len(c["x"]):
+        c = find(h.curves, want)
+        if c is None:
             return None
         x, i = np.asarray(c["x"], float), want["i"]
-        if not (i < len(x) and np.isclose(x[i], want["x"], rtol=1e-9, atol=1e-12)):      # anderer Ausschnitt oder andere Daten
+        same = i < len(x) and np.isfinite(want["val"]) and np.isclose(float(c["val"][i]), want["val"])      # Achse verschoben (Referenz)
+        if not (same or i < len(x) and np.isclose(x[i], want["x"], rtol=1e-9, atol=1e-12)):      # anderer Ausschnitt oder andere Daten
             if not np.isfinite(x).any():
                 return None
             i = int(np.nanargmin(np.abs(x - want["x"])))
@@ -179,7 +194,7 @@ class Picker:
         if hit is None:
             return self.clear()
         c, i = hit
-        self.tab.pview["curve"] = {"key": key_of(self.hover.curves, c), "i": int(i), "x": float(c["x"][i])}
+        self.tab.pview["curve"] = {"key": key_of(self.hover.curves, c), "i": int(i), "x": float(c["x"][i]), "val": float(c["val"][i])}
         if self.tab.card.topic is None:                      # Karte zu: sie trägt die Befehle
             last = self.tab.pview.get("curve_topic") or self.tab.OPEN
             self.tab.show_topic(last if last in self.tab.topics and self.tab.topic_on(last) else "axes")
@@ -208,7 +223,7 @@ class Picker:
         while 0 <= i + d < len(x):
             i += d
             if np.isfinite(x[i]) and np.isfinite(y[i]):
-                self.tab.pview["curve"].update(i=int(i), x=float(x[i]))
+                self.tab.pview["curve"].update(i=int(i), x=float(x[i]), val=float(c["val"][i]))
                 return self.sync()
             d = 1 if d > 0 else -1
 
@@ -230,7 +245,7 @@ class Picker:
     def run(self, what, arg=None):
         """Befehl ausführen; der Tab rechnet, zeichnet und merkt sich den Schritt selbst."""
         t = self.tools.get(what)
-        if t is None:
+        if t is None or what == "acts" and arg >= len(t):
             return
         if what == "acts":
             t[arg][2]()

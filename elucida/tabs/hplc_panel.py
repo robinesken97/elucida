@@ -625,7 +625,54 @@ class HplcPanel(SpanPanelTab, HplcTab):
         return super().topic_has(key)
 
     def curve_clicked(self, curve):
+        if curve.get("uid") not in (None, self.current_entry()["uid"]):
+            return self.open_row("with")                       # mit ins Bild genommen: dort steht sie in der Liste
         self.open_row(KIND_TOPICS[self.current_entry()["kind"]][0])
+
+    def curve_tools(self, c, i):
+        es, cur = self.entries(), self.current_entry()
+        k = next((k for k, e in enumerate(es) if e["uid"] == c.get("uid")), -1)
+        if k < 0:
+            return {}
+        out = {"color": lambda color: self.color_item(k, color)}
+        if es[k] is cur:
+            self._limit_note = ""
+            out["acts"], out["note"] = self._limit_acts(cur, round(float(c["x"][i]), 3)), self._limit_note
+        else:                                                  # mit ins Bild genommen: nur dort wieder heraus
+            out["hide"] = T("pan_hide"), lambda: self.tick_with(es[k]["uid"], False)
+        return out
+
+    def _limit_acts(self, e, x):
+        """Grenzen eines Peaks bzw. einer Stufe, DSC auch der Basislinie für den Onset: zwei Klicks (der erste wartet in `pview`)."""
+        kind = e["kind"]
+        name, unit = ("steps" if kind == "tga" else "peaks"), ("" if kind == "chrom" else " °C")
+        spans = LC.peaks_of(e) if kind == "chrom" else e.get(name) or []
+        at, tx = self.pview.get("limit"), f"{x:g}{unit}".replace("-", "−")
+        what = T("cp_lab_" + kind)
+
+        def first(key=None):
+            self.pview["limit"] = (e["uid"], x, key)
+            self.picker.sync()
+
+        def done(fn=None):
+            self.pview.pop("limit", None)
+            fn() if fn is not None else self.picker.sync()
+        if at is not None and at[0] == e["uid"] and (at[2] is None or any(s["id"] == at[2] for s in spans)):
+            a, b = sorted((at[1], x))
+            go = (lambda: self.add_span(name, a, b)) if at[2] is None else (lambda: self._set_base(at[2], a, b))
+            text = T("cp_lab_to", what=what if at[2] is None else T("cp_lab_onset"), a=f"{a:g}".replace("-", "−"), b=f"{b:g}{unit}".replace("-", "−"))
+            self._limit_note = T("cp_lab_wait", what=what if at[2] is None else T("cp_lab_onset"), x=f"{at[1]:g}{unit}".replace("-", "−"))
+            return [(text, "target", lambda: done(go))] * (a < b) + [(T("cancel"), "close", done)]
+        s = next((s for s in spans if s["a"] <= x <= s["b"]), None)
+        if s is not None:
+            return [(T("cp_lab_a", what=what, x=tx), "left", lambda: self.change_span(name, s["id"], a=x))] * (x > s["a"]) + \
+                [(T("cp_lab_b", what=what, x=tx), "right", lambda: self.change_span(name, s["id"], b=x))] * (x < s["b"]) + \
+                [(T("cp_lab_off", what=what), "trash", lambda: self.drop_span(name, s["id"]))]
+        out = [(T("cp_lab_from", what=what, x=tx), "target", first, T("cp_lab_from_tip"))]
+        if kind == "dsc" and spans:
+            near = min(spans, key=lambda s: min(abs(s["a"] - x), abs(s["b"] - x)))
+            out.append((T("cp_lab_from", what=T("cp_lab_onset"), x=tx), "baseline", lambda: first(near["id"]), T("cp_lab_from_tip")))
+        return out
 
     def figure_clicked(self, ev):
         """Klick auf ein Label eines Peaks öffnet seine Zeile, alles andere wie überall."""
