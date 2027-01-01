@@ -91,7 +91,7 @@ def evans(dnu_Hz, nu0_MHz, T_K, conc, basis, geometry, chi_dia=None, M=None, sol
         warn.append(note("density_temp"))
     return {"chi_M": cm, "u_chi_M": ucm, "chi_para": cp, "u_chi_para": ucp, "chiT": cp * vals["T"], "mu_eff": m,
             "u_mu": um, "parts": parts, "missing": missing, "inputs": vals, "nu0_MHz": nu0 / 1e6, "basis": basis,
-            "geometry": geometry, "solvent": solvent is not None, "density": density if dens != 1.0 else None,
+            "geometry": geometry, "solvent": solvent is not None, "density": density if (density or {}).get("measured") is not None else None,
             "c_mol_L": molar(vals) * 1e3, "warnings": warn}
 
 
@@ -123,8 +123,8 @@ def methods_text(r, source=None, n=None):
          f"(ν_0 = {plain(r['nu0_MHz'])} MHz, `T` = {plain(d['T'])} K, `c` = {pm(r['c_mol_L'] * 1e3, None, n=4)} mmol L-1).",
          f"The molar susceptibility was calculated as χ_M = {fac} (cgs-emu; field "
          + ("parallel" if par else "perpendicular") + " to the tube axis)"
-         + ("" if not r["solvent"] else ", including both solvent terms χ_0·M + χ_0·M·(d_0 − d_s)/m with "
-            f"χ_0 = {plain(d['chi0'])} cm3 g-1, d_0 = {plain(d['d0'])} g cm-3 and d_s = {plain(d['ds'])} g cm-3") + "."]
+         + ("" if not r["solvent"] else ", including both solvent terms χ_0·`M` + χ_0·`M`·(d_0 − d_s)/`m` with "
+            f"χ_0 = {plain(d['chi0'])} cm3 g-1, d_0 = {plain(d['d0'])} g cm-3 and d_s = {plain(d['ds'])} g cm-3 (`M`: molar mass, `m`: mass of the compound per mL of solution)") + "."]
     if not r["solvent"]:
         m.append("The solvent terms were neglected.")
     if r["density"]:
@@ -133,7 +133,10 @@ def methods_text(r, source=None, n=None):
     m.append(f"A diamagnetic correction of {plain(d['chi_dia'])} cm3 mol-1"
              + (f" ({SOURCES.get(source, source)})" if source else "") + " was applied." if "chi_dia" in d else
              "No diamagnetic correction was applied.")
-    m.append("The effective magnetic moment was obtained as µ_eff = (3k_B·χ·`T`/(N_A·µ_B²))^½ = 2.828(χ`T`)^½.")
+    if not r["density"]:
+        m.append("The concentration was not corrected for the density at the measurement temperature.")
+    m.append("Long coaxial tubes and Curie behavior without a Weiss constant were assumed.")
+    m.append("The effective magnetic moment was obtained as µ_eff = (3·k_B·χ·`T`/(N_A·µ_B²))1/2 = 2.828(χ`T`)1/2.")
     if r["u_mu"] is not None:
         m.append(f"The standard uncertainty was propagated from the {uncertainties(_WORD[k] for k in r['parts'])}"
                  + (", assumed to be independent" if len(r["parts"]) > 1 else "") + "; other contributions are not included.")

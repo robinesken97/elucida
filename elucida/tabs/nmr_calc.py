@@ -13,7 +13,7 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure as MplFigure
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QGroupBox, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGroupBox, QHeaderView, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from elucida.app import style as STYLE
 from elucida.app.canvas_theme import register as register_canvas
@@ -24,13 +24,40 @@ from elucida.core import tables as TBL
 from elucida.core import tddft as X
 from elucida.core import uvvis as core
 from elucida.core.calc_common import note_text, plain, pm, sig
+from elucida.si import lines as SI
 from elucida.si import presets as PRE
 from elucida.tabs import base as TABS
+from elucida.tabs import nmr_calc_trace as TRACE
 from elucida.tabs.uvkin_fits import up
 
 TITLES = {"qnmr": "nc_qnmr", "evans": "nc_evans", "dosy": "nc_dosy"}
-BASIS_UNIT = {"molar": "mmol L⁻¹", "mass": "mg mL⁻¹", "mass_fraction": "mg g⁻¹"}
 DOSY_STEM = "_DOSY"
+WHAT = {"qnmr": "quantitative NMR", "evans": "Evans method", "dosy": "diffusion NMR"}
+
+
+class TraceGrid(STYLE.FitGrid):
+    """Eingaben, Korrekturen und Annahmen: Größe und Wert nach Inhalt, die Erläuterung bricht um statt waagrecht zu rollen."""
+
+    def __init__(self):
+        super().__init__(0, 3)
+        for c in range(3):
+            self.setItemDelegateForColumn(c, STYLE.RichDelegate(self, STYLE.sci))
+        self.verticalHeader().setVisible(False)
+        self.setEditTriggers(self.EditTrigger.NoEditTriggers)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setProperty("rows_fit", True)
+        self.hide()
+
+    def fit(self):
+        hh = self.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.Fixed)
+        need = [max(hh.sectionSizeHint(c), self.sizeHintForColumn(c)) for c in range(3)]
+        spare = max(0, self.viewport().width() - sum(need)) // 3
+        a, b = need[0] + spare, need[1] + spare
+        for c, w in enumerate((a, b, max(160, self.viewport().width() - a - b))):
+            hh.resizeSection(c, w)
+        STYLE.wrap_rows(self, 2, self.rowCount())
+        self._rows_h = self.height()
 
 
 class CalcPart:
@@ -70,6 +97,11 @@ class CalcPart:
 
     def find(self, uid):
         return next((s for s in self.own() if s["uid"] == uid), None)
+
+    def name_of(self, uid):
+        """Name eines Spektrums (Ordner der Messung) oder leer."""
+        s = self.find(uid) if uid else None
+        return Path(s.get("bruker") or s.get("file") or "").name if s else ""
 
     def ref(self, uid):
         """Referenzierung (ppm) eines Spektrums: gespeichert sind Bereiche auf der unkalibrierten Achse."""
@@ -168,22 +200,15 @@ class CalcPart:
         d = self.result(key)
         if d is None or d["res"] is None and not d.get("fits"):
             return []
-        return getattr(self, "_table_" + key)(d, self.part(key), t)
+        p = self.part(key)
+        return getattr(self, "_table_" + key)(d, p, t) + ([TRACE.table(key, p, d, self, t)] if d["res"] is not None else [])
 
     def _table_evans(self, d, e, t):
         r, N = d["res"], STYLE.num
         i, rows = r["inputs"], []
         add = lambda q, v, raw=None: rows.append([q, v if raw is None else N(v, raw)])                        # noqa: E731
-        if e.get("how", "lines") == "lines":
-            add(t("nc_q_para") + " [ppm]", f"{e['para']:.4f}", e["para"])
-            add(t("nc_q_ref") + " [ppm]", f"{e['ref']:.4f}", e["ref"])
         add("Δν [Hz]", pm(i["dnu"], e.get("u_dnu"), n=4), i["dnu"])
-        add("ν_0 [MHz]", plain(r["nu0_MHz"]), r["nu0_MHz"])
-        add("T [K]", plain(i["T"]), i["T"])
-        add(f"{t('nc_c')} [{BASIS_UNIT[r['basis']]}]", plain(i["c"]), i["c"])
-        if r["basis"] != "molar" or r["density"]:
-            add("c [mmol L⁻¹]", sig(r["c_mol_L"] * 1e3, 4), r["c_mol_L"] * 1e3)
-        add(t("nc_q_geometry"), t("nc_" + r["geometry"]))
+        add("c [mmol L⁻¹]", sig(r["c_mol_L"] * 1e3, 4), r["c_mol_L"] * 1e3)
         add("χ_M [cm³ mol⁻¹]", up(pm(r["chi_M"], r["u_chi_M"])), r["chi_M"])
         if "chi_dia" in i:
             src = e.get("source")
@@ -322,8 +347,12 @@ class CalcPart:
             out += [TABS.si_image(self.offscreen(), svg), ("figcap", self.caption(name))]
         title = {"qnmr": "Quantitative NMR results for", "evans": "Magnetic susceptibility in solution (Evans method) of",
                  "dosy": "Diffusion coefficients of"}[key]
-        _n, _s, head, rows = self.tables(key, T_en)[0]
-        return out + table_blocks(grid_table(f"{title} <b>{html.escape(name)}</b>.", head, rows))
+        tabs, d = self.tables(key, T_en), self.result(key)
+        said = STYLE.sci(TRACE.meaning(key, d, T_en))
+        for k, (_n, _s, head, rows) in ((0, tabs[0]), (1, tabs[-1])):
+            what = f"{title} <b>{html.escape(name)}</b>. {said}" if k == 0 else f"Inputs, corrections and assumptions for the {WHAT[key]} of <b>{html.escape(name)}</b>."
+            out += table_blocks(grid_table(what, head, rows))
+        return out
 
     def si_parts(self, out_dir):
         """[(Rechnung, Überschrift, Blöcke)] für die SI."""
@@ -389,9 +418,24 @@ class CalcPart:
             STYLE.center_cells(t)
             t.setShowGrid(False)
             t.setWordWrap(False)
+        self.formula = QLabel("", wordWrap=True)
+        self.formula.setTextFormat(Qt.RichText)
+        self.formula.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.said = QLabel("", wordWrap=True)
+        g.addWidget(self.said)
         self.lbl = QLabel("", wordWrap=True)
         g.addWidget(self.lbl)
         v.addWidget(self.g_res)
+        self.g_in = QGroupBox(T("nc_trace"))
+        i = QVBoxLayout(self.g_in)
+        i.setContentsMargins(12, 0, 12, 10)
+        i.setSpacing(8)
+        i.addWidget(self.formula)
+        self.trace = STYLE.name_table(TraceGrid(), T("nc_trace"), T("nc_trace"), csv=True)
+        STYLE.center_cells(self.trace)
+        self.trace.setShowGrid(False)
+        i.addWidget(self.trace)
+        v.addWidget(self.g_in)
         self.g_met = QGroupBox(T("nc_method"))
         m = QVBoxLayout(self.g_met)
         m.setContentsMargins(12, 0, 12, 10)
@@ -466,5 +510,13 @@ class CalcPart:
         self.lbl.setText(STYLE.sci(notes or ("" if r is not None else T("nc_empty_" + k))))
         self.lbl.setStyleSheet(STYLE.NOTE_CSS if notes else STYLE.HINT_CSS)
         self.lbl.setVisible(bool(self.lbl.text()))
+        self.g_in.setVisible(r is not None)
+        self.said.setVisible(r is not None)
+        if r is not None:
+            d, p = self.result(k), self.part(k)
+            self.said.setText(STYLE.sci(TRACE.meaning(k, d, T)))
+            self.formula.setText(T("nc_formula") + ": " + ", ".join(SI.methods_html(x) for x in TRACE.formula(k, p, d)))
+            self.trace.setHorizontalHeaderLabels(tabs[-1][2])
+            STYLE.fill_summary(self.trace, tabs[-1][3])
         self.met.setText(STYLE.si_display(self.methods(k), methods=True) if r is not None else "")
         self.g_met.setVisible(r is not None)

@@ -104,11 +104,14 @@ def factor_text(r):
 
 
 @TBL.marks
-def methods_text(r, opts):
+def methods_text(r, opts, exc=None):
     """Englischer Methodentext zum Abzug mit den benutzten Werten."""
     f = factor_text(r)
     t = [f"The Raman spectrum of a blank was subtracted from that of the sample (`I` = `I`_sample − `f`·`I`_blank, `f` = {f}"
          + (", fixed" if r["how"] == "one" else ", set by hand" if r["how"] == "hand" else "") + ")."]
+    a, b = exc, opts.get("exc")
+    t.append(f"Both spectra were recorded with excitation at {plain(a)} nm." if a and b else
+             "Whether both spectra were recorded with the same excitation wavelength was not verified.")
     if r["how"] == "range":
         lo, hi = sorted((opts["lo"], opts["hi"]))
         t.append(f"The factor was determined by linear least squares between {plain(lo)} and {plain(hi)} cm-1, a range chosen because only the blank has a band there, "

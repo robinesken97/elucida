@@ -148,6 +148,22 @@ def hydrodynamic_radius(D, T_K, eta_mPas, ci=None):
     return k / D, None if ci is None else (k / ci[0] - k / ci[1]) / 2
 
 
+def _reduced(shape, k, bipolar):
+    if bipolar:
+        return "Δ' = Δ − τ/2 " + ("− δ/3" if shape in ("rect", "smooth") else f"− {sig(-(k[2] - k[1] - 0.5) / 2)}δ")
+    return "Δ' = Δ " + ("− δ/3" if shape in ("rect", "smooth") else "− δ/4" if shape == "sine" else f"− {sig(2 * (k[1] - k[2]))}δ")
+
+
+def _marked(text):
+    """Griechische Größen markieren, die `si.lines.methods_html` nicht selbst erkennt."""
+    return re.sub(r"(?<![`A-Za-zΔ])([γδησΔ])(?![A-Za-zα-ω`])", r"`\1`", text)
+
+
+def reduced_text(shape, k, bipolar):
+    """Δ' als Formel mit Größen-Markierung."""
+    return _marked(_reduced(shape, k, bipolar))
+
+
 @TBL.marks
 def methods_text(fits, delta_s, Delta_s, bipolar, shape, gradient, tau_s=None, g_range=None, names=None, nucleus="1H",
                  T_K=None, eta_mPas=None):
@@ -155,10 +171,7 @@ def methods_text(fits, delta_s, Delta_s, bipolar, shape, gradient, tau_s=None, g
     eta_mPas: dazu die hydrodynamischen Radien."""
     form = {"rect": "rectangular", "sine": "half-sine-shaped", "smooth": "smoothed rectangular"}.get(shape if isinstance(shape, str) else "", "shaped")
     k = shape_factors(shape)
-    if bipolar:
-        red = "Δ' = Δ − τ/2 " + ("− δ/3" if shape in ("rect", "smooth") else f"− {sig(-(k[2] - k[1] - 0.5) / 2)}δ")
-    else:
-        red = "Δ' = Δ " + ("− δ/3" if shape in ("rect", "smooth") else "− δ/4" if shape == "sine" else f"− {sig(2 * (k[1] - k[2]))}δ")
+    red = _reduced(shape, k, bipolar)
     one, eff = fits[0], gradient == "effective"
     m = [f"Diffusion coefficients were obtained from the {nucleus} signal intensities at {one['n']} {'effective ' if eff else ''}gradient strengths"
          + (f" ({plain(g_range[0])}–{plain(g_range[1])} T m-1)" if g_range is not None else "")
@@ -170,7 +183,7 @@ def methods_text(fits, delta_s, Delta_s, bipolar, shape, gradient, tau_s=None, g
             f"{sig(100 * delta_s / (48 if bipolar else 12) / (Delta_s - (tau_s or 0) / 2 - delta_s / 3), 2)}%)." if k[0] is None else
             f"(shape factor σ = {sig(k[0])}" + (", contained in the effective gradient strength)." if eff else ").")),
          f"Uncertainties are {100 * one['level']:g}% confidence intervals from the fit; the calibration of the gradient strength is "
-         "not included."]
+         "not included. No correction for convection was applied."]
     bent = [i for i, f in enumerate(fits) if f["curved"]]
     if bent:
         m.append(f"The decay deviated significantly (`p` < {1 - ALPHA_CURVE:.2g}, additional quadratic term in the exponent) from "
@@ -182,7 +195,7 @@ def methods_text(fits, delta_s, Delta_s, bipolar, shape, gradient, tau_s=None, g
                  f"and `T` = {plain(T_K)} K, assuming spherical particles that are large compared with the solvent molecules (stick boundary "
                  "condition); their uncertainties contain only the fit of `D`.")
     names = names or [f"signal {i + 1}" for i in range(len(fits))]
-    text = re.sub(r"(?<![`A-Za-zΔ])([γδησΔ])(?![A-Za-zα-ω`])", r"`\1`", " ".join(m).replace("6πη", "6π`η`").replace("γ²`g`²", "`γ`²`g`²").replace("δ²Δ'", "`δ`²`Δ`'"))
+    text = _marked(" ".join(m).replace("6πη", "6π`η`").replace("γ²`g`²", "`γ`²`g`²").replace("δ²Δ'", "`δ`²`Δ`'"))
     return text + "\n\n" + "; ".join(
         (f"{n}: " if len(fits) > 1 or names[0] != "signal 1" else "") + f"`D` = {pm(f['D'], f['t'] * f['se'], 'm2 s-1')}"
         + (" (apparent)" if f["curved"] else "") + (f", r_H = {pm(radii[i][0] * 1e10, radii[i][1] * 1e10, 'Å')}" if radii else "")

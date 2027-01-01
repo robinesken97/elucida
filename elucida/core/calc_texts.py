@@ -91,10 +91,10 @@ TEXTS = {
     # qNMR
     "calc_purity_std_range": ("Reinheit des Standards als Anteil zwischen 0 und 1 angeben.",
                               "Enter the purity of the standard as a fraction between 0 and 1."),
-    "calc_relax_unknown": ("Relaxation nicht geprüft: Wiederholzeit und längstes T1 der Signale angeben.",
-                           "Relaxation not checked: enter the repetition time and the longest T1 of the signals."),
-    "calc_relax_short": ("Relaxation unvollständig: {f}·T1 bei {w}°-Puls ergeben nur {p} % des Signals (nötig: 99.3 %).",
-                         "Relaxation incomplete: {f}·T1 with a {w}° pulse gives only {p}% of the signal (99.3% needed)."),
+    "calc_relax_unknown": ("Relaxation nicht geprüft: Wiederholzeit und längstes T_1 der Signale angeben.",
+                           "Relaxation not checked: enter the repetition time and the longest T_1 of the signals."),
+    "calc_relax_short": ("Relaxation unvollständig: {f} · T_1 bei {w}°-Puls ergeben nur {p} % des Signals (nötig: 99.3 %).",
+                         "Relaxation incomplete: {f} · T_1 with a {w}° pulse gives only {p}% of the signal (99.3% needed)."),
     "calc_above_100": ("Ergebnis über 100 % ({v} %): Einwaagen, Integrale und Kernzahlen prüfen.",
                        "Result above 100% ({v}%): check masses, integrals and numbers of nuclei."),
     # DOSY

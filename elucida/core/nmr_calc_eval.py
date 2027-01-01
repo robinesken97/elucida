@@ -2,7 +2,7 @@
 elucida/core/nmr_calc_eval.py - Rechnungen des NMR-Tabs aus dem Zustand (ohne Qt): qNMR, Evans-Methode, DOSY.
 
 Zustand `nmr["qnmr" | "evans" | "dosy"]`, nur nach einer Eingabe vorhanden; fehlende Schlüssel heißen „keine Angabe“ und werden
-genannt, nie ergänzt. `si` = False nimmt ein Ergebnis aus der SI.
+genannt, nie ergänzt. `si` = False nimmt ein Ergebnis aus der SI, `from` nennt die aus der Messdatei gelesenen Schlüssel.
   qnmr   mode purity|yield; uid = Spektrum der Integrale (fehlt: eingetippt); sig [{lo, hi | I, N, name}] und s_lo, s_hi | s_I, s_N
          für den Standard, Bereiche auf der unkalibrierten Achse; s_name, s_m, s_M, s_P [%]; m, M; n_lim, ratio; repeat, t1, pulse;
          u_m, u_sm, u_sP, u_lim absolut, u_I in % aller Integrale
@@ -11,7 +11,7 @@ genannt, nie ergänzt. `si` = False nimmt ein Ergebnis aus der SI.
          10⁻⁶ cm³/g), d0, ds; n (ungepaarte Elektronen); u_dnu, u_c, u_T, u_chi
   dosy   table (Text: Gradient, dann je Signal eine Spalte) oder ser (Ordner einer Pseudo-2D-Messung) mit ranges [[lo, hi]]
          (unkalibriert), ref [ppm], proc {lb, si, ph} und d16 [ms] (nur Hinweis);
-         unit, gmax, gradient, shape, seq, delta, Delta, tau [ms], nucleus; T, eta [mPa s]
+         unit, gmax, gradient, shape, seq, delta, Delta, tau [ms], nucleus; T, eta [mPa s], eta_src (Quelle)
 Alle Ergebnisse: dict(res, lacking [Textschlüssel], why Refused | None, notes [(Schlüssel, Werte)]).
 """
 from __future__ import annotations
@@ -34,7 +34,7 @@ UNITS = {"Gcm": 0.01, "Tm": 1.0, "pct": None}                 # Gradient -> T/m;
 
 def has(nmr, key):
     """Gibt es zu dieser Rechnung Angaben (der Schalter für die SI allein zählt nicht)?"""
-    return any(v not in (None, "", []) for k, v in ((nmr or {}).get(key) or {}).items() if k != "si")
+    return any(v not in (None, "", []) for k, v in ((nmr or {}).get(key) or {}).items() if k not in ("si", "from"))
 
 
 def present(nmr):
@@ -95,7 +95,9 @@ def evans(e, M=None):
 
 
 def _evans_text(e, d):
-    return EV.methods_text(d["res"], d["source"] if "chi_dia" in d["res"]["inputs"] else None, d["n"], marked=True)
+    t = EV.methods_text(d["res"], d["source"] if "chi_dia" in d["res"]["inputs"] else None, d["n"], marked=True)
+    read = [q for k, q in (("nu0", "ν_0"), ("T", "`T`")) if k in (e.get("from") or ())]
+    return t.replace("\n\n", f" {' and '.join(read)} {'were' if len(read) > 1 else 'was'} read from the acquisition parameters." + "\n\n", 1) if read else t
 
 
 # ---------------------------------------------------------------------------- qNMR
@@ -236,6 +238,12 @@ def _dosy_text(d, r):
     t = DO.methods_text(f, d["delta"] * 1e-3, d["Delta"] * 1e-3, r["res"]["bipolar"], d["shape"], d["gradient"], r["res"]["tau"],
                            (float(r["res"]["g"].min()), float(r["res"]["g"].max())), [x["name"] for x in f], sup(r["res"]["nucleus"]),
                         d["T"] if both else None, d["eta"] if both else None, marked=True)
+    if both and d.get("eta_src"):
+        t = t.replace(" mPa s and `T`", f" mPa s ({d['eta_src']}) and `T`", 1)
+    read = [q for k, q in (("gradient", "the gradient strengths"), ("delta", "`δ`"), ("Delta", "`Δ`")) if k in (d.get("from") or ())]
+    if read:
+        said = ", ".join(read[:-1]) + " and " * (len(read) > 1) + read[-1]
+        t = t.replace("\n\n", f" {said[0].upper() + said[1:]} {'was' if read in (['`δ`'], ['`Δ`']) else 'were'} read from the acquisition data." + "\n\n", 1)
     if d.get("ser") and d.get("proc"):                        # Herkunft der Intensitäten: Verarbeitung und Bereiche
         p, n = d["proc"], "\n\n"
         rs = [ppm(lo, hi, d.get("ref") or 0.0) for lo, hi in d["ranges"]]

@@ -223,7 +223,7 @@ def check_qnmr():
     text_ok(QN.methods_text(r, "compound A", "standard S1"), "purity (mass fraction)", "(90.0 ± ", "The mean of 3 signals",
             "other contributions are not included")
     t = text_ok(QN.methods_text(QN.purity(sigs[:1], std, 10.0, 250.0)), "Purity: 90.00%")
-    assert "relaxation" not in t and "uncertaint" not in t                       # nichts behaupten, was nicht angegeben ist
+    assert "relaxation between the scans was not verified" in t and "uncertaint" not in t       # nichts behaupten, was nicht angegeben ist
     text_ok(QN.methods_text(y), "NMR yield: (90.0 ± 0.4)%", "limiting reagent")
     refused("need", QN.purity, sigs, dict(std, P=None), 10, 250)
     refused("purity_std_range", QN.purity, sigs, dict(std, P=99.5), 10, 250)

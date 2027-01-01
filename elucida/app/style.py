@@ -2197,7 +2197,7 @@ _SCI = [(r"⁰/⁺", "<sup>0/+</sup>"),                            # Fc⁰/⁺: 
         (r"(?<![A-Za-zäöüÄÖÜß>])([AEc])(?= gegen | vs\. | against |\()", r"<i>\1</i>"),    # A gegen E, E(Fc⁺/Fc)
         # Größe ohne Zusammenhang (Tabellenkopf „H“, „G“ der Energietabelle; „H“ allein ist sonst die H-Zahl im NMR):
         # der Text trägt hinter dem Zeichen ein Leerzeichen ohne Breite (U+200B, `STYLE.QTY`), das hier verschwindet
-        (r"([A-Za-zδΔ])\u200b", r"<i>\1</i>"), (r"−TS\b", "−<i>TS</i>"),
+        (r"([A-Za-zγδΔ])\u200b", r"<i>\1</i>"), (r"−TS\b", "−<i>TS</i>"),
         (r"ΔB(?:pp\b|ₚₚ)", "Δ<i>B</i><sub>pp</sub>"), (r"\bisp\b", "<i>i</i><sub>sp</sub>"),                     # Methodentexte
         (r"\bv1/2\b", "<i>v</i><sup>1/2</sup>"), (r"\)0(?=[/\s,.;)])", ")<sub>0</sub>"),                 # v1/2, (i_sp)0
         (r"\^-½", "<sup>−½</sup>"), (r"\b(mV|V|mA|µA|mg|g) (s|mL|L|mol)-1\b", r"\1 \2<sup>−1</sup>"),    # mV s-1

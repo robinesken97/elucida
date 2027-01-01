@@ -147,8 +147,30 @@ def no_new_keys(bench, report):
     report.append("Existing projects: looking at the new pages adds nothing to the project file: OK")
 
 
-def words(blocks):
-    return repr(blocks)
+def trace(t):
+    """Jede Eingabe mit Herkunft; ein geänderter Wert ist „eingetragen“, ohne Angabe im Zustand (alte Datei) ebenso."""
+    from elucida.app.i18n import T_en
+    rows = lambda k: {r[0]: r[1:] for r in t.calc.tables(k, T_en)[-1][3]}                                       # noqa: E731
+    r = rows("evans")
+    assert r["ν_0 [MHz]"][1] == "read from the data file" and "clicked" in r["Paramagnetic solution δ [ppm]"][1], r
+    assert r["Diamagnetic correction"][0] == "applied" and r["Susceptibility of the solvent"][0] == "not applied", r
+    assert "ν_0" in t.methods_text().replace("`", "") and "read from the acquisition parameters" in t.methods_text()
+    t.calc_put("evans", nu0=500.13)
+    assert rows("evans")["ν_0 [MHz]"][1] == "entered" and "read from the acquisition parameters. " not in t.calc.methods("evans")
+    t.calc_put("evans", source=None)
+    assert rows("evans")["Diamagnetic correction"][0] == "not applied"
+    t.calc_put("evans", source="estimate")
+    r = rows("qnmr")
+    assert r["Molar mass [g mol⁻¹]"][1] == "from the compound" and r["Relaxation correction"][0] == "not applied" and "raw areas" in r["Integrals"][1], r
+    r = rows("dosy")
+    assert r["Gradient calibration"][0] == "not applied" and r["Particle for r_H"][0] == "assumed" and "source not stated" in r["η [mPa s]"][1], r
+    assert all(r[k][1] == "read from the data file" for k in ("Pulse sequence", "Gradient values are")), r
+    t.calc_put("dosy", eta_src="own measurement")
+    assert rows("dosy")["η [mPa s]"][1] == "entered: own measurement" and "mPa s (own measurement)" in t.calc.methods("dosy")
+    old = dict(t.st["dosy"])
+    t.st["dosy"].pop("from")
+    assert rows("dosy")["Pulse sequence"][1] == "entered" and "read from" not in t.calc.methods("dosy")
+    t.st["dosy"] = old
 
 
 def nmr_tab(bench, report, out):
@@ -185,7 +207,7 @@ def nmr_tab(bench, report, out):
         pump(0.3)
         e = t.st["evans"]
         assert t._line_pick is None and t.page_key() == "calc" and abs(e["para"] - 2.41) < 5e-4 and abs(e["ref"] - 2.09) < 5e-4, e
-        assert e["nu0"] == 500.13 and "basis" not in e and "geometry" not in e and "source" not in e
+        assert e["nu0"] == 500.13 and "nu0" in e["from"] and "basis" not in e and "geometry" not in e and "source" not in e
         t.calc_put("evans", c=4.2, basis="molar", geometry="parallel", source="estimate", n=2)
         # qNMR aus den Flächen des Spektrums
         t.qnmr_source(s["uid"])
@@ -195,9 +217,11 @@ def nmr_tab(bench, report, out):
         assert abs(got / want - 1) < 0.01, (got, want)
         assert t.dosy_read(ser) and t.st["dosy"]["ser"] == str(prj.resolve() / "data" / "nmr" / "DOSY" / "D_12"), t.st["dosy"]["ser"]
         t.calc_put("dosy", tau=0.2, T=298.15, eta=0.5)
+        trace(t)
         for k in ("qnmr", "evans", "dosy"):
             t.show_topic(k)
             n = len(t.calc.tables(k)[0][3])
+            until(lambda: t.calc.trace.rowCount() == len(t.calc.tables(k)[-1][3]) and t.calc.formula.text() and t.calc.said.text(), f"inputs of {k}")
             until(lambda: t.calc.grids[k].isVisibleTo(t.page_calc) and t.calc.grids[k].rowCount() == n, f"page shows {k}")
         # SI und Methodentext, einzeln abschaltbar
         heads = [b[1] for b in t.docx_blocks(out / "v210_img") if b[0] == "heading"]
@@ -220,6 +244,9 @@ def nmr_tab(bench, report, out):
         raw_mu = t.calc.result("evans")["res"]["mu_eff"]
         assert math.isclose(float(mu[1]), raw_mu, rel_tol=1e-9), (mu, raw_mu)
         book = openpyxl.load_workbook(files["D1_NMR_tables.xlsx"])
+        for k in ("Evans", "qNMR", "DOSY"):
+            inp = list(csv.reader(files[f"D1_NMR_{k}_inputs.csv"].open(encoding="utf-8-sig", newline="")))
+            assert k + " inputs" in book.sheetnames and any("not applied" in r for r in inp) and any("entered" in r[2] for r in inp[1:]), inp
         cell = next(r for r in book["Evans"].iter_rows(values_only=True) if str(r[1]).startswith("µ_eff"))             # Tabelle ab Spalte B
         shown = next(r for r in t.calc.tables("evans")[0][3] if r[0].startswith("µ_eff"))
         assert cell[2] == float(str(shown[1])), (cell, shown)
@@ -277,6 +304,8 @@ def raman_tab(bench, report, out):
     pump(0.6)
     r = t.blank_result()
     assert abs(r["factor"] - 1.15) < 1e-4 and np.allclose(t.F.curves[0]["y"], sample - r["factor"] * blank, atol=1e-5)
+    said = " ".join(t.blank_trace())
+    assert "1.150" in said and "3000" in said and "3700" in said, said
     assert "factor 1.150" in t.si_caption("D1") and "f = 1.150" in t.methods_text() and "3420" not in t._ram_line[0], t.si_caption("D1")
     assert any("Raman" in title and "1.150" in txt for _k, title, txt in w.si_methods_items())
     rows = list(csv.reader(t.blank_csv(out / "v210_x")[0].open(encoding="utf-8-sig", newline="")))

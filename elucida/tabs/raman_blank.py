@@ -14,7 +14,7 @@ from elucida.app import style as STYLE
 from elucida.app.i18n import T
 from elucida.core import raman_blank as RB
 from elucida.core import tables as TBL
-from elucida.core.calc_common import Refused, note_text
+from elucida.core.calc_common import Refused, note_text, plain, sig
 
 COLOR = "#7f7f7f"
 
@@ -94,6 +94,15 @@ class BlankPart:
             return [T("rb_not", why=str(r))]
         return [note_text(n) for n in r["warnings"]] if r else []
 
+    def blank_trace(self):
+        """Was gerade gezeigt ist und wie es entstand: Formel, Herkunft des Faktors, Messpunkte, nicht angewendete Schritte."""
+        r, o = self.blank_result(), self.blank()
+        if not isinstance(r, dict):
+            return [T("rb_is_raw")]
+        ends = lambda a, b: dict(a=plain(round(min(a, b), 1)), b=plain(round(max(a, b), 1)))                       # noqa: E731
+        how = T("rb_from_range", p=sig(100 * r["share"], 3), **ends(o["lo"], o["hi"])) if r["how"] == "range" else T("rb_from_" + r["how"])
+        return [T("rb_is", f=RB.factor_text(r)), how, T("rb_grid_interp", **ends(*r["span"])) if r["interp"] else T("rb_grid_same"), T("rb_none")]
+
     # -- Abbildung und Texte ------------------------------------------------------------------------------------------------------
     def blank_curves(self, lw):
         """Kurve des Leerwerts, wie geladen bzw. mit dem Faktor, mit dem er abgezogen wurde."""
@@ -118,7 +127,7 @@ class BlankPart:
 
     def methods_text(self, marked=False):
         r = self.blank_result()
-        return RB.methods_text(r, self.blank(), marked=marked) if isinstance(r, dict) else ""
+        return RB.methods_text(r, self.blank(), self.st.get("ram_exc"), marked=marked) if isinstance(r, dict) else ""
 
     def methods_title(self):
         return "Raman spectroscopy"
@@ -209,6 +218,7 @@ class BlankRows:
         got.pull = lambda *_: got.setText(RB.factor_text(self.blank_result()) if isinstance(self.blank_result(), dict) else "")
         self.only(t.field(T("rb_factor_v"), got), lambda: ranged() and isinstance(self.blank_result(), dict))
         self.only(self._blank_switch(t, T("rb_interp"), "interp", T("rb_interp_tip")), lambda: sub() and self._blank_grid())
+        t.add(P.Note(lambda: "\n".join(self.blank_trace() if have() else ())))
         t.add(P.Note(lambda: "\n".join(self.blank_notes() if have() else ()), css=STYLE.NOTE_CSS))
 
     def _blank_grid(self):

@@ -40,13 +40,15 @@ class CalcTopics(StateFields):
     def _part_set(self, part, key, value):
         self.calc_put(part, **{key: value})
 
-    def calc_put(self, part, **kw):
-        """Angaben setzen (None = keine); ohne Angaben verschwindet der Teil aus dem Zustand."""
+    def calc_put(self, part, read=(), **kw):
+        """Angaben setzen (None = keine); ohne Angaben verschwindet der Teil aus dem Zustand. read: aus der Messdatei gelesene
+        Schlüssel (`from` im Zustand); ein eingetragener Wert verliert diese Herkunft."""
         old = self.st.get(part) or {}
+        kw["from"] = sorted((set(old.get("from") or ()) - set(kw)) | {k for k in read if kw.get(k) is not None})
         d = {k: v for k, v in dict(old, **kw).items() if v not in (None, [])}
         if d == old:
             return
-        if set(d) - {"si"}:
+        if set(d) - {"si", "from"}:
             self.st[part] = d
         else:
             self.st.pop(part, None)
@@ -228,6 +230,8 @@ class CalcTopics(StateFields):
         return w
 
     def qnmr_sig(self, i, **kw):
+        if "N" in kw:
+            kw["nf"] = None                                   # eingetragen, nicht mehr aus der Auswertung
         sig = [dict(s) for s in self._part_get("qnmr", "sig") or []]
         sig[i] = {k: v for k, v in dict(sig[i], **kw).items() if v is not None}
         self.calc_put("qnmr", sig=sig)
@@ -263,7 +267,7 @@ class CalcTopics(StateFields):
     def qnmr_add(self, at, std=False):
         put = (lambda t, lo, hi, n: self.calc_put("qnmr", s_lo=lo, s_hi=hi, **({"s_N": n} if n else {}))) if std else \
             (lambda t, lo, hi, n: self.calc_put("qnmr", sig=list(self._part_get("qnmr", "sig") or []) + [
-                {k: v for k, v in dict(lo=lo, hi=hi, N=n, name=t.split(" (")[0]).items() if v is not None}]))
+                {k: v for k, v in dict(lo=lo, hi=hi, N=n, nf=True if n else None, name=t.split(" (")[0]).items() if v is not None}]))
         own = [] if std else [(T("nc_sig_own"), lambda: self.calc_put("qnmr", sig=list(self._part_get("qnmr", "sig") or []) + [{"name": ""}]), "")]
         if not self._calc_raw():
             return own[0][1]()
@@ -292,10 +296,9 @@ class CalcTopics(StateFields):
         t.field(T("nc_M"), self._molar(e), tip=T("nc_M_tip"))
         t.group(T("nc_dia"))
         t.field(T("nc_source"), self._pick(e, "source", [(T("nc_s_" + k), k) for k in ("pascal", "ligand", "estimate", "none")]))
-        u = self._val(e, "u_chi", width=70, hint="u")
-        u.setToolTip(T("nc_u_tip"))
         self._rows_when(lambda: get("source") in ("pascal", "ligand"), t.field(
-            STYLE.sci(T("nc_chi")), self._val(e, "chi", "10⁻⁶ cm³ mol⁻¹", 180, sign="−"), "±", u, tip=T("nc_chi_tip")))
+            STYLE.sci(T("nc_chi")), self._val(e, "chi", "10⁻⁶ cm³ mol⁻¹", sign="−"), tip=T("nc_chi_tip")))
+        self._rows_when(lambda: get("source") in ("pascal", "ligand"), t.field(T("nc_u_chi"), self._val(e, "u_chi", "10⁻⁶ cm³ mol⁻¹")))
         t.group(T("nc_density"))
         t.field(T("nc_dp"), self._val(e, "dp", "g cm⁻³"), tip=T("nc_dens_tip"))
         t.field(T("nc_dm"), self._val(e, "dm", "g cm⁻³"), tip=T("nc_dens_tip"))
@@ -349,7 +352,7 @@ class CalcTopics(StateFields):
         e = self.st.get("evans") or {}
         kw = {which: round(pos, 5), which + "_uid": s["uid"], "how": None}
         fill = {k: v for k, v in (("nu0", round(float(ds["sf"]), 4)), ("T", (s.get("params") or {}).get("te"))) if e.get(k) is None and v}
-        self.calc_put("evans", **kw, **fill)
+        self.calc_put("evans", read=fill, **kw, **fill)
         self.tell(T("nc_from_file") if fill else f"{pos:.3f} ppm", ms=6000)
         other = "ref" if which == "para" else "para"
         if e.get(other) is None:                              # gleich die zweite Linie, im selben Bild
@@ -409,6 +412,8 @@ class CalcTopics(StateFields):
         self._rows_when(lambda: get("seq") == "bipolar", s.field(T("nc_tau"), self._val(d, "tau", "ms", low=-1e-12), tip=T("nc_tau_tip")))
         r.field(T("nc_T"), self._val(d, "T", "K"))
         r.field(T("nc_eta"), self._val(d, "eta", "mPa s"), tip=T("nc_eta_tip"))
+        self._rows_when(lambda: get("eta") is not None, r.field(T("nc_eta_src"), P.Line.on(
+            lambda: get("eta_src") or "", lambda v: self._part_set(d, "eta_src", v.strip() or None)), tip=T("nc_eta_src_tip")))
 
     def _dosy_row(self, i):
         at = lambda k: ((self._part_get("dosy", "ranges") or [])[i:i + 1] or [[None, None]])[0][k]                 # noqa: E731
@@ -446,7 +451,7 @@ class CalcTopics(StateFields):
             self.main.error(str(ex))
             return False
         d = self.main.import_file(str(d), PRJ.data_sub(self.STATE_KEY) + "/DOSY", name=experiment_name(d))
-        self.calc_put("dosy", table=None, ser=str(d), ranges=rs, proc=r["proc"], ref=BD.shift(r), tau=None, gmax=None, **got)
+        self.calc_put("dosy", table=None, ser=str(d), ranges=rs, proc=r["proc"], ref=BD.shift(r), tau=None, gmax=None, read=got, **got)
         if got["shape"] is None:
             self.tell(T("nc_shape_open"), ms=10000)
         return True
