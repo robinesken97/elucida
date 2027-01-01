@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleS
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPushButton, QTableWidget,
                                QTableWidgetItem, QVBoxLayout)
 
+from elucida.core import first_order as FO
 from elucida.core import tables as TBL
 from elucida.core import uvvis as core
 from elucida.tabs import base as TABS
@@ -146,10 +147,10 @@ class UVKinTab(TABS.FigureTab):
     SI_CAPTION = "UV-Vis spectra of {name}."
     X_RANGE = (100, 3500, 0, 10)
     RESET_KEEP = ("entries",                        # Spektren samt Reihe, Name und Häkchen
-                  "view", "series", "lam", "win", "y", "t_unit", "fit", "iso_tol",   # Auswertung
+                  "view", "series", "lam", "win", "y", "t_unit", "fit", "fit_end", "iso_tol",   # Auswertung
                   "x_auto", "x_min", "x_max")       # Bereich: λ ohne Eingabe und isosbestische Punkte darin
     DEFAULT_STATE = dict(TABS.COMMON_DEFAULTS, x_min=250.0, x_max=800.0, ymax=0.0, entries=[], view="", series="",
-                         lam=0.0, win=0.0, y="abs", t_unit="auto", fit=False, cap_solvent="", cap_conc="",
+                         lam=0.0, win=0.0, y="abs", t_unit="auto", fit=False, fit_end=False, cap_solvent="", cap_conc="",
                          iso_tol=0.01, cap_reagent="", series_colors={})
 
     def arrange(self):
@@ -248,6 +249,10 @@ class UVKinTab(TABS.FigureTab):
         self.cb_fit.setToolTip(T("uvkin_fit_tip"))
         self.cb_fit.setChecked(st["fit"])
         f.addRow(self.cb_fit)
+        self.cb_end = QCheckBox(T("kin_end"))
+        self.cb_end.setToolTip(T("kin_end_tip"))
+        self.cb_end.setChecked(st["fit_end"])
+        f.addRow(self.cb_end)
         self.lv.addWidget(g)
 
         # Ergebnisse (Reiter rechts, arrange): Tabelle je Messpunkt + Zusammenfassung je Reihe
@@ -278,6 +283,7 @@ class UVKinTab(TABS.FigureTab):
             w_.currentIndexChanged.connect(self.changed)
         self.cmb_view.currentIndexChanged.connect(self._view_changed)
         self.cb_fit.toggled.connect(self.changed)
+        self.cb_end.toggled.connect(self.changed)
         self._view_fields()
         QTimer.singleShot(0, self, self._view_fields)           # noch einmal nach tidy: erst dann gibt es die Chip-Zeile
 
@@ -304,6 +310,7 @@ class UVKinTab(TABS.FigureTab):
             for w_ in pair:
                 w_.setVisible(show[key_])
         self.cb_fit.setVisible(v == "trace")
+        self.cb_end.setVisible(v == "trace")
         row = self.cb_fit.parentWidget()                  # Zeile „Optionen“ (tidy): ohne sichtbaren Chip ganz weg
         if isinstance(row, STYLE.ChipRow) and hasattr(row.parentWidget().layout(), "labelForField"):
             for w_ in (row, row.parentWidget().layout().labelForField(row)):
@@ -333,6 +340,7 @@ class UVKinTab(TABS.FigureTab):
     def collect(self):
         self.st.update(series=self.cmb_series.currentData() or "", lam=self.sp_lam.value(), win=self.sp_win.value(),
                        y=self.cmb_y.currentData(), t_unit=self.cmb_unit.currentData(), fit=self.cb_fit.isChecked(),
+                       fit_end=self.cb_end.isChecked(),
                        iso_tol=self.sp_tol.value())
 
     # -- Liste --------------------------------------------------------------------
@@ -561,7 +569,7 @@ class UVKinTab(TABS.FigureTab):
         fits = {}
         for name, d in data.items():
             ok = np.isfinite(d["A"])
-            fits[name] = fit_first_order(d["t"][ok], d["A"][ok]) if ok.sum() >= 3 else None
+            fits[name] = (FO.fit_with_end if self.st.get("fit_end") else fit_first_order)(d["t"][ok], d["A"][ok]) if ok.sum() >= 3 else None
         return fits
 
     # -- Abbildung --------------------------------------------------------------------
@@ -722,12 +730,15 @@ class UVKinTab(TABS.FigureTab):
             f = self.fits.get(name)
             if f is not None:
                 tf = np.linspace(0.0, float(d["t"].max()), 200)
-                yf = f["I0"] * np.exp(-f["k"] * tf)
+                yf = FO.curve(f, tf)
+                if f["trend"]:
+                    self.add_note("⚠ " + T("kin_trend_end" if "end" in f else "kin_trend", what=name))
                 if rel:
                     yf = 100.0 * yf / d["A"][0]
                 curves.append({"x": tf / UNIT_S[unit], "y": yf, "color": col, "label": None, "ls": "--", "lw": 1.2})
             elif st["fit"]:
-                self.add_note(T("uvkin_fit_short", s=name, n=int(np.isfinite(d["A"]).sum())))
+                n_ok = int(np.isfinite(d["A"]).sum())
+                self.add_note(f"{name}: {T('kin_end_none')}" if st.get("fit_end") else T("uvkin_fit_short", s=name, n=n_ok))
         if not curves:
             self.add_note(T("uvkin_no_time"))
             return None
@@ -760,13 +771,14 @@ class UVKinTab(TABS.FigureTab):
         if f is not None:
             ci = f["ci_k"]
             out["fit"] = {"k": f["k"] * u, "ci": (ci[0] * u, ci[1] * u) if ci else None,
-                          "half": np.log(2) / (f["k"] * u) if f["k"] > 0 else None, "n": f["n"]}
+                          "half": np.log(2) / (f["k"] * u) if f["k"] > 0 else None, "n": f["n"],
+                          "r2": f["r2"], "end": f.get("end"), "trend": f["trend"]}
         return out
 
     @staticmethod
     def _sum_heads(unit):
         return [T("uvkin_series"), T("uvkin_col_a0"), T("uvkin_col_a1"), T("uvkin_col_rest"),
-                f"{T('uvkin_col_dur')} [{unit}]", T("uvkin_col_n"), f"k [{unit}⁻¹]", T("uvkin_col_ci"), f"t½ [{unit}]",
+                f"{T('uvkin_col_dur')} [{unit}]", T("uvkin_col_n"), f"k [{unit}⁻¹]", T("uvkin_col_ci"), f"t½ [{unit}]", "R²", T("kin_end_col"),
                 T("col_warn")]
 
     def show_titr_results(self):
@@ -825,25 +837,31 @@ class UVKinTab(TABS.FigureTab):
         for n in data:
             s = self.series_summary(n)
             if s is None:
-                srows.append([n] + ["–"] * 8 + [STYLE.num(T("uvkin_sum_none"), T_en("uvkin_sum_none"))])
+                srows.append([n] + ["–"] * 10 + [STYLE.num(T("uvkin_sum_none"), T_en("uvkin_sum_none"))])
                 notes = True
                 continue
             f, note = s["fit"], ""
             if f is None and self.st["fit"]:
-                note = STYLE.num(T("uvkin_sum_nofit"), T_en("uvkin_sum_nofit"))
+                key = "kin_end_none" if self.st.get("fit_end") else "uvkin_sum_nofit"
+                note = STYLE.num(T(key), T_en(key))
             elif f is not None and f["half"] is None:
                 note = STYLE.num(T("uvkin_sum_rise"), T_en("uvkin_sum_rise"))
+            elif f is not None and f["trend"]:
+                note = STYLE.num(T("kin_trend_short"), T_en("kin_trend_short"))
             notes = notes or bool(note)
             N = STYLE.num
             srows.append([n, N(f"{s['A0']:.3f}", s["A0"]), N(f"{s['A1']:.3f}", s["A1"]), N(fmt_pct(s["rest"]), s["rest"]),
                           N(fmt_t(s["dur"]), s["dur"]), str(s["n"]),
                           N(sci_signed(f["k"]), f["k"]) if f else "–",
                           sci_range(*f["ci"]) if f and f["ci"] else "–",
-                          N(f"{f['half']:.3g}", f["half"]) if f and f["half"] is not None else "–", note])
+                          N(f"{f['half']:.3g}", f["half"]) if f and f["half"] is not None else "–",
+                          N(core.r2_text(f["r2"]), f["r2"]) if f else "–",
+                          N(f"{f['end']:.3f}", f["end"]) if f and f["end"] is not None else "–", note])
         self.tbl_summary.setHorizontalHeaderLabels(self._sum_heads(unit))
         STYLE.rich_header(self.tbl_summary)
         fitted = any(r[6] != "–" for r in srows)
-        STYLE.fill_summary(self.tbl_summary, srows, hidden=(() if fitted else (6, 7, 8)) + (() if notes else (9,)))
+        STYLE.fill_summary(self.tbl_summary, srows, hidden=(() if fitted else (6, 7, 8, 9))
+                           + (() if fitted and self.st.get("fit_end") else (10,)) + (() if notes else (11,)))
 
     def kpis(self):
         if self.view() in (BIND, EYRING):
@@ -924,7 +942,8 @@ class UVKinTab(TABS.FigureTab):
                 h += ", relative to the first spectrum of each series"
             h += "."
             if any(f is not None for f in self.fits.values()):
-                h += " Dashed lines: first-order fits."
+                h += (" Dashed lines: first-order fits with a final absorbance." if self.st.get("fit_end") else
+                      " Dashed lines: first-order fits.")
             return h
         h = f"UV-Vis spectra of {n}" + self._cap_tail()
         sname, series = self.shown_series()
@@ -985,7 +1004,12 @@ class UVKinTab(TABS.FigureTab):
             m.append(f"The absorbance as measured was read at {lam} nm (linear interpolation between data points).")
         if st["y"] == "rel":
             m.append("Relative values are given in percent of the absorbance of the first spectrum of the series.")
-        if any(f is not None for f in self.fits.values()):
+        if any(f is not None for f in self.fits.values()) and st.get("fit_end"):
+            m.append("Each series was fitted with a first-order process approaching a final absorbance, `A`(`t`) = `A`_∞ + (`A`_0 − "
+                     "`A`_∞)·exp(−`k`·`t`), by least squares on the measured absorbances (`A`_0 and `A`_∞ determined linearly); 95% "
+                     "confidence intervals of `k` were obtained from `s`²(`J`ᵀ`J`)⁻¹ with `s`² = SSR/(`n` − 3) and `t`(0.975; `n` − 3). "
+                     "Half-lives, t1/2 = ln 2/`k`, are the times for half of the total change.")
+        elif any(f is not None for f in self.fits.values()):
             m.append("Each series was fitted with a first-order decay, `A`(`t`) = A_0·exp(−`k`·`t`), by least squares on the "
                      "measured absorbances (A_0 determined linearly); 95% confidence intervals of `k` were obtained from "
                      "`s`²(`J`ᵀ`J`)⁻¹ with `s`² = SSR/(`n` − 2) and `t`(0.975; `n` − 2), and half-lives as t1/2 = ln 2/`k`.")
@@ -1003,6 +1027,7 @@ class UVKinTab(TABS.FigureTab):
                     r += f" (95% interval {sci_signed(f['ci'][0])} to {sci_signed(f['ci'][1])} {unit}-1)"
                 r += (f", t1/2 = {f['half']:.3g} {unit}" if f["half"] is not None
                       else " (absorbance increased; no half-life)")
+                r += (f", `A`_∞ = {f['end']:.3f}" if f["end"] is not None else "") + f", `R`² = {core.r2_text(f['r2'])}"
             res.append(r)
         return " ".join(m) + ("\n\n" + "; ".join(res) + "." if res else "")
 

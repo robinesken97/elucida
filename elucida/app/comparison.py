@@ -39,11 +39,13 @@ from elucida.app import publication as PUB
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
 from elucida.app.style import HINT_CSS, make_form
+from elucida.core import first_order as FO
 from elucida.core import tables as TBL
 from elucida.core import tddft as X
 from elucida.core import uvvis as core
 from elucida.si import presets as PRE
 from elucida.tabs import base as TABS
+from elucida.tabs import stated as SAID
 
 SNAP_FILE = "compare.json"
 SNAP_VERSION = 1
@@ -593,7 +595,7 @@ def _uvkin_entry(main):
              "t_a0": f"{d['A'][0]:.3f}", "t_a1": f"{d['A'][-1]:.3f}", "fit": None, "model": None}
         f = fits.get(name)
         if f is not None:
-            s["model"] = {"k": _num(f["k"]), "I0": _num(f["I0"])}
+            s["model"] = {"k": _num(f["k"]), "I0": _num(f["I0"]), **({"end": _num(f["end"])} if "end" in f else {})}
         if f is not None and st.get("fit"):                                   # Stellen wie die Zusammenfassung des Tabs
             k, ci = f["k"] * u, f["ci_k"]
             half = np.log(2) / k if k > 0 else None
@@ -2065,6 +2067,8 @@ class CVStackTab(CompareTab):
             self.add_note(T("cmp_missing_note", names=", ".join(missing)))
         if refused:
             self.add_note(T("cmp_ref_refused", names=", ".join(refused), ref=ref_plain(ref0)))
+        if ref0 == SAID.NO_ELECTRODE and len({m["dir"] for m, *_ in rows}) > 1:
+            self.add_note(T("cmp_ref_unstated"))
         if not rows:
             return None
         cfg = self.base_cfg()
@@ -2281,7 +2285,8 @@ class CVStackTab(CompareTab):
         h += (" in " + solv) if solv else ""
         el = _per_compound([(n, c.get("el", "")) for n, c in caps], chem_html)
         h += f" ({el})" if el else ""
-        h += " at " + (_per_compound([(n, c.get("temp") or "rt") for n, c in caps], chem_html) or "rt")
+        temp = _per_compound([(n, c.get("temp", "")) for n, c in caps], chem_html)
+        h += f" at {temp}" if temp else ""
         rates = _per_compound([(rec["name"], f"{f['rate']:g} mV s-1" if f.get("rate") else "") for _, rec, f in rows],
                               chem_html)
         h += f"; scan rate {rates}" if rates else ""
@@ -3559,7 +3564,7 @@ class HCellCompareTab(CompareTab):
         cfg["xlim"] = [0.0, nmax + max(1.0, 0.03 * nmax)]
         cfg["ylim"] = [0.0, y1]
         cfg["xlabel"] = "cycle number"
-        cfg["ylabel"] = "capacity [%]" if pct else "capacity [mAh]"
+        cfg["ylabel"] = "capacity [% of theoretical]" if pct else "capacity [mAh]"
         cfg["scatter"] = cfg["legend_beside"] = True
         return cfg, curves, [], []
 
@@ -3571,7 +3576,7 @@ class HCellCompareTab(CompareTab):
         return (c["label"] or "") if c else ""
 
     def si_caption(self, name):
-        """„Symmetric charge–discharge H-cell cycling of A and B (…)“ wie der Tab, Angaben je Zeile aus dem Stand."""
+        """„Charge–discharge H-cell cycling of A and B (…)“ wie der Tab, Angaben je Zeile aus dem Stand."""
         from elucida.si.lines import chem_html
         from elucida.tabs import hcell as HC
         rows, _m = self.rows()
@@ -3582,10 +3587,12 @@ class HCellCompareTab(CompareTab):
         conc = _per_compound([(n, c.get("cap_conc", "").strip()) for n, c in caps], chem_html)
         solv = _per_compound([(n, c.get("cap_solvent", "").strip()) for n, c in caps], chem_html)
         inner = " ".join(x for x in ((conc + " active material") if conc else "", ("in " + solv) if solv else "") if x)
-        h = "Symmetric charge–discharge H-cell cycling of " + _join_names(labs) + (f" ({inner})" if inner else "")
+        h = "Charge–discharge H-cell cycling of " + _join_names(labs) + (f" ({inner})" if inner else "")
         h += "; filled circles: charge, open circles: discharge"
         if self.st["show_ce"]:
             h += ", triangles: Coulombic efficiency (right axis)"
+        if self.st["unit"] == "pct" and all(c["q_theo"] for _m2, _r, c in rows):
+            h += "; capacities in percent of the theoretical capacity"
         many = {lab for lab in labs if labs.count(lab) > 1}   # mehrere Messungen einer Verbindung: Messung dazu
         skip = [(_esc(lab) + (f", {_esc(c['label'])}" if lab in many and c["label"] else ""), HC.left_out(c))
                 for lab, (_m2, _r, c) in zip(labs, rows) if HC.left_out(c)]
@@ -3706,7 +3713,7 @@ class KineticsCompareTab(CompareTab):
                 self.add_note(T("uvkin_fit_short", s=f"{rec['name']} ({sr['name']})", n=sum(v is not None for v in sr["a"])))
             elif st.get("fits") and (key != "rel" or sr["a"][0]):   # wie der Tab: A0·exp(−k·t), relativ zu A des ersten Spektrums
                 tf = np.linspace(0.0, float(np.max(sr["t"])), 200)
-                yf = fm["I0"] * np.exp(-fm["k"] * tf)
+                yf = FO.curve(fm, tf)
                 if key == "rel":
                     yf = 100.0 * yf / sr["a"][0]
                 curves.append({"member": m["key"], "x": tf / u, "y": yf, "color": m["color"], "label": None, "ls": "--", "lw": 1.2})
@@ -3734,7 +3741,10 @@ class KineticsCompareTab(CompareTab):
             h += ", relative to the first spectrum of each series"
         h += "."
         if self.st.get("fits") and any(sr.get("model") for _m2, _r, sr in rows):
-            h += " Dashed lines: first-order fits."
+            h += " Dashed lines: first-order fits"
+            ends = [rec["name"] for _m2, rec, sr in rows if "end" in (sr.get("model") or {})]
+            h += ("" if not ends else " with a final absorbance" if len(ends) == len(rows) else
+                  f" (with a final absorbance for {_join_names(ends)})") + "."
         return h
 
 
