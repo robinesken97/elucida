@@ -17789,7 +17789,7 @@ def _g_comparison(ctx):
             # ohne Stand (z. B. ältere Verbindung): fehlt -> Aktualisieren öffnet sie kurz
             CMP.snapshot_path(dcmp_ / "S2").unlink()
             r2_ = CMP.read_compound(dcmp_ / "S2")
-            assert r2_["missing"] == ["eps", "epr", "irms", "xray", "nmr", "uvkin", "hrms", "syn"] and CMP.status(r2_, "table") == "missing", r2_
+            assert r2_["missing"] == ["eps", "cv", "epr", "irms", "xray", "dft", "nmr", "overlay", "uvkin", "hrms", "syn"] and CMP.status(r2_, "table") == "missing", r2_
             w.open_publication(dcmp_)
             pp_c_ = w.pub_page
             cp_ = pp_c_.compare_page
@@ -18627,7 +18627,12 @@ def _g_comparison(ctx):
             assert vals_["S2"][2] == vals_["S3"][2] == r3c_["tabs"]["xray"]["structures"][0]["sg"]
             calc_ = r3c_["tabs"]["dft"]["calcs"][0]
             assert vals_["S3"][3] == calc_["e_el"] and vals_["S3"][4] == calc_["homo"] and calc_["homo"].startswith("−")
-            assert vals_["S2"][3] == vals_["S2"][4] == "", vals_["S2"]               # ohne DFT: leer, nie geschaetzt
+            calc2_ = r2c_["tabs"]["dft"]["calcs"][0]
+            assert vals_["S2"][3] == calc2_["e_el"] != calc_["e_el"] and vals_["S2"][4] == calc2_["homo"], vals_["S2"]
+            dft2_ = r2c_["tabs"].pop("dft")                                          # ohne DFT: leer, nie geschaetzt
+            none_ = {r_[1]: [v_[0] for v_ in r_[2]] for r_ in tn_.logical()[2]}["S2"]
+            r2c_["tabs"]["dft"] = dft2_
+            assert none_[3] == none_[4] == "", none_
             assert vals_["S2"][5] == vals_["S3"][5] == "" and vals_["S2"][6] == ""   # ohne Ziel: leer
             p2_ = r2c_["tabs"]["irms"]["peaks"][1]                                   # Ziel 9 cm-1 daneben
             tn_.tbl_cols.setCurrentCell(len(cols_) - 2, 0)
@@ -18666,14 +18671,15 @@ def _g_comparison(ctx):
             cc_.notes_begin()
             _cfg, curves_c_, labels_c_, _s = cc_.figure_spec()
             y2_ = np.asarray([np.nan if v_ is None else v_ for v_ in f3_["y"]], float)
-            assert len(labels_c_) == 1 and np.allclose(curves_c_[0]["val"], y2_, equal_nan=True)
+            # S2 davor: irreversibel, also nur die Kurve, keine Zahl
+            assert len(curves_c_) == 2 and len(labels_c_) == 1 and np.allclose(curves_c_[1]["val"], y2_, equal_nan=True)
             cc_.tbl.setCurrentCell([m_["dir"] for m_ in cc_.members()].index("S3"), 1)
             cc_.cmb_cycle.setCurrentIndex(cc_.cmb_cycle.findData(other_[-1]))
             assert m3_.get("cycle") == other_[-1] and cc_.lbl_cycle.text(), cc_.lbl_cycle.text()
             cc_.notes_begin()
             _cfg, curves_c_, labels_c_, _s = cc_.figure_spec()
             y3_ = np.asarray([np.nan if v_ is None else v_ for v_ in f3_["cycles"][-1]["y"]], float)
-            assert not labels_c_ and np.allclose(curves_c_[0]["val"], y3_, equal_nan=True)   # Kurve gewechselt, keine Zahl
+            assert not labels_c_ and np.allclose(curves_c_[1]["val"], y3_, equal_nan=True)   # Kurve gewechselt, keine Zahl
             assert "10" in cc_.cmb_cycle.toolTip()                                   # Grenze im Tooltip
             cp_.open("demo0spectra")
             sc_ = cp_.tab

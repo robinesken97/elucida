@@ -287,6 +287,38 @@ def drawing_hints(bench, report):
     report.append("Hints of the drawing editor: no English line in the drawing, its messages in the language of the app (German and English): OK")
 
 
+def demo_precursor(bench, report):
+    """Vorstufe S2 des Beispielprojekts: Overlay, CV und DFT sind gefüllt; die irreversible Welle hat keine Rückwelle und kein E½."""
+    import numpy as np
+
+    from elucida.app import demo_precursor as DPC
+    from elucida.app import exporting as EXP
+    for rate in (50.0, 100.0, 400.0):                        # Modell gegen bekannte Theorie: i_p = 0.496·a·√(αf·v), E_p bei ep
+        (cyc,), _t = DPC.irreversible_cv(1.0, 20.0, rate, 0.2, 1.5)
+        e, i = cyc
+        up = i[:int(np.argmax(e)) + 1] - 1.4e-3 * rate - 0.4 * (e[:int(np.argmax(e)) + 1] - 0.2)
+        k = int(np.argmax(up))
+        want = 0.4958 * 20.0 * np.sqrt(0.5 * 96485.332 / (8.314462 * 298.15) * rate / 1000.0)
+        assert abs(e[k] - 1.0) < 0.01 and abs(up[k] / want - 1) < 0.02, (rate, e[k], up[k], want)
+    w = bench.win
+    w.open_publication(bench.pub)
+    assert w.open_project(bench.pub / "S2", ask=False, recent=False)
+    for key in ("overlay", "cv", "dft"):
+        w.show_tab(key)
+        assert until(lambda: not EXP.source(w).missing()), (key, EXP.source(w).missing())
+    w.show_tab("cv")
+    t = w.cv_tab
+    assert until(lambda: bool(t.results)), "CV of S2 without results"
+    (r,) = t.results                                         # ohne Rückpeak: rot in der Tabelle, nirgends ausgewertet
+    assert r["invalid"] and not r["bl_fail"] and abs(r["epa"] + r["offset"] - DPC.E_IRR) < 0.01, r
+    assert not [x for x in t.F.ax.texts if "{1/2}" in x.get_text()] and "<i>E</i><sub>1/2</sub> =" not in t.methods_text(), t.methods_text()
+    w.show_tab("dft")
+    e = w.dft_tab.entry()
+    assert len(w.dft_tab.orbpanel.rows(e)) == 4 and w.dft_tab.orbpanel.on(e)
+    w.close_project()
+    report.append("Example project: overlay, CV (irreversible: row marked red, its value used nowhere) and DFT with orbital overview of the precursor: OK")
+
+
 def run(section, report, out, pub):
     """Aufruf am Ende von `selftest.selftest`. pub: Funktion (Fenster, Ordner) -> Projektordner."""
     b = None
@@ -308,6 +340,9 @@ def run(section, report, out, pub):
         with section:
             # v210s: Hinweise des Zeicheneditors in der Sprache der App
             drawing_hints(bench(), report)
+        with section:
+            # v210s: Beispielprojekt, Tabs der Vorstufe S2
+            demo_precursor(bench(), report)
     finally:
         if b is not None:
             b.close()
