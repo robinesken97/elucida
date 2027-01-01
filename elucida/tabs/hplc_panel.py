@@ -211,6 +211,7 @@ class HplcPanel(SpanPanelTab, HplcTab):
     def build_item(self, t):
         self._picks, self._kind_rows = [], []
         self._cands, self._cand_state, self._exo_file, self._mass_file = [], "", "", None     # füllt sync_panel
+        self._rep_signals = []
         only = lambda row, *kinds: self._kind_rows.append((row, kinds)) or row                              # noqa: E731
         t.field(T("ov_name"), P.Line.on(lambda: (self.current_entry() or {}).get("label", ""), self._rename), tip=T("lab_name_tip"))
         self.sw_color = P.Swatch(T("pan_color_tip"))
@@ -394,12 +395,21 @@ class HplcPanel(SpanPanelTab, HplcTab):
     # Bericht: Zeilen der Peaktabelle bestätigen
     def _build_rows(self):
         t = self.topic("rows", T("lab_rows"))
-        t.add(P.Note(lambda: T("lab_rows_how") if self._cands else ""))
+        self.sel_rep_signal = P.Select(None, P.CARD_W)
+        self.sel_rep_signal.setToolTip(T("lab_rep_signal_tip"))
+        self.sel_rep_signal.picked.connect(self.pick_rep_signal)
+        self.row_rep_signal = t.field(T("lab_signal"), self.sel_rep_signal)
+        t.add(P.Note(lambda: T("lab_rows_how_txt" if RT.is_text(self.current_entry()["file"]) else "lab_rows_how") if self._cands else ""))
         self.list_rows = t.add(P.RowList(lambda _k: self._cand_row()))
         t.add(P.Note(lambda: RP.state_text(self._cand_state) or ("" if self._cands else T("lab_rows_none")), css=STYLE.NOTE_CSS))
         t.add(P.Note(self._sum_note))
         t.add(P.Note(self.todo_note, css=STYLE.NOTE_CSS))
         self._add_dock("rows", "table", T("lab_rows"))
+
+    def pick_rep_signal(self, i):
+        """Anderes Signal eines Textberichts: Zeilen, ee, dr und Wellenlänge gehörten zum vorigen."""
+        if i != (self.current_entry().get("signal") or 0):
+            self.put(signal=i, rows=[], ee=None, dr=None, lam=None, picks=None)
 
     def _cand_row(self):
         w = RP.CandRow(self.tick_row)
@@ -437,7 +447,10 @@ class HplcPanel(SpanPanelTab, HplcTab):
         """Was die Hinweise der Karten nennen, steht fest, bevor sie sich auffrischen."""
         e, r = self.current_entry(), self.result_now()
         d, self._cand_state = RP.read(self, e["file"], RT.read_peaks) if e and e["kind"] == "report" else (None, "")
+        self._rep_signals = RP.signals(d)
         self._cands = RP.peak_rows(d) if d else []
+        if self._rep_signals:                                  # Textbericht: eine Tabelle je Signal, gezeigt wird das gewählte
+            self._cands = [c for c in self._cands if c["id"].startswith(f"{e.get('signal') or 0}.")]
         dsc = e is not None and e["kind"] == "dsc" and r is not None
         self._exo_file = r["exo_file"] if dsc else ""
         self._mass_file = r["mass_file"] if dsc and r["curve"]["unit"] == "mW" else None
@@ -445,6 +458,9 @@ class HplcPanel(SpanPanelTab, HplcTab):
 
     def _sync_rows(self, e):
         got, picks = {r["id"] for r in e.get("rows") or []}, e.get("picks") or {}
+        self.row_rep_signal.setVisible(bool(self._rep_signals))
+        self.sel_rep_signal.set_items(self._rep_signals)
+        self.sel_rep_signal.show_data(e.get("signal") or 0)
         unit = lambda c: e.get("t_unit") or next((x["unit"] for x in c["table"]["columns"] if x["kind"] == "rt" and x["unit"] in LC.TIME), "")   # noqa: E731
         for w, c in zip(self.list_rows.set_count(len(self._cands), [(e["uid"], c["id"]) for c in self._cands]), self._cands):
             w.key = c["id"]

@@ -746,6 +746,8 @@ class SpinPages:
             plus, minus_ = self.colors()
             orb = dict(vol=vol, iso=iso, plus=plus, minus=minus_, alpha=min(1.0, float(st["spin_alpha"])))
         if kind == "spin":
+            if d["spin"] is None:                            # Rechnung mit „NoPop“
+                raise ValueError(T("epr_calc_nopop"))
             pct = percents(d["spin"])
             labels = [pct_label(p) for p in pct]
             on = {f"a{k}": abs(p) >= st["spin_thresh"] for k, p in enumerate(pct)}
@@ -858,10 +860,10 @@ class SpinPages:
         if d is None:
             return ""
         lev = self.level(d)
-        m = ("Mulliken spin populations and isotropic hyperfine coupling constants (Fermi contact terms) were taken "
+        pop = d["spin"] is not None
+        m = (("Mulliken spin populations and isotropic" if pop else "Isotropic") + " hyperfine coupling constants (Fermi contact terms) were taken "
              "from a calculation" + (f" at the {lev} level of theory" if lev else "") + self.program(d)   # nie „a M06…“
-             + "; spin populations are given as percentage of the "
-             "sum over all atoms.")
+             + ("; spin populations are given as percentage of the sum over all atoms." if pop else "."))
         if any(len(it["atoms"]) > 1 for it in self.items(d)):
             m += (" Calculated coupling constants of nuclei assigned to one group of equivalent nuclei of the "
                   "simulation were averaged with their signs.")
@@ -1140,7 +1142,7 @@ class SpinPages:
             if d is not None:
                 cc = d["calc"]
                 info = (self.level(d) or "–") + "\n" + T("epr_calc_info", charge=cc["charge"], mult=cc["mult"],
-                                                           n=len(d["spin"]))
+                                                           n=len(d["els"]))
             elif c["file"]:
                 info = T("epr_calc_missing", f=Path(c["file"]).name)
         except Exception as ex:
@@ -1242,7 +1244,7 @@ class SpinPages:
         d = self.data() if self.has_data() else None
         if d is None or k is None:
             return
-        txt = f"{self.atom_name(d, k)}: {pct_label(percents(d['spin'])[k])}"
+        txt = self.atom_name(d, k) + (f": {pct_label(percents(d['spin'])[k])}" if d["spin"] is not None else "")
         f = d["fermi"].get(k)
         if f:
             txt += f", A_iso({iso_text(f[0])}) = {num(f[1], 2)} MHz"
@@ -1406,7 +1408,7 @@ class SpinPages:
 
     # -- Export / SI ---------------------------------------------------------------------------
     def figures(self):
-        """Vorhandene Abbildungen: Spindichte immer, Kopplungen nur mit Beschriftungen."""
+        """Vorhandene Abbildungen: Spindichte mit Spinpopulationen, Kopplungen nur mit Beschriftungen."""
         try:
             d = self.data()
         except Exception as ex:                          # im Export melden (der Tab zeigt den Fehler in der Karte)
@@ -1414,7 +1416,7 @@ class SpinPages:
             return []
         if d is None:
             return []
-        return ["spin"] + (["hfc"] if d["fermi"] and self.items(d) else [])
+        return (["spin"] if d["spin"] is not None else []) + (["hfc"] if d["fermi"] and self.items(d) else [])
 
     def _offscreen(self, kind):
         fig = MplFigure(figsize=(8, 6), dpi=TABS.PREVIEW_DPI)

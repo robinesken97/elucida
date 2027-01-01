@@ -8,9 +8,9 @@ TEXTS = {
     "guide_hplc_title": ("HPLC + TGA: Peakflächen, ee und dr, Massenverlust, Schmelzenthalpie",
                          "HPLC + TGA: peak areas, ee and dr, mass loss, melting enthalpy"),
     "guide_hplc_files": ("Dateien: Textexporte von HPLC und GC (LabSolutions, ChemStation, Chromeleon, Empower) und von TGA und DSC "
-                         "(NETZSCH, TA, Mettler-Toledo, PerkinElmer), Berichte als PDF oder Bild",
+                         "(NETZSCH, TA, Mettler-Toledo, PerkinElmer), Berichte als PDF, Bild oder ChemStation-Text",
                          "Files: text exports from HPLC and GC (LabSolutions, ChemStation, Chromeleon, Empower) and from TGA and DSC "
-                         "(NETZSCH, TA, Mettler-Toledo, PerkinElmer), reports as PDF or image"),
+                         "(NETZSCH, TA, Mettler-Toledo, PerkinElmer), reports as PDF, image or ChemStation text"),
     "guide_hplc_steps": ("Datei hinzufügen\nPeaks bzw. Stufen im Bild aufziehen\nBasislinie oder Bezugsmasse wählen\nExportieren (Strg+E)",
                          "Add a file\nDrag over peaks or steps in the figure\nChoose the baseline or the reference mass\nExport (Ctrl+E)"),
     # Dateien
@@ -243,9 +243,26 @@ TEXTS = {
     "msx_pol_none": ("Die Datei nennt die Polarität nicht.", "The file does not state the polarity."),
     # Bericht der Elementaranalyse
     "eax_add": ("Aus Bericht …", "From Report …"),
-    "eax_add_tip": ("Bericht als PDF oder Bild; Sie bestätigen jede Zahl", "Report as PDF or image; you confirm every number"),
+    "eax_add_tip": ("Bericht als PDF, Bild oder Textdatei des Geräts; Sie bestätigen jede Zahl",
+                    "Report as PDF, image or text file of the instrument; you confirm every number"),
     "eax_title": ("Zahlen aus dem Bericht", "Numbers from the Report"),
     "eax_how": ("Mit dem Ausschnitt vergleichen, ankreuzen und übernehmen.", "Compare with the image, tick and take over."),
+    "eax_how_txt": ("Mit der Datei vergleichen, ankreuzen und übernehmen.", "Compare with the file, tick and take over."),
+    "eax_sample": ("Probe laut Datei: {s}", "Sample in the file: {s}"),
+    "rd_ea_txt_head": ("{name}: Die Datei nennt nicht, welche Zahl zu welchem Element gehört. Gelesen werden PDF, Bilder und Textdateien mit "
+                       "Zeilen wie „C [%]: …“.",
+                       "{name}: The file does not state which number belongs to which element. PDF, images and text files with lines such as "
+                       "“C [%]: …” are read."),
+    "rd_ea_txt_many": ("{name}: mehrere Analysen in einer Datei werden nicht gelesen. Bitte einzeln exportieren.",
+                       "{name}: several analyses in one file are not read. Please export them one by one."),
+    "rd_rep_txt_row": ("{name}: Zeile {n} der Peaktabelle ist nicht lesbar, nichts übernommen.",
+                       "{name}: line {n} of the peak table cannot be read, nothing taken over."),
+    "rd_rep_txt_total": ("{name}: Die Flächen von „{signal}“ ergeben nicht die gedruckte Summe. Vermutlich ist die Datei unvollständig.",
+                         "{name}: The areas of “{signal}” do not add up to the printed total. The file is probably incomplete."),
+    "lab_rows_how_txt": ("Zeilen mit der Datei vergleichen und ankreuzen. Nichts wird von selbst übernommen.",
+                         "Compare the rows with the file and tick them. Nothing is taken over automatically."),
+    "lab_rep_signal_tip": ("Bestätigte Zeilen gehören zu einem Signal. Beim Wechsel beginnt die Auswahl neu.",
+                           "Confirmed rows belong to one signal. Changing it starts the selection again."),
     "eax_take": ("Als „gefunden“", "As “found”"),
     "eax_take2": ("Als 2. Messung", "As 2nd run"),
     "eax_close": ("Bericht schließen", "Close Report"),

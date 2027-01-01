@@ -2834,6 +2834,8 @@ TEXTS = {
                                 "without “aorb” to get them."),
     "epr_calc_no_spin": ("Keine Mulliken-Spinpopulationen in der Ausgabe (geschlossenschalige Rechnung?).",
                          "No Mulliken spin populations in the output (closed-shell calculation?)."),
+    "epr_calc_nopop": ("Die Ausgabe enthält keine Spinpopulationen: die Populationsanalyse war abgeschaltet (NoPop).",
+                       "The output contains no spin populations: the population analysis was switched off (NoPop)."),
     "epr_calc_need_file": ("Zuerst die Ausgabe der Rechnung wählen.", "Choose the calculation output first."),
     "epr_calc_orb_mismatch": ("Atome oder Koordinaten der Orbitaldatei passen nicht zur Rechnung (± 0.02 Å).",
                               "Atoms or coordinates of the orbital file do not match the calculation (± 0.02 Å)."),

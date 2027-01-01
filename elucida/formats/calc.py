@@ -568,7 +568,8 @@ def parse_orca_epr(text) -> dict:
     """ORCA (4.0–4.2, 5.0, 6.0, 6.1 ungeprüft, 7.0 nur Spin; offenschalig): Spinpopulationen (letzter Block „MULLIKEN ATOMIC CHARGES AND SPIN
     POPULATIONS“, Löwdin als `spin_loewdin`) und je Kern des letzten Hyperfeinblocks A(FC) (Fermi-Kontakt, MHz wie
     gedruckt, Gauss mit g_e) sowie A(SD) als Dipol-Hauptwerte, nur ohne A(ORB) (sonst Diagonale im Achsensystem
-    des Gesamttensors). Gleiche Struktur wie `parse_gaussian_epr`; ohne `%eprnmr` bleibt fermi leer."""
+    des Gesamttensors). Gleiche Struktur wie `parse_gaussian_epr`; ohne `%eprnmr` bleibt fermi leer. Mit „NoPop“ druckt ORCA
+    keine Populationen (öffentliche Ausgaben von 6.0.0): dann ist `spin` None, die Kopplungen gelten."""
     if not is_orca(text):
         raise ValueError(T("epr_calc_orca_not_supported"))
     m = re.search(r"Program Version\s+(\d+)\.(\d+)", text)
@@ -634,11 +635,15 @@ def parse_orca_epr(text) -> dict:
     close(cur)
     if not c["normal"] and (hfc_seen or re.search(r"(?im)^\|\s*\d+>.*%eprnmr", text)):   # abgeschnitten: nie wie
         raise ValueError(T("r2l_epr_hfc_incomplete"))                               # ohne %eprnmr zeigen
-    if "MULLIKEN" not in pops:
+    if "MULLIKEN" in pops:
+        els, spin = [e for e, _ in pops["MULLIKEN"]], [v for _, v in pops["MULLIKEN"]]
+    elif not re.search(r"(?im)^\|\s*\d+>\s*![^#\n]*\bNoPop\b", text):
         raise ValueError(T("epr_calc_no_spin"))
-    els = [e for e, _ in pops["MULLIKEN"]]
-    spin = [v for _, v in pops["MULLIKEN"]]
-    if not c["geometry"] or len(c["geometry"]) != len(spin):
+    elif not fermi:
+        raise ValueError(T("epr_calc_nopop"))
+    else:                                                      # Populationen abgeschaltet: nur die Kopplungen, Elemente der Geometrie
+        els, spin = [element_of(tok[0], tok[0]) for _ln, tok in c["geometry"]], None
+    if not c["geometry"] or len(c["geometry"]) != len(els):
         raise ValueError(T("dft_no_geometry"))
     if len(inputs) > 1 and hfc_input is not None:             # mehrere Jobs: Niveau des Jobs mit dem Hyperfeinblock
         kw, j = [], hfc_input + 1

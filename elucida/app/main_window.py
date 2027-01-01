@@ -6446,20 +6446,21 @@ class MainWindow(QMainWindow):
         from elucida.formats.spectra_kind import device_kind
         kind = {p: device_kind(p) for p in files}
         mine = {".pdf", ".csv", ".txt", ".arw", ".asc", ".dat"} | IMG.RASTER_EXT if here == "hplc" else set()
-        lab = [p for p, k in kind.items() if k in ("chrom", "thermal") or k is None and Path(p).suffix.lower() in mine]
-        jdx, mz = ([p for p, k in kind.items() if k == x] for x in ("jcamp", "mzml"))
-        if (lab or jdx or mz) and self.ensure_project():
+        lab = [p for p, k in kind.items() if k in ("chrom", "thermal", "peaks") or k is None and Path(p).suffix.lower() in mine]
+        jdx, mz, ea = ([p for p, k in kind.items() if k == x] for x in ("jcamp", "mzml", "ea"))
+        if (lab or jdx or mz or ea) and self.ensure_project():
             n = len({e["file"] for e in self.hplc_tab.load_files(lab)}) if lab else 0
             if n:
                 self.loaded_in("hplc", n)
-            for key, ps, load in (("irms", jdx, lambda: self.irms_tab.load_ir_files(jdx)), ("hrms", mz, lambda: self.hrms_tab.load_raw(mz[-1]))):
+            for key, ps, load in (("irms", jdx, lambda: self.irms_tab.load_ir_files(jdx)), ("hrms", mz, lambda: self.hrms_tab.load_raw(mz[-1])),
+                                  ("irms", ea, lambda: self.irms_tab.load_ea_doc(ea[-1]))):
                 if ps:                                        # abgelehnte Datei: kein „geladen“
                     tab = getattr(self, self._tab_spec(key)[0])
                     before = json.dumps(tab.st, sort_keys=True, default=str)
                     load()
                     if json.dumps(tab.st, sort_keys=True, default=str) != before:
                         self.loaded_in(key, 1)
-        return [p for p in files if p not in lab + jdx + mz]
+        return [p for p in files if p not in lab + jdx + mz + ea]
 
     def _drop_spectra(self, data, here):
         """Abgelegte Textdateien mit Zahlenspalten in den Tab ihrer Messart; was die Datei nicht eindeutig sagt, wählt der

@@ -18,6 +18,7 @@ class EaReport:
     """Mischklasse für `IRMSPanel`. Zustand: `ea_doc` (Datei), `ea_from` {„file“, „ea_found“, „ea_found2“} (Herkunft)."""
 
     def _build_ea_doc(self, t, have):
+        self._ea_sample = ""                                                  # Probenname einer Textdatei
         self._ea_cands, self._ea_state, self._ea_hidden, self._ea_ticks, self._ea_els = [], "", 0, set(), {}
         b = P.TextButton(T("eax_add"), "open", tip=T("eax_add_tip"))
         b.clicked.connect(self.choose_ea_doc)
@@ -25,7 +26,8 @@ class EaReport:
         t.add(P.Note(self._ea_origin))
         on = lambda: bool(self.st.get("ea_doc"))                                          # noqa: E731
         self.only(t.head(T("eax_title")), on)
-        t.add(P.Note(lambda: T("eax_how") if self._ea_cands else ""))
+        t.add(P.Note(lambda: T("eax_sample", s=self._ea_sample) if self._ea_sample else ""))
+        t.add(P.Note(lambda: T("eax_how_txt" if RT.is_text(self.st["ea_doc"]) else "eax_how") if self._ea_cands else ""))
         self.list_ea = t.add(P.RowList(lambda _k: self._ea_row()))
         t.add(P.Note(lambda: (RP.state_text(self._ea_state) or ("" if self._ea_cands else T("eax_none"))) if on() else "", css=STYLE.NOTE_CSS))
         t.add(P.Note(lambda: T("eax_hidden", n=self._ea_hidden) if self._ea_hidden else ""))
@@ -40,14 +42,13 @@ class EaReport:
         if not self.main.ensure_project():
             return
         p, _ = QFileDialog.getOpenFileName(self, T("eax_file"), self.main.settings.value("last_dir", ""),
-                                           f"{T('eax_file')} (*.pdf {' '.join('*' + e for e in OCR.IMAGE_EXT)});;{T('flt_all')}")
+                                           f"{T('eax_file')} (*.pdf *.txt {' '.join('*' + e for e in OCR.IMAGE_EXT)});;{T('flt_all')}")
         if p:
             self.load_ea_doc(p)
 
     def load_ea_doc(self, p):
         try:
-            if RT.needs_ocr(p) and Path(p).suffix.lower() not in (".pdf", *OCR.IMAGE_EXT):
-                raise ValueError(T("rd_rep_file", name=Path(p).name))
+            RT.read_ea(p) if RT.is_text(p) else RT.needs_ocr(p)          # unlesbar: Grund statt leerer Karte
         except ValueError as ex:
             return self.main.error(str(ex))
         self.st["ea_doc"] = self.main.import_file(p, PRJ.data_sub(self.STATE_KEY))
@@ -102,6 +103,7 @@ class EaReport:
         p = self.st.get("ea_doc")
         d, self._ea_state = RP.read(self, p, RT.read_ea) if p else (None, "")
         self._ea_cands, self._ea_hidden = RP.ea_rows(d, SI.EA_ELEMENTS) if d else ([], 0)
+        self._ea_sample = (d or {}).get("sample", "")
         super().sync_panel()
 
     def _sync_ea_doc(self):
