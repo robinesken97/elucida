@@ -3348,8 +3348,10 @@ class FigureTab(OwnRanges, QWidget):
                    for k in set(a) | set(b) if a.get(k) != b.get(k) for v in (a.get(k), b.get(k)) if v is not None)
 
     def take_back(self, new):
-        """Rückgängig ohne Neuaufbau (`only_figure`): Zustand an Ort und Stelle ersetzen, weil Bedienelemente auf Einträge darin
-        verweisen; was an der bisherigen Lage hängt, beginnt wie in einem neuen Tab."""
+        """Rückgängig ohne Neuaufbau, wenn `only_figure`: Zustand an Ort und Stelle ersetzen, weil Bedienelemente auf Einträge darin
+        verweisen; was an der bisherigen Lage hängt, beginnt wie in einem neuen Tab. -> False: nichts getan, der Tab ist neu zu bauen"""
+        if not self.only_figure(new):
+            return False
         self.timer.stop()
         for k in ("layout", "extra_labels", "label_over", "text_over", *self.LAYOUT_ALSO):
             if k in new:
@@ -3360,6 +3362,8 @@ class FigureTab(OwnRanges, QWidget):
         mover = self.__dict__.get("mover")
         if mover is not None:
             mover.forget()
+        self.render()
+        return True
 
     def reset_layout(self):
         self.st["layout"][self.size_key()] = {}

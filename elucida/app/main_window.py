@@ -2619,18 +2619,17 @@ class MainWindow(QMainWindow):
             changed |= {"hrms", "irms"}
         return changed
 
-    # Tabs mit einer Abbildung auf Achsen: Rückgängig von Lage und Text im Bild ohne Neuaufbau
-    _REDRAW_TABS = frozenset(("overlay", "fluo", "uvkin", "cv", "sec", "hcell", "epr", "hrms", "irms", "hplc"))
+    # Tabs, die manches ohne Neuaufbau zurücknehmen (`take_back`): Lage und Text im Bild, im DFT-Tab auch Ansicht und Darstellung
+    _TAKES_BACK = frozenset(("overlay", "fluo", "uvkin", "cv", "sec", "hcell", "epr", "hrms", "irms", "hplc", "dft"))
 
-    def _redraws_only(self, state, changed):
-        """Schlüssel des offenen Tabs, wenn sich nur etwas ändert, das kein Bedienelement zeigt (verschobene Beschriftung,
-        eigener Text im Bild). Alles andere baut den Tab neu: Felder lesen ihren Wert nur beim Aufbau."""
+    def _taken_back(self, state, changed):
+        """Rückgängig/Wiederholen im offenen Tab, das dieser selbst übernimmt und zeichnet. Sonst wird er neu gebaut: Felder lesen
+        ihren Wert nur beim Aufbau, ein veraltetes Feld überschriebe den Zustand bei der nächsten Eingabe."""
         key = self._tab_keys[self.main_tabs.currentIndex()] if changed and self._restoring else None
-        if key is None or key not in changed or key not in self._REDRAW_TABS or key in self._lazy or getattr(self, "_relazy", False) \
-                or state.get("tab") != key or changed & {"compound", "text", "text_tabs", "colors"}:
-            return None
+        if key not in self._TAKES_BACK or changed != {key} or key in self._lazy or state.get("tab") != key or getattr(self, "_relazy", False):
+            return False
         tab = self.__dict__[self._tab_spec(key)[0]]
-        return key if tab.isVisible() and tab.F is not None and not tab.stale and tab.only_figure(state.get(key) or {}) else None
+        return tab.isVisible() and tab.F is not None and not tab.stale and tab.take_back(state.get(key) or {})
 
     def set_state(self, state, partial=False):
         """Zustand übernehmen (Projekt laden, Undo/Redo). partial (Rückgängig/Wiederholen): nur geänderte Tabs neu
@@ -2658,13 +2657,11 @@ class MainWindow(QMainWindow):
             self.csv_path = self.csv_paths[0] if self.csv_paths else None
             self._eps_held = {"files": [p for p in files if p not in self.csv_paths]}
             self.groups, self.units, self.series, self.samples = {}, {}, {}, []
-        same = self._redraws_only(state, changed)          # offener Tab, nur Lage oder Text im Bild anders: neu zeichnen genügt
+        if self._taken_back(state, changed):
+            return
         for key in self._TAB_BUILD_ORDER:
             # unveränderte Tabs behalten ihre Objekte (nicht neu gebaute Tabs halten Verweise)
             if changed is None or key in changed:
-                if key == same:
-                    self.__dict__[self._tab_spec(key)[0]].take_back(state[key])
-                    continue
                 if self.__dict__.get(self._tab_spec(key)[0]) is not None:
                     self.__dict__[self._tab_spec(key)[0]].stale = True   # zeichnet er noch einmal, rechnet er nichts um
                 st_ = getattr(self, self._tab_spec(key)[2])
@@ -2686,9 +2683,7 @@ class MainWindow(QMainWindow):
             self.build_ui()
         else:
             for key in self._TAB_BUILD_ORDER:          # feste Reihenfolge wie beim Aufbau (DFT liest X-Ray)
-                if key == same:
-                    self.__dict__[self._tab_spec(key)[0]].render()
-                elif key in changed:
+                if key in changed:
                     self.replace_tab(key)
             if "tab" in changed and tab in self._tab_keys:
                 self.main_tabs.setCurrentIndex(self._tab_keys.index(tab))
