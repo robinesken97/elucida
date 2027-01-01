@@ -218,8 +218,8 @@ def methods_html(text):
     h = re.sub(r"α2(?=·)", "<i>α</i><sup>2</sup>", h)            # Klingler–Kochi exp(−α2·n·F·ΔEp/RT)
     h = re.sub(r"\bD([OR])(?= = )", r"<i>D</i><sub>\1</sub>", h)   # DO = DR = D
     h = re.sub(r"(?<![A-Za-zα-ωΑ-Ω])(?<!<i>)([τλΦεχναψβ])(?![A-Za-zα-ω])", r"<i>\1</i>", h)   # Griechisch: Größe
-    h = re.sub(r"(?<![A-Za-z0-9_])([A-Za-z])(?=_[A-Za-z0-9])", r"<i>\1</i>", h)   # A_0, k_r, Q_theo
-    h = re.sub(r"(?:(?<=[A-Za-zνΔτλΦχ²])|(?<=</i>))_([A-Za-z0-9]+(?:,[A-Za-z0-9]+)*)", r"<sub>\1</sub>", h)
+    h = re.sub(r"(?<![A-Za-z0-9_])([A-Za-z])(?=_[A-Za-z0-9∞])", r"<i>\1</i>", h)   # A_0, k_r, Q_theo
+    h = re.sub(r"(?:(?<=[A-Za-zνΔτλΦχ²])|(?<=</i>))_([A-Za-z0-9∞]+(?:,[A-Za-z0-9]+)*)", r"<sub>\1</sub>", h)
     return MARK.sub(r"<i>\1</i>", h)
 
 

@@ -362,7 +362,7 @@ class FitPart:
         if self.source() == "fits":
             lam, win = core.fmt_lam(self.lam), self.st["win"]
             head = ("First-order rate constants were obtained at each temperature by a least-squares fit of "
-                    + ("`A`(`t`) = `A`_∞ + (`A`_0 − `A`_∞)·exp(−`k`·`t`)" if self.st.get("fit_end") else "`A`(`t`) = A_0·exp(−`k`·`t`)") + " to "
+                    + ("`A`(`t`) = A_∞ + (A_0 − A_∞)·exp(−`k`·`t`)" if self.st.get("fit_end") else "`A`(`t`) = A_0·exp(−`k`·`t`)") + " to "
                     + (f"the maximum absorbance within {lam} ± {win:g} nm" if win > 0 else f"the absorbance at {lam} nm") + " as measured. ")
         import re
         t = EY.methods_text(r, (self.T_dG(),), marked=True).replace("TΔS‡", "`T`ΔS‡")

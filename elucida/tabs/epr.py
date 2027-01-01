@@ -2747,8 +2747,8 @@ class EPRTab(TABS.FigureTab):
                 loss = st["kin_loss"]
                 head = "Isothermal decays" if all(q["fit"]["k"] > 0 for q in iso) else "Isothermal intensity changes"
                 if st.get("kin_end"):
-                    m.append(head + " were analysed as first-order processes approaching a final intensity, `I`(`t`) = `I`_∞ + "
-                             "(`I`_0 − `I`_∞)·exp(−`k`·`t`), by least squares on the measured intensities (`I`_0 and `I`_∞ determined "
+                    m.append(head + " were analysed as first-order processes approaching a final intensity, `I`(`t`) = I_∞ + "
+                             "(I_0 − I_∞)·exp(−`k`·`t`), by least squares on the measured intensities (I_0 and I_∞ determined "
                              "linearly), separately for each temperature (spectra whose recorded temperature agrees after rounding to "
                              f"{ISO_T_STEP:g} K). 95% confidence intervals were obtained from `s`²(`J`ᵀ`J`)⁻¹ with `s`² = SSR/(`n` − 3) "
                              "and `t`(0.975; `n` − 3); t1/2 = ln 2/`k` is the time for half of the total change.")
@@ -2765,7 +2765,7 @@ class EPRTab(TABS.FigureTab):
                     res.append((f"`T` = {q['T']:.1f} K: " if q["T"] is not None else "")
                                + f"`k` = {sci_signed(f['k'])} s-1"
                                + ("" if not f["ci_k"] else f" (95% interval {sci_signed(f['ci_k'][0])} to {sci_signed(f['ci_k'][1])} s-1)")
-                               + (f", `I`_∞ = {f['end']:.3g}" if "end" in f else "")
+                               + (f", I_∞ = {f['end']:.3g}" if "end" in f else "")
                                + f", `n` = {f['n']}, `R`² = {core.r2_text(f['r2'])}"
                                + (" (intensity increased; no half-life)" if f["k"] < 0 else ""))
                 a = getattr(self, "arr_result", None)

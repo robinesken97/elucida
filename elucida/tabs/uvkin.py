@@ -1005,8 +1005,8 @@ class UVKinTab(TABS.FigureTab):
         if st["y"] == "rel":
             m.append("Relative values are given in percent of the absorbance of the first spectrum of the series.")
         if any(f is not None for f in self.fits.values()) and st.get("fit_end"):
-            m.append("Each series was fitted with a first-order process approaching a final absorbance, `A`(`t`) = `A`_∞ + (`A`_0 − "
-                     "`A`_∞)·exp(−`k`·`t`), by least squares on the measured absorbances (`A`_0 and `A`_∞ determined linearly); 95% "
+            m.append("Each series was fitted with a first-order process approaching a final absorbance, `A`(`t`) = A_∞ + (A_0 − "
+                     "A_∞)·exp(−`k`·`t`), by least squares on the measured absorbances (A_0 and A_∞ determined linearly); 95% "
                      "confidence intervals of `k` were obtained from `s`²(`J`ᵀ`J`)⁻¹ with `s`² = SSR/(`n` − 3) and `t`(0.975; `n` − 3). "
                      "Half-lives, t1/2 = ln 2/`k`, are the times for half of the total change.")
         elif any(f is not None for f in self.fits.values()):
@@ -1027,7 +1027,7 @@ class UVKinTab(TABS.FigureTab):
                     r += f" (95% interval {sci_signed(f['ci'][0])} to {sci_signed(f['ci'][1])} {unit}-1)"
                 r += (f", t1/2 = {f['half']:.3g} {unit}" if f["half"] is not None
                       else " (absorbance increased; no half-life)")
-                r += (f", `A`_∞ = {f['end']:.3f}" if f["end"] is not None else "") + f", `R`² = {core.r2_text(f['r2'])}"
+                r += (f", A_∞ = {f['end']:.3f}" if f["end"] is not None else "") + f", `R`² = {core.r2_text(f['r2'])}"
             res.append(r)
         return " ".join(m) + ("\n\n" + "; ".join(res) + "." if res else "")
 
