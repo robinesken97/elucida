@@ -627,7 +627,8 @@ class SynthTab(QWidget):
         v.addLayout(row)
         row = QHBoxLayout()
         lab = QLabel(T("syn_per"), wordWrap=True)
-        self.sp_per = QDoubleSpinBox(decimals=1, minimum=0.5, maximum=24, singleStep=0.5, value=self.per_product())
+        from elucida.app.panel import _TrimBox             # „1“, nicht „1.0“
+        self.sp_per = _TrimBox(decimals=1, minimum=0.5, maximum=24, singleStep=0.5, value=self.per_product())
         self.sp_per.setAccessibleName(T("syn_per"))
         for w in (lab, self.sp_per):
             w.setToolTip(T("syn_per_tip"))
