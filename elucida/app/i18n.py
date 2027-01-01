@@ -10046,3 +10046,5 @@ TEXTS.update({                                      # Vergleichsart „NMR gesta
 })
 from elucida.app.i18n_lab import TEXTS as _LAB  # noqa: E402  (HPLC + TGA, Berichte, JCAMP-DX, mzML: reine Daten)
 TEXTS.update(_LAB)
+from elucida.app.i18n_clear import TEXTS as _CLEAR  # noqa: E402  (fehlende Angaben, Rechenannahmen: reine Daten)
+TEXTS.update(_CLEAR)

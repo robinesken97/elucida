@@ -301,7 +301,7 @@ class PhiPart:
              f"absorption factor at <i>λ</i><sub>ex</sub> = {core.fmt_lam(r['lam_ex'])} nm; lines: linear fits")
         drop = any(not s["used"].all() for s in (r["sample"], r["standard"]))
         return h + (f"; open symbols (`A` ≥ {r['a_max']:g}) not included".replace("`A`", "<i>A</i>") if drop else "") + "." + methods_html(
-            f" Relative quantum yield of the sample: Φ = {pm(r['phi'], r['u'])}.")
+            f" Relative quantum yield of the sample: Φ = {pm(r['phi'], r['u'])}" + (" (standard uncertainty)." if r["u"] else "."))
 
     def _offscreen(self):
         fig = MplFigure(figsize=(8, 6), dpi=TABS.PREVIEW_DPI)

@@ -46,6 +46,7 @@ from elucida.app.i18n import TEXTS as TEXTS_
 from elucida.app import style as STYLE
 from elucida.app.style import HINT_CSS, WARN_CSS, align_forms, make_form
 from elucida.si import presets as PRE
+from elucida.tabs import stated as SAID
 from elucida.tabs.axis_ranges import OwnRanges
 from elucida.tabs.layout_follow import LayoutFollow
 
@@ -2428,6 +2429,7 @@ class FigureTab(OwnRanges, QWidget):
             cls.render = _unstyled(cls.__dict__["render"])
 
     DEFAULT_STATE: dict = {}
+    OLD_DEFAULTS, OLD_DATA = {}, ()      # geänderte Vorgaben (früherer Wert) und die Schlüssel, die Daten bedeuten
     STATE_KEY = ""
     # Karte „Beschriftungen im Bild“ (eigener Text / ausblenden je Label über SimpleFigure._make_labels); Zustand
     # st["label_over"] steht bewusst nicht in DEFAULT_STATE: alte Projekte bleiben unverändert, „Standardwerte“ und
@@ -2450,6 +2452,9 @@ class FigureTab(OwnRanges, QWidget):
         super().__init__()
         self.main = main
         self.st = state
+        if any(self.st.get(k) for k in self.OLD_DATA):       # Daten von früher: gemeint war die frühere Vorgabe
+            for k, v in self.OLD_DEFAULTS.items():
+                self.st.setdefault(k, v)
         for k, v in self.DEFAULT_STATE.items():
             self.st.setdefault(k, copy.deepcopy(v))
         self.F = None
@@ -5177,16 +5182,17 @@ class FluoTab(FigureTab):
     RESET_KEEP = ("abs_file", "abs_sample", "em_file", "em_sample", "ex", "eps", "structure", "photo_day", "photo_uv",
                   "esd_file", "esd_unit", "esd_shift", "exc_file", "exc_sample", "exc_det", "decay_file", "irf_file",
                   "tau_unit", "tau_ex", "tau_em", "phi",
-                  "alo", "ahi", "mask", "tau_n", "tau_start", "tau_avg",   # λabs-Bereich, Streulicht, Fit: Auswertung
+                  "alo", "ahi", "mask", "tau_n", "tau_start", "tau_avg", "tau_counts",   # λabs-Bereich, Streulicht, Fit: Auswertung
                   "em_auto", "elo", "ehi")   # eigener Emissionsbereich: nur dann im Zustand (nicht in DEFAULT_STATE)
     DEFAULT_STATE = dict(COMMON_DEFAULTS, abs_file=None, abs_sample=None, em_file=None, em_sample=None,
-                         ex=350.0, alo=300.0, ahi=500.0, eps="", mask=False, c_abs="#1f9bff",
+                         ex=0.0, alo=300.0, ahi=500.0, eps="", mask=False, c_abs="#1f9bff",
                          c_em="#e8231b", structure=None, photo_day=None, bg_day="auto", photo_uv=None,
                          bg_uv="none", ymax=1.2, struct_w=20.0, photo_w=30.0, stokes_label=False,
                          esd_file=None, esd_unit=None, esd_shift=0.0,    # berechnete Emission (ORCA ESD(FLUOR))
                          exc_file=None, exc_sample=None, exc_det=0.0, c_exc="#1f9e4a",     # Anregungsspektrum
                          decay_file=None, irf_file=None, tau_unit="ns", tau_ex=0.0, tau_em=0.0,   # Lebensdauer
                          tau_n=1, tau_start=0.0, tau_avg="amp", phi="")      # (tabs/fluo_tau.py)
+    OLD_DEFAULTS, OLD_DATA = {"ex": 350.0}, ("em_file", "abs_file", "exc_file", "decay_file", "photo_uv", "esd_file")
 
 
     def arrange(self):
@@ -5212,7 +5218,8 @@ class FluoTab(FigureTab):
         self.sp_exc_det.setToolTip(T("fluo_tau_exc_det_tip"))
         f.addRow(T("fluo_tau_exc_det"), self.sp_exc_det)
         self.lbl_esd = self._esd_row(f)
-        self.sp_ex = QDoubleSpinBox(decimals=0, minimum=150, maximum=1500, value=st["ex"], suffix=" nm")
+        self.sp_ex = QDoubleSpinBox(decimals=0, minimum=0, maximum=1500, value=st["ex"], suffix=" nm")
+        self.sp_ex.setSpecialValueText(T("fluo_tau_none"))          # 0 = nicht angegeben
         self.sp_ex.setToolTip(T("fl_ex_tip"))
         f.addRow(T("fl_ex"), self.sp_ex)
         self.cb_mask = QCheckBox(T("fl_mask"))
@@ -5447,7 +5454,7 @@ class FluoTab(FigureTab):
             return
         s_ = self.sample(self.st["em_file"], self.st["em_sample"])
         if s_ and s_.get("ex") and hasattr(self, "sp_ex"):
-            self.st["ex"] = float(s_["ex"])
+            self.st.update(ex=float(s_["ex"]), ex_named=True)      # steht in der Datei
             self.sp_ex.blockSignals(True)
             self.sp_ex.setValue(self.st["ex"])
             self.sp_ex.blockSignals(False)
@@ -5489,7 +5496,8 @@ class FluoTab(FigureTab):
         return cmb
 
     def collect(self):
-        self.st.update(ex=self.sp_ex.value(), mask=self.cb_mask.isChecked(), alo=self.sp_alo.value(),
+        SAID.named(self.st, "ex", self.sp_ex.value())
+        self.st.update(mask=self.cb_mask.isChecked(), alo=self.sp_alo.value(),
                        ahi=self.sp_ahi.value(), eps=self.ed_eps.text().strip(),
                        stokes_label=self.cb_stokes.isChecked(), exc_det=self.sp_exc_det.value())
         if not self.cb_em_auto.isChecked():              # nur ein eigener Bereich steht im Zustand (alte Projekte unverändert)
@@ -5497,6 +5505,21 @@ class FluoTab(FigureTab):
         elif "em_auto" in self.st:
             self.st["em_auto"] = True
         self.tau.collect()
+
+    def ex_note(self):
+        """Hinweis zu λex: fehlt sie, oder steht noch die frühere Vorgabe 350 nm da, die keine Datei nennt?"""
+        st = self.st
+        if not st.get("em_file"):
+            return ""
+        if not st["ex"]:
+            return T("fl_ex_missing")
+        s = self.sample(st["em_file"], st["em_sample"])
+        return T("fl_ex_preset") if SAID.is_preset(st, "ex", 350.0) and not (s and s.get("ex") == 350.0) else ""
+
+    def confirm_ex(self):
+        """Die frühere Vorgabe stimmt: ab jetzt eine Angabe des Nutzers."""
+        self.st["ex_named"] = True
+        self.timer.start()
 
     def em_window(self):
         """Eigener Emissionsbereich (von, bis) oder None = ganzes Spektrum: dort liegt λem, dort ist das Maximum 1."""
@@ -5532,12 +5555,12 @@ class FluoTab(FigureTab):
         st = self.st
         n = "<b>" + html.escape(name) + "</b>"
         ab, em = bool(st.get("abs_file")), bool(st.get("em_file")) and not getattr(self, "_em_gone", False)
-        ex = f"<i>λ</i><sub>ex</sub> = {st['ex']:g} nm"
+        ex = f"<i>λ</i><sub>ex</sub> = {st['ex']:g} nm" if st["ex"] else ""
         if ab and em:
             h = (f"Normalized UV-Vis absorption ({color_name(st['c_abs'])}) and fluorescence emission spectra "
-                 f"({color_name(st['c_em'])}; {ex}) of {n}")
+                 f"({color_name(st['c_em'])}" + (f"; {ex}" if ex else "") + f") of {n}")
         elif em:
-            h = f"Normalized fluorescence emission spectrum ({ex}) of {n}"
+            h = "Normalized fluorescence emission spectrum" + (f" ({ex})" if ex else "") + f" of {n}"
         else:
             h = f"Normalized UV-Vis absorption spectrum of {n}"
         if st.get("exc_file") and self.sample(st["exc_file"], st.get("exc_sample")) is not None:
@@ -5549,9 +5572,15 @@ class FluoTab(FigureTab):
             h += f" ({chem_html(st['cap_conc'])})"
         cuv = (st.get("cap_cuvette") or "1 cm").strip()
         h += ", measured in " + chem_html(cuv) + " quartz cuvettes."
+        cut = getattr(self, "_abs_cut", None) if ab else None
+        if cut:                                          # außerhalb des Bereichs ist die Absorption höher als 1
+            h += f" The absorption spectrum is normalized to its maximum between {cut[0]:.0f} and {cut[1]:.0f} nm."
         win = self.em_window() if em else None
         if win:
             h += f" The emission spectrum is normalized to its maximum between {win[0]:.0f} and {win[1]:.0f} nm."
+        if em and getattr(self, "_masked", None):
+            h += (" Scattered light is omitted from the emission spectrum (" + " and ".join(f"{c:g}" for c in self._masked)
+                  + f" ± {SCATTER_NM:g} nm).")
         if st.get("esd_file"):
             sh = st.get("esd_shift", 0.0)
             h += (" Dashed: calculated vibronic emission spectrum"
@@ -5597,6 +5626,7 @@ class FluoTab(FigureTab):
             self.lbl_info.setStyleSheet(STYLE.WARN_CSS if warn else HINT_CSS)
 
     def figure_spec(self):
+        self._abs_cut, self._masked = None, []           # für die Unterschrift: was die Abbildung wirklich tut
         self.info, self._scatter, self._em_gone = {}, "", False   # _em_gone: nichts im eigenen Emissionsbereich
         spec = self.spectra_spec()
         self.tau.update()                                # Lebensdauer: nach den Spektren (Kennwerte brauchen λ)
@@ -5635,6 +5665,8 @@ class FluoTab(FigureTab):
         if a is not None:
             curves.append({"x": a["x"], "y": ya, "color": st["c_abs"], "label": None, "uid": "abs"})
             pa = X.peak_in(a["x"], ya, st["alo"], st["ahi"])
+            if float(np.nanmax(ya)) > 1.005:
+                self._abs_cut = sorted((st["alo"], st["ahi"]))
             xa = np.asarray(a["x"], float)
             if xa.min() <= st["ex"] <= xa.max():         # Rohabsorbanz bei λex (vor dem Normieren)
                 o = np.argsort(xa)
@@ -5648,8 +5680,10 @@ class FluoTab(FigureTab):
         if em is not None:
             y = em["y"].astype(float).copy()
             if st["mask"]:
-                for c in (st["ex"], 2 * st["ex"]):
-                    y[np.abs(em["x"] - c) <= SCATTER_NM] = np.nan
+                for c in (st["ex"], 2 * st["ex"]) if st["ex"] else ():
+                    hit = np.abs(em["x"] - c) <= SCATTER_NM
+                    y[hit] = np.nan
+                    self._masked += [c] if hit.any() else []
             win = self.em_window()
             e_lo, e_hi = win or (float(np.nanmin(em["x"])), float(np.nanmax(em["x"])))
             ye = X.normalize(em["x"], y, e_lo, e_hi)
@@ -5674,6 +5708,8 @@ class FluoTab(FigureTab):
             curves.append({"x": exc["x"], "y": exc["y"] if yx is None else yx, "color": st["c_exc"], "label": None,
                            "ls": "-.", "uid": "exc"})
         self.show_info(pa, pe, a_ex)
+        if em is not None and self.ex_note():
+            self.add_note(self.ex_note())
         if esd is not None:                              # gestrichelt in der Emissionsfarbe; x-Bereich nach Messung
             band = esd[0][esd[1] > 0.01]
             curves.append({"x": esd[0], "y": esd[1], "color": st["c_em"], "label": None, "ls": "--", "uid": "esd",
@@ -5692,7 +5728,7 @@ class FluoTab(FigureTab):
         uv = self.photo_asset(st["photo_uv"], st["bg_uv"]) if st.get("photo_uv") else None
         self._size_scale = {"image_fotos": 1.0 if day and uv else 3.0}   # photo_w gilt für beide Fotos mit Pfeil
         if day and uv:
-            pair, photo = X.compose_photo_pair(day["rgba"], uv["rgba"], f"{st['ex']:g} nm")
+            pair, photo = X.compose_photo_pair(day["rgba"], uv["rgba"], f"{st['ex']:g} nm" if st["ex"] else "")
             imgs.append({"file": "pair", "id": "fotos", "width": st.get("photo_w", 30) / 100, "prefer": "bottom-right",
                          "_asset": {"rgba": pair, "pdf": None, "clip": None, "photo": photo}})
         elif day or uv:

@@ -69,6 +69,8 @@ class FluoPanel(PhiTopics, SlotPanelTab, FluoTab):
             self._value(t, "λ_abs", lambda: self._nm("lam_abs"))
         elif key == "em":
             self.entry(t, T("fl_ex"), self.sp_ex)
+            self.only(t.line(self.push(T("fl_ex_ok"), "check", self.confirm_ex, T("ec_ref_ok_tip"), soft=True)),
+                      lambda: self.ex_note() == T("fl_ex_preset"))
             self._em_row(t)
             self.add_switch(t, T("pan_scatter"), self.cb_mask, T("fl_mask_long"))
             self.only(t.head(T("pan_from_file")), lambda: bool(self._nm("lam_em")))
@@ -145,6 +147,7 @@ class FluoPanel(PhiTopics, SlotPanelTab, FluoTab):
         t = self.topic("fit", T("pan_fit"))
         self.segment(t, a.cmb_n, {1: T("pan_exp_1"), 2: T("pan_exp_2")})
         self.only(self.number(t, T("pan_fit_from"), a.sp_start), lambda: not self.st.get("irf_file"))
+        self.choice(t, T("fluo_counts"), a.cmb_counts)
         for i in (0, 1):
             self._value(t, f"τ_{i + 1}", lambda i=i: self._tau(i))
         self._value(t, "χ²_red", lambda: self._fit_value("chi2_red"))

@@ -114,6 +114,12 @@ class TauPart:
         self.sp_start.setToolTip(T("fluo_tau_start_tip"))
         self.lab_start = QLabel(T("fluo_tau_start"))
         f.addRow(self.lab_start, self.sp_start)
+        self.cmb_counts = QComboBox()
+        for k in ("", "yes", "no"):
+            self.cmb_counts.addItem(T("fluo_counts_" + (k or "auto")), k)
+        self.cmb_counts.setCurrentIndex(max(0, self.cmb_counts.findData(st.get("tau_counts") or "")))
+        self.cmb_counts.setToolTip(T("fluo_counts_tip"))
+        f.addRow(T("fluo_counts"), self.cmb_counts)
         self.cmb_avg = QComboBox()
         for k in ("amp", "int"):
             self.cmb_avg.addItem(T("fluo_tau_avg_" + k), k)
@@ -128,7 +134,7 @@ class TauPart:
         lv.addWidget(g)
         for w in (self.sp_ex, self.sp_em, self.sp_start):
             w.valueChanged.connect(self.tab.changed)
-        for w in (self.cmb_unit, self.cmb_n, self.cmb_avg):
+        for w in (self.cmb_unit, self.cmb_n, self.cmb_avg, self.cmb_counts):
             w.currentIndexChanged.connect(self.tab.changed)
         self.ed_phi.editingFinished.connect(self.tab.changed)
         self.texts = TABS.PageTexts(self.tab, lambda: "decay", self.show_page, "lab_card_decay")   # feste Texte
@@ -198,6 +204,10 @@ class TauPart:
         self.st.update(tau_unit=self.cmb_unit.currentData(), tau_ex=self.sp_ex.value(), tau_em=self.sp_em.value(),
                        tau_n=self.cmb_n.currentData(), tau_start=self.sp_start.value(),
                        tau_avg=self.cmb_avg.currentData(), phi=self.ed_phi.text().strip())
+        if self.cmb_counts.currentData():
+            self.st["tau_counts"] = self.cmb_counts.currentData()
+        else:
+            self.st.pop("tau_counts", None)               # erkannt wie bisher: alte Projekte bleiben unverändert
         self.sync_rows()
 
     # -- rechte Seite -----------------------------------------------------------------
@@ -283,10 +293,11 @@ class TauPart:
             if self.irf is not None and not self.irf["unit"]:
                 info.append(T("fixr_irf_unit", u=u))
             key = ("tau_fit", st.get("decay_file"), st.get("irf_file"), st.get("tau_unit"), st.get("tau_n"),
-                   st.get("tau_start"))
+                   st.get("tau_start"), st.get("tau_counts"))
+            counts = {"yes": True, "no": False}.get(st.get("tau_counts"))
             try:
                 irf = (self.irf["t"], self.irf["y"]) if self.irf is not None else None
-                self.res = self.tab.cache(key, lambda: LT.fit_decay(d["t"], d["y"], st["tau_n"], irf, st["tau_start"]))
+                self.res = self.tab.cache(key, lambda: LT.fit_decay(d["t"], d["y"], st["tau_n"], irf, st["tau_start"], counts))
             except Exception as e:
                 self.err = T("fluo_tau_fit_fail", e=e)
                 self.tab.main.skip_part(self.err, st.get("decay_file"))
@@ -562,7 +573,7 @@ class TauPart:
             m.append("Least squares were weighted with Poisson weights 1/max(`N`, 1) (`N`: counts per channel); the "
                      "quality of the fit is given as reduced χ² with `n` − `p` degrees of freedom.")
         else:
-            m.append("The data are not photon counts; the fit was unweighted and no χ² is given.")
+            m.append("The fit was unweighted (intensities not treated as photon counts), and no χ² is given.")
         m.append("95% confidence intervals of the lifetimes were obtained from the covariance matrix `s`²(`J`ᵀ`W``J`)⁻¹ "
                  "(`s`² = weighted SSR/(`n` − `p`)) and `t`(0.975; `n` − `p`).")
         if two:
