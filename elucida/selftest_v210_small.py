@@ -183,6 +183,33 @@ def path_style(bench, report):
                   "plot areas stay in place, TIFF, stored drawing untouched: OK")
 
 
+def si_pointer(bench, report):
+    """Seite „SI-Aufbau“ einer Verbindung nennt die Gesamt-SI, sobald sie zu einem Projekt gehört; die Karte der Projektseite heißt so."""
+    import shutil
+
+    from elucida.app.i18n import TEXTS, T
+    w = bench.win
+    solo = bench.out / "Einzeln"
+    shutil.copytree(bench.prj, solo)
+    for folder, inside in ((bench.prj, True), (solo, False)):
+        w.close_project()
+        if inside:
+            w.open_publication(bench.pub)
+        else:
+            w.close_publication()
+        assert w.open_project(folder, ask=False, recent=False)
+        w.show_tab("export")
+        w.export_tab.show_page(1)
+        pump(0.3)
+        head = w.export_tab.si_head
+        assert (w.publication_dir is not None) == inside and (T("si_page_whole") in head.text()) == inside, (inside, head.text())
+        assert head.isVisible() and head.height() >= head.fontMetrics().height() * (2 if inside else 1), head.height()
+    en = [k for k, v in TEXTS.items() if "combined si" in str(v[1]).lower()]
+    assert not en, f"zwei Namen für die Gesamt-SI: {en}"
+    w.close_project()
+    report.append("SI page of a compound points to the complete SI of its project; one name for it: OK")
+
+
 def run(section, report, out, pub):
     """Aufruf am Ende von `selftest.selftest`. pub: Funktion (Fenster, Ordner) -> Projektordner."""
     b = None
@@ -198,6 +225,9 @@ def run(section, report, out, pub):
         with section:
             # v210s: Zeichenfläche eines Reaktionspfads im Bildstil der SI
             path_style(bench(), report)
+        with section:
+            # v210s: Hinweis auf die Gesamt-SI
+            si_pointer(bench(), report)
     finally:
         if b is not None:
             b.close()
