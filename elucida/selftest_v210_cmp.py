@@ -271,6 +271,89 @@ def curves(bench, report):
                   "cycles of one compound, all exports, composite figure: OK")
 
 
+def quantities(bench, report):
+    """Größe gegen Größe: Punkte = angezeigte Werte, eigene Werte, Gerade nachgerechnet, Unvergleichbares bleibt draußen."""
+    from elucida.app import comparison as CMP
+    from elucida.app import compare_xy as XY
+    assert XY.numbers("0.23 ± 0.02") == [(0.23, "", "0.23 ± 0.02")] and XY.numbers("−1.5")[0][0] == -1.5 and XY.numbers("+0.38")[0][0] == 0.38 and XY.numbers("372 (sh), 290")[1][0] == 290
+    assert XY.numbers("12.3 min")[0][:2] == (12.3, "min") and XY.numbers("142–143") is None and XY.numbers("<25 °C") is None and XY.numbers("1.234(5)")[0][0] == 1.234
+    cp, t = fresh(bench, "xy")
+    t.render()
+    assert t.st["x"]["kind"] == t.st["y"]["kind"] == "auto" and t.F is not None, t.st    # sinnvolle Vorgabe aus den vorhandenen Werten
+    t.cmb_q["x"].setCurrentIndex(0)
+    t.ed_head["x"].setText("σ")
+    t.cmb_q["y"].setCurrentIndex(t.cmb_q["y"].findData("mw"))
+    t.axis_changed()
+    t.timer.stop()
+    t.render()
+    assert t.F is None and any("S2, S3, S4" in n for n in t._notes), t._notes                   # noch keine eigenen Werte
+    ms = {t.page.records[m["dir"]]["name"]: m for m in t.members()}
+    sigma = {"S2": "-0.17", "S3": "0,23", "S4": "0.78"}
+    for n, m in ms.items():
+        t.tbl.setCurrentCell(t.members().index(m), 1)
+        t.ed_val["x"].setText(sigma[n])
+        t.detail_changed()
+    t.cmb_fit.setCurrentIndex(1)
+    t.timer.stop()
+    t.render()
+    pts = next(c for c in t.F.curves if c.get("names"))
+    x, y = np.array([-0.17, 0.23, 0.78]), np.array([float(CMP.auto_value("mw", t.rec(ms[n]), ms[n])) for n in ("S2", "S3", "S4")])
+    assert pts["names"] == ["S2", "S3", "S4"] and np.allclose(pts["x"], x) and np.allclose(pts["y"], y), pts
+    (b, a), cov = np.polyfit(x, y, 1, cov=True)
+    r2 = np.corrcoef(x, y)[0, 1] ** 2
+    f = t.data()["fit"]
+    assert np.allclose([f["b"], f["a"], f["se"], f["r2"]], [b, a, np.sqrt(cov[0][0]), r2]), (f, a, b)
+    cap = t.si_caption("")
+    assert "3 points" in cap and "±" in cap and "<i>σ</i>" in cap and "<i>M</i>" in cap and "least-squares" in cap and core_r2(r2) in cap, cap
+    line = next(c for c in t.F.curves if c.get("tag") == "linear fit")
+    assert list(line["x"]) == [-0.17, 0.78]                                                     # nie über die Punkte hinaus
+    files, bad = bench.export("all", bench.pub)
+    assert not bad, bad
+    rows = next(f_ for f_ in files if f_.suffix == ".csv").read_text(encoding="utf-8-sig").splitlines()
+    assert rows[0].startswith("name,") and rows[1].startswith("S2,-0.17,"), rows[:2]
+    assert "least-squares" in words(next(f_ for f_ in files if f_.suffix == ".docx"))
+    # zwei Punkte: keine Gerade
+    ms["S4"]["on"] = False
+    t.render()
+    assert t.data()["fit"] is None and len(t.data()["pts"]) == 2 and "least" not in t.si_caption("") and any("3" in n for n in t._notes), t._notes
+    ms["S4"]["on"] = True
+    # Potentiale auf verschiedenen Skalen, verschiedene Methoden, mehrere Werte
+    for k_, a_ in (("cv1_e12", "y"), ("dft_homo", "x")):
+        t.cmb_q[a_].setCurrentIndex(t.cmb_q[a_].findData(k_))
+    t.timer.stop()
+    d = t.data()
+    assert [p["rec"]["name"] for p in d["pts"]] == ["S3", "S4"] and any("S2" in n for n in d["skipped"]), d["skipped"]
+    assert "vs. Fc" in d["ax"]["y"][2] and "[eV]" in d["ax"]["x"][2].replace("$", ""), d["ax"]
+    rec = next(r for r in cp.records.values() if r["name"] == "S4")
+    keep = json.dumps(rec["tabs"]["cv"]), json.dumps(rec["tabs"]["x_dft"])
+    for c in rec["tabs"]["x_dft"]["calcs"]:
+        c["level"] = "HF/STO-3G"
+    d = t.data()
+    assert len(d["pts"]) == 2 and any("HF/STO-3G (S4)" in n for n in d["told"]) and "HF/STO-3G" in t.si_caption(""), d["told"]
+    for f_ in rec["tabs"]["cv"]["files"]:
+        f_["ref"] = "Ag/AgCl"
+    d = t.data()
+    assert [p["rec"]["name"] for p in d["pts"]] == ["S3"] and any("Ag/AgCl" in n and "S4" in n for n in d["skipped"]), d["skipped"]
+    rec["tabs"]["cv"], rec["tabs"]["x_dft"] = (json.loads(v) for v in keep)
+    t.cmb_q["x"].setCurrentIndex(t.cmb_q["x"].findData("uv_lam"))
+    t.timer.stop()
+    many = [n for n, m in ms.items() if len(XY.numbers(CMP.auto_value("uv_lam", t.rec(m), m)) or ()) > 1]
+    assert many and any(many[0] in s for s in t.data()["skipped"])
+    t.cmb_q["y"].setCurrentIndex(t.cmb_q["y"].findData("mw"))
+    t.tbl.setCurrentCell(t.members().index(ms[many[0]]), 1)
+    t.cmb_pick["x"].setCurrentIndex(2)
+    t.timer.stop()
+    want = XY.numbers(CMP.auto_value("uv_lam", t.rec(ms[many[0]]), ms[many[0]]))[1][0]
+    assert next(p for p in t.data()["pts"] if p["rec"]["name"] == many[0])["x"] == want
+    cp.save()
+    report.append("Comparison quantity vs. quantity: displayed values, own values, line with standard error and R2 recalculated, other scales left out, methods named, exports: OK")
+
+
+def core_r2(v):
+    from elucida.core import uvvis as core
+    return core.r2_text(v)
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -285,6 +368,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210_cmp: Messkurven aller Messarten in einem Bild
             curves(bench(), report)
+        with section:
+            # v210_cmp: Größe gegen Größe mit Gerade
+            quantities(bench(), report)
     finally:
         if b is not None:
             b.close()
