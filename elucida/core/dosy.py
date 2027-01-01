@@ -21,6 +21,7 @@ Sinus, der Fehler von Δ' ist also höchstens δ/12 (monopolar) bzw. δ/48 (bipo
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 
@@ -181,7 +182,8 @@ def methods_text(fits, delta_s, Delta_s, bipolar, shape, gradient, tau_s=None, g
                  f"and `T` = {plain(T_K)} K, assuming spherical particles that are large compared with the solvent molecules (stick boundary "
                  "condition); their uncertainties contain only the fit of `D`.")
     names = names or [f"signal {i + 1}" for i in range(len(fits))]
-    return " ".join(m) + "\n\n" + "; ".join(
+    text = re.sub(r"(?<![`A-Za-zΔ])([γδησΔ])(?![A-Za-zα-ω`])", r"`\1`", " ".join(m).replace("6πη", "6π`η`").replace("γ²`g`²", "`γ`²`g`²").replace("δ²Δ'", "`δ`²`Δ`'"))
+    return text + "\n\n" + "; ".join(
         (f"{n}: " if len(fits) > 1 or names[0] != "signal 1" else "") + f"`D` = {pm(f['D'], f['t'] * f['se'], 'm2 s-1')}"
         + (" (apparent)" if f["curved"] else "") + (f", r_H = {pm(radii[i][0] * 1e10, radii[i][1] * 1e10, 'Å')}" if radii else "")
         for i, (n, f) in enumerate(zip(names, fits))) + "."

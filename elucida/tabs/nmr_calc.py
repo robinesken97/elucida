@@ -187,7 +187,7 @@ class CalcPart:
         add("χ_M [cm³ mol⁻¹]", up(pm(r["chi_M"], r["u_chi_M"])), r["chi_M"])
         if "chi_dia" in i:
             src = e.get("source")
-            add("χ_dia [cm³ mol⁻¹]", up(plain(i["chi_dia"])) + (f" ({t('nc_s_' + src)})" if src else ""), i["chi_dia"])
+            add("χ_dia [cm³ mol⁻¹]", up(plain(i["chi_dia"])) + (f", {t('nc_s_' + src)}" if src else ""), i["chi_dia"])
             add("χ_para [cm³ mol⁻¹]", up(pm(r["chi_para"], r["u_chi_para"])), r["chi_para"])
         else:
             add("χ_dia", t("nc_q_dia_none"))
@@ -373,7 +373,7 @@ class CalcPart:
         self.host = TABS.CanvasHost(self.canvas, self.fig, margin=0)
         self.host.setMinimumHeight(380)
         g.addWidget(self.host)
-        self.sfig = MplFigure(figsize=(8, 2.6), dpi=TABS.PREVIEW_DPI)          # erste Stufe der Messung, Bereiche farbig
+        self.sfig = MplFigure(figsize=(10, 2.4), dpi=TABS.PREVIEW_DPI)          # erste Stufe der Messung, Bereiche farbig
         self.scanvas = register_canvas(FigureCanvasQTAgg(self.sfig))
         self.shost = TABS.CanvasHost(self.scanvas, self.sfig, margin=0)
         self.shost.setMinimumHeight(190)
@@ -385,6 +385,10 @@ class CalcPart:
             g.addWidget(self.grids[k])
         for c in (0, 1):
             self.grids["evans"].setItemDelegateForColumn(c, STYLE.RichDelegate(self.grids["evans"], STYLE.sci))
+        for t in self.grids.values():                         # Zellen mittig, Linien zeichnet die Zelle: wie alle Tabellen
+            STYLE.center_cells(t)
+            t.setShowGrid(False)
+            t.setWordWrap(False)
         self.lbl = QLabel("", wordWrap=True)
         g.addWidget(self.lbl)
         v.addWidget(self.g_res)
@@ -410,7 +414,7 @@ class CalcPart:
         ref, y, cfg = d.get("ref") or 0.0, r["rows"][r["first"]], self.cfg()
         x = r["ax"] + ref
         self.sfig.clear()
-        ax = self.sfig.add_axes([0.03, 0.2, 0.94, 0.76])
+        ax = self.sfig.add_axes([0.02, 0.27, 0.96, 0.7])
         with plt.rc_context({"font.family": cfg["font"]} if cfg.get("font") else {}):
             ax.plot(x, y, "-", color="black", lw=0.8)
             for k, (lo, hi) in enumerate(d.get("ranges") or []):
@@ -422,8 +426,8 @@ class CalcPart:
             ax.set_yticks([])
             for s in ("top", "left", "right"):
                 ax.spines[s].set_visible(False)
-            ax.tick_params(labelsize=9)
-            ax.set_xlabel("$\\mathit{δ}$ [ppm]", fontsize=10)
+            ax.tick_params(labelsize=13)
+            ax.set_xlabel("$\\mathit{δ}$ [ppm]", fontsize=14)
 
         def done(lo, hi):
             if hi - lo > 1e-3:
@@ -456,7 +460,7 @@ class CalcPart:
         raw = k == "dosy" and bool(self.part(k).get("ser"))
         self.shost.setVisible(raw)
         if raw:
-            self.shost.set_figure_size(8, 2.6)
+            self.shost.set_figure_size(10, 2.4)
             self.shost.setVisible(self.draw_first())
         notes = "\n".join(self.notes(k))
         self.lbl.setText(STYLE.sci(notes or ("" if r is not None else T("nc_empty_" + k))))

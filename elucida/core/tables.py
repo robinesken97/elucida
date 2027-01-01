@@ -93,7 +93,7 @@ def screen_number(text):
 # Tage, „A/d“ Weglänge, „a g standard“); was an der Form erkennbar ist (τ, Φ, A_0, E1/2, Epa, ip, ΔBpp, v1/2), setzen
 # die Regeln ohne Markierung (si.lines.methods_html). Klartext (Kopieren, _methods.txt, Selbsttest) ohne Backticks:
 # `unmark`/`marks`.
-MARK = re.compile(r"`([A-Za-z]{1,2})`")
+MARK = re.compile(r"`([A-Za-zγδησΔ]{1,2})`")          # griechisch: was die Regeln nicht erkennen (DOSY)
 
 
 def unmark(text):

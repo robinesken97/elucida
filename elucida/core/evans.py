@@ -117,7 +117,7 @@ def methods_text(r, source=None, n=None):
     aus SOURCES oder eigener Text), n: ungepaarte Elektronen für den Vergleich mit dem Spin-only-Wert."""
     d = r["inputs"]
     par = r["geometry"] == "parallel"
-    fac = "3Δν/(4π·ν_0·c)" if par else "−3Δν/(2π·ν_0·c)"
+    fac = "3Δν/(4π·ν_0·`c`)" if par else "−3Δν/(2π·ν_0·`c`)"
     m = ["The magnetic susceptibility in solution was determined by the Evans method with coaxial tubes from the frequency "
          f"shift Δν = {plain(d['dnu'])} Hz of the reference signal between the paramagnetic solution and the pure solvent "
          f"(ν_0 = {plain(r['nu0_MHz'])} MHz, `T` = {plain(d['T'])} K, `c` = {pm(r['c_mol_L'] * 1e3, None, n=4)} mmol L-1).",
@@ -133,11 +133,11 @@ def methods_text(r, source=None, n=None):
     m.append(f"A diamagnetic correction of {plain(d['chi_dia'])} cm3 mol-1"
              + (f" ({SOURCES.get(source, source)})" if source else "") + " was applied." if "chi_dia" in d else
              "No diamagnetic correction was applied.")
-    m.append("The effective magnetic moment was obtained as µ_eff = (3k_B·χ·T/(N_A·µ_B²))^½ = 2.828(χT)^½.")
+    m.append("The effective magnetic moment was obtained as µ_eff = (3k_B·χ·`T`/(N_A·µ_B²))^½ = 2.828(χ`T`)^½.")
     if r["u_mu"] is not None:
         m.append(f"The standard uncertainty was propagated from the {uncertainties(_WORD[k] for k in r['parts'])}"
                  + (", assumed to be independent" if len(r["parts"]) > 1 else "") + "; other contributions are not included.")
     lab = "χ_para" if "chi_dia" in d else "χ_M"
     return (" ".join(m) + f"\n\n{lab} = {pm(r['chi_para'], r['u_chi_para'], 'cm3 mol-1')}, "
-            f"χT = {pm(r['chiT'], None, 'cm3 K mol-1')}, µ_eff = {pm(r['mu_eff'], r['u_mu'], 'µ_B')} at {plain(d['T'])} K"
+            f"χ`T` = {pm(r['chiT'], None, 'cm3 K mol-1')}, µ_eff = {pm(r['mu_eff'], r['u_mu'], 'µ_B')} at {plain(d['T'])} K"
             + (f" (spin-only value for {n:g} unpaired electron{'' if n == 1 else 's'}: {sig(spin_only(n))} µ_B)" if n is not None else "") + ".")

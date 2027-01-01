@@ -213,6 +213,8 @@ def methods_html(text):
     h = re.sub(r"\)0(?=[/\s,.;)])", ")<sub>0</sub>", h)
     h = re.sub(r"ΔBpp\b", "Δ<i>B</i><sub>pp</sub>", h)
     h = re.sub(r"[µμ]B\b", "<i>µ</i><sub>B</sub>", h)
+    h = re.sub(r"[µμ]_(eff|so|B)(?![A-Za-z])", r"<i>µ</i><sub>\1</sub>", h)                # Evans-Methode
+    h = re.sub(r"Δν(?![A-Za-zα-ω_])", "Δ<i>ν</i>", h)
     h = re.sub(r"\b([EI])(a|0)\b", r"<i>\1</i><sub>\2</sub>", h)   # Ea (Arrhenius), I0 (EPR-Kinetik)
     h = re.sub(r"\bk0\b", "<i>k</i><sup>0</sup>", h)              # Standard-Geschwindigkeitskonstante (CV)
     h = re.sub(r"α2(?=·)", "<i>α</i><sup>2</sup>", h)            # Klingler–Kochi exp(−α2·n·F·ΔEp/RT)
