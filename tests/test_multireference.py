@@ -79,12 +79,14 @@ class MultireferenceTests(unittest.TestCase):
     def test_explicit_spectrum_selection(self):
         text = ''
         for heading, energy in [('CASSCF', '2.1000'), ('CASSCF (NEVPT2 diagonal energies)', '3.2000'), ('QDNEVPT2', '4.3000')]:
+            wn = float(energy) * 8065.544                    # columns of ORCA 6: eV, cm-1, nm, fosc
             text += f'''{heading} UV, CD spectra and dipole moments
 ABSORPTION SPECTRUM VIA TRANSITION ELECTRIC DIPOLE MOMENTS
 ---------
-Transition Energy eV cm-1 nm fosc
+     Transition      Energy     Energy  Wavelength fosc(D2)
+                      (eV)      (cm-1)    (nm)
 ---------
-0-1A -> 1-1A  {energy} 20000.000 500.000 0.10000
+0-1A -> 1-1A  {energy} {wn:.1f} {1e7 / wn:.1f} 0.10000
 
 '''
         self.path.write_text(text)
