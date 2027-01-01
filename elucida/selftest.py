@@ -4647,6 +4647,8 @@ def _g_electrochem(ctx):
             ov_, st_ov = w.ov_tab, w.ov_state
             saved_ov = {k: json.loads(json.dumps(st_ov[k])) for k in ("entries", "mode", "nlo", "nhi", "baseline")}
             st_ov.update(entries=[], mode="norm", nlo=340.0, nhi=460.0)
+            el_ov = st_sec.get("electrode")
+            st_sec["electrode"] = ""                                # nicht angegeben: so steht es auch am Spektrum
             ov_.add_sec_entries([0, 69])
             e0, e1 = st_ov["entries"]
             assert e0["kind"] == "sec" and abs(e0["E"] - (-1.3 + 0.002 * 5.0)) < 1e-3, e0
@@ -4682,7 +4684,7 @@ def _g_electrochem(ctx):
             st_ov["mode"] = "eps"                           # ε-Modus: SEC wird ausgelassen, nicht falsch skaliert
             assert ov_.figure_spec() is None or all("SEC" not in str(c_.get("label")) for c_ in ov_.figure_spec()[1])
             st_ov.update(saved_ov)
-            st_sec.update(spec_files=[], dta=None, mode="spectra", trace_lams="", bands="")
+            st_sec.update(spec_files=[], dta=None, mode="spectra", trace_lams="", bands="", electrode=el_ov)
             report.append("SEC spectra in overlay: OK")
 
         with section:
@@ -4729,7 +4731,7 @@ def _g_electrochem(ctx):
             keep_lo = json.loads(json.dumps(w.sec_state))
             files_lo, dta_lo = DEMO_lo.make_sec(out / "input" / "sec_lo", "lo", 0.0, 0.45, [(432, 0.3, 1500)], [(600, 0.2, 1500)])
             w.sec_state.update(spec_files=files_lo, dta=str(dta_lo), mode="trace", ref_from_cv=False, e_shift=0.0, mid="",
-                               trace_lams="432, 5000", bands="432, 5000", first=1, last=0, baseline=False, diff=False)
+                               electrode="Ag/AgCl", electrode_named=True, trace_lams="432, 5000", bands="432, 5000", first=1, last=0, baseline=False, diff=False)
             w.replace_tab("sec")
             t_lo = w.sec_tab
             t_lo.render()
