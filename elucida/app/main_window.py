@@ -182,13 +182,14 @@ DEFAULT_GLOB = {"path_length": 1.0, "cutoff": 1.0, "min_points": 3, "bands": "",
                 "x_auto": True, "x_min": 200.0, "x_max": 1100.0,
                 "bands_add": True, "shoulders": False, "show_excl": False, "inset": True,
                 "mark_sh": False, "label_index": False, "conc_colors": False, "conc_legend": False, "min_r2": 0.98, "r2_digits": 2,
-                "color_show": False, "color_d": 1.0}
+                "color_show": False, "color_d": 1.0,
+                "band_pos": "raw"}                # Lage gefundener Banden (core/band_position); fehlt er: frühere Auswertung
 # „Darstellung zurücksetzen“ im ε-Tab behält: Schichtdicke, Export und alles, was die Auswertung ändert (Cutoff, Banden,
 # Basislinie, Fitgrenzen, R²-Stellen; der x-Bereich begrenzt die Peaksuche)
 SERIES_DATA_KEYS = ("layout", "band_cutoff", "band_hidden", "label_over")   # hängen an den Banden der Messdaten (open_files)
 EPS_RESET_KEEP = ("path_length", "size", "w_cm", "h_cm", "fmt_pdf", "fmt_svg", "fmt_png",
                   "cutoff", "min_points", "bands", "bands_add", "shoulders", "baseline", "bl_a", "bl_b",
-                  "min_r2", "r2_digits", "x_auto", "x_min", "x_max",
+                  "band_pos", "min_r2", "r2_digits", "x_auto", "x_min", "x_max",
                   "r2", "show_err", "label_index")   # welche Größe im Bild steht (R², ± σ, ε-Index)
 
 UNITS = [("mM", "mM"), ("uM", "µM"), ("mg/mL", "mg mL⁻¹"), ("M", "M")]     # (Schlüssel, Anzeige)
@@ -2226,6 +2227,8 @@ class MainWindow(QMainWindow):
         except ValueError as e:
             self.error(T("load_kept", e=e))
             return False
+        if not set(paths) & set(self.eps_files()):       # lauter neue Messungen: nichts Ausgewertetes zu bewahren
+            self.glob["band_pos"] = "raw"
         self.csv_path, self.csv_paths, self.samples = path, paths, samples
         self._eps_held, self._eps_error = {}, None
         self._eps_fixes = dict.fromkeys(self._reading_changed(), "seen")      # gleich richtig gelesen: kein Hinweis
@@ -2304,11 +2307,49 @@ class MainWindow(QMainWindow):
             out.append((T("eps_fixed_comma"), "seen", T("eps_fixed_seen")))
         if self.glob.get("baseline") == "manual" and self.glob.get("bl_rule") != 2:
             out.append((T("rule_old_bl"), "bl_rule", T("rule_again")))
+        if self.glob.get("band_pos") != "raw":
+            what = [f"{g + ': ' if len(self.groups) > 1 else ''}λ {a} → {c} nm, {sym} {b} → {d}"
+                    for g, sym, rows in self.band_changes() for a, b, c, d in rows]
+            if what:                                     # nur wenn sich eine angezeigte Zahl ändern würde
+                out.append((T("band_pos_old", what="; ".join(what[:8]) + (" …" if len(what) > 8 else "")), "band_pos", T("band_pos_again")))
+        return out
+
+    def band_changes(self, move=False):
+        """Was „Neu bestimmen“ an den Bandenlagen ändern würde -> [(Serie, ε oder a, [(λ alt, ε alt, λ neu, ε neu)])]; move:
+        dabei die Einstellungen der verschobenen Banden mitnehmen."""
+        from elucida.core import band_position as BPOS
+        own = ("band_cutoff", "band_hidden", "mw")
+        key = json.dumps([self.csv_paths, self.glob, self.conc, {g: [st.get(k) for k in own] for g, st in self.series.items()}],
+                         sort_keys=True, default=str)
+        hit = self.__dict__.get("_band_changes")
+        if hit and hit[0] == key and not move:
+            return hit[1]
+        out, quiet = [], core.LOG
+        core.LOG = lambda *a: None
+        try:
+            for g, spectra in self.groups.items():
+                cfg = self.make_cfg(g)
+                show = lambda r, c=cfg: " ± ".join(x for x in core.fmt_ve(r["eps"], r["eps_err"], max_decimals=core.eps_max_decimals(c))
+                                                   if x) if r["fit"] else "–"       # noqa: E731
+                old, new = (core.prepare_series(dict(cfg, band_pos=k), spectra, g) for k in ("smooth", "raw"))
+                rows = BPOS.changes((old[0], old[2]), (new[0], new[2]), show)
+                if rows:
+                    out.append((g, "ε" if core.conc_factor(cfg) else "a", rows))
+                if move:
+                    BPOS.move_keys(self.series[g], (new[0].get("_band_pos") or {}).get("at") or {})
+        except Exception:                                  # eine Serie ohne Auswertung: ihre Meldung steht schon im Tab
+            self.log_signal.emit(traceback.format_exc())
+        finally:
+            core.LOG = quiet
+        self._band_changes = (key, out)
         return out
 
     def _eps_note_link(self, href):
         if href == "bl_rule":                            # neue Rechenregel erst auf Klick (E3), rückgängig wie jede Änderung
             self.glob["bl_rule"] = 2
+        elif href == "band_pos":                         # Werte stehen im Hinweis; ein Rückgängig-Schritt
+            self.band_changes(move=True)
+            self.glob["band_pos"] = "raw"
         elif href == "seen":
             self._eps_fixes = dict.fromkeys(self._eps_fixes, "seen")
         self.render()
@@ -2472,6 +2513,8 @@ class MainWindow(QMainWindow):
         old_series = self.series
         if eps_changed:
             self.glob = dict(DEFAULT_GLOB, **(eps.get("glob") or {}))
+            if eps.get("files") and "band_pos" not in (eps.get("glob") or {}):
+                self.glob.pop("band_pos")                  # ausgewertet, bevor es die Angabe gab: Werte bleiben, Hinweis im Tab
             self.conc = eps.get("conc") or {}
             self._eps_fixes = dict(eps.get("fixes") or {})
             files = list(eps.get("files") or [])
@@ -4525,6 +4568,7 @@ class MainWindow(QMainWindow):
             bands = []
         cfg["wavelengths_nm"] = bands or "auto"
         cfg["bands_add_auto"] = gl.get("bands_add", True)
+        cfg["band_pos"] = gl.get("band_pos") or "smooth"
         cfg["find_shoulders"] = gl.get("shoulders", False)
         cfg["inset"]["show_excluded"] = gl.get("show_excl", False)
         cfg["conc_colors"] = gl.get("conc_colors", False)
@@ -5090,8 +5134,7 @@ class MainWindow(QMainWindow):
             s = (f"Each spectrum was baseline-corrected by its median absorbance between {a:.0f} and {b:.0f} nm (window chosen "
                  "manually)")
             if len(spectra) >= 3:
-                s += ("; a contribution proportional to the concentration in this range (linear regression of the window "
-                      "absorbance against `c`, kept if the slope exceeded twice its standard error) was retained")
+                s += SI.kept_text(bl)
             s += "."
         return txt.replace("At each band, ", (s if marked else s.replace("`", "")) + " At each band, ", 1)
 
@@ -5691,7 +5734,7 @@ class MainWindow(QMainWindow):
         ir_ms_ea = self.irms_tab.si_parts() + self.hrms_tab.si_parts()
         kinds = [p_[0].split(" ")[0] for p_ in ir_ms_ea]
         uv = self.uvvis_si_parts()
-        for key, lab in (("IR", "IR"), ("HR-MS-", "HR-MS")):   # Elementaranalyse immer optional (Nutzerwunsch)
+        for key, lab in (("IR", "IR"), ("HR-MS", "HR-MS")):   # Elementaranalyse immer optional (Nutzerwunsch)
             if not any(k_.startswith(key) for k_ in kinds):
                 missing.append(lab)
         if not uv:

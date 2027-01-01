@@ -74,7 +74,7 @@ ROW_H = 18
 
 TXT = {
     "results": ("Ergebnisse", "Results"), "calc": ("Rechnung", "Calculation"), "spectra": ("Spektren", "Spectra"),
-    "title": ("UV-Vis: Extinktionskoeffizienten", "UV-Vis: extinction coefficients"),
+    "title": ("UV-Vis: molare Absorptionskoeffizienten", "UV-Vis: molar absorption coefficients"),
     "title_a": ("UV-Vis: spezifische Absorptionskoeffizienten", "UV-Vis: specific absorption coefficients"),
     "lam": ("λ [nm]", "λ [nm]"), "se": ("± SE", "± SE"), "ci": ("± 95-%-KI", "± 95 % CI"), "r2": ("R²", "R²"),
     "n": ("n", "n"), "check": ("{sym} (Excel)", "{sym} (Excel)"), "notes": ("Hinweise", "Notes"),
