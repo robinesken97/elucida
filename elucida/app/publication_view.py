@@ -402,7 +402,9 @@ class PublicationPage(QWidget):
             hrow.addWidget(b)
         b_add = QPushButton(STYLE.icon("open"), T("pub_add_project"))
         b_add.setToolTip(T("pub_add_project_tip"))
-        b_add.clicked.connect(self.add_project)
+        from elucida.tabs.file_panel import menu_at
+        b_add.clicked.connect(lambda: menu_at(b_add, [(T("fi_add_folder"), self.add_project, T("pub_add_project_tip")),
+                                                      (T("fi_act_folder"), lambda: main.folder_import("add"), T("fi_act_new_tip"))]))
         hrow.addWidget(b_add)
         b_new = QPushButton(STYLE.icon("new"), T("pub_new_compound"))
         b_new.clicked.connect(lambda: main.new_compound_in_publication())
