@@ -992,6 +992,7 @@ def _g_uvvis(ctx):
             assert not w_k24.lbl_eps_note.isHidden() and "S 1mm cell 100uM" in note_k24 and "T 1mM 10mM" in note_k24, note_k24
             assert w_k24.save_project() and PRJ.load(p_k24)["eps"]["fixes"] == {"names": "new"}      # Stapellauf: Hinweis bleibt
             w_k24.lbl_eps_note.linkActivated.emit("seen")
+            assert w_k24.F is not None                                            # ε ist hier nicht der offene Tab
             assert w_k24.lbl_eps_note.isHidden() and w_k24.save_project()
             assert PRJ.load(p_k24)["eps"]["fixes"] == {"names": "seen"} and PRJ.load(p_k24)["eps"]["conc"]["T 1mM 10mM"]["conc"] == 1
             assert not err_k24, err_k24
@@ -1096,6 +1097,7 @@ def _g_uvvis(ctx):
             w_k27.sp_blb.setValue(650)
             pump(0.6)
             w_k27.lbl_eps_note.linkActivated.emit("bl_rule")
+            assert w_k27.F is not None
             assert abs(eps_k27() - 800 * (1.1 - mean_k27)) < 0.5 and w_k27.lbl_eps_note.isHidden()
             w_k27.undo()
             pump(0.6)
@@ -14864,10 +14866,10 @@ def _g_project_si(ctx):
             assert wc_.series[gf_]["mw"] == wc_.compound["mw"] != own_c_[0], (wc_.series, wc_.compound)
             wc_.cmb_series.setCurrentText(gf_)
             pump(0.3)
+            for k_ in wc_._TAB_BUILD_ORDER:                          # alle Tabs gebaut, auch die noch nie gezeigten
+                getattr(wc_, wc_._tab_spec(k_)[0])
             settle_c_(None)
             old_c_ = wc_.compound["name"]
-            for t_ in (wc_.cv_tab, wc_.sec_tab, wc_.nmr_tab):                 # ein eben erst gebauter Tab hat noch keine Unterschrift
-                t_.ensure_rendered()
             assert all(f"<b>{old_c_}</b>" in t_.lbl_cap.text() for t_ in (wc_.cv_tab, wc_.sec_tab, wc_.nmr_tab))
             epr_cap_c_ = wc_.epr_tab.lbl_cap.text()
             assert wc_.epr_state["cap_species"].startswith(old_c_) and old_c_ in epr_cap_c_, epr_cap_c_
