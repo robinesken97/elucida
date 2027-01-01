@@ -1755,6 +1755,41 @@ def simplify_polyline(P, tol):
     return P[keep]
 
 
+def simplify_polylines(lines, tol):
+    """`simplify_polyline` für viele Linien auf einmal: in jeder Runde alle offenen Abschnitte zugleich, dieselben Punkte bleiben."""
+    if not lines:
+        return []
+    P = np.concatenate(lines)
+    ends = np.cumsum([len(Q) for Q in lines])
+    i, j = ends - [len(Q) for Q in lines], ends - 1
+    x, y = P[:, 0], P[:, 1]
+    keep = np.zeros(len(P), bool)
+    keep[i] = keep[j] = True
+    while True:
+        m = j > i + 1
+        i, j = i[m], j[m]
+        if not len(i):
+            break
+        n = j - i - 1                                          # Punkte zwischen den Enden, Abschnitt für Abschnitt
+        at = np.cumsum(n) - n
+        k = np.arange(at[-1] + n[-1]) + np.repeat(i + 1 - at, n)
+        dx, dy = x[j] - x[i], y[j] - y[i]
+        L = np.fromiter(map(math.hypot, dx.tolist(), dy.tolist()), float, len(i))
+        qx, qy = x[k] - np.repeat(x[i], n), y[k] - np.repeat(y[i], n)
+        ln = np.repeat(L, n)
+        dist = np.where(ln > 0, np.abs(np.repeat(dx, n) * qy - np.repeat(dy, n) * qx) / np.where(ln > 0, ln, 1.0), np.hypot(qx, qy))
+        top = np.maximum.reduceat(dist, at)
+        hit = np.flatnonzero(dist == np.repeat(top, n))
+        mid = k[hit[np.searchsorted(hit, at)]]                 # je Abschnitt der erste der am weitesten entfernten Punkte
+        far = top > tol
+        mid = mid[far]
+        keep[mid] = True
+        i, j = np.r_[i[far], mid], np.r_[mid, j[far]]
+        o = np.argsort(i)
+        i, j = i[o], j[o]
+    return [Q[keep[b - len(Q):b]] for Q, b in zip(lines, ends)]
+
+
 def sphere_layer_verts(style, tol=None):
     """Polygone der Einheitskugel (Schichten + Umriss) für die PolyCollection; tol: vereinfacht (nur beim Ziehen,
     die Contour-Polygone haben je Schicht Hunderte Punkte – Abbildung und Export immer mit tol=None)."""
@@ -1762,7 +1797,7 @@ def sphere_layer_verts(style, tol=None):
     if key not in _SPHERE_DRAG:
         lay = [P for P, _, _ in sphere_unit_layers(style)]
         if tol is not None:
-            lay = [simplify_polyline(P, tol) for P in lay]
+            lay = simplify_polylines(lay, tol)
         _SPHERE_DRAG[key] = lay + [_ellipse_verts(0.0, 0.0, 2.0, 2.0, 0.0)]
     return _SPHERE_DRAG[key]
 
@@ -2448,7 +2483,7 @@ class XrayFigure:
         if self.orb_art is not None and self.orb:
             self.orb_art.orb, self.orb_art.renewed = self.orb, True
             if any(old[k] is not self.orb[k] and old[k] != self.orb[k] for k in ("vol", "iso", "plus", "minus", "alpha")):
-                self.orb_art._key = self.orb_art._want = None      # andere Fläche; das gezeigte Bild steht bis dahin
+                self.orb_art.outdated()
                 ORB.drop(self.orb_art)
         elif self.orb_art is not None:
             ORB.drop(self.orb_art)

@@ -132,18 +132,29 @@ def ibo_shade_rgb(base, n, kind="atom"):
     return np.clip(np.asarray(base, float)[None, :] * D[..., None] + S[..., None], 0, 1)
 
 
-def _simplify_codes(P, C, tol):
-    """Pfad mit mehreren Teilpfaden (MOVETO … CLOSEPOLY) je Teilpfad nach Douglas-Peucker vereinfachen."""
-    from elucida.tabs.xray import simplify_polyline
-    starts = list(np.nonzero(C == 1)[0]) + [len(C)]
-    pts, codes = [], []
-    for a, b in zip(starts[:-1], starts[1:]):
-        Q = P[a:b]
-        if len(Q) > 8:
-            Q = simplify_polyline(Q, tol)
-        pts.append(Q)
-        codes.append(np.r_[1, np.full(max(0, len(Q) - 2), 2), 79][:len(Q)].astype(np.uint8))
-    return np.vstack(pts), np.concatenate(codes)
+def _simplify_codes(paths, tol):
+    """Pfade [(Punkte, Codes)] mit mehreren Teilpfaden (MOVETO … CLOSEPOLY) je Teilpfad nach Douglas-Peucker vereinfachen."""
+    from elucida.tabs.xray import simplify_polylines
+    parts = [np.split(P, np.nonzero(C == 1)[0][1:]) for P, C in paths]
+    short = iter(simplify_polylines([Q for qs in parts for Q in qs if len(Q) > 8], tol))
+    out = []
+    for qs in parts:
+        qs = [next(short) if len(Q) > 8 else Q for Q in qs]
+        out.append((np.vstack(qs), np.concatenate([np.r_[1, np.full(max(0, len(Q) - 2), 2), 79][:len(Q)].astype(np.uint8)
+                                                   for Q in qs])))
+    return out
+
+
+@functools.lru_cache(maxsize=1)
+def _ibo_sphere_light():
+    """Raster der Einheitskugel und ihre Helligkeit, für alle Farben gleich -> (X, Y, innen, D, S)."""
+    g = np.linspace(-1.02, 1.02, 361)
+    X, Y = np.meshgrid(g, g)
+    rr = np.hypot(X, Y)
+    sc = np.where(rr > 0.999, 0.999 / np.maximum(rr, 1e-9), 1.0)            # außerhalb: Wert am Rand
+    u, v = X * sc, Y * sc
+    n = np.stack([u, v, np.sqrt(np.clip(1 - u ** 2 - v ** 2, 0, 1))], -1)
+    return (X, Y, rr <= 1, *ibo_light(n))
 
 
 IBO_SPHERE_TOL = 1.5e-3                         # Kugelkonturen vereinfacht (Anteil des Radius; < 0.1 px im Export)
@@ -160,28 +171,26 @@ def ibo_sphere_layers(base, levels=IBO_SPHERE_LEVELS, tol=None):
     if key in _SPHERE_IBO:
         return _SPHERE_IBO[key]
     if tol != IBO_SPHERE_TOL:                                   # gröber (beim Ziehen): aus den vollen Schichten
-        out = [(*_simplify_codes(P, C, tol), c) for P, C, c in ibo_sphere_layers(base, levels)]
+        full = ibo_sphere_layers(base, levels)
+        out = [(*pc, c) for pc, (_, _, c) in zip(_simplify_codes([(P, C) for P, C, _ in full], tol), full)]
         _SPHERE_IBO[key] = out
         return out
-    g = np.linspace(-1.02, 1.02, 361)
-    X, Y = np.meshgrid(g, g)
-    rr = np.hypot(X, Y)
-    sc = np.where(rr > 0.999, 0.999 / np.maximum(rr, 1e-9), 1.0)            # außerhalb: Wert am Rand
-    u, v = X * sc, Y * sc
-    n = np.stack([u, v, np.sqrt(np.clip(1 - u ** 2 - v ** 2, 0, 1))], -1)
-    col = ibo_shade_rgb(rgb, n)
+    X, Y, inside, D, S = _ibo_sphere_light()
+    col = np.clip(np.asarray(rgb, float)[None, :] * D[..., None] + S[..., None], 0, 1)       # wie `ibo_shade_rgb`
     lum = col @ np.array([0.299, 0.587, 0.114])
-    inside = rr <= 1
     lo, hi = float(lum[inside].min()), float(lum[inside].max())
     t = np.linspace(lo, hi, levels + 1)
     t_ = np.linspace(0, 2 * np.pi, 145)
     circ = np.column_stack([np.cos(t_), np.sin(t_)])
-    band = np.clip(np.searchsorted(t, lum, side="right") - 1, 0, levels - 1)
-    out = []
+    band = np.clip(np.searchsorted(t, lum[inside], side="right") - 1, 0, levels - 1)
+    order = np.argsort(band, kind="stable")                     # Bildpunkte nach Stufe, innerhalb in der Reihenfolge des Rasters
+    ends = np.searchsorted(band[order], np.arange(levels + 1))
+    in_bands = col[inside][order]
+    out, paths = [], []
     gen = contourpy.contour_generator(X, Y, lum, fill_type=contourpy.FillType.OuterCode)
     for j in range(levels):
-        m = inside & (band == j)
-        c = tuple(col[m].mean(axis=0)) if m.any() else None
+        m = in_bands[ends[j]:ends[j + 1]]
+        c = tuple(m.mean(axis=0)) if len(m) else None
         if j == 0:
             out.append((circ, np.array([1] + [2] * (len(circ) - 2) + [79], np.uint8), c or rgb))
             continue
@@ -191,7 +200,9 @@ def ibo_sphere_layers(base, levels=IBO_SPHERE_LEVELS, tol=None):
         for P, C in zip(pts, codes):
             nr = np.hypot(P[:, 0], P[:, 1])
             P = np.where((nr > 1)[:, None], P / np.maximum(nr, 1e-9)[:, None], P)       # auf die Scheibe
-            out.append((*_simplify_codes(P, np.asarray(C, np.uint8), tol), c))
+            paths.append((P, np.asarray(C, np.uint8)))
+            out.append(c)
+    out[1:] = [(*pc, c) for pc, c in zip(_simplify_codes(paths, tol), out[1:])]
     _SPHERE_IBO[key] = out
     return out
 
@@ -1404,14 +1415,18 @@ class OrbitalImage(AxesImage):
     min_scale = 0.0
     max_dpi = None                                                # feiner als ORB_MAX_DPI (NTO: klein gezeichnet, größer gedruckt)
 
-    _placeholder = renewed = False
+    _placeholder = renewed = _filed = False                       # _filed: gerade liegt das Bild einer Datei vor
+    _screen = None                                                # Bild der Vorschau, während gespeichert wird: (Schlüssel, Bild, GPU)
     _seen = None                                                  # Schlüssel des gezeigten Bilds, auch wenn es überholt ist
     fine = None                                                   # Ziehbild ohne Grafikkarte mit geglätteten Kanten (None: nach Größe)
 
     def make_image(self, renderer, magnification=1.0, unsampled=False):
         W, H, key = self._target(magnification)
         canvas = self.figure.canvas
-        if (key != self._key and key != self._want) or (self._gpu and canvas is not None and canvas.is_saving()):
+        saving = canvas is not None and canvas.is_saving()
+        if not saving and self._screen is not None and self._screen[0] == key != self._key:
+            self.show(*self._screen)                              # das Speichern (Vorschaubild der Karte) hatte das Bild ersetzt
+        if (key != self._key and key != self._want) or (self._gpu and saving):
             self._request(W, H, key)
         return self.enlarged(magnification) or super().make_image(renderer, magnification, unsampled)
 
@@ -1469,6 +1484,7 @@ class OrbitalImage(AxesImage):
 
     def show(self, key, img, gpu=False):
         """Fertiges Bild für key übernehmen."""
+        self._screen, self._filed = None, False
         self._key, self._seen, self._gpu = key, key, gpu
         if self.drag and img.dtype != np.uint8:                   # 8 bit: matplotlib vergrößert das viel schneller
             img = (np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)
@@ -1518,7 +1534,12 @@ class OrbitalImage(AxesImage):
                 or getattr(self, "_bg_failed", False) or not canvas.isVisible()):
             drop(self)                                            # eine laufende Rechnung ist damit überholt
             self._want = None
-            self.show(key, saved_image(fn, args, kw) if canvas.is_saving() else timed())
+            if canvas.is_saving():
+                keep = self._screen if self._filed or self._key is None else (self._key, self.get_array(), self._gpu)
+                self.show(key, saved_image(fn, args, kw))
+                self._screen, self._filed = keep, True
+            else:
+                self.show(key, timed())
             return
         self._adopt(canvas, key)
         self._want = key
@@ -1536,6 +1557,10 @@ class OrbitalImage(AxesImage):
             self.stale = True
             canvas.draw_idle()
         background(self, lambda cancel: timed(cancel=cancel), done)
+
+    def outdated(self):
+        """Andere Fläche: neu rechnen; das gezeigte Bild steht bis dahin."""
+        self._key = self._want = self._screen = None
 
     def _scene_image(self, key):
         """Fläche mit Verdeckung durch die Atome in einem Zug auf der Grafikkarte (`gpuscene`), 8 Bit; None: geht hier nicht."""
