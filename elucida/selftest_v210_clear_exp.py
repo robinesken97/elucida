@@ -141,6 +141,12 @@ def yield_field(bench, report):
     eq = next(c for c in range(t.tbl.columnCount()) if "%" in getattr(t.tbl.item(row, c), "text", str)())
     one = float(t.tbl.item(row, eq).text().strip(" %"))
     t.sp_per.setValue(2)
+    t.sp_per.stepBy(-1)
+    t.sp_per.stepBy(-1)
+    t.sp_per.stepBy(-1)
+    t.sp_per.stepBy(1)
+    assert t.sp_per.value() == 1                                   # die Knöpfe führen von 0.5 wieder auf 1
+    t.sp_per.setValue(2)
     assert abs(float(t.tbl.item(row, eq).text().strip(" %")) - 2 * one) < 1.01 and w.syn_state["ref_per_product"] == 2.0
     t.sp_per.setValue(1)
     assert "ref_per_product" not in w.syn_state and float(t.tbl.item(row, eq).text().strip(" %")) == one
@@ -282,6 +288,104 @@ def sec_reference(bench, report):
     SAID.named(st, "k", "b")
     assert not SAID.is_preset(st, "k", "b") and st["k_named"]
     report.append("SEC: reference electrode only as stated, entered shift given with its value: OK")
+
+
+def new_data(bench, report):
+    """Dateien ohne Angabe, abgelegt ohne dass ihr Tab je offen war, gespeichert und neu geöffnet: nie die frühere Vorgabe,
+    nie ihr Hinweis. Bestätigt ist bestätigt, auch nach „Darstellung zurücksetzen“."""
+    from elucida.app import quick_compare as QC
+    from elucida.app.i18n import T
+    w, data = bench.win, bench.prj / "data"
+    em = bench.out / "input" / "em_new.csv"
+    em.parent.mkdir(exist_ok=True)
+    em.write_text("EM B,,\r\nWavelength (nm),Intensity (a.u.),\r\n" + "".join(
+        f"{a:.1f},{500 * np.exp(-((a - 520) / 30) ** 2):.4f},\r\n" for a in np.arange(400.0, 701.0)), encoding="utf-8", newline="")
+    prj = bench.out / "never_shown"
+    w.close_project()
+    assert w.create_project(prj) and w._tab_key not in ("cv", "sec", "fluo", "hrms")
+    w.load_dropped([str(next((data / "cv").glob("*_100mVs.DTA")))])
+    w.load_dropped([str(next((data / "hrms").glob("*.d")))])
+    w.load_dropped([str(p) for p in sorted(x for x in (data / "sec").rglob("*") if x.is_file())])
+    QC._load(w, "fluo_em", em)
+
+    def check(when):
+        st = {k: getattr(w, k + "_state") for k in ("cv", "sec", "fl", "hrms")}
+        assert st["cv"]["files"] and st["sec"]["spec_files"] and st["fl"]["em_file"] and st["hrms"]["ms_raw"], (when, st)
+        assert (st["cv"]["ref_electrode"], st["sec"]["electrode"], st["fl"]["ex"], st["hrms"]["ms_ionis"]) == ("", "", 0, ""), when
+        for key, tab, want in (("cv", "cv_tab", "ec_ref_empty"), ("sec", "sec_tab", "ec_ref_empty"), ("fluo", "fl_tab", "fl_ex_missing")):
+            w.show_tab(key)
+            pump(0.3)
+            t = getattr(w, tab)
+            t.render()
+            notes = "\n".join(t._notes)
+            assert T("ec_ref_unstated", axis="Ag/AgNO₃") not in notes and T("fl_ex_preset") not in notes, (when, key, notes)
+            if key != "sec" or t.has_potentials():
+                assert T(want) in notes, (when, key, notes)
+        w.show_tab("hrms")
+        pump(0.3)
+        assert w.hrms_tab.ionis_note != T("ms_pdf_ionis", ion="ESI"), when
+    assert w.save_project()
+    check("new")
+    assert w.save_project()
+    w.close_project()
+    assert w.open_project(prj, ask=False, recent=False)
+    check("opened again")
+    for key, tab, st, k, old, ok in (("cv", "cv_tab", w.cv_state, "ref_electrode", "Ag/AgNO₃", "confirm_electrode"),
+                                     ("fluo", "fl_tab", w.fl_state, "ex", 350.0, "confirm_ex")):
+        st[k] = old                                                # Stand einer früheren Version
+        st.pop(k + "_named", None)
+        w.show_tab(key)
+        w.replace_tab(key)
+        getattr(w, tab).render()
+        notes = lambda: "\n".join(getattr(w, tab)._notes)          # noqa: E731
+        hint = T("ec_ref_unstated", axis="Ag/AgNO₃") if key == "cv" else T("fl_ex_preset")
+        assert hint in notes(), (key, notes())
+        getattr(getattr(w, tab), ok)()
+        getattr(w, tab).reset_defaults()
+        getattr(w, tab).render()
+        assert st[k] == old and st[k + "_named"] and hint not in notes(), (key, notes())
+    report.append("New data dropped on tabs never shown, saved and opened again: no earlier default, no note about it; confirmed stays: OK")
+
+
+def epr_end(bench, report):
+    """EPR-Zerfall auf einen Rest: ohne Endwert Hinweis, mit Endwert stimmt k; Tabelle, Unterschrift und Methodentext sagen es."""
+    import re
+    from elucida.app.i18n import T
+    w = bench.win
+    src = next(p for p in (bench.prj / "data" / "epr").iterdir() if p.suffix.lower() == ".dsc")
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    d = bench.out / "input" / "epr"
+    d.mkdir(parents=True, exist_ok=True)
+    text = src.read_text("latin-1")
+    raw = np.frombuffer(next(p for p in src.parent.iterdir() if p.stem == src.stem and p.suffix.lower() == ".dta").read_bytes(), "<f8")
+    w.show_tab("epr")
+    t, k, new = w.epr_tab, 2e-3, []
+    keep = dict(w.epr_state)
+    for i in range(9):
+        y = raw * (0.3 + 0.7 * np.exp(-k * 120 * i))
+        (d / f"end{i}.DTA").write_bytes(y.astype("<f8").tobytes())
+        (d / f"end{i}.DSC").write_text(re.sub(r"(?m)^STMP", f"DATE\t01/15/26\nTIME\t12:{2 * i:02d}:15\nSTMP", text, count=1), "latin-1", newline="")
+        new.append(t._new("exp", str(d / f"end{i}.DSC")))
+    w.epr_state.update(entries=new, mode="intensity", int_x="time", int_method="pp", int_window="", kin_fit=True, kin_end=False,
+                       kin_loss=100.0, normalize=True, bl_order=-1, smooth=0.0, exclude="")
+    w.replace_tab("epr")
+    t = w.epr_tab
+    t.render()
+    (r,) = t.iso_results
+    assert "end" not in r["fit"] and r["fit"]["trend"] and T("kin_trend", what=f"{r['T']:.0f} K" if r["T"] else "data") in t.lbl_info.text(), (
+        r, t.lbl_info.text())
+    assert t.tbl_iso.isColumnHidden(6) and "final" not in t.methods_text(), t.methods_text()
+    t.cb_end.setChecked(True)
+    t.collect()
+    t.render()
+    (r,) = t.iso_results
+    assert abs(r["fit"]["k"] / k - 1) < 0.01 and abs(r["fit"]["end"] - 0.3) < 0.005 and not r["fit"]["trend"], r
+    assert not t.tbl_iso.isColumnHidden(6) and t.tbl_iso.item(0, 6).text() == "0.3", t.tbl_iso.item(0, 6).text()
+    assert "I<sub>∞</sub>" in t.si_caption("X") and "∞" in t.methods_text(), (t.si_caption("X"), t.methods_text())
+    w.epr_state.clear()
+    w.epr_state.update(keep)
+    w.replace_tab("epr")
+    report.append("EPR decay to a remainder: note without, right rate constant with a final value, table, caption and methods text: OK")
 
 
 def excitation(bench, report):
@@ -514,6 +618,12 @@ def run(section, report, out, pub=None):
         with section:
             # v210_clear_exp: SEC ohne Angabe der Elektrode
             sec_reference(bench(), report)
+        with section:
+            # v210_clear_exp: neue Daten, Tab nie gezeigt
+            new_data(bench(), report)
+        with section:
+            # v210_clear_exp: EPR-Zerfall mit Endwert
+            epr_end(bench(), report)
         with section:
             # v210_clear_exp: Anregungswellenlänge
             excitation(bench(), report)
