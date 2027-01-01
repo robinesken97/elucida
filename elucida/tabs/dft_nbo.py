@@ -878,13 +878,15 @@ class NboPage:
             self.mouse = None
         try:
             self.F = self.build(self.fig, d)
+            size = self.fig.get_size_inches()                  # jetzt: ist die Seite zu sehen, ändert ein Text die Fläche und damit die Maße
             self.mouse = XRAY.XrayMouse(self.F, _Mouse(self))
             self.lbl_fig.setText(T("nbo_fig_hint"))
         except Exception as ex:
             self.F = None
             self.fig.clear()
+            size = self.fig.get_size_inches()
             self.lbl_fig.setText("⚠ " + str(ex))
-        self.host.set_figure_size(*self.fig.get_size_inches())
+        self.host.set_figure_size(*size)
         self.canvas.draw_idle()
 
     def _show(self, d, structs):

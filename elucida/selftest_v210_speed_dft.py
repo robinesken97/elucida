@@ -112,6 +112,10 @@ def pages(bench, report):
                 continue
             reached.append(page)
             t.go_page(page)                                    # sofort, ohne Ereignisschleife: nie ein leeres Bild dazwischen
+            for host, F in ((t.nbo.host, t.nbo.F), (t.pages.nics_host, None)) if page in ("nbo", "nics") else ():
+                want = (F.cfg if F is not None else t.base_cfg())["figsize_in"]
+                if host.isVisible():
+                    assert abs(host.fig_in[0] / host.fig_in[1] - want[0] / want[1]) < 1e-3, (page, host.fig_in, want)
             if t.nbo.page.isVisible():
                 for i in range(t.nbo.sub.count()):
                     if t.nbo.sub.isTabVisible(i):

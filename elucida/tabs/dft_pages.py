@@ -2879,6 +2879,7 @@ class DftPages:
                 F, notes = self.build_nics(self.nics_fig)
         except Exception as ex:
             F, notes = None, [str(ex)]
+        size = self.nics_fig.get_size_inches()                # jetzt: die Texte unten ändern die sichtbare Fläche und damit die Maße
         two_d = F is not None and not (grid and (st["show"] == "3d" or not scan))
         self.nics_texts.fill(F if two_d else None)
         self.nics_texts.box.setVisible(self.nics_enabled and two_d)   # nur der Scan hat Achsen und Legende
@@ -2887,7 +2888,7 @@ class DftPages:
             self.nics_fig.text(0.5, 0.5, T("dft_nics_empty"), ha="center", va="center", color="gray")
         self.nics_host.setVisible(F is not None or not rows)  # ohne Abbildung gehört der Platz der Tabelle
         self.lbl_nics.setText("\n".join("⚠ " + n for n in notes))
-        self.nics_host.set_figure_size(*self.nics_fig.get_size_inches())
+        self.nics_host.set_figure_size(*size)
 
     # -- Export / SI ----------------------------------------------------------------------------------
     def figures(self):

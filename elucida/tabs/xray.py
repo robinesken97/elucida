@@ -6251,7 +6251,7 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
         return out
 
     # -- Pulverdiffraktogramm (1.2.0) ------------------------------------------------------
-    pxrd_fig, lbl_pxrd_res, txt_pxrd_cap = Filled("pxrd"), Filled("pxrd"), Filled("pxrd")
+    pxrd_fig = Filled("pxrd")
 
     def ensure_rendered(self):
         super().ensure_rendered()
@@ -6592,19 +6592,18 @@ class XrayTab(MeasureAlign, TABS.FigureTab):
             notes.insert(0, T("fixx_pxrd_no_u", n=len(miss), atoms=", ".join(miss[:8]) + (" …" if len(miss) > 8 else "")))
         self.lbl_pxrd_note.setText("\n".join(notes))
         self.lbl_pxrd_note.setStyleSheet(STYLE.WARN_CSS if miss else HINT_CSS)
+        lo, hi = self.pxrd_range(e)
+        n_ = sum(1 for r in refl if lo <= r["tth"] <= hi)
+        self.lbl_pxrd_res.setText(T("pxrd_res_note", n=n_, src=_f0_citation()), plain=True)
+        self.txt_pxrd_cap.setText("<b>Figure Sn</b>: " + self.pxrd_caption(e)[1])
+        self.pxrd_host.set_figure_size(*self.base_cfg()["figsize_in"])         # wie die Texte darunter vor dem Zeigen: daraus folgt die Höhe
         late.due()
 
     def _fill_pxrd(self):
         e = self.entry()
-        if e is None or self.structure(e) is None:
-            return
-        self.pxrd_host.set_figure_size(*self.base_cfg()["figsize_in"])
-        self.pxrd_texts.fill(self.build_pxrd(self.pxrd_fig, e))
-        self.pxrd_canvas.draw_idle()
-        lo, hi = self.pxrd_range(e)
-        n_ = sum(1 for r in self.pxrd_calc(e) or [] if lo <= r["tth"] <= hi)
-        self.lbl_pxrd_res.setText(T("pxrd_res_note", n=n_, src=_f0_citation()), plain=True)
-        self.txt_pxrd_cap.setText("<b>Figure Sn</b>: " + self.pxrd_caption(e)[1])
+        if e is not None and self.structure(e) is not None:
+            self.pxrd_texts.fill(self.build_pxrd(self.pxrd_fig, e))
+            self.pxrd_canvas.draw_idle()
 
     def pxrd_caption(self, e=None):
         """Unterschrift des Pulverdiffraktogramms -> (Klartext, HTML): gemessen/berechnet, Strahlung, Temperatur der
