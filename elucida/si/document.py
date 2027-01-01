@@ -86,6 +86,11 @@ def default_project(sections=None):
     return {"v": VERSION, "scope": "project", "nodes": nodes + [{"kind": "auto", "of": "chapters"}]}
 
 
+def _own_sub(it):
+    """NMR-Element mit eigenem Unterkapitel am Ende des Kapitels (Vergleich, qNMR, Evans, DOSY)?"""
+    return it.place == "nmr" and bool(it.sub) and it.sub[0] == "nmr"
+
+
 def captions(it):
     """Trägt das Element genau eine Unterschrift, die sich ersetzen lässt? (Auch ohne Blöcke; der Export prüft es genau.)"""
     if it.blocks is not None:
@@ -686,11 +691,11 @@ def project_items(meta, compounds, setup=(), methods=True, comparisons=(), paths
                 out += [mine(c, i, key, sub=sub(c)) for i in bl]
         elif key in PSI.FIGURE_SECTIONS:
             for c in compounds:
-                its = [i for i in c.items if i.place == key and i.ref != "nmr:compare"]
+                its = [i for i in c.items if i.place == key and not _own_sub(i)]
                 out += [mine(c, i, key, sub=sub(c), paged=True) for i in its if methods and i.ref.startswith("methods:")] + \
                     [mine(c, i, key, sub=sub(c), paged=True) for i in its if not i.ref.startswith("methods:")]
             if key == "nmr":                               # Vergleiche der Spektren: je Überschrift ein Unterkapitel am Ende
-                pairs = [(c, i) for c in compounds for i in c.items if i.ref == "nmr:compare"]
+                pairs = [(c, i) for c in compounds for i in c.items if _own_sub(i)]
                 for head in dict.fromkeys(i.sub[1] for _, i in pairs):
                     out += [mine(c, i, key, sub=i.sub) for c, i in pairs if i.sub[1] == head]
             compared(key, key)

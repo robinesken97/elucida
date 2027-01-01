@@ -2159,7 +2159,7 @@ def _flow(widgets, width, apply, gap=6, vgap=None):
 # ein QLabel als Rich-Text zeigt (Rechenweg, Kacheln, Beschriftungen); Tabellenköpfe und Auswahllisten können das nicht.
 _SCI = [(r"⁰/⁺", "<sup>0/+</sup>"),                            # Fc⁰/⁺: auch der Schrägstrich hoch, wie an der Achse
         (r"χ²_red\b", "<i>χ</i>²<sub>red</sub>"),                 # Fluoreszenz (tabs/fluo_tau.py): τ_1, λ_abs, k_r
-        (r"(?<![A-Za-z>])([λτΦ])_([A-Za-z0-9]+)", r"<i>\1</i><sub>\2</sub>"), (r"(?<![A-Za-z>])([τΦ])(?![a-zäöü_<])", r"<i>\1</i>"),
+        (r"(?<![A-Za-z>])([λτΦνχµ])_([A-Za-z0-9]+)", r"<i>\1</i><sub>\2</sub>"), (r"\bχT\b", "<i>χT</i>"), (r"(?<![A-Za-z>])([τΦ])(?![a-zäöü_<])", r"<i>\1</i>"),
         (r"(Δ?)E([⁰¹²³⁴⁵⁶⁷⁸⁹]*)(?:½|₁/₂)", r"\1<i>E</i>\2<sub>1/2</sub>"),   # E₁/₂, E²₁/₂ (Paar 2): Labels im Bild (CV)
         (r"NICS\((\d)\)zz", r"NICS(\1)<sub>zz</sub>"),                    # HOMA-Tabelle (DFT)
         (r"ΔE[pP]\b", "Δ<i>E</i><sub>p</sub>"), (r"\bE(pa|pc|p)\b", r"<i>E</i><sub>\1</sub>"),
@@ -2197,7 +2197,7 @@ _SCI = [(r"⁰/⁺", "<sup>0/+</sup>"),                            # Fc⁰/⁺: 
         (r"(?<![A-Za-zäöüÄÖÜß>])([AEc])(?= gegen | vs\. | against |\()", r"<i>\1</i>"),    # A gegen E, E(Fc⁺/Fc)
         # Größe ohne Zusammenhang (Tabellenkopf „H“, „G“ der Energietabelle; „H“ allein ist sonst die H-Zahl im NMR):
         # der Text trägt hinter dem Zeichen ein Leerzeichen ohne Breite (U+200B, `STYLE.QTY`), das hier verschwindet
-        (r"([A-Za-z])\u200b", r"<i>\1</i>"), (r"−TS\b", "−<i>TS</i>"),
+        (r"([A-Za-zγδΔ])\u200b", r"<i>\1</i>"), (r"−TS\b", "−<i>TS</i>"),
         (r"ΔB(?:pp\b|ₚₚ)", "Δ<i>B</i><sub>pp</sub>"), (r"\bisp\b", "<i>i</i><sub>sp</sub>"),                     # Methodentexte
         (r"\bv1/2\b", "<i>v</i><sup>1/2</sup>"), (r"\)0(?=[/\s,.;)])", ")<sub>0</sub>"),                 # v1/2, (i_sp)0
         (r"\^-½", "<sup>−½</sup>"), (r"\b(mV|V|mA|µA|mg|g) (s|mL|L|mol)-1\b", r"\1 \2<sup>−1</sup>"),    # mV s-1

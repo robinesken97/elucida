@@ -5662,7 +5662,7 @@ def T_en(_key: str, **kw) -> str:
 
 
 _TO_EN = {}
-_UI_ONLY = ("dt_", "nmrw_", "nsi_", "acc_", "si_item_", "rm_", "sk_", "export_item_", "cmp_role_",
+_UI_ONLY = ("dt_", "nc_", "rb_", "nmrw_", "nsi_", "acc_", "si_item_", "rm_", "sk_", "export_item_", "cmp_role_",
             "uvb_short", "ir_full", "xrange_auto", "cv_couple_add", "pan_assign_hand")   # gelten nur, wenn kein anderer Schlüssel das Wort hat
 _PATTERNS = ("dft_pop_h_charge", "dft_pop_h_spin")
 
@@ -10067,3 +10067,5 @@ _UI_ONLY += ("fi_",)
 from elucida.app.i18n_curve import TEXTS as _CURVE  # noqa: E402  (Kurven unter der Maus, gewählte Kurve)
 TEXTS.update(_CURVE)
 _UI_ONLY += ("cp_",)
+from elucida.app.i18n_nmrcalc import TEXTS as _NMRCALC  # noqa: E402  (Rechnungen im NMR-Tab, Raman-Leerwert: reine Daten)
+TEXTS.update(_NMRCALC)

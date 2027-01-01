@@ -447,7 +447,7 @@ class Api(PlaneApi, QObject):
 
     def do_figure(self, page="figure"):
         def go():
-            self.tab.show_front(page if page == "si" else "figure")
+            self.tab.show_front(page if page in ("si", "calc") else "figure")
             if page == "spectra":                              # Karte mit dem Schalter „In die SI“
                 self.tab.show_topic("spectra")
         QTimer.singleShot(0, self.tab, go)

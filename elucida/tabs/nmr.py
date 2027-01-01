@@ -1280,6 +1280,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleS
 
 from elucida.app import project as PRJ, style as STYLE  # noqa: E402
 from elucida.app import removal as RM  # noqa: E402
+from elucida.tabs.nmr_calc import CalcPart  # noqa: E402
 from elucida.app.style import HINT_CSS, make_form  # noqa: E402
 
 def sup_nuclei(text):
@@ -1482,6 +1483,7 @@ class NMRTab(QWidget):
         for k, v in self.DEFAULT_STATE.items():
             self.st.setdefault(k, type(v)() if isinstance(v, (list, dict)) else v)
         self._loading = False
+        self.calc = CalcPart(self)                         # qNMR, Evans, DOSY: rechnet aus dem Zustand, auch ohne Seite
         self.text_timer = QTimer(self, singleShot=True, interval=500)
         self.text_timer.timeout.connect(self.text_changed)
         self._view = None                                  # Ansicht der eigenen Spektren: erst bei Bedarf (`view`)
@@ -5943,7 +5945,11 @@ class NMRTab(QWidget):
     def methods_text(self):
         """Methodentext der freigegebenen eigenen 1D-Spektren (Englisch), leer ohne solche."""
         from elucida.core import nmr_methods as NMM
-        return NMM.methods_text(self.methods_items())
+        return "\n\n".join(t for t in (NMM.methods_text(self.methods_items()), self.calc.methods_text()) if t)
+
+    def has_si(self):
+        """Gibt es im NMR-Teil der SI etwas zu setzen (Spektren oder eine Rechnung)?"""
+        return bool(self.spectra() or self.calc.si_keys())
 
     def docx_blocks(self, img_dir, cmp=True):
         """Zwei Spektren je Seite: Bild (SVG + PNG-Ersatz) 16 cm breit, darunter „Figure Sn: …“. Zurückgehaltene eigene
@@ -5988,7 +5994,8 @@ class NMRTab(QWidget):
                 continue
             blocks += [("image", str(png), FIG_W_CM, FIG_W_CM * h / w, f), ("figcap", caption_html(s, bl, name))]
         cb = self.cmp_blocks(img_dir) if cmp else []
-        return SI.two_per_page(blocks + ([("heading", self.cmp_heading())] + cb if cb else []))
+        calc = [b for _k, head, bl in (self.calc.si_parts(img_dir) if cmp else ()) for b in [("heading", head)] + bl]
+        return SI.two_per_page(blocks + ([("heading", self.cmp_heading())] + cb if cb else [])) + calc
 
     def figure_source(self, s):
         """Welche Abbildung eines Spektrums in die SI kommt -> (Quelle „mnova“/„bruker“ oder None, Grund oder None).
@@ -6029,7 +6036,7 @@ class NMRTab(QWidget):
         from elucida.si import lines as SI
         if not self.main.ensure_project():
             return None
-        if not self.spectra() and not self.nmr_lines():
+        if not self.spectra() and not self.nmr_lines() and not self.calc.present():
             self.main.error(T("nmr_empty"))
             return None
         out = PRJ.export_dir(self.main.project_dir, PRJ.SI_DIR)
@@ -6053,6 +6060,8 @@ class NMRTab(QWidget):
             texts.append(out / f"{base}_methods.txt")
             texts[-1].write_text(meth + "\n", encoding="utf-8")
         self._extra_files = self.export_own_figures(base) + self.export_cmp_figures(base)
+        if self.calc.present():                            # qNMR, Evans, DOSY: Tabellen nach tables/, Abbildung nach figures/
+            self._extra_files += self.main.place_exports(self.calc.export_to(PRJ.staging(self.main.project_dir, "nmr_calc") / base))
         if self.main.is_quick() and path.parent == out:  # Schnellauswertung: in den gewählten Ordner
             path = (self.main.place_exports([path] + texts) or [path])[0]
         self.main.log_signal.emit(T("saved", p=str(path)))

@@ -63,6 +63,14 @@ def relaxation(repeat_s=None, t1_s=None, pulse_deg=None):
     return None if a >= 1 - math.exp(-RELAX) - 1e-9 else note("relax_short", p=sig(100 * a), f=sig(repeat_s / t1_s, 2), w=f"{p:g}")
 
 
+def overlap(ranges, windows=()):
+    """Bereiche [(lo, hi)], die sich überschneiden oder ein Restsignal des Lösungsmittels (`windows`) enthalten -> (Paare von
+    Nummern, Nummern). Nur was sich am Bereich ablesen lässt; eine verdeckte Linie darin findet die Rechnung nicht."""
+    rs = [tuple(sorted(r)) for r in ranges]
+    pairs = [(i, j) for i in range(len(rs)) for j in range(i + 1, len(rs)) if min(rs[i][1], rs[j][1]) > max(rs[i][0], rs[j][0])]
+    return pairs, [i for i, (lo, hi) in enumerate(rs) if any(lo < (a + b) / 2 < hi for a, b in windows)]
+
+
 def _result(kind, f, vals, u, nx, extra):
     """Wert je Signal, Mittel über die Signale, Unsicherheit aus den Eingaben (gemeinsame Größen richtig gemeinsam)."""
     n = len(nx)
@@ -121,8 +129,8 @@ def methods_text(r, analyte="the analyte", standard="", nucleus="1H"):
          + (f"{standard} as" if standard else "an") + f" internal standard (`m` = {plain(d['m_s'])} mg, `M` = {plain(d['M_s'])} g mol-1, purity {plain(100 * d['P_s'])}%, "
          f"{r['N_s']:g} nuclei per molecule in the integrated signal)."]
     if r["kind"] == "purity":
-        m.append("It was calculated as P_x = (I_x/I_std)·(N_std/N_x)·(M_x/M_std)·(m_std/m_x)·P_std from the integrals I, the "
-                 f"numbers of nuclei N, the molar masses M and the weighed masses m (m_x = {plain(d['m_x'])} mg, "
+        m.append("It was calculated as P_x = (I_x/I_std)·(N_std/N_x)·(M_x/M_std)·(m_std/m_x)·P_std from the integrals `I`, the "
+                 f"numbers of nuclei `N`, the molar masses `M` and the weighed masses `m` (m_x = {plain(d['m_x'])} mg, "
                  f"M_x = {plain(d['M_x'])} g mol-1).")
     else:
         m.append("The amount of product was calculated as n_x = (I_x/I_std)·(N_std/N_x)·n_std and related to "
@@ -134,7 +142,9 @@ def methods_text(r, analyte="the analyte", standard="", nucleus="1H"):
         m.append(f"The excitation pulse angle was {plain(ang)}°.")
     if rep is not None and t1 is not None:
         m.append(f"The repetition time (acquisition time plus relaxation delay) was {plain(rep)} s, i.e. "
-                 f"{sig(rep / t1, 2)} times the longest `T`1 of the integrated signals ({plain(t1)} s).")
+                 f"{sig(rep / t1, 2)} times the longest T_1 of the integrated signals ({plain(t1)} s); no correction for incomplete relaxation was applied.")
+    else:
+        m.append("Complete relaxation between the scans was not verified.")
     if r["u"] is not None:
         names = [_WORD[p] for p in r["parts"] if p in _WORD]
         if any(p not in _WORD for p in r["parts"]):

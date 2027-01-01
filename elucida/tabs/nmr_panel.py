@@ -24,6 +24,7 @@ from elucida.tabs import nmr_web as NW
 from elucida.tabs import panel_move as PM
 from elucida.tabs.auto_panel import ColorField as _ColorField
 from elucida.tabs.file_panel import menu_at, put_number
+from elucida.tabs.nmr_calc_panel import CalcTopics
 from elucida.tabs.panel_tab import PanelTab
 
 FIGURE = 4                                                    # Seite der Abbildung in `preview_stack` (0–3: `NMRTab`)
@@ -362,12 +363,12 @@ class TextBlock(QWidget):
             self.body.setText(html)
 
 
-class NMRPanel(PanelTab, NW.NMRWebTab):
+class NMRPanel(CalcTopics, PanelTab, NW.NMRWebTab):
     REMOVE = "nsi_remove"
     OPEN = "spectra"
     SKIP = ("axes", "curves", "texts", "font", "size")
     MORE = ("compare", "pred", "size", "raw")
-    TOPIC_PAGES = {"spectra": None, "assign": ("si",), "report": ("si",), "imp": ("si",)}
+    TOPIC_PAGES = {"spectra": None, "assign": ("si",), "report": ("si",), "imp": ("si",), "qnmr": ("calc",), "evans": ("calc",), "dosy": ("calc",)}
     _ready = False                                            # erst mit Webfenster und fertigem Rahmen gilt die neue Ansicht
     _tool = None                                              # inset | mark: im lebenden Spektrum aufziehen bzw. setzen
     _hit = None
@@ -418,8 +419,10 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self._pred_topic()
         self._raw_topic()
         self._si_topics()
+        self._calc_topics()
         self.dock.add("more", "dots", T("pan_more")).icon_only = True
         self._figure_page()
+        self._calc_page()
         self._build_frame()
         self.seg_page.changed.disconnect()
         self.seg_page.changed.connect(self._seg_picked)
@@ -510,7 +513,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
     def group(self):
         """Gezeigter Vergleich: (Spektren, Grund, warum er nicht in die SI geht) oder None."""
         s = self.current()
-        for _nuc, specs, why in self.cmp_groups() if s is not None else ():
+        for _nuc, specs, why in self.cmp_groups() if s is not None and self._line_pick is None else ():      # Evans: ein Spektrum allein
             if len(specs) >= 2 and any(m["uid"] == s["uid"] for m in specs):
                 return specs, why
         return None
@@ -524,7 +527,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         return self._kind() == "own" and (self._tool is not None or self.pred_on() and self.pred_refusal(self.current()) is None)
 
     def is_empty(self):
-        return not any(self.st.get(k) for k in ("spectra", "raw", "mnova", "text"))
+        return not any(self.st.get(k) for k in ("spectra", "raw", "mnova", "text")) and not self.calc.present() and self.page_key() != "calc"
 
     def evaluable(self):
         """Spektren, die sich auswerten lassen; das gezeigte zuerst."""
@@ -544,8 +547,8 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
     def show_front(self, front=None):
         if not self._ready:                                   # noch im Aufbau
             return None if self.web is not None or not hasattr(self, "front") else NW.NMRWebTab.show_front(self, front)
-        if front in ("figure", "si"):
-            self.right_tabs.setCurrentIndex(0 if front == "figure" else self._page_index("si"))
+        if front in ("figure", "si", "calc"):
+            self.right_tabs.setCurrentIndex(self._page_index("" if front == "figure" else front))
             front = "figure"
         if front:
             self.main.__dict__["_nmr_front"] = front
@@ -811,6 +814,8 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
 
     def figure_clicked_at(self, x, y):
         """Klick ins Bild öffnet, was das Getroffene einstellt."""
+        if self.calc_click(x, y):                             # Linie für die Evans-Methode
+            return
         if self.group() is not None:
             return self.show_topic("compare")
         s, inside = self.current(), lambda q: q[0] <= x <= q[0] + q[2] and q[1] <= y <= q[1] + q[3]
@@ -955,16 +960,17 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
 
     # -- Seiten und Umschalter --------------------------------------------------------------------------------------------------
     def own_pages(self):
-        return {"si": self.page_si}
+        return {"si": self.page_si, "calc": self.page_calc}
 
     def on_figure(self):
-        return self.right_tabs.currentWidget() is not self.page_si
+        return self.page_key() == ""
 
     def page_key(self):
-        return "" if self.on_figure() else "si"
+        cur = self.right_tabs.currentWidget()
+        return next((k for k, w in self.own_pages().items() if cur is w), "")
 
     def _page_index(self, page):
-        return self.right_tabs.indexOf(self.page_si) if page == "si" else 0
+        return self.right_tabs.indexOf(self.own_pages()[page]) if page else 0
 
     def page_there(self, page):
         return True
@@ -980,7 +986,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         self.go_page(key)
         self.draw_figure()
 
-    PAGES = (("web", "pan_view"), ("", "tab_figure"), ("si", "tab_si_text"))
+    PAGES = (("web", "pan_view"), ("", "tab_figure"), ("calc", "nc_page"), ("si", "tab_si_text"))
 
     def web_pages(self):
         """Derselbe Umschalter an derselben Stelle auch in der Auswertung."""
@@ -991,7 +997,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         if none and not self.on_figure():
             return self.right_tabs.setCurrentIndex(0)
         names = {key: T(name) for key, name in self.PAGES}
-        self._pages = (["web"] if self.evaluable() else []) + ["", "si"]
+        self._pages = (["web"] if self.evaluable() else []) + ["", "calc", "si"]
         self.seg_page.set_items([names[k] for k in self._pages], self._pages.index(self.page_key()))
         self.seg_page.setVisible(not none)
         self.btn_files.setVisible(not none)
@@ -1110,7 +1116,8 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
     def add_files(self, at=None):
         menu_at(at or self.btn_files, [(T("nsi_add_bruker"), self.add_topspin, T("nmr_topspin_tip")),
                                        (T("mnova_store"), self.add_mnova, T("nmr_mnova_tip")),
-                                       (T("nsi_add_image"), self.add_svg, "")])
+                                       (T("nsi_add_image"), self.add_svg, ""),
+                                       (T("nc_add"), lambda: self.calc_start("qnmr"), T("nc_add_tip"))])
 
     def _item_topic(self):
         t = self.topic("item", "")
@@ -1694,6 +1701,7 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
 
     def sync_topics(self):
         s, kind, rows = self.current(), self._kind(), self.spec_rows()
+        self.sync_calc()
         for w, d in zip(self.list_spec.set_count(len(rows), [d["uid"] for d in rows]), rows):
             w.show_data(d, s is not None and d["uid"] == s["uid"])
         if s is not None:
