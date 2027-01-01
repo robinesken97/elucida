@@ -13,11 +13,11 @@ import os
 import re
 
 import shiboken6
-from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QCoreApplication, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (QAccessible, QAccessibleAnnouncementEvent, QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplication,
                            QIcon, QImage, QPainter, QPalette, QPen, QPixmap)
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QScrollBar, QFileDialog, QFormLayout, QFrame,
+from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog, QScrollBar, QFileDialog, QFormLayout, QFrame,
                                QGroupBox, QHeaderView,
                                QHBoxLayout, QLabel, QLineEdit, QMessageBox, QRadioButton, QScrollArea, QSizePolicy, QPushButton, QStyle,
                                QStyledItemDelegate, QStyleFactory, QStyleOptionViewItem, QPlainTextEdit, QTableWidget, QTextEdit, QVBoxLayout, QWidget, QTabWidget)
@@ -2758,6 +2758,14 @@ class ChainRow(QWidget):
         self._place(self.width(), True)
 
 
+def long_tip(b):
+    """Gekürzter Text eines Kästchens: seine Langform in den Tooltip."""
+    from elucida.app.i18n import long_form
+    long = long_form(b.text())
+    if long and long not in (b.toolTip() or ""):
+        b.setToolTip(long + ("\n" + b.toolTip() if b.toolTip() else ""))
+
+
 class ChipRow(QWidget):
     """Zeile aus Kästchen mit Text (bis 2026-12-22 Pillen, vom Nutzer verworfen), nebeneinander mit Umbruch am
     Rand. Es sind weiter die QCheckBox-Objekte der Tabs: Zustand, Signale und Sichtbarkeit wie bisher. Ohne
@@ -2767,7 +2775,6 @@ class ChipRow(QWidget):
 
     def __init__(self, boxes, parent=None):
         super().__init__(parent)
-        from elucida.app.i18n import long_form
         self.setObjectName("chips")
         self.boxes = list(boxes)
         for b in self.boxes:
@@ -2775,9 +2782,7 @@ class ChipRow(QWidget):
             if "margin-left" in (b.styleSheet() or ""):
                 b.setStyleSheet("")
             b.setCursor(Qt.PointingHandCursor)
-            long = long_form(b.text())                        # gekürzter Text: Langform in den Tooltip
-            if long and long not in (b.toolTip() or ""):
-                b.setToolTip(long + ("\n" + b.toolTip() if b.toolTip() else ""))
+            long_tip(b)
             hidden = b.isHidden()
             b.setParent(self)
             b.setVisible(not hidden)
@@ -3039,17 +3044,51 @@ def hide_bar(tabs):
     tabs.tabBar().setFocusPolicy(Qt.NoFocus)
 
 
-def focus_order(window, *parts):
-    """Die Tab-Taste geht durch `parts` in dieser Folge, das erste Feld bleibt, wo es ist: sonst gilt die Folge, in der die Teile
-    eingehängt wurden."""
-    chain, w = [], window.nextInFocusChain()
-    while w is not None and w is not window:
-        if w.focusPolicy() != Qt.NoFocus:
-            chain.append(w)
-        w = w.nextInFocusChain()
-    fields = [w for part in parts for w in chain if part.isAncestorOf(w)]
+def _focus_stop(w):
+    """Halt der Tab-Taste, auch ein Knopf oder Zahlenfeld, das es gerade nicht ist (nicht gewählter Teil eines Umschalters, „Auto“)."""
+    return w.focusPolicy() != Qt.NoFocus or (isinstance(w, (QAbstractButton, QAbstractSpinBox)) and w.focusProxy() is None
+                                             and not w.objectName().startswith("qt_"))
+
+
+def _link_focus(fields):
+    """Felder in dieser Folge hintereinander; Qt übergeht dabei, was gerade kein Halt ist, deshalb gilt es kurz als einer."""
+    off = [w for w in fields if w.focusPolicy() == Qt.NoFocus]
+    for w in off:
+        w.setFocusPolicy(Qt.TabFocus)
     for a, b in zip(fields, fields[1:]):
         QWidget.setTabOrder(a, b)
+    for w in off:
+        w.setFocusPolicy(Qt.NoFocus)
+
+
+def focus_order(window, *parts):
+    """Die Tab-Taste geht durch `parts` in dieser Folge (ein Teil kann in einem anderen liegen), das erste Feld bleibt, wo es ist:
+    sonst gilt die Folge, in der die Teile eingehängt wurden."""
+    rank, mine, w = {p: i for i, p in enumerate(parts)}, [[] for _ in parts], window.nextInFocusChain()
+    while w is not None and w is not window:
+        if _focus_stop(w):
+            p = w
+            while p is not None and p is not window and p not in rank:
+                p = p.parentWidget()
+            if p in rank:
+                mine[rank[p]].append(w)
+        w = w.nextInFocusChain()
+    _link_focus([w for ws in mine for w in ws])
+
+
+def focus_before(part, *new):
+    """Felder in `new` (eben erst gebaut) vor das erste Feld von `part` setzen. Geht nur von dort zurück: die Folge des ganzen
+    Fensters hat bei offenen Tabs ~17 000 Widgets (50 ms)."""
+    win = part.window()                                       # die Liste eines Auswahlfelds ist ein eigenes Fenster
+    fields = [w for x in new for w in [x] + x.findChildren(QWidget) if _focus_stop(w) and w.window() is win]
+    first = next((w for w in part.findChildren(QWidget) if _focus_stop(w)), None)
+    if first is None or not fields:
+        return
+    mine, prev = set(fields), first.previousInFocusChain()
+    while prev is not first and (prev in mine or not _focus_stop(prev)):
+        prev = prev.previousInFocusChain()
+    if prev is not first:
+        _link_focus([prev] + fields)
 
 
 def keyboard(root):
@@ -3283,6 +3322,20 @@ class EntryTable(QTableWidget):
             return super().closeEditor(editor, hint)
         super().closeEditor(editor, D.EndEditHint.NoHint)
         self.focusNextPrevChild(step)
+
+
+def stays_hidden(w):
+    """Behälter, der vorerst (Thema der Karte) oder immer (frühere Spalte) verborgen ist, vor dem Füllen aufrufen: er ist leer
+    schon gestaltet, damit endet hier der Abstieg, mit dem Qt beim ersten Zeigen alle Kinder gestaltet (~0,5 ms je Widget)."""
+    w.hide()
+    w.ensurePolished()
+
+
+def unpolished(w):
+    """Nach dem Füllen eines verborgenen Behälters: jedes neue Widget hat bei Qt seine Gestaltung bestellt, auch verborgen. Die
+    Bestellungen entfallen; was später gezeigt wird, gestaltet Qt dabei von selbst."""
+    for x in w.findChildren(QWidget):
+        QCoreApplication.removePostedEvents(x, QEvent.PolishRequest)
 
 
 def tidy(root):
@@ -3902,7 +3955,6 @@ def retheme(root, old):
     Palettenfarben in eigenen Stylesheets und Rich-Text-Labels auf den neuen Modus umstellen. Gemalte Widgets lesen
     `colors()` beim Zeichnen selbst. -> Zahl der geänderten Objekte."""
     from PySide6.QtGui import QAction
-    from PySide6.QtWidgets import QAbstractButton
     m = _hex_map(old, _look)
     n = 0
 

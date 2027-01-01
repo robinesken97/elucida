@@ -234,6 +234,7 @@ class SpanPanelTab(AutoPanelTab):
 
     def reveal(self, widget):
         """Wie `AutoPanelTab.reveal`, leuchtet aber die Zeile an, in der der Spiegel steht."""
+        self.build_topics()
         r = self.auto_rows.get(widget)
         w = r.widget if r is not None else widget
         while w is not None and not isinstance(w, P.FieldRow) and w.parentWidget() is not self.card.inner:

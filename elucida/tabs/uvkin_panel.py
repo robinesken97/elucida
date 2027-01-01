@@ -150,6 +150,24 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         return " · ".join(out)
 
     # -- Auswertung ------------------------------------------------------------------------------------------
+    _read = None                                              # während eines Abgleichs: (Datei, Nummer) -> Probe
+
+    def sample_of(self, e):
+        """Ein Abgleich fragt je Spektrum viele Male, jede Frage prüft die Datei (zusammen ~100 ms): dort einmal je Spektrum."""
+        if self._read is None:
+            return super().sample_of(e)
+        key = e["file"], e["idx"]
+        if key not in self._read:
+            self._read[key] = super().sample_of(e)
+        return self._read[key]
+
+    def sync_panel(self):
+        self._read = {}
+        try:
+            super().sync_panel()
+        finally:
+            self._read = None
+
     def build_eval(self):
         t = self.topic("eval", T("uvkin_eval"))
         self._add_dock("eval", "chart", T("uvkin_eval"))

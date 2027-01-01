@@ -368,6 +368,7 @@ class NMRPanel(CalcTopics, PanelTab, NW.NMRWebTab):
     REMOVE = "nsi_remove"
     OPEN = "spectra"
     SKIP = ("axes", "curves", "texts", "font", "size")
+    RAW_COLUMN = False                                        # eigener Rahmen (`_make`); ohne WebEngine bleibt die frühere Ansicht
     MORE = ("compare", "pred", "size", "raw")
     TOPIC_PAGES = {"spectra": None, "assign": ("si",), "report": ("si",), "imp": ("si",), "qnmr": ("calc",), "evans": ("calc",), "dosy": ("calc",)}
     _ready = False                                            # erst mit Webfenster und fertigem Rahmen gilt die neue Ansicht
@@ -386,6 +387,8 @@ class NMRPanel(CalcTopics, PanelTab, NW.NMRWebTab):
         self.show_front()
         self.sync_panel()
         self.show_topic(self.pview["open"], save=False)
+        for w in (self._footer_parts[2], *(t for t in self.topics.values() if t is not self.card.topic)):
+            STYLE.unpolished(w)                               # was verborgen ist, gestaltet Qt erst beim Zeigen
 
     # -- Aufbau ------------------------------------------------------------------------------------------------------------
     def _make(self):
@@ -393,7 +396,7 @@ class NMRPanel(CalcTopics, PanelTab, NW.NMRWebTab):
         STYLE.tidy(self)
         self.setProperty("tidied", True)                      # Karte und Leiste ordnen sich selbst
         self.topics, self._places, self._topic, self._el, self._page, self.page_figs = {}, [], None, None, "", {}
-        self._mirrors, self._parts = {}, []
+        self._mirrors, self._parts, self._fills, self._styled = {}, [], {}, set()
         self.mover = GripMover(self)
         self.btn_next.hide()
         self.btn_web.hide()
@@ -404,6 +407,7 @@ class NMRPanel(CalcTopics, PanelTab, NW.NMRWebTab):
         self._add_tail()
         self.dock = PP.PageDock()
         self.dock.picked.connect(self._dock_picked)
+        self._build_stage()
         self._item_topic()
         self._spectra_topic()
         self.dock.add_line()

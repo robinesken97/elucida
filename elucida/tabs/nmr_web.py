@@ -875,9 +875,10 @@ class NMRWebTab(NMR.NMRTab):
         self.btn_web = QPushButton("← " + T("nmrw_back"), objectName="ghost")
         self.btn_web.clicked.connect(lambda: self.show_front("web"))
         rows.addWidget(self.btn_web, 0, Qt.AlignLeft)
-        while lay.count():                                 # Element behalten, bis es umgezogen ist (`STYLE.item_at`)
-            rows.addWidget(STYLE.item_at(lay, 0).widget(), 1)
-        lay.addWidget(self.old, 1)
+        full = [STYLE.item_at(lay, i).widget() for i in range(lay.count())]
+        lay.addWidget(self.old, 1)                         # leer an seinen Platz: jedes Umhängen gestaltet den ganzen Inhalt neu
+        for x in full:
+            rows.addWidget(x, 1)
         web = main.__dict__.get("_nmr_web")
         if web is None or not isValid(web):
             try:

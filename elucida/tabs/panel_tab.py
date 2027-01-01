@@ -133,16 +133,17 @@ class PanelTab:
     CAN_MOVE = True                                          # Reihenfolge der Chips wählbar?
     SKIP = ()                                                # was es hier nicht gibt: axes, texts, font, size
     OPEN = "axes"                                            # Thema, das beim ersten Mal offen ist
+    RAW_COLUMN = True                                        # die bisherige Spalte bleibt verborgen und ungestaltet (`FigureTab`)
     TOPIC_PAGES = {}                                         # Thema -> Seiten, auf denen es gilt (ohne Eintrag: `topic_pages`)
     mover = fig_stop = None                                  # Tastatur in der Abbildung (`panel_move`), entsteht mit dem Rahmen
 
     def __init__(self, main, state):
         super().__init__(main, state)
-        STYLE.tidy(self._split.widget(1) if self.RAW_COLUMN else self)   # Karte und Leiste ordnen sich selbst
+        STYLE.tidy(self._split.widget(1))                    # Karte und Leiste ordnen sich selbst
         self.setProperty("tidied", True)
         self.prepare()
         self.topics, self._places, self._topic, self._el, self._page, self.page_figs = {}, [], None, None, "", {}
-        self._mirrors, self._parts = {}, []
+        self._mirrors, self._parts, self._fills, self._styled = {}, [], {}, set()
         self.btn_next.hide()
         if getattr(self, "empty_guide", None) is not None:
             self.empty_guide.refill(panel=True)
@@ -152,6 +153,7 @@ class PanelTab:
         self._add_tail()
         self.dock = PP.PageDock()
         self.dock.picked.connect(self._dock_picked)
+        self._build_stage()
         self.build_item(self.topic("item", ""))
         self.build_eval()
         if self.dock.buttons and not {"axes", "texts", "font"} <= set(self.SKIP):
@@ -194,17 +196,30 @@ class PanelTab:
         self._sync_timer.timeout.connect(self.sync_panel)
         if "axes" in self.topics:
             self.seg_axis.changed.connect(self._axis_picked)
+        self.build_topic(self._stored(""), sync=False)       # das offene Thema steht gleich da
         self.right_tabs.currentChanged.connect(lambda *_: self._page_shown())
         self._enter("")                                      # der Neuaufbau beginnt immer auf der Abbildung
+        self._first_show(self.pview["open"], fresh=False)    # gestaltet vor dem Abgleich: einer genügt
         self.sync_panel()
         self.show_topic(self.pview["open"], save=False)
+        for w in (left_col, *(t for t in self.topics.values() if t is not self.card.topic)):
+            STYLE.unpolished(w)
 
     # -- Rahmen: Chips und Ergebnisse oben, Fläche, Fußleiste -------------------------------------------------
-    def _build_frame(self):
-        rv = self._split.widget(1).layout()
-        rt = self.right_tabs
-        rv.removeWidget(rt)
+    def _build_stage(self):
+        """Fläche mit Seiten, Karte und Leiste, noch ohne Themen: jedes Umhängen gestaltet den ganzen Inhalt neu, eine gefüllte
+        Karte kostete dabei ~1300 Stilwechsel."""
         from elucida.app import canvas_theme as CANVAS
+        rv, rt = self._split.widget(1).layout(), self.right_tabs
+        rv.removeWidget(rt)
+        mid = QWidget()                                      # Fläche mit Rand zu den Fensterseiten
+        QVBoxLayout(mid).setContentsMargins(14, 0, 14, 12)
+        rv.insertWidget(0, mid, 1)
+        self.stage = PP.PageStage(rt, self.card, self.dock, lambda: CANVAS._dark, mid)
+        mid.layout().addWidget(self.stage)
+
+    def _build_frame(self):
+        rv, rt = self._split.widget(1).layout(), self.right_tabs
         top = QWidget()
         h = QHBoxLayout(top)
         h.setContentsMargins(14, 0, 14, 12)
@@ -233,12 +248,7 @@ class PanelTab:
         self.seg_page = P.Segment([T("tab_figure")])
         self.seg_page.changed.connect(lambda i: rt.setCurrentIndex(self._pages[i]))
         h.addWidget(self.seg_page)
-        mid = QWidget()                                      # Fläche mit Rand zu den Fensterseiten; vor ihrem Inhalt eingehängt,
-        QVBoxLayout(mid).setContentsMargins(14, 0, 14, 12)   # jedes Umhängen poliert ihn sonst noch einmal
         rv.insertWidget(0, top)
-        rv.insertWidget(1, mid, 1)
-        self.stage = PP.PageStage(rt, self.card, self.dock, lambda: CANVAS._dark, mid)
-        mid.layout().addWidget(self.stage)
         rv.setContentsMargins(0, P.CARD_PAD - 4, 0, 0)
         rv.setSpacing(0)                                     # Fläche beginnt in jedem Tab gleich hoch
         self.stage.setContentsMargins(0, 0, 0, 0)
@@ -251,7 +261,8 @@ class PanelTab:
         self.host.inset = (18, 18, 10, 6)
         self.host.layout().setContentsMargins(*self.host.inset)
         self.preview_stack.currentChanged.connect(lambda *_: self._sync_pages())
-        STYLE.focus_order(self, top, rt, self.card, self.dock)
+        rows = [r for t in self.topics.values() for r in P.rows_of(t)]   # nach dem Auge: Tabellen sind aus der alten Spalte umgezogen
+        STYLE.focus_order(self, top, rt, self.card, *rows, self.card.tail, self.dock)
         self._sync_pages()
 
     def _pages_soon(self):
@@ -432,6 +443,7 @@ class PanelTab:
             self.pview["open"] = self.pview["opens"][self._page] = key
         elif key is not None and not self.topic_on(key):
             key = None
+        self._first_show(key)
         self.card.show_topic(self.topics.get(key))
         self._sync_lone()
         self.stage.fit_side()
@@ -467,6 +479,7 @@ class PanelTab:
 
     def reveal(self, widget):
         """Thema öffnen, das `widget` zeigt (altes Bedienelement oder Teil der Karte)."""
+        self.build_topics()                                  # erst die Zeilen wissen, welches alte Feld wo steht
         for key, t in self.topics.items():
             if t is widget or t.isAncestorOf(widget):
                 self.open_row(key)
@@ -496,6 +509,50 @@ class PanelTab:
         self._topic = key
         return t
 
+    def fill_later(self, key, fill):
+        """Was im Thema `key` jetzt noch fehlt, baut fill(Thema), sobald es jemand öffnet (oder `build_topic`)."""
+        self._fills[key] = fill
+
+    def build_topic(self, key, sync=True):
+        """Aufgeschobene Zeilen eines Themas jetzt bauen. -> gab es welche?"""
+        fill = self._fills.pop(key, None)
+        if fill is None:
+            return False
+        t, was, self._topic = self.topics[key], self._topic, key
+        try:
+            fill(t)
+        finally:
+            self._topic = was
+        STYLE.center_cells(t)
+        STYLE.sci_widgets(t)
+        STYLE.focus_before(self.dock, *P.rows_of(t))
+        if sync:
+            self._fresh(t)
+        return True
+
+    def _fresh(self, t):
+        self._sync_topic(t)
+        self.sync_topics()
+        self._fit_topic(self.card)                           # `sync_topics` fasst alle Themen an
+
+    def build_topics(self):
+        """Alle Themen ganz bauen (Suche nach einem Feld, Selbsttest)."""
+        for key in list(self._fills):
+            self.build_topic(key)
+
+    def _first_show(self, key, fresh=True):
+        """Thema zum ersten Mal: bauen und gestalten, dann noch einmal abgleichen (Breiten hängen an der Schrift)."""
+        if key not in self.topics or key in self._styled:
+            return
+        self._styled.add(key)
+        self.build_topic(key, sync=False)
+        t = self.topics[key]
+        for w in t.findChildren(QWidget):
+            w.ensurePolished()
+        if fresh:
+            self._fresh(t)
+        STYLE.keyboard(t)
+
     def _add_dock(self, key, icon, text, tip=""):
         return self.dock.add(key, icon, text, tip)
 
@@ -519,12 +576,22 @@ class PanelTab:
         """Ihre Texte werden ein Thema (in der Leiste an der Stelle von „Texte“), ein Klick auf einen Text öffnet es; „Achsen“
         stellt ihre Achsen, wenn `TOPIC_PAGES["axes"]` die Seite nennt."""
         self.page_figs[page], key = figure, "texts_" + page
-        t = self.topic(key, T("pan_texts_short"))
-        body = QWidget()
-        figure.texts.card = self._text_list(TABS.LabelCard(
-            body, figure.texts.get, lambda over: (figure.texts.set(over), self.sync_soon()), lambda _w: None,
-            get_view=figure.texts.view))
-        t.add(body)
+        self.topic(key, T("pan_texts_short"))
+        late = figure.texts.card
+
+        def fill(t):
+            body = QWidget()
+            figure.texts.card = late.card = self._text_list(TABS.LabelCard(
+                body, figure.texts.get, lambda over: (figure.texts.set(over), self.sync_soon()), lambda _w: None,
+                get_view=figure.texts.view))
+            late.card.fill(late._shown)
+            t.add(body)
+
+        def make():
+            self.build_topic(key)
+            return late.card
+        late.make = make
+        self.fill_later(key, fill)
         self._add_dock(key, "letter", T("pan_texts_short"))
         figure.canvas.mpl_connect("button_press_event", self._pressed)
         figure.canvas.mpl_connect("button_release_event", lambda ev: self._page_released(page, ev))
@@ -602,7 +669,8 @@ class PanelTab:
 
     # -- Messungen --------------------------------------------------------------------------------------
     items_current = -1
-    axis_topics = ()
+    axis_topics = role_swatches = ()
+    sw_text = None                                           # „Textfarbe“ in „Schrift“, sobald das Thema gebaut ist
 
     def chip_current(self):
         """Hervorgehobener Chip: die Messung, deren Karte offen ist."""
@@ -726,6 +794,17 @@ class PanelTab:
         self.seg_axis, self.axis_topics = t.add(P.Segment([T("pan_axis_x"), T("pan_axis_y")])), []
         for k in "xy":
             a = t.add(P.Topic())
+            a.setVisible("xy".index(k) == self.pview["axis"])
+            a.own = P.Topic(parent=a)                        # Zeilen des Tabs: schon da, sie ziehen mit um (`_axes_rows`)
+            a.own.low_before = True
+            a.own.hide()
+            self.look_axis(k, a.own)
+            self.axis_topics.append(a)
+        self.seg_axis.set_current(self.pview["axis"], tell=False)
+        self.fill_later("axes", self._axes_rows)
+
+    def _axes_rows(self, _t):
+        for k, a in zip("xy", self.axis_topics):
             title = a.add(TitleEdit(lambda k=k: self._title_row(k), self._store_title))
             lo, hi = (P.Number(step=0.05, width=82, tip=T("pan_range_tip")) for _ in "ab")
             lo.edited.connect(lambda v, k=k, hi=hi: self._range_in(k, (v, hi.value())))
@@ -747,13 +826,12 @@ class PanelTab:
             whole.toggled.connect(lambda on, k=k: self._numbers_in(k, "numbers" if on else "off"))
             a.nums = a.field(T("pan_numbers_show"), nums)
             a.whole = a.field(T("pan_axis_show"), whole)
-            n = a.form.count()
-            self.look_axis(k, a)
-            a.tab_rows = [STYLE.item_at(a.form, i).widget() for i in range(n, a.form.count())]   # gelten nur für die Abbildung des Tabs
+            a.tab_rows = [STYLE.item_at(a.own.form, i).widget() for i in range(a.own.form.count())]   # gelten nur für die Abbildung des Tabs
+            for w in a.tab_rows:
+                a.own.form.removeWidget(w)
+                a.form.addWidget(w)
+            a.own.deleteLater()
             a.axis = {"lo": lo, "hi": hi, "step": step, "title": title, "back": row_back, "nums": nums, "whole": whole}
-            a.setVisible("xy".index(k) == self.pview["axis"])
-            self.axis_topics.append(a)
-        self.seg_axis.set_current(self.pview["axis"], tell=False)
 
     def _title_row(self, k):
         if self.page_fig is not None:
@@ -765,19 +843,22 @@ class PanelTab:
 
     def _curves_topic(self):
         """Linienbreite und feste Farben, wo der Tab kein eigenes Thema „Kurven“ baut."""
-        c, t = self.tf_card, self.topic("curves", T("pan_curves"))
-        self.look_curves(t)
+        self.look_curves(self.topic("curves", T("pan_curves")))
+        self.fill_later("curves", self._curves_rows)
+        self._add_dock("curves", "curve", T("pan_curves"))
+
+    def _curves_rows(self, t):
+        c = self.tf_card
         if c.sp_line is not None:
             t.field(T("pan_line_w"), *self.at(P.Stepper(c.sp_line)), tip=c.sp_line.toolTip())
         self.role_rows(t)
-        self._add_dock("curves", "curve", T("pan_curves"))
 
     def look_curves(self, topic):
         """Eigene Zeilen des Tabs im Thema „Kurven“."""
 
     def role_rows(self, t):
         """Feste Farben der Abbildung (`COLOR_ROLES`): je eine Zeile; ohne Wirkung im gezeigten Bild ausgegraut mit Grund."""
-        self.role_swatches = []
+        self.role_swatches = []                              # noch nicht gebaut: () der Klasse
         labels = {k: lab for k, _d, lab in getattr(self, "COLOR_ROLES", ())}
         for k, (b, _d) in self.tf_card.role_btns.items():
             sw = P.Swatch(T(labels[k]))
@@ -791,11 +872,25 @@ class PanelTab:
         self.mover = PM.Mover(self)
         if self.label_card is None:
             return self.mover.build(t)
+        self.fill_later("texts", self._texts_rows) if isinstance(self.label_card, TABS.LateLabels) else self._texts_rows(t)
+
+    def late_labels(self):
+        """Statt der Karte „Beschriftungen im Bild“ der früheren Spalte (`FigureTab`)."""
+        def make():
+            self.build_topic("texts")
+            return self.label_card
+        return TABS.LateLabels(make, self.label_over_all, self.card_view)
+
+    def _texts_rows(self, t):
+        late = self.label_card if isinstance(self.label_card, TABS.LateLabels) else None
         t.head(T("pan_all_texts")).setToolTip(T("lab_table_tip"))
         body = QWidget()
         self.label_card = self._text_list(TABS.LabelCard(
             body, self.label_over_all, self.set_label_over, lambda _w: self.open_row("texts"), self.extra_here,
             self.set_extra_labels, self.card_view))
+        if late is not None:
+            late.card = self.label_card
+            late.card.fill(late._shown)
         t.add(body)
         self.b_text = P.TextButton(T("acc_text_add"), "add", tip=T("acc_text_add_tip"))
         self.b_text.clicked.connect(self.add_text)
@@ -829,7 +924,11 @@ class PanelTab:
             self.render()
 
     def _font_topic(self):
-        t, c = self.topic("font", T("pan_font_short")), self.tf_card
+        self.topic("font", T("pan_font_short"))
+        self.fill_later("font", self._font_rows)
+
+    def _font_rows(self, t):
+        c = self.tf_card
         if c is None:
             return
         self.add_switch(t, T("tf_own"), c.cb_own)
@@ -864,8 +963,11 @@ class PanelTab:
         t.line(b)
 
     def _size_topic(self):
+        self.topic("size", T("size"))
+        self.fill_later("size", self._size_rows)
+
+    def _size_rows(self, t):
         short = {"half_a4": T("pan_size_half"), "custom": T("pan_size_own"), "std": T("pan_size_tight")}
-        t = self.topic("size", T("size"))
         t.field(T("size"), *self.at(P.Select(self.cmb_size, P.WIDE_W, short)))
         w, h = self.at(P.Stepper(self.sp_w), P.Stepper(self.sp_h))
         t.size_rows = (t.field(T("pan_width"), w), t.field(T("pan_height"), h))
@@ -935,7 +1037,7 @@ class PanelTab:
         """Brauchbar? von ≥ bis gilt nicht und wird zurückgenommen (bei fallender Achse umgekehrt)."""
         ok = lim is None or (lim[0] > lim[1] if falling else lim[0] < lim[1])
         t = self.axis_topics[self.pview["axis"]] if self.axis_topics else None
-        for n in (t.axis["lo"], t.axis["hi"]) if t is not None else ():
+        for n in (t.axis["lo"], t.axis["hi"]) if hasattr(t, "axis") else ():
             n.set_bad(not ok)
         if not ok:
             self.tell(T("acc_range_bad_down" if falling else "acc_range_bad", axis=self.seg_axis.items[self.pview["axis"]],
@@ -1151,28 +1253,9 @@ class PanelTab:
         self.chips.set_items(rows, self.chip_current())
         self.chips.setVisible(bool(rows))                     # sonst rückt „Dateien“ ein
         self._sync_pages()
-        for w in self.card.findChildren(QWidget):
-            if hasattr(w, "pull"):
-                w.pull()
-        for k in "xy" if self.axis_topics else "":
-            self._sync_axis(k)
-        c = self.tf_card
-        if c is not None and c.btn_color is not None:
-            self.sw_text.color = c.btn_color.property("color")
-            self.sw_text.update()
-        for sw, line in getattr(self, "role_swatches", ()):
-            sw.color, sw.pale = sw.src.property("color"), not sw.src.isEnabled()
-            sw.setEnabled(not sw.pale)
-            line.setToolTip(sw.src.toolTip())
-            sw.update()
-        for w in getattr(self.topics.get("size"), "size_rows", ()):
-            w.setVisible(self.cmb_size.currentData() == "custom")
+        self._sync_topic(self.card)
         self.sync_topics()
-        for x in self.card.findChildren(PP.Extra):
-            x.fit_rows()
-        for x in self.card.findChildren(P.Topic):
-            x.fit_groups()
-        P.name_rows(self.card)
+        self._fit_topic(self.card)
         self._sync_dock()
         more, miss = self.dock.buttons["more"], [f"{self.topics[k].title}: {self.topics[k].info}" for k in self._more_topics()
                                                  if self.topics[k].info]
@@ -1185,16 +1268,44 @@ class PanelTab:
         elif (self.card.topic is None) != (open_ is None or not self.topic_on(open_)):
             self.show_topic(open_, save=False)               # Thema gilt nicht mehr bzw. wieder (Datei weg, Bild leer)
         self.dock.fit()
-        if self.mover is not None:
-            self.mover.sync()
-        if "text_row" in self.__dict__:
-            self.text_row.setVisible(self.own_labels_allowed() and self.F is not None)
         if self.fig_stop is not None:
             self.fig_stop.describe()
         if "picker" in self.__dict__:
             self.picker.sync()
         self.card.refresh()
         self.place_mark()
+
+    def _sync_topic(self, root):
+        """Spiegel in `root` (ein Thema oder die ganze Karte) auf den Stand des Tabs bringen, soweit sie schon gebaut sind."""
+        for w in root.findChildren(QWidget):
+            if hasattr(w, "pull"):
+                w.pull()
+        for k, a in zip("xy", self.axis_topics):
+            if hasattr(a, "axis"):
+                self._sync_axis(k)
+        if self.sw_text is not None:
+            self.sw_text.color = self.tf_card.btn_color.property("color")
+            self.sw_text.update()
+        for sw, line in self.role_swatches:
+            sw.color, sw.pale = sw.src.property("color"), not sw.src.isEnabled()
+            sw.setEnabled(not sw.pale)
+            line.setToolTip(sw.src.toolTip())
+            sw.update()
+        for w in getattr(self.topics.get("size"), "size_rows", ()):
+            w.setVisible(self.cmb_size.currentData() == "custom")
+        if self.mover is not None:
+            self.mover.sync()
+        if "text_row" in self.__dict__:
+            self.text_row.setVisible(self.own_labels_allowed() and self.F is not None)
+
+    @staticmethod
+    def _fit_topic(root):
+        """Nach dem Ein- und Ausblenden der Zeilen: leere Gruppen, „Mehr“, Zugangsnamen der Listenzeilen."""
+        for x in root.findChildren(PP.Extra):
+            x.fit_rows()
+        for x in [root] * isinstance(root, P.Topic) + root.findChildren(P.Topic):
+            x.fit_groups()
+        P.name_rows(root)
 
     def sync_topics(self):
         pass

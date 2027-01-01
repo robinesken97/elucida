@@ -1306,7 +1306,7 @@ def name_rows(root):
                 if x.accessibleName() != name:
                     x.setAccessibleName(name)
                 x.setProperty("acc_set", name)
-    for t in root.findChildren(Topic):                        # Übriges: erste Zeile des Tooltips, sonst der Name des Themas
+    for t in [root] * isinstance(root, Topic) + root.findChildren(Topic):   # Übriges: erste Zeile des Tooltips, sonst der Name des Themas
         for x in t.findChildren(QWidget):
             if acts(x) and not x.accessibleName() and not isinstance(x, _Part) and not (isinstance(x, (QAbstractButton, QCheckBox)) and x.text()):
                 x.setAccessibleName(plain(x.toolTip().split("\n")[0]) or plain(t.title))
@@ -1442,11 +1442,12 @@ class Topic(QWidget):
         self.form = QVBoxLayout(self)
         self.form.setContentsMargins(0, 0, 0, 0)
         self.form.setSpacing(ROW_GAP)
+        self.low_before = False                              # Zeile davor endet niedrig (Schalter), auch wenn sie erst später kommt
         self._switch = False                                 # zuletzt kam ein Umschalter: seine Seiten beginnen mit etwas Luft
 
     def field(self, text, *widgets, tip="", unit=""):
         """Zeile „Beschriftung … Feld(er)“; -> Widget der Zeile (zum Ein- und Ausblenden)."""
-        w = FieldRow()
+        w = FieldRow(self)                                   # gleich am Platz: jedes Umhängen gestaltet die Zeile samt Feldern neu
         h = QHBoxLayout(w)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(8)
@@ -1477,7 +1478,7 @@ class Topic(QWidget):
 
     def below(self, text, widget, tip=""):
         """Lange Texte: Beschriftung oben, darunter das Feld in voller Breite; -> Widget der Zeile."""
-        w = FieldRow()
+        w = FieldRow(self)
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(ROW_GAP)
@@ -1492,7 +1493,8 @@ class Topic(QWidget):
     def head(self, text):
         """Zwischenüberschrift."""
         last = STYLE.item_at(self.form, self.form.count() - 1).widget() if self.form.count() else None
-        lb = Head(text, 5 if getattr(last, "low", False) else 11, 2)      # 24 zur Zeile darüber, 14 zur nächsten (Tinte)
+        low = getattr(last, "low", False) if last is not None else self.low_before
+        lb = Head(text, 5 if low else 11, 2)      # 24 zur Zeile darüber, 14 zur nächsten (Tinte)
         self.form.addWidget(lb)
         return lb
 
@@ -1535,6 +1537,14 @@ class Topic(QWidget):
         h.addStretch(1)
         self.form.addWidget(w)
         return w
+
+
+def rows_of(w):
+    """Alle Zeilen eines Themas von oben nach unten, auch verborgene und die seiner Teile (Folge der Tab-Taste)."""
+    lay = QWidget.layout(w)
+    for x in [STYLE.item_at(lay, i).widget() for i in range(lay.count())] if lay is not None else ():
+        if x is not None:
+            yield from rows_of(x) if isinstance(x, Topic) or x.findChild(Topic) is not None else (x,)
 
 
 def refit(w):
@@ -1734,8 +1744,8 @@ class Card(QWidget):
         self.layout().addWidget(w)
 
     def add(self, topic):
-        topic.hide()
         self.stack.insertWidget(self.stack.count() - 1, topic)
+        STYLE.stays_hidden(topic)
 
     def show_topic(self, topic):
         if topic is not self.topic:

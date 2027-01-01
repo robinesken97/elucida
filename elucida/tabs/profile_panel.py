@@ -967,8 +967,7 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
         if c.isValid():
             self.pages.section_set(self._pick["sections"], "color", c.name())
 
-    def _size_topic(self):
-        t = self.topic("size", T("size"))
+    def _size_rows(self, t):
         self.num(t, T("pan_width"), self.pages.profile_width)
         self.num(t, T("pan_height"), self.pages.profile_height)
 

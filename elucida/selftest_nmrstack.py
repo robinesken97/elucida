@@ -288,6 +288,7 @@ def breaks(bench, report):
         return np.asarray(F.fig.canvas.buffer_rgba()).copy()
     was, whole = picture(), t.scaled(t.rows()[0])[2]
     assert t.F.ax.get_xscale() == "linear" and not t.parts_own() and "broken" not in t.si_caption("") + t.methods_text()
+    t.show_topic("axes")
     t.b_break.click()                                        # eine Unterbrechung im breitesten leeren Stück
     pump(1.0)
     parts = t.parts_own()

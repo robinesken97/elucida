@@ -786,6 +786,39 @@ class LabelCard(QObject):
             self.menu_empty(xy).exec(QCursor.pos())
 
 
+class LateLabels:
+    """Stellvertreter einer `LabelCard` in der neuen Oberfläche: merkt sich die Zeilen der Abbildung, Liste und Editor (45 Widgets)
+    entstehen erst, wenn jemand sie braucht. make() -> LabelCard; danach reicht er alles an sie weiter."""
+    body = None
+
+    def __init__(self, make, get_over, get_view):
+        self.make, self.get_over, self.get_view, self.card, self._shown = make, get_over, get_view, None, []
+
+    def real(self):
+        if self.card is None:
+            self.card = self.make()
+            self.card.fill(self._shown)
+        return self.card
+
+    def fill(self, rows):
+        self._shown = list(rows)
+        if self.card is not None:
+            self.card.fill(rows)
+
+    @property
+    def rows(self):
+        return self._shown + LabelCard._stale_rows(self, self._shown) if self.card is None else self.card.rows
+
+    def popup(self, key):                                    # an die Abbildung gebunden: erst beim Rechtsklick bauen
+        self.real().popup(key)
+
+    def popup_empty(self, xy):
+        self.real().popup_empty(xy)
+
+    def __getattr__(self, name):
+        return getattr(self.real(), name)
+
+
 def move_extra_labels(extra, layout):
     """Gezogene eigene Labels (`xlab_<id>` im gemeldeten Layout): Lage in den Eintrag (Achsenbruchteile, gilt für jede
     Exportgröße) statt ins Layout je Größe; entfernt die Schlüssel aus layout. -> neue Liste oder None (keins bewegt)."""
@@ -1537,6 +1570,21 @@ def _step_titles(i):
     return {n: {pair[i] for pair in TEXTS_.values() if pair[0] in names} for n, names in STEP_TITLES.items()}
 
 
+class NoSteps:
+    """Ersatz für `StepColumn`, wenn die linke Spalte nur den Zustand trägt (neue Oberfläche): die Karten bleiben, wo sie sind,
+    das Verteilen auf Seiten kostete je Tab bis zu 0,1 s. `reveal` setzt der Tab."""
+    pages, buttons, bar, step = (), (), None, 0
+
+    def set_step(self, k, remember=True):
+        pass
+
+    def refresh(self):
+        pass
+
+    def reveal(self, widget):
+        pass
+
+
 class StepColumn(QObject):
     """Linke Spalte in Schritten: verteilt die Karten von `content` (QVBoxLayout) nach STEP_TITLES auf bis zu drei
     Seiten und setzt die Schrittleiste fest über die Spalte (`column` = Layout aus Spalte und Fußleiste). Die Karten
@@ -1959,17 +2007,23 @@ class EmptyGuide(QFrame):
         if panel is not None:
             self.panel = panel
         self.label.setText(guide_html(self.key, panel=self.panel))
-        self.fit_width()
+        if self.isVisible():                                 # sonst misst `showEvent`, mit der richtigen Schrift
+            self.fit_width()
+
+    WIDTHS = {}                                              # (Text, Schrift) -> Breite: ein Neuaufbau misst nicht noch einmal (15 ms)
 
     def fit_width(self):
         """Feld so breit wie die längste Zeile (höchstens 560 px) – mit der Schrift nach dem Stylesheet."""
-        from PySide6.QtGui import QTextDocument
-        doc = QTextDocument()
-        doc.setDefaultFont(self.label.font())
-        doc.setDocumentMargin(0)
-        doc.setHtml(self.label.text())
-        doc.setTextWidth(560)
-        self.label.setMaximumWidth(max(280, min(560, int(doc.idealWidth()) + 6)))
+        key = self.label.text(), self.label.font().key()
+        if key not in self.WIDTHS:
+            from PySide6.QtGui import QTextDocument
+            doc = QTextDocument()
+            doc.setDefaultFont(self.label.font())
+            doc.setDocumentMargin(0)
+            doc.setHtml(self.label.text())
+            doc.setTextWidth(560)
+            self.WIDTHS[key] = max(280, min(560, int(doc.idealWidth()) + 6))
+        self.label.setMaximumWidth(self.WIDTHS[key])
 
     def showEvent(self, ev):
         self.fit_width()
@@ -2229,9 +2283,10 @@ class PageTexts:
         self.tab, self.view, self.redraw = tab, view, redraw
         self.box = QGroupBox(T(title))
         self.box.setProperty("page_texts", True)          # neue Oberfläche: eigenes Thema der Seite (`add_page_figure`)
-        self.card = LabelCard(self.box, self.get, self.set,
-                              lambda w: tab.steps.reveal(w) if getattr(tab, "steps", None) else None,
-                              get_view=self.view)
+        def make():
+            return LabelCard(self.box, self.get, self.set,
+                             lambda w: tab.steps.reveal(w) if getattr(tab, "steps", None) else None, get_view=self.view)
+        self.card = LateLabels(make, self.get, self.view) if getattr(tab, "RAW_COLUMN", False) else make()
 
     def get(self):
         return dict(self.tab.st.get("text_over") or {})
@@ -2388,12 +2443,18 @@ class FigureTab(OwnRanges, QWidget):
         cv.addWidget(ls, 1)
         left = QWidget()
         ls.setWidget(left)
+        raw = self.RAW_COLUMN                              # Spalte trägt nur den Zustand und ist nie zu sehen
+        if raw:
+            left.setProperty("tidied", True)
+            STYLE.stays_hidden(left_col)
         self.lv = QVBoxLayout(left)
         self.build_controls()
         self.grp_common = self.common_box()
         self.lv.addWidget(self.grp_common)
         self.label_card = None
-        if self.LABEL_CARD:                                # Labels im Bild: eigener Text, ausblenden, zurücksetzen
+        if self.LABEL_CARD and raw:
+            self.label_card = self.late_labels()
+        elif self.LABEL_CARD:                              # Labels im Bild: eigener Text, ausblenden, zurücksetzen
             g = QGroupBox(T("lab_card"))
             self.label_card = LabelCard(g, self.label_over_all, self.set_label_over,
                                         lambda w: self.steps.reveal(w) if getattr(self, "steps", None) else None,
@@ -2405,9 +2466,12 @@ class FigureTab(OwnRanges, QWidget):
         hint.setContentsMargins(STYLE.CARD_PAD, 0, STYLE.CARD_PAD, 0)    # nicht breiter als der Karteninhalt
         self.lv.addWidget(hint)
         self.lv.addStretch(1)
-        align_forms(left.findChildren(QFormLayout))
+        if not raw:
+            align_forms(left.findChildren(QFormLayout))
         self.folds, self._to_right = [], []
         self.arrange()                                   # einklappen / Zeilen gruppieren / Ergebnisse nach rechts
+        if raw and any(g.findChildren(QFormLayout) for g, _t in self._to_right):     # Formulare auf Ergebnisseiten sieht man
+            align_forms(left.findChildren(QFormLayout))
         self.tf_card = None
         # Schrift und Rahmen: letzte Karte im Schritt Darstellung (nicht im Reaktionspfad: dort gilt das Format des Projekts)
         if self.TEXT_OPTS and hasattr(main, "update_text_format"):
@@ -2415,7 +2479,7 @@ class FigureTab(OwnRanges, QWidget):
             c_.box = QGroupBox(T("tf_title_colors" if self.COLOR_ROLES else "tf_title_lines" if self.LINE_STYLE
                                   else "tf_title"))
             QVBoxLayout(c_.box).addWidget(c_)
-            last = self.label_card.body if self.label_card is not None else self.grp_common   # bleibt die letzte Karte
+            last = self.grp_common if self.label_card is None or raw else self.label_card.body    # bleibt die letzte Karte
             self.lv.insertWidget(self.lv.indexOf(last) + 1, c_.box)
             c_.fold = STYLE.Fold(c_.box, f"{self.STATE_KEY}/text_format", main.settings, c_.differs)
             self.folds.append(c_.fold)
@@ -2430,13 +2494,12 @@ class FigureTab(OwnRanges, QWidget):
         if cap is not None:
             self.lv.removeWidget(cap)
             cap.setParent(None)
-        if self.RAW_COLUMN:
-            left.setProperty("tidied", True)
         STYLE.tidy(left)
         det = getattr(self, "det", None)                 # Einstellungen des gewählten Eintrags: erst nach Auswahl
         if isinstance(det, QGroupBox):
             STYLE.hint_when_disabled(det, T("card_select_first", t=det.title()))
-        ls.setWidgetResizable(True)
+        if not raw:                                       # misst den ganzen Inhalt
+            ls.setWidgetResizable(True)
         ls.setFrameShape(QFrame.NoFrame)
         ls.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         # Fußleisten bleiben sichtbar, auch wenn die Spalte gescrollt wird. Links: Zurücksetzen ▾ · Vorlagen ▾ … Weiter;
@@ -2464,14 +2527,14 @@ class FigureTab(OwnRanges, QWidget):
             self.btn_export.hide()                        # alte Oberfläche: Exportieren im Tab „Export“, Strg+E bleibt
         bar = side_bar(b_reset, self.btn_presets, self.btn_next, stretch_at=2)
         cv.addWidget(bar)
-        self.steps = StepColumn(left, cv, self.STEP_LABELS, settings=self.main.settings, name=self.STATE_KEY,
-                                next_button=self.btn_next,
-                                changed=lambda page: any(f.changed is not None and f.changed() for f in self.folds
-                                                         if page.isAncestorOf(f.group)))
+        self.steps = NoSteps() if raw else StepColumn(
+            left, cv, self.STEP_LABELS, settings=self.main.settings, name=self.STATE_KEY, next_button=self.btn_next,
+            changed=lambda page: any(f.changed is not None and f.changed() for f in self.folds if page.isAncestorOf(f.group)))
         # so breit wie der Inhalt, sonst schneidet die Spalte rechts ab (macOS blendet die Leiste aus); nach dem ersten
         # Anzeigen neu bestimmt (fit_left), weil Qt vor dem Stylesheet andere (unter Windows größere) Breiten meldet
         self._left_parts = (left, bar, ls, left_col)
-        left_col.setMinimumWidth(self._left_width())
+        if not raw:
+            left_col.setMinimumWidth(self._left_width())
         self.host = CanvasHost(self.canvas, self.fig, page=True)
         # Leer-Zustand: Anleitung (was herauskommt, welche Dateien, Schritte) statt einer weißen Abbildung
         act = getattr(self, self.GUIDE_ACTION[1], None) if self.GUIDE_ACTION else None
@@ -2514,7 +2577,7 @@ class FigureTab(OwnRanges, QWidget):
         self.kpi_box = kpi_corner(self.right_tabs)        # Ergebnis auf einen Blick, rechts in der Reiterzeile
         self.right_tabs.currentChanged.connect(lambda *_: self.refresh_summary())
         split.setSizes([left_col.minimumWidth(), 900])
-        self.column_fit = STYLE.fit_column(left, ls, bar, left_col, split)
+        self.column_fit = None if raw else STYLE.fit_column(left, ls, bar, left_col, split)
         self._render_pending, self._first_done, self._after_first = False, False, []
         self.sync_caption_bar()
         self.steps.refresh()
@@ -2935,7 +2998,8 @@ class FigureTab(OwnRanges, QWidget):
 
     def fit_left(self):
         """Linke Spalte auf ihre tatsächliche Mindestbreite (STYLE.ColumnFit, läuft auch von selbst bei Änderungen)."""
-        self.column_fit.fit()
+        if self.column_fit is not None:
+            self.column_fit.fit()
 
     # -- linke Spalte ordnen (Karten) -------------------------------------------
     def group_titled(self, key):

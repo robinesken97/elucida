@@ -1633,6 +1633,18 @@ class MainWindow(QMainWindow):
         old.deleteLater()
         return None if key in self._lazy else new
 
+    def _replace_or_drop(self, key, shown):
+        """Rückgängig: der Tab, der danach zu sehen ist, entsteht gleich neu, die übrigen erst beim Anzeigen (oder in einer Pause);
+        alle auf einmal kosteten bei geänderter Verbindung oder Schrift mehrere Sekunden."""
+        if getattr(self, "_relazy", False) or key == shown or not self._built(key):
+            return self.replace_tab(key)
+        view, self._relazy = self._tab_view(key), True
+        try:
+            self.replace_tab(key)
+        finally:
+            self._relazy = False
+        self._views[key] = view                                # Reiter und Bildlauf, wenn er wieder gebaut wird
+
     def open_tabs(self):
         return {self.main_tabs.widget(i) for i in range(self.main_tabs.count())}
 
@@ -2612,8 +2624,13 @@ class MainWindow(QMainWindow):
         prev = json.loads(self._snap())
         dump = lambda v: json.dumps(v, sort_keys=True, default=str)       # noqa: E731
         changed = {k for k in set(prev) | set(state) if dump(prev.get(k)) != dump(state.get(k))}
-        if changed & {"compound", "text", "text_tabs", "colors"}:
+        if changed & {"compound", "text", "colors"}:
             changed |= set(self._TAB_BUILD_ORDER) | {"eps"}
+        elif "text_tabs" in changed:                     # eigenes Textformat einzelner Tabs: nur diese
+            a, b = prev.get("text_tabs") or {}, state.get("text_tabs") or {}
+            own = {k for k in {*a, *b} if dump(a.get(k)) != dump(b.get(k))}
+            changed |= {"eps"} if "epsilon" in own else set()
+            changed |= {k for k in self._TAB_BUILD_ORDER if self._built(k) and getattr(self.__dict__[self._tab_spec(k)[0]], "STATE_KEY", None) in own}
         rules = lambda s: PRE.chosen((s.get("export") or {}).get(SIDOC.KEY), "rules")     # noqa: E731
         if "export" in changed and rules(prev) != rules(state):      # Datenregeln der SI: Grenzen in HRMS und EA
             changed |= {"hrms", "irms"}
@@ -2684,7 +2701,7 @@ class MainWindow(QMainWindow):
         else:
             for key in self._TAB_BUILD_ORDER:          # feste Reihenfolge wie beim Aufbau (DFT liest X-Ray)
                 if key in changed:
-                    self.replace_tab(key)
+                    self._replace_or_drop(key, tab)
             if "tab" in changed and tab in self._tab_keys:
                 self.main_tabs.setCurrentIndex(self._tab_keys.index(tab))
             if not eps_changed:
@@ -2795,6 +2812,8 @@ class MainWindow(QMainWindow):
         self._update_undo_actions()
         self.update_title()
         if self.project_dir:
+            if WARM.ON:
+                self.warmer.start()                    # verborgene Tabs, die jetzt wieder Platzhalter sind
             self.autosave_timer.start()                # Undo/Redo-Stand ebenfalls speichern
 
     def _load_state_into_ui(self, state, relazy=False):

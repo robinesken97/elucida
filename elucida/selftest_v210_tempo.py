@@ -495,6 +495,52 @@ def taking_back(b, report):
     report.append(f"Undo of moved labels and own texts draws again without rebuilding the tab ({len(seen)} tabs): OK")
 
 
+def undo_everywhere(b, report):
+    """Rückgängig, das alle Tabs betrifft (Name der Verbindung, Schrift): nur der offene Tab entsteht gleich neu, die übrigen beim
+    Zeigen; ein Textformat „nur dieser Tab“ lässt die anderen stehen."""
+    w = b.win
+    w.open_project(b.prj, ask=False, recent=False)
+    for k in ("cv", "irms", "hcell"):
+        w.show_tab(k)
+        pump(0.3)
+    w.irms_tab.right_tabs.setCurrentIndex(1)
+
+    def settled():
+        pump(0.1)
+        while w._restoring:
+            pump(0.05)
+    w.push_undo()
+    start, name = w._snap(), w.compound.get("name")
+    w.set_compound({**w.compound, "name": "AB-1"})
+    w.push_undo()
+    changed = w._snap()
+    w.undo()
+    settled()
+    assert w._snap() == start and w.compound.get("name") == name
+    assert w._built("hcell") and not w._built("cv") and not w._built("irms"), "only the open tab is rebuilt at once"
+    w.show_tab("irms")
+    pump(0.3)
+    assert w.irms_tab.F is not None and w.irms_tab.right_tabs.currentIndex() == 1
+    w.redo()
+    settled()
+    assert w._snap() == changed and w._built("irms") and not w._built("hcell")
+    w.undo()
+    settled()
+    for k in ("cv", "hcell", "irms"):
+        w.show_tab(k)
+        pump(0.3)
+    cv, hcell, start = w.cv_tab, w.hcell_tab, w._snap()
+    w.show_tab("cv")
+    pump(0.2)
+    w.tab_fmt["cv"] = {**w.text_format("cv"), "axis_size": 21.0}
+    w.push_undo()
+    assert w._snap() != start
+    w.undo()
+    settled()
+    assert w._snap() == start and w.hcell_tab is hcell and w.__dict__["cv_tab"] is not cv
+    report.append("Undo that concerns every tab rebuilds the open one, the others when shown; one tab's own font leaves the rest alone: OK")
+
+
 def run(section, report, out, demo_pub):
     with section:
         start_imports(report)
@@ -512,7 +558,7 @@ def run(section, report, out, demo_pub):
         pacing(report)
     bench = Bench(Path(out) / "v210_tempo", demo_pub)
     try:
-        for part in (building, warming, saving, cancelling, placing, taking_back):
+        for part in (building, warming, saving, cancelling, placing, taking_back, undo_everywhere):
             with section:
                 part(bench, report)
     finally:
