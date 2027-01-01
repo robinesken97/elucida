@@ -340,6 +340,11 @@ def overlay(bench, report, d):
         p = d / "jobs.out"
         p.write_text(one + Path(calc("j2", "BP86 def2-TZVP")).read_text(encoding="utf-8"), encoding="utf-8", newline="")
         assert TD.level(str(p), None, "TD-DFT", t.cache) == "PBE0/def2-SVP", TD.level(str(p), None, "TD-DFT", t.cache)
+        # Broken Symmetry: gedruckte Multiplizität 3 ist keine; Gegenprobe ohne die Lösung und mit einer im Job davor
+        ref = state_table(rows).replace("   1   25000.0", "  0-1A  ->  1-3A    3.099605   25000.0").replace("   2   32258.1", "  0-1A  ->  2-1A    3.999490   32258.1")
+        bs = "                                   MS(BS) =   0.0\n"
+        marks = [X.parse_tddft(calc(f"bs{k}", "PBE0 def2-SVP", *t_))["mult"] for k, t_ in enumerate(((bs, ref), (ref,), (bs, "INPUT FILE\n", ref)))]
+        assert marks == [[None, None], [3, 1], [3, 1]], marks
         # mit und ohne Spin-Bahn-Kopplung, zwei Rechnungen gewichtet, verschiedene Einstellungen
         t.add_calc([calc("zwei", "B3LYP def2-SVP", state_table(rows), soc)])
         pump(0.2)
