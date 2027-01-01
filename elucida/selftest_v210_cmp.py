@@ -277,6 +277,7 @@ def quantities(bench, report):
     from elucida.app import compare_xy as XY
     assert XY.numbers("0.23 ± 0.02") == [(0.23, "", "0.23 ± 0.02")] and XY.numbers("−1.5")[0][0] == -1.5 and XY.numbers("+0.38")[0][0] == 0.38 and XY.numbers("372 (sh), 290")[1][0] == 290
     assert XY.numbers("12.3 min")[0][:2] == (12.3, "min") and XY.numbers("142–143") is None and XY.numbers("<25 °C") is None and XY.numbers("1.234(5)")[0][0] == 1.234
+    assert XY.math("*E*_{1/2}") == "$\\mathit{E}$$_{\\mathrm{1/2}}$" and XY.math("*σ*") == "$\\mathtt{σ}$" and XY.math("*ε*") == "ε"
     cp, t = fresh(bench, "xy")
     t.render()
     assert t.st["x"]["kind"] == t.st["y"]["kind"] == "auto" and t.F is not None, t.st    # sinnvolle Vorgabe aus den vorhandenen Werten
@@ -349,6 +350,51 @@ def quantities(bench, report):
     report.append("Comparison quantity vs. quantity: displayed values, own values, line with standard error and R2 recalculated, other scales left out, methods named, exports: OK")
 
 
+def orbitals(bench, report):
+    """HOMO/LUMO-Vergleich: Energien und Abstand aus der Ausgabe selbst nachgelesen, Bilder, Warnung bei anderer Methode, offene Schale."""
+    import re
+    page(bench)
+    cp, t = fresh(bench, "mo", pics=True)
+    t = cp.tab
+    t.render()
+    rows = t.data()["rows"]
+    assert [r["name"] for _m, r, _c in rows] == ["S3", "S4"] and any("S2" in n for n in t._notes), t._notes
+    for _m, rec, c in rows:                                                                     # unabhängig vom Leser der App
+        text = next((Path(rec["dir"]) / "data" / "dft").glob("*opt_freq*.out")).read_text(encoding="utf-8")
+        lines = re.findall(r"^\s*\d+\s+(\d\.\d{4})\s+-?\d+\.\d+\s+(-?\d+\.\d+)\s*$", text[text.rindex("ORBITAL ENERGIES"):], re.M)
+        homo = max(float(e) for o, e in lines if float(o) > 1)
+        lumo = min(float(e) for o, e in lines if float(o) < 1)
+        assert np.allclose(c["mo"], [homo, lumo], atol=1e-3) and abs(float(c["gap"]) - (lumo - homo)) <= 0.0051, (c, homo, lumo)
+        shown = [CMP_text(a) for k, a in t.F.ann_items.items() if k.endswith(_m["key"])]
+        assert any(f"{abs(homo):.2f}" in s for s in shown) and any(f"{abs(lumo):.2f}" in s for s in shown) and c["gap"] + " eV" in shown, shown
+    assert sum(k.startswith("image_homo") or k.startswith("image_lumo") for k in t.F.axes_items) == 4
+    assert [x.get_text() for x in t.F.ax.get_xticklabels()] == ["S3", "S4"]
+    cap = t.si_caption("")
+    assert "HOMO" in cap and "B3LYP" in cap and "of the orbital density" in cap and "unrounded" in t.methods_text(), cap
+    files, bad = bench.export("all", bench.pub)
+    assert not bad, bad
+    csv_ = next(f for f in files if f.suffix == ".csv").read_text(encoding="utf-8-sig")
+    assert "S3 HOMO" in csv_ and "S4 LUMO" in csv_, csv_[:300]
+    c = rows[1][2]
+    keep = dict(c)
+    c["level"] = "PBE0/def2-SVP"
+    t.render()
+    assert any("PBE0/def2-SVP" in n for n in t._notes) and "PBE0" in t.si_caption("") and "not directly comparable" in t.methods_text()
+    c.update(keep, prog="Gaussian")                                                             # B3LYP ist je Programm anders definiert
+    t.render()
+    assert any("[Gaussian]" in n for n in t._notes) and "[Gaussian]" in t.si_caption("")
+    c.update(keep, mo=None, gap="")
+    t.render()
+    assert len(t.data()["rows"]) == 1 and any("S4" in n for n in t._notes)
+    c.update(keep)
+    cp.save()
+    report.append("Comparison HOMO/LUMO: energies and gap read from the output, pictures, other methods and programs flagged, open shells left out, exports: OK")
+
+
+def CMP_text(ann):
+    return ann.get_text().replace("\u2212", "-").replace("$", "")
+
+
 def core_r2(v):
     from elucida.core import uvvis as core
     return core.r2_text(v)
@@ -371,6 +417,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210_cmp: Größe gegen Größe mit Gerade
             quantities(bench(), report)
+        with section:
+            # v210_cmp: HOMO und LUMO mehrerer Verbindungen
+            orbitals(bench(), report)
     finally:
         if b is not None:
             b.close()

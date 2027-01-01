@@ -48,7 +48,10 @@ def math(markup):
         if "s" in s or "p" in s:
             out += ("$_{" if "s" in s else "$^{") + ("\\mathit{" if "i" in s else "\\mathrm{") + t.replace(" ", "\\ ") + "}}$"
         else:
-            out += f"$\\mathit{{{t}}}$" if "i" in s and len(t) > 1 else t      # einzelne Zeichen setzt `math_symbols` kursiv (auch griechische)
+            if "i" not in s or (len(t) == 1 and t in core._GREEK_QTY):   # griechische Größen setzt `fmt_text` kursiv in der Symbolschrift
+                out += t
+            else:
+                out += f"$\\{'mathtt' if re.search('[α-ωΑ-Ω]', t) else 'mathit'}{{{t}}}$"
     return out
 
 

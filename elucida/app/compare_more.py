@@ -103,9 +103,11 @@ def _dft(main):
         c = tab.calc_of(e)
         if c is None:
             continue
-        fr = frontier(tab.orb_table(e))
+        table = tab.orb_table(e)
+        fr = frontier(table)
         out.append({"uid": e.get("uid") or e["file"], "name": e.get("name") or "", "level": PG.level_of_theory(c),
-                    "gap": f"{core.round_half_up(fr[1] - fr[0], 2):.2f}".replace("-", MINUS) if fr else ""})
+                    "gap": f"{core.round_half_up(fr[1] - fr[0], 2):.2f}".replace("-", MINUS) if fr else "",
+                    "prog": c.get("program") or "", "mo": [round(v, 4) for v in fr] if fr else None, "table": bool(table)})
     return {"calcs": out}
 
 

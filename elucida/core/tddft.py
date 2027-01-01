@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 from elucida.core import broken_axis as BRK
 from elucida.core import energy_draw
 from elucida.core import log_axis as LOG_AXIS
+from elucida.core import name_axis as NAME_AXIS
 from elucida.core import uvvis as core
 from elucida.formats.calc import read_text
 
@@ -609,6 +610,8 @@ class SimpleFigure(core.Figure):
             if ylim[0] <= y0 <= ylim[1]:
                 ax.axhline(y0, color="0.6", lw=max(0.5, 0.6 * sc), ls=(0, (4, 3)), zorder=0.5)
         core.own_numbers(ax, cfg)
+        if cfg.get("x_names"):                             # Namen statt Zahlen (Energieniveaus im Vergleich)
+            NAME_AXIS.ticks(self)
         if breaks:
             BRK.finish(ax, breaks, xlim, max(0.6, sc), 4.0 * sc)
         energy_draw.draw(self)                             # zweite x-Achse (cfg["energy_axis"])

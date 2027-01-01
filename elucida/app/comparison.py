@@ -56,7 +56,7 @@ ALL_SOURCES = SOURCES + MORE.EXTRA                  # dazu die weiteren Stände 
 CURVE_POINTS = 600                                  # glatte Kurven (TD-DFT verbreitert): weniger Punkte genügen
 MAX_POINTS = 1500                                  # Kurven im Stand: höchstens so viele Punkte (Datei bleibt klein)
 MAX_CYCLES = 10                                    # CV: Zyklen 1 … 10 je Messung im Stand (dazu der ausgewertete)
-KINDS = ("cv", "spectra", "nmr", "hcell", "uvkin", "curves", "xy", "table", "panels")   # Reihenfolge im Menü „Neuer Vergleich …“
+KINDS = ("cv", "spectra", "nmr", "hcell", "uvkin", "curves", "xy", "mo", "table", "panels")   # Reihenfolge im Menü „Neuer Vergleich …“
 KIND_SOURCES = {"cv": ("cv",), "hcell": ("hcell",), "uvkin": ("uvkin",), "table": SOURCES}    # ohne Zustand des Vergleichs: alles, was er lesen könnte
 NORM_MIN = 0.02                                    # Normierungsbereich: Maximum darin mindestens 2 % des Spektrenmaximums
 EPR_NU_TOL = 2e-4                                  # gleiche Mikrowellenfrequenz (relativ), wie der EPR-Tab beim Dunkelspektrum
@@ -878,6 +878,8 @@ def needs(kind, st=None) -> tuple:
         return tuple(dict.fromkeys(k for v in SPECTRA_SOURCES.values() for k in v))
     if kind == "curves":
         return (TR.SOURCE[st["content"]],) if st and st.get("content") in TR.SOURCE else tuple(dict.fromkeys(TR.SOURCE.values()))
+    if kind == "mo":
+        return ("x_dft",)
     if kind == "xy":
         keys = [(st or {}).get(a) or {} for a in "xy"]
         src = tuple(dict.fromkeys(s for q in keys if q.get("kind") == "auto" and (s := col_source(q["key"]))))
@@ -4103,6 +4105,8 @@ class ComparePage(QWidget):
             from elucida.app.compare_panels import PanelsTab as cls
         elif kind == "nmr":
             from elucida.app.nmr_stack import NMRStackTab as cls
+        elif kind == "mo":
+            from elucida.app.compare_mo import OrbitalsTab as cls
         elif kind == "xy":
             from elucida.app.compare_xy import XYTab as cls
         elif kind == "curves":
