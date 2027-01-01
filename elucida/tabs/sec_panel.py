@@ -10,6 +10,7 @@ from elucida.app import project as PRJ
 from elucida.app.i18n import T
 from elucida.tabs import base as TABS
 from elucida.tabs import cv as CV
+from elucida.tabs import stated as SAID
 from elucida.tabs.auto_panel import ColorField
 from elucida.tabs.file_panel import FilePanelTab, put_number, row_keys
 from elucida.tabs.sec import MID_COLORS, SECTab, number_parts, numbers
@@ -145,7 +146,8 @@ class SECPanel(FilePanelTab, SECTab):
         t = self.topic("ref", T("pan_ref"))
         self.st_shift = self.entry(self.sp_shift)
         self._ref = [self.add_switch(t, T("pan_sec_from_cv"), self.cb_from_cv), t.field(T("sec_shift"), self.st_shift)]
-        self._electrode = t.field(T("pan_electrode"), *self.at(P.Line.of(self.ed_electrode)))
+        self._electrode = t.field(T("pan_electrode"), *self.at(P.Line.of(self.ed_electrode)), tip=T("ec_ref_tip"))
+        self._ref_ok = t.line(self.push(T("ec_ref_ok", ref=SAID.OLD_ELECTRODE), "check", self.confirm_electrode, T("ec_ref_ok_tip"), soft=True))
         t.add(P.Note(lambda: getattr(self, "ref_note", "") if self.has_potentials() else T("pan_sec_ref_none")))
         self._ref_dta = t.line(self.push(T("pan_sec_dta_add"), "open", self.choose_dta))
         self._add_dock("ref", "target", T("pan_ref"))
@@ -509,9 +511,10 @@ class SECPanel(FilePanelTab, SECTab):
         fc = str(getattr(self, "ref_label", None) or "").startswith("Fc")
         self.show_rows(self._ref, E)
         self._ref[1].setVisible(E and self.sp_shift.isEnabled())   # aus dem CV-Tab: der Wert steht im Satz darunter
-        self._electrode.setVisible(E and not fc)
+        self._electrode.setVisible(E and not (fc and st["ref_from_cv"]))    # eigene Verschiebung: ihr Wert gilt gegen die Elektrode
+        self._ref_ok.setVisible(E and not (fc and st["ref_from_cv"]) and self.preset_electrode())
         self._ref_dta.setVisible(not E and not st.get("dta"))
         self._ref[1].label.setText(self.lbl_shift.text())
         self._ref[1].label.setToolTip(self.sp_shift.toolTip())
-        name = "Fc⁰/⁺" if fc else st["electrode"]
+        name = "Fc⁰/⁺" if fc else st["electrode"] or "?"
         self.topics["ref"].info = T("pan_vs", ref=name) if E else ""

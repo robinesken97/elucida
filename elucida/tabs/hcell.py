@@ -142,13 +142,23 @@ def parse_cycles(text):
     return sorted(out), bad
 
 
+_REF_CHARGE = re.compile(r"(.*?[A-Za-z)\]])([0-9]?[+−-]?/[+−-][0-9]?|[+−-]/[0-9]?)")       # „Ag0/+“: Paar am Ende
+
+
 def ref_axis(ref):
     """Referenz für die Achse wie CV/SEC: „Ag0/+“ -> Ag$^{0/+}$, Ziffern in Formeln tief (AgNO$_3$)."""
     ref = str(ref).strip()
-    m = re.fullmatch(r"(.*?[A-Za-z)\]])([0-9]?[+−-]?/[+−-][0-9]?|[+−-]/[0-9]?)", ref)
+    m = _REF_CHARGE.fullmatch(ref)
     if m:
         return CV.axis_ref(m[1]) + "$^{" + m[2].replace("−", "-") + "}$"
     return CV.axis_ref(ref)
+
+
+def ref_html(ref):
+    """Dasselbe für die Unterschrift: Ag<sup>0/+</sup>."""
+    from elucida.si.lines import chem_html
+    m = _REF_CHARGE.fullmatch(str(ref).strip())
+    return chem_html(m[1]) + f"<sup>{m[2]}</sup>" if m else chem_html(ref)
 
 
 def _pale(color):
@@ -866,7 +876,7 @@ class HCellTab(TABS.FigureTab):
         cfg["xlim"] = [0.0, nmax + max(1.0, 0.03 * nmax)] if st["x_auto"] else [st["x_min"], st["x_max"]]
         cfg["ylim"] = [0.0, y1]
         cfg["xlabel"] = "cycle number"
-        cfg["ylabel"] = "capacity [%]" if pct else "capacity [mAh]"
+        cfg["ylabel"] = "capacity [% of theoretical]" if pct else "capacity [mAh]"
         cfg["scatter"] = cfg["legend_beside"] = True
         return cfg, curves, [], []
 
@@ -969,7 +979,9 @@ class HCellTab(TABS.FigureTab):
         x0, x1 = cfg["xlim"]
         self._cyc_x = {lb["key"]: round((lb["lam"] - x0) / (x1 - x0), 6) for lb in labels}
         cfg["xlabel"] = "t [h]"
-        cfg["ylabel"] = f"E [V vs. {ref_axis(st['ref'])}]" if st["ref"] else "E [V]"
+        cfg["ylabel"] = "cell voltage [V]" if e.get("volt") == "cell" else f"E [V vs. {ref_axis(st['ref'])}]" if st["ref"] else "E [V]"
+        if not st["ref"] and e.get("volt") != "cell":
+            self.add_note(T("hcell_ref_missing" if e.get("volt") == "reference" else "hcell_volt_missing"))
         cfg["legend_beside"] = True
         return cfg, curves, labels, []
 
@@ -1144,7 +1156,7 @@ class HCellTab(TABS.FigureTab):
 
     # -- SI ---------------------------------------------------------------------------------
     def si_caption(self, name):
-        """Kapazität: „Symmetric charge–discharge H-cell cycling of **X** (c active material in Elektrolyt).“
+        """Kapazität: „Charge–discharge H-cell cycling of **X** (c active material in Elektrolyt).“
         Potential: Abbruchpotentiale und Strom aus der Datei."""
         import html
         from elucida.si.lines import chem_html
@@ -1156,7 +1168,9 @@ class HCellTab(TABS.FigureTab):
         if st["view"] == "potential":
             foc = next((r for r in res if r[0]["uid"] == st["current"]), res[0] if res else None)
             m = foc[1]["meta"] if foc else {}
-            h = f"Potential over time during the cycling of {b}"
+            volt = foc[0].get("volt") if foc else None
+            h = ("Cell voltage" if volt == "cell" else "Potential" + (f" (vs. {ref_html(st['ref'])})" if st["ref"] else
+                 " (vs. reference electrode)" if volt == "reference" else "")) + f" over time during the cycling of {b}"
             cuts = []
             if m.get("charge_cut_V") is not None:
                 cuts.append(f"charge {_num(m['charge_cut_V'])} V")
@@ -1173,7 +1187,9 @@ class HCellTab(TABS.FigureTab):
         conc, solv = st.get("cap_conc", "").strip(), st.get("cap_solvent", "").strip()
         inner = " ".join(x for x in ((chem_html(conc) + " active material") if conc else "",
                                      ("in " + chem_html(solv)) if solv else "") if x)
-        out = f"Symmetric charge–discharge H-cell cycling of {b}" + (f" ({inner})" if inner else "") + "."
+        pct = st["unit"] == "pct" and res and all(r[4] for r in res)
+        out = f"Charge–discharge H-cell cycling of {b}" + (f" ({inner})" if inner else "") + (
+            "; capacities in percent of the theoretical capacity." if pct else ".")
         skip = [(html.escape(r[0]["label"]), left_out(r[3])) for r in res if left_out(r[3])]
         out += skipped_text(skip, len(res))
         fits = [f for r in res for f in [self._fade.get(r[0]["uid"])] if f and f["cycle"]] if st.get("show_fade") else []

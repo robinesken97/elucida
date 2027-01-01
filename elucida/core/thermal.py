@@ -172,8 +172,8 @@ def dsc_onset(T_C, flow, base, T_peak, exo, unit="W/g", mass_mg=None, window_K=1
 
 
 @TBL.marks
-def dsc_text(area=None, onset=None, gas=""):
-    """Englischer Methodentext zu dsc_area und dsc_onset."""
+def dsc_text(area=None, onset=None, gas="", mass_mg=None):
+    """Englischer Methodentext zu dsc_area und dsc_onset; mass_mg: nur, wenn durch die Probenmasse geteilt wurde."""
     m, res = [], []
     if onset is not None:
         m.append("The extrapolated onset temperature is the intersection of the baseline before the peak (straight line fitted "
@@ -185,6 +185,11 @@ def dsc_text(area=None, onset=None, gas=""):
                  f"{plain(area['T1'])} and {plain(area['T2'])} °C over "
                  + ("the recorded time." if area["time"] == "recorded" else
                     f"time, calculated from the constant heating rate of {plain(area['rate'])} K min-1."))
+        if area.get("half"):
+            m.append(f"The heat flow at these limits was averaged over ±{plain(area['half'])} K.")
+        if mass_mg:
+            m.append(f"The heat flow was divided by the sample mass of {mass_mg:.4g} mg.")
+        m.append("`T`peak is the temperature of the largest deviation from this baseline.")
         res.append(f"`T`peak = {core.round_half_up(area['T_peak'], 1):.1f} °C")
         res.append(f"Δh = {sig(area['dh'])} J g-1 ({'endothermic' if area['endo'] else 'exothermic'})")
         if area["dH_kJ_mol"] is not None:

@@ -391,7 +391,8 @@ def dsc_eval(e, d, M=None):
 
 
 def dsc_text(e, r, M=None):
-    paras = [TH.dsc_text(x["area"], x["onset"], e.get("gas") or "", marked=True) for x in r["rows"] if x["area"]]
+    mass = r["mass"] if r["curve"]["unit"] == "mW" else None
+    paras = [TH.dsc_text(x["area"], x["onset"], e.get("gas") or "", mass, marked=True) for x in r["rows"] if x["area"]]
     t = _join(paras, r["curve"]["program"])
     if t and M is not None:
         a, b = t.split("\n\n")

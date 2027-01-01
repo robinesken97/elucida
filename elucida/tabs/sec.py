@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog
 
 from elucida.tabs import cv as CV
 from elucida.tabs import base as TABS
+from elucida.tabs import stated as SAID
 from elucida.app.i18n import T
 from elucida.app import curve_colors as CCOL
 from elucida.app import project as PRJ
@@ -71,6 +72,18 @@ def potentials(spectra, gamry, offset_s=0.0, with_outside=False):
     ts = np.array([(s["time"] - t0).total_seconds() + offset_s for s in spectra])
     out = np.interp(ts, T[o], E[o])                   # außerhalb: Start- bzw. Endpotential
     return (out, int(np.sum((ts < T.min() - 30) | (ts > T.max() + 30)))) if with_outside else out
+
+
+def beyond_record(spectra, gamry, offset_s=0.0):
+    """Je Spektrum: aufgenommen vor dem ersten oder nach dem letzten Punkt der Potentialmessung (um mehr als einen Messabstand)?
+    Dort gibt es kein gemessenes Potential, `potentials` nimmt Start- bzw. Endpotential."""
+    t0 = gamry_start(gamry["meta"])
+    T = np.concatenate([c["T"] for c in gamry["cycles"]])
+    if t0 is None or any(s["time"] is None for s in spectra) or len(T) < 2 or not np.isfinite(T).all():
+        return np.zeros(len(spectra), bool)
+    ts = np.array([(s["time"] - t0).total_seconds() + offset_s for s in spectra])
+    gap = float(np.median(np.diff(np.sort(T))))
+    return (ts < T.min() - gap) | (ts > T.max() + gap)
 
 
 def file_number(name):
@@ -311,9 +324,10 @@ class SECTab(TABS.FigureTab):
     DEFAULT_STATE = dict(TABS.COMMON_DEFAULTS, x_min=250.0, x_max=850.0, ymax=0.0, spec_files=[], dta=None,
                          mode="spectra", first=1, last=0, highlight=True, mid="", gradient=False, diff=False,
                          baseline=False, bands="", trace_lams="", fit=True, offset_s=0.0, e_shift=0.0,
-                         electrode="Ag/AgNO₃", ref_from_cv=False, cap_solvent="", cap_start="", cap_mid="",
+                         electrode="", ref_from_cv=False, cap_solvent="", cap_start="", cap_mid="",
                          cap_end="", quantity="abs", map_mode="none", map_start=0.0, map_step=0.0, map_table="",
                          map_ok=False, import_note="", hm_cmap="viridis", hm_cmap_d="RdBu_r", hm_cmax=0.0)
+    OLD_DEFAULTS, OLD_DATA = {"electrode": SAID.OLD_ELECTRODE}, ("spec_files", "dta")
 
 
     def arrange(self):
@@ -358,6 +372,8 @@ class SECTab(TABS.FigureTab):
         self.lbl_shift = STYLE.SciLabel(T("sec_shift"))           # mit „aus CV-Tab“: Name der Referenz (_sync_shift)
         f.addRow(self.lbl_shift, row)
         self.ed_electrode = QLineEdit(st["electrode"])
+        self.ed_electrode.setPlaceholderText(T("ec_ref_ph"))
+        self.ed_electrode.setToolTip(T("ec_ref_tip"))
         f.addRow(T("cv_electrode"), self.ed_electrode)
         self.lv.addWidget(g)
 
@@ -577,7 +593,7 @@ class SECTab(TABS.FigureTab):
     def collect(self):
         self.st.update(offset_s=self.sp_offset_s.value(),        # zeigt das Feld den CV-Wert, bleibt der eigene
                        e_shift=self.st["e_shift"] if getattr(self, "_shift_cv", False) else self.sp_shift.value(),
-                       ref_from_cv=self.cb_from_cv.isChecked(), electrode=self.ed_electrode.text().strip() or "Ag/AgNO₃",
+                       ref_from_cv=self.cb_from_cv.isChecked(),
                        mode=self.cmb_mode.currentData(), first=self.sp_first.value(), last=self.sp_last.value(),
                        highlight=self.cb_highlight.isChecked(), mid=self.ed_mid.text().strip(),
                        gradient=self.cb_gradient.isChecked(),
@@ -587,6 +603,7 @@ class SECTab(TABS.FigureTab):
                        map_start=self.sp_map_start.value(), map_step=self.sp_map_step.value(),
                        map_table=self.ed_map.toPlainText(), map_ok=self.cb_map_ok.isChecked(),
                        hm_cmax=self.sp_hm_cmax.value())
+        SAID.named(self.st, "electrode", self.ed_electrode.text().strip())
         cm = self.cmb_hm_cmap.currentData()                  # Liste kann noch die der anderen Größe sein
         if cm:
             self.st["hm_cmap_d" if cm in DIV_CMAPS else "hm_cmap"] = cm
@@ -660,7 +677,7 @@ class SECTab(TABS.FigureTab):
         self.gone = len(st["spec_files"]) - len(files)     # verschoben/gelöscht: melden, nicht still weglassen
         sp = [self.cache(("bws", p), lambda p=p: read_spectrum(p)) for p in files]
         sp.sort(key=lambda s: (s["time"] is None, s["time"] or 0, _natural(s["name"])))
-        E, self.outside, self.map_notes = None, 0, []
+        E, self.outside, self.map_notes, self.beyond = None, 0, [], None
         g = None
         if st.get("dta") and Path(st["dta"]).exists() and sp:
             g = self.cache(("cv", st["dta"]), lambda: CV.read_gamry(st["dta"]))
@@ -670,7 +687,13 @@ class SECTab(TABS.FigureTab):
                 sp, E = [s for s, k in zip(sp, keep) if k], E[keep]
         elif g is not None:
             E, self.outside = potentials(sp, g, st["offset_s"], with_outside=True)
+            self.beyond = None if E is None else beyond_record(sp, g, st["offset_s"])
         return sp, E
+
+    def n_beyond(self, sel):
+        """Zahl der gezeigten Spektren ohne gemessenes Potential (vor oder nach der Potentialmessung)."""
+        b = getattr(self, "beyond", None)
+        return 0 if b is None else int(sum(bool(b[i]) for i in sel))
 
     def map_sentence(self):
         """Herkunft der Potentiale einer Serie ohne Zeitstempel (Methodentext, Unterschrift)."""
@@ -690,8 +713,39 @@ class SECTab(TABS.FigureTab):
         self.ref_note = ""
         if st["ref_from_cv"]:
             off, label, self.ref_note = self.main.cv_tab.reference_offset()
-            return off, (label if label.startswith("Fc") else st["electrode"])
-        return st["e_shift"], ("Fc$^{0/+}$" if st["e_shift"] else st["electrode"])
+            return off, (label if label.startswith("Fc") else SAID.electrode(st["electrode"]))
+        return st["e_shift"], ("Fc$^{0/+}$" if st["e_shift"] else SAID.electrode(st["electrode"]))
+
+    def preset_electrode(self):
+        return SAID.is_preset(self.st, "electrode", SAID.OLD_ELECTRODE)
+
+    def confirm_electrode(self):
+        """Die frühere Vorgabe stimmt: ab jetzt eine Angabe des Nutzers."""
+        self.st["electrode_named"] = True
+        self.timer.start()
+
+    def electrode_note(self):
+        """Hinweis, wenn die Achse gegen die Elektrode läuft und niemand sie angegeben hat (Gamry-Dateien nennen keine)."""
+        if str(self.e_offset()[1]).startswith("Fc"):
+            return ""
+        return (T("ec_ref_empty") if not self.st["electrode"] else
+                T("ec_ref_unstated", axis=self.st["electrode"]) if self.preset_electrode() else "")
+
+    def shift_sentence(self):
+        """Woher die Skala der Achse kommt (Methodentext)."""
+        st, (off, lab) = self.st, self.e_offset()
+        if not str(lab).startswith("Fc"):
+            return f"Potentials are given vs. {lab}."
+        if not st["ref_from_cv"]:
+            return SAID.entered_shift(off, st["electrode"])
+        cv = self.main.cv_tab
+        if cv.st["ref_mode"] != "internal":
+            return SAID.entered_shift(off, cv.st["ref_electrode"])
+        comp, val = cv.st["ref_compound"], cv.st["ref_value"]
+        return (f"Potentials were converted to the ferrocene/ferrocenium scale (Fc0/+) with the half-wave potential of "
+                f"{CV.REF_NAMES_EN.get(comp, ('the internal standard', ''))[0]} from cyclic voltammetry ({SAID.volts(off + val)} V vs. "
+                f"{SAID.electrode(cv.st['ref_electrode'])}" + ("" if comp == "fc" else f", corresponding to {SAID.volts(val, 2)} V vs. Fc0/+")
+                + ").")
 
     def _sync_shift(self):
         """Feld „E(Fc⁺/Fc) gemessen“ zeigt den eigenen Wert; mit „aus CV-Tab“ gesperrt E½ der Referenz des CV-Tabs unter
@@ -927,6 +981,10 @@ class SECTab(TABS.FigureTab):
             info.append(T("sec_no_time"))
         elif E is not None and self.outside:              # > 30 s außerhalb (Ruhepotential davor ist normal)
             info.append(T("sec_outside", n=self.outside))
+        elif E is not None and self.n_beyond(sel):           # kurz davor oder danach: nur sagen, welches Potential da steht
+            info.append(T("sec_beyond", n=self.n_beyond(sel)))
+        if E is not None and self.electrode_note():
+            self.add_note(self.electrode_note())               # unter der Abbildung wie im CV-Tab
         if info == [self.ref_note]:                        # nur der Referenzhinweis: Platzhalter bleibt sichtbar
             info.insert(0, T("results_none_plain"))
         self.lbl_info.setText("\n".join(info))
@@ -1073,6 +1131,10 @@ class SECTab(TABS.FigureTab):
             fe = lambda v: TABS.core.fmt_num(v, 2)                                           # noqa: E731  wie bisher, nie „−0.00“
             h += (f" Starting potential (vs. {ref}): {fe(E[i0] - off)} V; End potential (vs. {ref}): "
                   f"{fe(E[i1] - off)} V.")
+            own = st["e_shift"] if not st["ref_from_cv"] else off if self.main.cv_tab.st["ref_mode"] == "manual" else 0.0
+            if own:
+                s = SAID.entered_shift_caption([own], st["electrode"] if not st["ref_from_cv"] else self.main.cv_tab.st["ref_electrode"])
+                h += " " + s[0].upper() + s[1:] + "."
             if sp[0].get("merged"):
                 h += " " + self.map_sentence()
         return h
@@ -1092,6 +1154,17 @@ class SECTab(TABS.FigureTab):
         clock = ("Each spectrum was assigned the potential at its acquisition time, interpolated from the "
                  "time-resolved potentiostat record" + (f" (time offset {st['offset_s']:g} s)" if st["offset_s"] else "")
                  + ".")
+        sp = []
+        if source or getattr(self, "_e_used", False):
+            try:
+                sp, _e = self.series()
+            except Exception:                              # unlesbare Datei: meldet das Zeichnen selbst
+                sp = []
+        n_out = self.n_beyond(self.selection(len(sp))) if sp else 0
+        if n_out and not source:
+            clock += (f" {n_out} of the spectra shown {'was' if n_out == 1 else 'were'} recorded before or after the potential record "
+                      "and assigned its first or last potential.")
+        source, clock = (x and f"{x} {self.shift_sentence()}" for x in (source, clock))
         q = "raw signal" if st["quantity"] == "raw" else "absorbance"
         steps = ((f"Each spectrum was corrected by subtracting its mean {q} between 780 and 820 nm. "
                   if getattr(self, "_bl_applied", False) else "")

@@ -84,7 +84,7 @@ def read_bruker_d(path) -> dict:
     if not spectra:
         raise ValueError("keine MS1-Linienspektren gefunden")
     return {"sample": props.get("SampleName", p.stem), "instrument": (props.get("InstrumentName") or "").strip(),
-            "polarity": "±" if len(pols) > 1 else ("-" if pols == {1} else "+"), "ionisation": "ESI",
+            "polarity": "±" if len(pols) > 1 else ("-" if pols == {1} else "+"), "ionisation": "",   # steht nicht im Index
             "spectra": spectra, "spectrum_polarity": pol_of, "kind": "raw"}
 
 

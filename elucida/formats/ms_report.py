@@ -129,7 +129,7 @@ def read_ms_docx(path) -> dict:
     struct_ = cdx_structure(cdx) if cdx else None
     return {"sample": field("sample name"), "formula": formula, "structure": struct_,
             "exact_mass": float(exact) if re.fullmatch(r"\d+(\.\d+)?", exact) else None,
-            "ionisation": ionisation or "ESI", "polarity": polarity or "+",
+            "ionisation": ionisation, "polarity": polarity,
             "mz": sorted(set(mz)), "remark": field("magnification") or field("remarks")}
 
 

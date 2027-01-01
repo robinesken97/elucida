@@ -40,10 +40,10 @@ def _columns(tt, taus, irf=None, shift=0.0):
     return np.column_stack(cols + [np.ones_like(tt)])
 
 
-def fit_decay(t, y, n_exp=1, irf=None, start=0.0):
+def fit_decay(t, y, n_exp=1, irf=None, start=0.0, counts=None):
     """Abklingkurve fitten. t [ns] aufsteigend; irf: (t_irf, y_irf) oder None; start [ns] nach dem Maximum (nur ohne
     IRF). -> dict(n_exp, A, tau, ci_tau, frac, B, shift, chi2_red, weighted, n, dof, t, fit, resid, t0, tau_amp,
-    tau_int, at_bound) oder ValueError (zu wenig Punkte, IRF ohne gleichmäßiges Raster)."""
+    tau_int, at_bound); counts: Zählraten ja/nein, None = an den ganzen Zahlen erkannt; oder ValueError (zu wenig Punkte, IRF ohne gleichmäßiges Raster)."""
     t, y = np.asarray(t, float), np.asarray(y, float)
     n_exp = 2 if n_exp == 2 else 1
     if irf is None:
@@ -59,7 +59,9 @@ def fit_decay(t, y, n_exp=1, irf=None, start=0.0):
     n_par = 2 * n_exp + 1 + (g is not None)
     if len(tt) < n_par + 3:
         raise ValueError("too few points")
-    counts = is_counts(yy)
+    if counts and not np.all(yy >= 0):
+        raise ValueError("negative counts")
+    counts = is_counts(yy) if counts is None else bool(counts)
     w = 1.0 / np.maximum(yy, 1.0) if counts else np.ones_like(yy)
     sw = np.sqrt(w)
     dt = float(np.median(np.diff(tt)))

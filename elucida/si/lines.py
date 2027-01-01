@@ -221,8 +221,8 @@ def methods_html(text):
     h = re.sub(r"α2(?=·)", "<i>α</i><sup>2</sup>", h)            # Klingler–Kochi exp(−α2·n·F·ΔEp/RT)
     h = re.sub(r"\bD([OR])(?= = )", r"<i>D</i><sub>\1</sub>", h)   # DO = DR = D
     h = re.sub(r"(?<![A-Za-zα-ωΑ-Ω])(?<!<i>)([τλΦεχναψβ])(?![A-Za-zα-ω])", r"<i>\1</i>", h)   # Griechisch: Größe
-    h = re.sub(r"(?<![A-Za-z0-9_])([A-Za-z])(?=_[A-Za-z0-9])", r"<i>\1</i>", h)   # A_0, k_r, Q_theo
-    h = re.sub(r"(?:(?<=[A-Za-zνΔτλΦχ²])|(?<=</i>))_([A-Za-z0-9]+(?:,[A-Za-z0-9]+)*)", r"<sub>\1</sub>", h)
+    h = re.sub(r"(?<![A-Za-z0-9_])([A-Za-z])(?=_[A-Za-z0-9∞])", r"<i>\1</i>", h)   # A_0, k_r, Q_theo
+    h = re.sub(r"(?:(?<=[A-Za-zνΔτλΦχ²])|(?<=</i>))_([A-Za-z0-9∞]+(?:,[A-Za-z0-9]+)*)", r"<sub>\1</sub>", h)
     return MARK.sub(r"<i>\1</i>", h)
 
 
@@ -353,6 +353,14 @@ def uvvis_line(results, cfg, solvent: str = ""):
     return plain, html
 
 
+def kept_text(info):
+    """Was die Reihen-Basislinie mit einem zu c proportionalen Anteil im Fenster gemacht hat: belassen oder keiner da."""
+    how = ("linear regression of the window absorbance against `c`; criterion: slope larger than twice its standard error")
+    if info.get("kept_slope"):
+        return f"; a contribution proportional to the concentration in this range ({how}) was retained"
+    return f"; no contribution proportional to the concentration was found in this range ({how})"
+
+
 @marks
 def eps_methods(cfg, results, spectra, solvent: str = "", with_results: bool = True):
     """SI-Text (englisch) zur ε-Bestimmung einer Verdünnungsreihe nach prepare_series: Basislinie, Fit A/d = m·c + b
@@ -379,14 +387,17 @@ def eps_methods(cfg, results, spectra, solvent: str = "", with_results: bool = T
         txt = (f"Each spectrum was baseline-corrected by its median absorbance between {a:.0f} and {b:.0f} nm "
                "(the range of lowest absorbance of the most concentrated solution)")
         if cfg.get("baseline_mode") == "series" and len(spectra) >= 3:
-            txt += ("; a contribution proportional to the concentration in this range (linear regression of the "
-                    "window absorbance against `c`, kept if the slope exceeded twice its standard error) was retained")
+            txt += kept_text(bl)
         m[1] = txt + "."
     sampling = "interpolated at the band wavelength"
     if cfg.get("avg_window_nm"):
         sampling = f"averaged over ±{cfg['avg_window_nm']:g} nm around the band wavelength"
     snap = (f", which was set to the local maximum within ±{cfg['snap_window_nm']:g} nm of the most concentrated "
             "unsaturated spectrum" if cfg.get("snap_window_nm") else "")
+    from elucida.core import band_position as BPOS
+    where = BPOS.text(cfg.get("_band_pos"), cfg["max_abs_fit"], [r["lam"] for r in fitted])
+    if where:
+        m.append(where)
     cuts = sorted({float(r["cutoff"]) for r in fitted})
     cut_txt = (f"`A` ≤ {cuts[0]:g}" if len(cuts) == 1 else
                f"`A` ≤ {cfg['max_abs_fit']:g} (band-specific limits: " + ", ".join(

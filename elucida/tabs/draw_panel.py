@@ -231,6 +231,7 @@ class SynthPanel(DrawPanel, SYN.SynthTab):
         self.b_scheme.clicked.connect(self.rows_from_scheme)
         self.b_add = add
         t.line(add, self.b_scheme)
+        self.f_per = t.field(T("syn_per"), P.Stepper(self.sp_per), tip=T("syn_per_tip"))
         r = self.row_box = t.add(P.Topic())
         self.h_row = r.head("")
         self.h_row.setTextFormat(Qt.RichText)
@@ -381,7 +382,7 @@ class SynthPanel(DrawPanel, SYN.SynthTab):
             return
         head, row = self.tbl.horizontalHeader().sizeHint().height() + 2, STYLE.CHECK_ROW_H
         top = self.tbl.mapTo(self.card, QPoint(0, 0)).y() + self.card.scroll.verticalScrollBar().value()
-        free = self.card.height() - top - self.b_add.sizeHint().height() - 36
+        free = self.card.height() - top - self.b_add.sizeHint().height() - self.f_per.sizeHint().height() - P.ROW_GAP - 36
         self.tbl.setFixedHeight(min(head + max(len(self.st.get("reagents") or ()), 3) * row, max(free, head + 3 * row)))
 
     def row_menu(self, row, button):

@@ -77,6 +77,7 @@ DEFAULTS = {
     "peak_range_nm": [230, None],            # Bereich der automatischen Peaksuche
     "peak_min_prominence": 0.05,             # relativ zur Peakhöhe
     "bands_add_auto": False,                 # Liste in wavelengths_nm zusätzlich zur Automatik
+    "band_pos": "raw",                       # Lage gefundener Banden: raw = ungeglättetes Maximum | smooth (bis 2.0)
     "find_shoulders": False,                 # Schultern automatisch suchen
     "band_cutoff": {},                       # {λ (gerundet): Cutoff A} pro Bande
     "band_hidden": [],                       # λ (gerundet), die nicht im Bild erscheinen
@@ -2885,11 +2886,14 @@ def prepare_series(cfg, spectra, tag=""):
     cfg["peak_range_nm"] = [None if lo in (None, -np.inf) else float(lo),
                             None if hi in (None, np.inf) else float(hi)]
     manual = [] if cfg["wavelengths_nm"] in ("auto", None, []) else [float(v) for v in cfg["wavelengths_nm"]]
-    auto = []
+    from elucida.core import band_position as BPOS
+    auto, cfg["_band_pos"] = BPOS.place([], spectra, cfg)
     if not manual or cfg.get("bands_add_auto"):
-        auto = detect_peaks(spectra, cfg)
+        found = detect_peaks(spectra, cfg)
+        auto, cfg["_band_pos"] = BPOS.place(found, spectra, cfg)
         if cfg.get("find_shoulders"):
-            auto += detect_shoulders(spectra, cfg, auto)
+            sh = detect_shoulders(spectra, cfg, found)
+            auto, cfg["_band_pos"]["shoulders"] = auto + sh, sh
         log("  " + T("peaks_found", l=", ".join(f"{l_:g}" for l_ in sorted(auto)) or "–"))
     cfg["wavelengths_nm"] = sorted(manual + [a for a in auto if all(abs(a - m) > 5 for m in manual)])
     results = evaluate(cfg, spectra)

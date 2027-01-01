@@ -21,6 +21,7 @@ from elucida.tabs import base as TABS
 from elucida.core import uvvis as core
 from elucida.app.i18n import T, to_en
 from elucida.core import tables as TBL
+from elucida.formats.ms_report import IONISATIONS
 from elucida.app import project as PRJ
 from elucida.app import removal as RM
 from elucida.formats import mzml as MZ
@@ -30,7 +31,7 @@ from elucida.app import style as STYLE
 from elucida.app.style import HINT_CSS, HintLabel, make_form
 from elucida.formats.bruker_ms import spectra_of
 from elucida.formats.ms_report import pdf_image_array, pdf_image_png, read_ms_report
-from elucida.tabs.ir_ea import mono_mass
+from elucida.tabs.ir_ea import formula_html, mono_mass
 from elucida.core import ms_flags as FLAGS
 from elucida.core import ocr as OCR
 from elucida.formats.ms_report import header_line
@@ -212,13 +213,15 @@ class HRMSTab(TABS.FigureTab):
     SI_CAPTION = "HR-MS spectrum of {name}."
     X_RANGE = (10.0, 5000.0, 2, 0.5)
     XRANGE_TEXT = "ms_xrange"
-    RESET_KEEP = ("ms_file", "ms_raw", "ms_rt", "adduct", "ms_part", "found", "found_pick", "found_pdf", "found_manual", "ms_img",
+    RESET_KEEP = ("ms_ionis", "ms_file", "ms_raw", "ms_rt", "adduct", "ms_part", "found", "found_pick", "found_pdf", "found_manual", "ms_img",
                   "mz_labels")                                 # welche m/z im Bild stehen
     # found: None | m/z aus dem Bericht | "raw" | "pick" (found_pick) | "pdf" (found_pdf: per Klick aus der Kandidatenliste
     # eines unbekannten PDF) | "manual" (found_manual: von Hand); ms_img: Nummer des Bildes aus dem PDF-Bericht (0 = keins)
     DEFAULT_STATE = dict(TABS.COMMON_DEFAULTS, x_min=100.0, x_max=1000.0, ymax=0.0, ms_file=None, ms_raw=None,
                          ms_rt=None, adduct="M+H", found=None, found_pick=None, found_pdf=None, found_manual=None,
-                         ms_img=0, show_calc=True, mz_labels=True)
+                         ms_img=0, show_calc=True, mz_labels=True, ms_ionis="")
+    # Ionisierung: "" = laut Datei, sonst die gewählte; „old“ = Daten aus der Zeit, als ohne Angabe „ESI“ in der Zeile stand
+    OLD_DEFAULTS, OLD_DATA = {"ms_ionis": "old"}, ("ms_file", "ms_raw", "found_manual")
 
     def build_controls(self):
         st = self.st
@@ -281,6 +284,13 @@ class HRMSTab(TABS.FigureTab):
         self.fill_adducts(0)
         self.cmb_adduct.setCurrentIndex(max(0, self.cmb_adduct.findData(st["adduct"])))
         f.addRow(T("ms_adduct"), self.cmb_adduct)
+        self.cmb_ionis = QComboBox()
+        self.cmb_ionis.addItem(T("ms_ionis_file"), "")
+        for k in IONISATIONS:
+            self.cmb_ionis.addItem(k, k)
+        self.cmb_ionis.setCurrentIndex(max(0, self.cmb_ionis.findData(st["ms_ionis"])))
+        self.cmb_ionis.setToolTip(T("ms_ionis_tip"))
+        f.addRow(T("ms_ionis"), self.cmb_ionis)
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         self.ed_own = QLineEdit()
@@ -378,6 +388,7 @@ class HRMSTab(TABS.FigureTab):
         for w_ in (self.cb_calc, self.cb_mzlab):
             w_.toggled.connect(self.changed)
         self.cmb_adduct.currentIndexChanged.connect(self.adduct_changed)
+        self.cmb_ionis.currentIndexChanged.connect(lambda _i: self.ionis_changed())
         self.cmb_part.currentIndexChanged.connect(self.part_changed)
         self.ed_own.editingFinished.connect(self.own_edited)
         self.sp_own_z.valueChanged.connect(self.own_edited)
@@ -926,6 +937,7 @@ class HRMSTab(TABS.FigureTab):
         """Hinweise, Kandidaten- und Prüftabelle ändern Text, Höhe und Sichtbarkeit; danach (update_ms) das Formular nach
         der Ereignisschleife neu aufteilen: QFormLayout mit umbrechenden Zeilen behielt sonst die alte Aufteilung und die
         Kandidatentabelle ragte über die Zeile „found“ (gemessen: sofort invalidiert half nicht)."""
+        self.ionis_note = ""
         st = self.st
         self._ion, self._lc, self._found = None, None, None
         self._ms_error = None
@@ -1074,9 +1086,10 @@ class HRMSTab(TABS.FigureTab):
         # ohne Zuordnung keine Vorauswahl (sonst würde der erste Eintrag beim nächsten collect zu found)
         self.cmb_found.setCurrentIndex(max(0, self.cmb_found.findData(want)) if want is not None else -1)
         self.cmb_found.blockSignals(False)
-        ionis = (rep or {}).get("ionisation") or (raw["ionisation"] if raw else "ESI")
-        if rep and not rep.get("ionisation"):        # unbekanntes PDF ohne eindeutige Ionisierung: Annahme nennen
-            notes.append(T("ms_pdf_ionis", ion=ionis))
+        ionis, note_ = self.ionisation(rep, raw)
+        self.ionis_note = note_                      # steht auch unter dem Feld in der Karte „Ion“
+        if note_:
+            notes.append(note_)
         plain, html, calc = ms_line(formula, self.adduct(), found, ionis)
         self._ms_line = (plain, html)
         self._ms_vals = (self.adduct(), calc, found)
@@ -1098,6 +1111,23 @@ class HRMSTab(TABS.FigureTab):
         TABS.STYLE.fill_summary(self.tbl_iso, [])            # Isotope trägt das Zeichnen nach (isotope_info)
         self.lbl_ms_info.setText("\n".join(head + info))
         self.lbl_ms_warn.setText("\n".join(notes[len(head):]))
+
+    def ionis_changed(self):
+        self.st["ms_ionis"] = self.cmb_ionis.currentData()
+        self.render()
+
+    def ionisation(self, rep, raw):
+        """Ionisierung für die Zeile -> (Text oder "", Hinweis): gewählt, sonst laut Bericht oder Rohdaten. Nichts davon: nichts
+        behaupten; nur Daten aus der Zeit mit der Vorgabe „ESI“ behalten sie, mit Hinweis."""
+        own = self.st.get("ms_ionis") or ""
+        if own and own != "old":
+            return own, ""
+        given = (rep or {}).get("ionisation") or (raw or {}).get("ionisation") or ""
+        if given or not (rep or raw or self.st.get("found_manual")):
+            return given, ""
+        if own == "old" and not (raw and MZ.is_mzml(self.st.get("ms_raw") or "")):
+            return "ESI", T("ms_pdf_ionis", ion="ESI")
+        return "", T("ms_ionis_none")
 
     def fill_candidates(self, rep, calc):
         """Kandidaten eines unbekannten PDF (± CAND_WINDOW_DA um calc.) in die Tabelle; nichts wird gewählt, nur der schon
@@ -1256,6 +1286,7 @@ class HRMSTab(TABS.FigureTab):
         self.roles_idle = {"col_calc": "tf_idle_calc"}    # Stilkarte: bis ein berechnetes Muster gezeichnet ist
         self.update_ms()
         self.draw_chromatogram()
+        self._shown = None                                # für die Unterschrift: was das Bild wirklich zeigt
         raw = self.ms_raw()
         if raw is None or self._ion is None or self._lc is None:
             self._sticks = (np.zeros(0), np.zeros(0))
@@ -1268,6 +1299,7 @@ class HRMSTab(TABS.FigureTab):
             return None
         rel = 100 * it / it.max()
         self._sticks = (mz, rel)
+        self._shown = {"n": n, "lo": lc["rt_lo"] / 60, "hi": lc["rt_hi"] / 60, "ion": ""}
         cfg = self.base_cfg()
         cfg["xlim"] = [lo, hi]
         show_calc = st.get("show_calc", True)
@@ -1287,6 +1319,7 @@ class HRMSTab(TABS.FigureTab):
             sticks.append({"x": pm, "h": -pr, "val": pr, "color": TABS.role_color(self.st, "col_calc", CALC_COLOR),
                            "name": T("cp_h_calc")})
             self.roles_idle = {}
+            self._shown["ion"] = formula_html(f_ion) + f"<sup>{sign}</sup>"
             f_tex = re.sub(r"(\d+)", r"$_{\1}$", f_ion)
             curves.append({"x": np.zeros(0), "y": np.zeros(0), "color": TABS.role_color(self.st, "col_calc", CALC_COLOR),
                            "label": f"calculated ({f_tex}$^{{{sign}}}$)"})
@@ -1434,6 +1467,12 @@ class HRMSTab(TABS.FigureTab):
 
     def si_caption(self, name):
         cap = super().si_caption(name)
+        s = getattr(self, "_shown", None)
+        if s and self.report_image() is None:
+            how = (f"mean of {s['n']} scans at {s['lo']:.2f}–{s['hi']:.2f} min, peaks within 5 ppm combined" if s["n"] > 1 else
+                   f"one scan at {s['lo']:.2f} min")
+            cap = cap[:-1] + (f": measured (top; {how}) and isotope pattern calculated for {s['ion']} (bottom)" if s["ion"] else f" ({how})")
+            cap += ", relative to the most intense peak shown."
         return cap[:-1] + IMG_CAPTION + "." if self.report_image() is not None else cap
 
     def si_figure(self, out_dir, name):

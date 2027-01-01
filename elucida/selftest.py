@@ -1436,7 +1436,9 @@ def _g_uvvis(ctx):
                 t_k30.cb_em_auto.setChecked(True)
                 t_k30.cb_mask.setChecked(True)                               # Streulicht ausgeblendet: kein Hinweis
                 t_k30.render()
-                assert t_k30.info["lam_em"] == 520 and t_k30.lbl_note.isHidden() and t_k30.si_caption("X") == cap_
+                assert t_k30.info["lam_em"] == 520 and t_k30.lbl_note.isHidden(), t_k30.lbl_note.text()
+                assert t_k30.si_caption("X").startswith(cap_ + " Scattered light is omitted from the emission spectrum (352 and 704 ±"), \
+                    t_k30.si_caption("X")
                 t_k30.cb_em_auto.setChecked(False)
                 t_k30.reset_defaults()                                       # „Darstellung zurücksetzen“ laesst die Auswertung
                 assert w.fl_state["em_auto"] is False and w.fl_state["elo"] == 420.0 and not w.fl_tab.cb_em_auto.isChecked()
@@ -4669,10 +4671,12 @@ def _g_electrochem(ctx):
             ov_, st_ov = w.ov_tab, w.ov_state
             saved_ov = {k: json.loads(json.dumps(st_ov[k])) for k in ("entries", "mode", "nlo", "nhi", "baseline")}
             st_ov.update(entries=[], mode="norm", nlo=340.0, nhi=460.0)
+            el_ov = st_sec.get("electrode")
+            st_sec["electrode"] = ""                                # nicht angegeben: so steht es auch am Spektrum
             ov_.add_sec_entries([0, 69])
             e0, e1 = st_ov["entries"]
             assert e0["kind"] == "sec" and abs(e0["E"] - (-1.3 + 0.002 * 5.0)) < 1e-3, e0
-            assert "V vs. Ag/AgNO" in e0["label"] and e1["E"] > e0["E"], (e0["label"], e1["E"])
+            assert "V vs. reference electrode (not specified)" in e0["label"] and e1["E"] > e0["E"], (e0["label"], e1["E"])
             ov_.render()
             cs_ = [c_ for c_ in ov_.F.curves if c_.get("label") in (e0["label"], e1["label"]) or "SEC" in str(c_.get("label"))]
             assert len(cs_) == 2, [c_.get("label") for c_ in ov_.F.curves]
@@ -4688,7 +4692,7 @@ def _g_electrochem(ctx):
             ov_.render()
             assert len(ov_.F.curves) == 70 and len(st_ov["entries"]) == 1, len(ov_.F.curves)
             named_ = [c_["label"] for c_ in ov_.F.curves if c_.get("label")]
-            assert len(named_) == 2 and all("V vs. Ag/AgNO" in n_ for n_ in named_), named_
+            assert len(named_) == 2 and all("V vs. reference electrode (not specified)" in n_ for n_ in named_), named_
             raw0, raw1 = (SECMOD.read_bwspec(sec_files[i_]) for i_ in (0, 69))
             start_ = next(c_ for c_ in ov_.F.curves if c_["color"] == SECMOD.START_COLOR)
             end_ = next(c_ for c_ in ov_.F.curves if c_["color"] == SECMOD.END_COLOR)
@@ -4704,7 +4708,7 @@ def _g_electrochem(ctx):
             st_ov["mode"] = "eps"                           # ε-Modus: SEC wird ausgelassen, nicht falsch skaliert
             assert ov_.figure_spec() is None or all("SEC" not in str(c_.get("label")) for c_ in ov_.figure_spec()[1])
             st_ov.update(saved_ov)
-            st_sec.update(spec_files=[], dta=None, mode="spectra", trace_lams="", bands="")
+            st_sec.update(spec_files=[], dta=None, mode="spectra", trace_lams="", bands="", electrode=el_ov)
             report.append("SEC spectra in overlay: OK")
 
         with section:
@@ -4751,7 +4755,7 @@ def _g_electrochem(ctx):
             keep_lo = json.loads(json.dumps(w.sec_state))
             files_lo, dta_lo = DEMO_lo.make_sec(out / "input" / "sec_lo", "lo", 0.0, 0.45, [(432, 0.3, 1500)], [(600, 0.2, 1500)])
             w.sec_state.update(spec_files=files_lo, dta=str(dta_lo), mode="trace", ref_from_cv=False, e_shift=0.0, mid="",
-                               trace_lams="432, 5000", bands="432, 5000", first=1, last=0, baseline=False, diff=False)
+                               electrode="Ag/AgCl", electrode_named=True, trace_lams="432, 5000", bands="432, 5000", first=1, last=0, baseline=False, diff=False)
             w.replace_tab("sec")
             t_lo = w.sec_tab
             t_lo.render()
@@ -4883,7 +4887,7 @@ def _g_electrochem(ctx):
             st_hc.update(view="capacity", unit="pct", show_ce=True)
             cfg_hc, cv_hc, _, _ = t_hc.figure_spec()
             pts_hc = [c_ for c_ in cv_hc if not c_.get("aux")]
-            assert cfg_hc["ylabel"] == "capacity [%]" and len(pts_hc) == 3 and cfg_hc["right_axis"][1] == "efficiency [%]"
+            assert cfg_hc["ylabel"] == "capacity [% of theoretical]" and len(pts_hc) == 3 and cfg_hc["right_axis"][1] == "efficiency [%]"
             assert abs(pts_hc[0]["y"][0] - 90.0) < 1e-3 and pts_hc[0]["marker"] == "s" and pts_hc[0]["color"] == "#000000"
             assert len(pts_hc[1]["x"]) == 6 and abs(pts_hc[2]["val"][0] - 99.0) < 1e-3
             st_hc["unit"] = "mAh"
@@ -4941,7 +4945,7 @@ def _g_electrochem(ctx):
             assert t_hc.figure_spec() is None and T("hcell_no_cycle", n=99) in t_hc._notes
             st_hc.update(cycles="1, 6")
             cap_hc = t_hc.si_caption("TEST-1")
-            assert cap_hc == ("Potential over time during the cycling of <b>TEST-1</b>; cut-off potentials for charge "
+            assert cap_hc == ("Potential (vs. Ag<sup>0/+</sup>) over time during the cycling of <b>TEST-1</b>; cut-off potentials for charge "
                               "1 V and discharge 0.2 V, constant-current electrolysis with 2 mA."), cap_hc
             t_hc.render()
             assert t_hc.F is not None and t_hc.hover_text(0.01, 0.5, "").startswith("t = ")
@@ -5618,7 +5622,7 @@ def _g_electrochem(ctx):
                 t_ = w.cv_tab
                 got_ = e12_rr(t_)
                 assert got_ == raw_rr, f"{when}: reference moved, E1/2 {got_}"
-                assert t_.reference_offset() == (0.0, w.cv_state["ref_electrode"], T("cv_ref_missing")), when
+                assert t_.reference_offset() == (0.0, "reference electrode (not specified)", T("cv_ref_missing")), when
                 assert w.cv_state["ref_uid"] is None and t_.cmb_ref_file.currentIndex() == -1 and not t_.ref_uids(), when
                 assert w.cv_state["files"][1]["ref"]["uid"] is None, when
             check_rr("removed")
@@ -5993,10 +5997,10 @@ def _g_epr_kinetics(ctx):
                 assert [round(r_["T"]) for r_ in ir_] == [100, 104, 108, 112] and ir_[3]["fit"] is None, ir_
                 assert all(abs(r_["fit"]["k"] / k_ - 1) < 0.01 and r_["fit"]["n"] == 6 for r_, k_ in zip(ir_, ks_)), ir_
                 ti_ = t_e.tbl_iso                               # je Temperatur eine Zeile statt Textzeilen
-                rows_i_ = [[ti_.item(r_, c_).text() for c_ in range(6)] for r_ in range(ti_.rowCount())]
+                rows_i_ = [[ti_.item(r_, c_).text() for c_ in range(8)] for r_ in range(ti_.rowCount())]
                 assert [r_[0] for r_ in rows_i_] == ["100 K", "104 K", "108 K", "112 K"] and rows_i_[0][4] == "6 / 6" \
-                    and rows_i_[3][1:] == ["–", "–", "–", "2", T("epr_iso_short")] and not ti_.isHidden() \
-                    and not ti_.isColumnHidden(5) and "100 K" not in t_e.lbl_info.text(), (rows_i_, t_e.lbl_info.text())
+                    and rows_i_[3][1:] == ["–", "–", "–", "2", "–", "–", T("epr_iso_short")] and not ti_.isHidden() \
+                    and not ti_.isColumnHidden(7) and "100 K" not in t_e.lbl_info.text(), (rows_i_, t_e.lbl_info.text())
                 mt_ = t_e.methods_text()
                 assert "Isothermal decays" in mt_ and "ln k against 1/T" not in mt_ and "T = 104.0 K: k = " in mt_ \
                     and "Elucida" not in mt_, mt_
@@ -8652,7 +8656,7 @@ def _g_ir_hrms(ctx):
                     par_("molecular formula:"), '<w:p><w:del w:id="1"><w:r><w:delText>C18H20N2O</w:delText></w:r></w:del>'
                     '<w:ins w:id="2"><w:r><w:t>C18H18N2O</w:t></w:r></w:ins></w:p>',
                     par_("method of Ionisation:"), par_("ESI ☐ APCI ☑ HESI ☐")], ["279.1496"], ["HR-MS"]))
-                assert rep_["formula"] == "C18H18N2O" and rep_["ionisation"] == "APCI" and rep_["polarity"] == "+", rep_
+                assert rep_["formula"] == "C18H18N2O" and rep_["ionisation"] == "APCI" and rep_["polarity"] == "", rep_
             chk_("MS report tracked changes/checkbox/HR-MS", p3_report)
             def set_adduct_(a_):                             # Combobox kann nach Zustandstests abweichen
                 t_ms.cmb_adduct.setCurrentIndex(t_ms.cmb_adduct.findData(a_))
@@ -19958,14 +19962,14 @@ def _g_comparison(ctx):
             rows_h_, _miss = th_.rows()
             assert [r_[1]["name"] for r_ in rows_h_] == ["S3"], rows_h_     # S2 has no H-Cell measurement
             spec_h_ = th_.figure_spec()
-            assert spec_h_ is not None and spec_h_[0]["ylabel"] == "capacity [%]" and spec_h_[0]["right_axis"]
+            assert spec_h_ is not None and spec_h_[0]["ylabel"] == "capacity [% of theoretical]" and spec_h_[0]["right_axis"]
             c3_ = rows_h_[0][2]
             dis_ = [cv_ for cv_ in spec_h_[1] if cv_.get("mfc") == "none"]          # evaluated cycles, then the skipped one (pale)
             assert c3_["skipped"] == 1 and [bool(cv_.get("label")) for cv_ in dis_] == [True, False], (c3_["skipped"], dis_)
             for cv_, on_ in zip(dis_, (True, False)):                              # % of the tab, unscaled
                 assert list(cv_["y"]) == [r_[4] for r_ in c3_["cycles"] if r_[4] is not None and (r_[0] != 1) == on_]
             cap_h_ = th_.si_caption("x")
-            assert cap_h_.startswith("Symmetric charge–discharge H-cell cycling of <b>S3</b>"), cap_h_
+            assert cap_h_.startswith("Charge–discharge H-cell cycling of <b>S3</b>"), cap_h_
             th_.cmb_unit.setCurrentIndex(th_.cmb_unit.findData("mAh"))
             th_.collect()
             assert th_.figure_spec()[0]["ylabel"] == "capacity [mAh]"
@@ -31763,6 +31767,7 @@ def _g_nmr_own(ctx):
                     t_sz.sync_widgets()
                     t_sz.update_ms()
                     return t_sz._ms_line[0]
+                t_sz.st["ms_ionis"] = "ESI"                                             # gewählt: ohne Angabe „HR-MS(+)“
                 assert ms_sz({"formula": "C18H18N2O"}).startswith("HR-MS-ESI(+) calc. C18H19N2O+ [M+H]+ 279.1492")
                 assert t_sz.cmb_part.count() == 0 and t_sz.cmb_adduct.count() == len(IRMS.ADDUCTS) + 1  # ohne Salz wie bisher
                 line_sz = ms_sz({"formula": "[C10H16N]+[PF6]-"})
@@ -34252,6 +34257,20 @@ def _g_v210_cmp(ctx):
             w.show()
 
 
+def _g_v210_clear_exp(ctx):
+    """Selbsttest-Gruppe „v210_clear_exp“: fehlende Angaben, Annahmen der Auswertungen, Lage der ε-Banden (eigene Datei, eigenes Fenster)."""
+    from elucida import selftest_v210_clear_exp
+    w = ctx.get("w")
+    shown = w is not None and w.isVisible()
+    if shown:
+        w.hide()
+    try:
+        selftest_v210_clear_exp.run(ctx["section"], ctx["report"], ctx["out"], ctx["demo_pub"])
+    finally:
+        if shown:
+            w.show()
+
+
 def _g_orbpanel(ctx):
     """Selbsttest-Gruppe „orbpanel“: Orbitalübersicht des DFT-Tabs (eigene Datei, eigenes Fenster)."""
     from elucida import selftest_orbpanel
@@ -34266,7 +34285,7 @@ def _g_orbpanel(ctx):
             w.show()
 
 
-_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_v210_folder, _g_v210s, _g_v210_hover, _g_v210_calc, _g_v210_read, _g_v210_clear_calc, _g_v210_cmp, _g_nmr_own)
+_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_v210_folder, _g_v210s, _g_v210_hover, _g_v210_calc, _g_v210_read, _g_v210_clear_calc, _g_v210_cmp, _g_v210_clear_exp, _g_nmr_own)
 # Frühere Gruppen, die eine Gruppe allein braucht (still als Fixture): aus der Namensanalyse (Dateien, Namen) und aus
 # Einzelläufen (Zustand des Fensters, den die Namen nicht zeigen; Selbsttest Stufe 2, Bericht „Hebel 6“). Unklare
 # Zustandsabhängigkeit = alle früheren Gruppen (konservativ).
@@ -34298,6 +34317,7 @@ GROUP_NEEDS = {
     'v210_read': (),
     'v210_clear_calc': (),
     'v210_cmp': (),
+    'v210_clear_exp': (),
     'nmrstack': (),
     'orbpanel': (),
     'access': ('start',),

@@ -239,6 +239,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
         self.stands_for(self.win[0], self.ed_int_window)
         self._ev["curie"] = self.add_switch(t, T("pan_epr_curie"), self.cb_curie, T("epr_curie_tip"))
         self._ev.update(kin=self.add_switch(t, T("epr_kin_fit"), self.cb_kin, T("epr_kin_tip")),
+                        end=self.add_switch(t, T("kin_end"), self.cb_end, T("kin_end_tip")),
                         norm=t.field(T("epr_kin_norm_label"), *self.at(P.Select(self.cmb_kin_norm)), tip=T("epr_kin_norm_tip")),
                         loss=t.field(T("epr_kin_loss"), *self.at(P.Stepper(self.sp_kin_loss)), tip=T("epr_kin_loss_tip")))
         self._conc = [t.head(T("pan_epr_known")),
@@ -337,7 +338,8 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
             f = r["fit"]
             name = f"{r['T']:.0f} K: " if r["T"] is not None else ""
             half = f", t½ = {np.log(2) / f['k'] / 60:.3g} min" if f and f["k"] > 0 else ""
-            out.append(name + (f"k = {EPR.sci_signed(f['k'])} s⁻¹{half}" if f else T("epr_iso_short")))
+            out.append(name + (f"k = {EPR.sci_signed(f['k'])} s⁻¹{half}" if f else T("kin_end_none" if self.st.get("kin_end") else "epr_iso_short"))
+                       + (f", R² = {core.r2_text(f['r2'])}" if f else ""))
         txt = self.lbl_info.text()
         return "\n".join(out + ([] if txt.startswith(T("results_none_plain")) else [txt]))
 
@@ -636,7 +638,8 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
         self._zfs.setVisible(any(x.get("params") for x in self.sims()))
         kin = st["kin_fit"]
         on = {"method": not conc, "center": st["int_method"] == "gauss" and not conc, "curie": not conc, "kin": view in ("time", "T"),
-              "norm": view == "T" and kin, "loss": view == "arr" or view == "time" and kin}
+              "norm": view == "T" and kin, "end": view == "arr" or view == "time" and kin,
+              "loss": (view == "arr" or view == "time" and kin) and not st.get("kin_end")}
         for k, w in self._ev.items():
             w.setVisible(bool(on[k]))
         win = (EPR.ranges(st["int_window"]) or [(0.0, 0.0)])[0]

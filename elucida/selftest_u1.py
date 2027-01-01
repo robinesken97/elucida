@@ -196,7 +196,7 @@ def _cv(d, w, pump):
     st["ref_electrode"] = "SCE"
     assert t.electrode_notes(st["files"][:1]) == [T("ec_ref_differs", name="100 mV s-1", ref="Ag/AgCl", axis="SCE")]
     st["ref_electrode"] = t.DEFAULT_STATE["ref_electrode"]
-    assert t.electrode_notes(st["files"][2:]) == [T("ec_ref_unstated", axis=st["ref_electrode"])]
+    assert t.electrode_notes(st["files"][2:]) == [T("ec_ref_empty")]
     st["ref_electrode"] = "Ag/AgCl"
     assert ANY.reference_of({"reference": "SCE Saturated Calomel Electrode (0.241 V)"}) == "SCE Saturated Calomel Electrode"
     assert ANY.reference_of({"reference": "unspecified"}) == ANY.reference_of({}) == ""

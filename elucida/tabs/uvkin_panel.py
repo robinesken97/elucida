@@ -168,7 +168,8 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
             "tol": f(T("uvtit_tol"), *self.at(P.Stepper(self.sp_tol)), tip=self.sp_tol.toolTip()),
             "y": head("pan_axes", lambda: f(T("uvkin_y"), *self.at(P.Select(self.cmb_y, texts={"abs": T("pan_as_measured"), "rel": T("pan_rel_first")})))),
             "unit": f(T("uvkin_unit"), *self.at(P.Select(self.cmb_unit))),
-            "fit": head("grp_fit", lambda: self.add_switch(t, T("epr_kin_fit"), self.cb_fit))}
+            "fit": head("grp_fit", lambda: self.add_switch(t, T("epr_kin_fit"), self.cb_fit)),
+            "end": self.add_switch(t, T("kin_end"), self.cb_end, T("kin_end_tip"))}
         t.add(P.Note(self._fit_note))
         self.build_binding(t)
         self.build_eyring(t)
@@ -299,7 +300,7 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
             s = self.series_summary(n)
             if s and s["fit"]:
                 half = f", t½ = {s['fit']['half']:.3g} {self.unit_used}" if s["fit"]["half"] is not None else ""
-                out.append(f"{core.si_units(n)}: k = {sci_signed(s['fit']['k'])} {self.unit_used}⁻¹{half}")
+                out.append(f"{core.si_units(n)}: k = {sci_signed(s['fit']['k'])} {self.unit_used}⁻¹{half}, R² = {core.r2_text(s['fit']['r2'])}")
         return "\n".join(out)
 
     def sync_topics(self):
@@ -314,7 +315,8 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         read = v in ("trace", "titr_trace") or v == EYRING and self.part.source() == "fits"
         on = {"lam": read, "win": read, "y": v == "trace",
               "unit": v in ("spectra", "trace"),
-              "tol": v == "titr", "fit": v == "trace"}
+              "tol": v == "titr", "fit": v == "trace",
+              "end": v == "trace" and self.st["fit"] or v == EYRING and self.part.source() == "fits"}
         for k, w in self.fields.items():
             w.setVisible(on[k])
         self.sync_fits()

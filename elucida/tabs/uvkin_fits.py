@@ -336,7 +336,8 @@ class FitPart:
                 return h + "."
             lo, hi = r["T_range"]
             return h + f" between {lo:.0f} and {hi:.0f} K; line: linear least-squares fit" + methods_html(
-                " (" + ", ".join(f"Δ`{q}`‡ = {pm(v, u, unit.replace('⁻¹', '-1'))}" for q, v, u, unit, _x in UE.pm_parts(r)) + ").")
+                " (" + ", ".join(f"Δ`{q}`‡ = {pm(v, u, unit.replace('⁻¹', '-1'))}" for q, v, u, unit, _x in UE.pm_parts(r))
+                    + ("; ±: 95% confidence interval" if any(p[2] and np.isfinite(p[2]) for p in UE.pm_parts(r)) else "") + ").")
         from elucida.si.lines import chem_html, methods_html
         d = self.bind
         lam = [core.fmt_lam(d["lam"][k]) for k in d["shown"]] if d and d.get("lam") and "shown" in d else []
@@ -360,7 +361,8 @@ class FitPart:
         head = ""
         if self.source() == "fits":
             lam, win = core.fmt_lam(self.lam), self.st["win"]
-            head = ("First-order rate constants were obtained at each temperature by a least-squares fit of `A`(`t`) = A_0·exp(−`k`·`t`) to "
+            head = ("First-order rate constants were obtained at each temperature by a least-squares fit of "
+                    + ("`A`(`t`) = A_∞ + (A_0 − A_∞)·exp(−`k`·`t`)" if self.st.get("fit_end") else "`A`(`t`) = A_0·exp(−`k`·`t`)") + " to "
                     + (f"the maximum absorbance within {lam} ± {win:g} nm" if win > 0 else f"the absorbance at {lam} nm") + " as measured. ")
         import re
         t = EY.methods_text(r, (self.T_dG(),), marked=True).replace("TΔS‡", "`T`ΔS‡")

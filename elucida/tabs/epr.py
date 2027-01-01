@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleS
 from elucida.core import tables as TBL
 from elucida.core import uvvis as core
 from elucida.tabs import base as TABS
+from elucida.core import first_order as FO
 from elucida.core import figtexts as FT
 from elucida.tabs import epr_calc as CALC
 from elucida.tabs import epr_texts as EPR_TEXTS
@@ -519,7 +520,7 @@ def fit_first_order(t, I, loss=100.0):
         pass
     ss = float(np.sum((Iu - Iu.mean()) ** 2))
     return {"k": k, "I0": I0, "se_k": se, "ci_k": ci, "n": n, "n_all": len(t), "t0": t0,
-            "r2": 1 - c / ss if ss > 0 else float("nan")}
+            "r2": 1 - c / ss if ss > 0 else float("nan"), "trend": FO.has_trend(Iu - I0 * e, Iu) or FO.end_helps(tu, Iu, c)}
 
 
 def fit_arrhenius(T, k):
@@ -931,7 +932,7 @@ class EPRTab(TABS.FigureTab):
                   "mode", "bl_order", "bl_method", "bl_edge", "bl_width", "bl_regions", "exclude", "smooth",
                   "normalize",                                                   # Vorverarbeitung
                   "int_window", "int_method", "int_x", "int_curie", "int_center",  # Intensität
-                  "kin_fit", "kin_norm", "kin_loss", "hfc_unit", "hfc_dipole",     # Fits, Kopplungstabelle
+                  "kin_fit", "kin_end", "kin_norm", "kin_loss", "hfc_unit", "hfc_dipole",     # Fits, Kopplungstabelle
                   "hfc_min", "hfc_nuclei", "hfc_signed",   # gedruckte Kopplungen, EasySpin-Skript, SI-Abbildung ja/nein
                   "spin_surface")                           # Spindichte oder SOMO: andere SI-Abbildung
     DEFAULT_STATE = dict(TABS.COMMON_DEFAULTS, x_min=300.0, x_max=360.0, ymax=0.0, entries=[], unit="mT",
@@ -941,7 +942,7 @@ class EPRTab(TABS.FigureTab):
                          mode="spectra", int_window="", int_method="double", int_x="time", int_curie=False,
                          show_sum=True, show_residual=False, sim_below=False, sim_gap=1.0, calib_uid=None, calib_g=2.0055,
                          ref_freq=0.0, T_offset=0.0, int_center=0.0, kin_fit=False, kin_norm="lsq",
-                         kin_loss=100.0,
+                         kin_loss=100.0, kin_end=False,
                          trace_label="name", ramp="", cap_species="", cap_solvent="", cap_conc="",
                          spin_unit="mM",                            # Einheit der bekannten Konzentrationen (Spinzählung)
                          cap_acq=False, cap_hfc="MHz",              # Messparameter / Einheit der Kopplungen (SI-Text)
@@ -1288,6 +1289,10 @@ class EPRTab(TABS.FigureTab):
         self.cb_kin.setToolTip(T("epr_kin_tip"))
         self.cb_kin.setChecked(st["kin_fit"])
         f.addRow(self.cb_kin)
+        self.cb_end = QCheckBox(T("kin_end"))
+        self.cb_end.setToolTip(T("kin_end_tip"))
+        self.cb_end.setChecked(st["kin_end"])
+        f.addRow(self.cb_end)
         self.cb_curie = QCheckBox(T("epr_curie"))
         self.cb_curie.setToolTip(T("epr_curie_tip"))
         self.cb_curie.setChecked(st["int_curie"])
@@ -1300,7 +1305,7 @@ class EPRTab(TABS.FigureTab):
         self.grp_results = QGroupBox(T("tab_results"))
         rv = QVBoxLayout(self.grp_results)
         self.tbl_iso = STYLE.summary_grid([T("epr_col_T"), "k [s⁻¹]", T("uvkin_col_ci"), "t½ [min]", T("epr_col_pts"),
-                                           T("col_warn")], rich=(1, 2))      # k wie im Methodentext (sci_signed)
+                                           "R²", T("kin_end_col"), T("col_warn")], rich=(1, 2))      # k wie im Methodentext (sci_signed)
         STYLE.name_table(self.tbl_iso, "decays", "Isothermal decays", csv=True)
         rv.addWidget(self.tbl_iso)
         # Spinzählung: Messungen mit Doppelintegral, bekannter bzw. aus der Kalibrierung bestimmter Konzentration
@@ -1330,6 +1335,8 @@ class EPRTab(TABS.FigureTab):
         self.cmb_view.currentIndexChanged.connect(self._view_changed)
         self.cmb_int_method.currentIndexChanged.connect(self._view_fields)
         self.cb_kin.toggled.connect(self._view_fields)
+        self.cb_end.toggled.connect(self.changed)
+        self.cb_end.toggled.connect(self._view_fields)
         for w_ in (self.cmb_unit, self.cmb_yaxis, self.cmb_view, self.cmb_int_method, self.cmb_trace, self.cmb_ramp):
             w_.currentIndexChanged.connect(self.changed)
         self._view_fields()
@@ -1354,11 +1361,12 @@ class EPRTab(TABS.FigureTab):
         v = self.cmb_view.currentData()
         inten = v != "spectra"
         show = {"window": inten, "method": inten, "center": inten and self.cmb_int_method.currentData() == "gauss",
-                "norm": v == "T" and self.cb_kin.isChecked(), "loss": v in ("time", "arr")}
+                "norm": v == "T" and self.cb_kin.isChecked(), "loss": v in ("time", "arr") and not self.cb_end.isChecked()}
         for key_, pair in self._int_rows.items():
             for w_ in pair:
                 w_.setVisible(show[key_])
         self.cb_kin.setVisible(v in ("time", "T", "arr"))
+        self.cb_end.setVisible(v in ("time", "arr"))
         self.cb_curie.setVisible(inten)
         row = self.cb_curie.parentWidget()                # Zeile „Optionen“ (tidy): ohne sichtbaren Chip ganz weg
         if isinstance(row, STYLE.ChipRow) and hasattr(row.parentWidget().layout(), "labelForField"):
@@ -1412,7 +1420,7 @@ class EPRTab(TABS.FigureTab):
                        calib_uid=self.cmb_calib.currentData(), calib_g=self.sp_calib_g.value(),
                        ref_freq=self.sp_ref_freq.value(), T_offset=self.sp_T_offset.value(),
                        int_center=self.sp_int_center.value(), kin_fit=self.cb_kin.isChecked(),
-                       kin_loss=self.sp_kin_loss.value(),
+                       kin_loss=self.sp_kin_loss.value(), kin_end=self.cb_end.isChecked(),
                        kin_norm=self.cmb_kin_norm.currentData(), trace_label=self.cmb_trace.currentData(),
                        ramp=self.cmb_ramp.currentData())
 
@@ -1781,10 +1789,12 @@ class EPRTab(TABS.FigureTab):
                 v = f"k = {sup(f['k'])} {s1}" + (f", t<sub>1/2</sub> = {np.log(2) / f['k'] / 60:.3g} min"
                                                 if f["k"] > 0 else
                                                 ", intensity increased, no half-life" if f["k"] < 0 else "")
+                v += f", R<sup>2</sup> = {core.r2_text(f['r2'])}"
                 vals.append((f"{r['T']:.0f} K: " if r["T"] is not None and len(iso) > 1 else "") + v)
             h += (" Solid line" + ("s" if len(iso) > 1 else "") + ": first-order fit" + ("s" if len(iso) > 1 else "")
-                  + ", I(t) = I<sub>0</sub>·exp(−kt)"
-                  + (f", up to an intensity loss of {st['kin_loss']:g}%" if st["kin_loss"] < 100 else "")
+                  + (", I(t) = I<sub>∞</sub> + (I<sub>0</sub> − I<sub>∞</sub>)·exp(−kt)" if st.get("kin_end") else
+                     ", I(t) = I<sub>0</sub>·exp(−kt)")
+                  + (f", up to an intensity loss of {st['kin_loss']:g}%" if st["kin_loss"] < 100 and not st.get("kin_end") else "")
                   + " (" + "; ".join(vals) + ").")
         r = getattr(self, "kin_result", None) if st["int_x"] == "T" else None
         if r:
@@ -2346,7 +2356,8 @@ class EPRTab(TABS.FigureTab):
             ii = np.array(groups[key])
             ii = ii[np.argsort(x[ii], kind="stable")]
             res.append({"T": None if key is None else float(np.mean([temps[i] for i in ii])), "idx": ii,
-                        "fit": fit_first_order(x[ii] * 60.0, y[ii], st["kin_loss"])})
+                        "fit": FO.fit_with_end(x[ii] * 60.0, y[ii]) if st.get("kin_end")
+                        else fit_first_order(x[ii] * 60.0, y[ii], st["kin_loss"])})
         self.iso_results = res
         cfg = self.base_cfg()
         cfg["y_axis"], cfg["legend"] = "numbers", True
@@ -2360,14 +2371,19 @@ class EPRTab(TABS.FigureTab):
         for r in res:
             f = r["fit"]
             if f is None:
-                rows.append([name_T(r), "–", "–", "–", str(len(r["idx"])), T("epr_iso_short")])
+                rows.append([name_T(r), "–", "–", "–", str(len(r["idx"])), "–", "–",
+                             T("kin_end_none" if st.get("kin_end") else "epr_iso_short")])
                 continue
             ci = f["ci_k"]
             rows.append([STYLE.num(name_T(r), r["T"]) if r["T"] is not None else name_T(r),
                          STYLE.num(sci_signed(f["k"]), f["k"]), sci_range(*ci) if ci else "–",
                          STYLE.num(f"{np.log(2) / f['k'] / 60:.3g}", np.log(2) / f["k"] / 60) if f["k"] > 0 else "–",
-                         f"{f['n']} / {f['n_all']}", ""])
-        STYLE.fill_summary(self.tbl_iso, rows, hidden=() if any(r_[5] for r_ in rows) else (5,))
+                         f"{f['n']} / {f['n_all']}", STYLE.num(core.r2_text(f["r2"]), f["r2"]),
+                         STYLE.num(f"{f['end']:.3g}", f["end"]) if "end" in f else "–", T("kin_trend_short") if f["trend"] else ""])
+        STYLE.fill_summary(self.tbl_iso, rows, hidden=(() if st.get("kin_end") else (6,)) + (() if any(r_[7] for r_ in rows) else (7,)))
+        trend = [name_T(r) for r in res if r["fit"] is not None and r["fit"]["trend"]]
+        if trend:
+            info.append("⚠ " + T("kin_trend_end" if st.get("kin_end") else "kin_trend", what=", ".join(trend)))
         rise = [name_T(r) for r in res if r["fit"] is not None and r["fit"]["k"] < 0]
         if rise:                                         # k < 0: kein Zerfall, keine Halbwertszeit (wie UV-Kinetik)
             info.append("⚠ " + T("fixt_epr_kin_rise", what=", ".join(rise)))
@@ -2416,7 +2432,7 @@ class EPRTab(TABS.FigureTab):
                     if not many:
                         self.roles_idle = {}
                     tf = np.linspace(0.0, x[ii][f["n"] - 1] * 60.0 - f["t0"], 100)
-                    curves.append({"x": (tf + f["t0"]) / 60.0, "y": f["I0"] * np.exp(-f["k"] * tf),
+                    curves.append({"x": (tf + f["t0"]) / 60.0, "y": FO.curve(f, tf),
                                    "color": col if many else TABS.role_color(st, "col_fit", FIT_COLOR), "label": None if many else "fit",
                                    "ls": "-", "lw": 1.6, "fitted": True})
             pad = 0.05 * (np.ptp(x) or 1.0)
@@ -2735,8 +2751,15 @@ class EPRTab(TABS.FigureTab):
             iso = [q for q in (getattr(self, "iso_results", None) or []) if q["fit"]]
             if iso:
                 loss = st["kin_loss"]
-                m.append(("Isothermal decays" if all(q["fit"]["k"] > 0 for q in iso) else "Isothermal intensity changes")
-                         + " were analysed as first-order processes, `I`(`t`) = I0·exp(−`k`·`t`), by least squares "
+                head = "Isothermal decays" if all(q["fit"]["k"] > 0 for q in iso) else "Isothermal intensity changes"
+                if st.get("kin_end"):
+                    m.append(head + " were analysed as first-order processes approaching a final intensity, `I`(`t`) = I_∞ + "
+                             "(I_0 − I_∞)·exp(−`k`·`t`), by least squares on the measured intensities (I_0 and I_∞ determined "
+                             "linearly), separately for each temperature (spectra whose recorded temperature agrees after rounding to "
+                             f"{ISO_T_STEP:g} K). 95% confidence intervals were obtained from `s`²(`J`ᵀ`J`)⁻¹ with `s`² = SSR/(`n` − 3) "
+                             "and `t`(0.975; `n` − 3); t1/2 = ln 2/`k` is the time for half of the total change.")
+                else:
+                    m.append(head + " were analysed as first-order processes, `I`(`t`) = I0·exp(−`k`·`t`), by least squares "
                          "on the measured intensities (I0 determined linearly), separately for each temperature "
                          f"(spectra whose recorded temperature agrees after rounding to {ISO_T_STEP:g} K)"
                          + (f"; only the data up to an intensity loss of {loss:g}% relative to the first spectrum of "
@@ -2747,8 +2770,9 @@ class EPRTab(TABS.FigureTab):
                     f = q["fit"]
                     res.append((f"`T` = {q['T']:.1f} K: " if q["T"] is not None else "")
                                + f"`k` = {sci_signed(f['k'])} s-1"
-                               + (f" (95% interval {sci_signed(f['ci_k'][0])} to {sci_signed(f['ci_k'][1])} s-1)"
-                                  if f["ci_k"] else "") + f", `n` = {f['n']}"
+                               + ("" if not f["ci_k"] else f" (95% interval {sci_signed(f['ci_k'][0])} to {sci_signed(f['ci_k'][1])} s-1)")
+                               + (f", I_∞ = {f['end']:.3g}" if "end" in f else "")
+                               + f", `n` = {f['n']}, `R`² = {core.r2_text(f['r2'])}"
                                + (" (intensity increased; no half-life)" if f["k"] < 0 else ""))
                 a = getattr(self, "arr_result", None)
                 if a:
@@ -2867,6 +2891,8 @@ class EPRTab(TABS.FigureTab):
                 nm = f"T = {q['T']:.3f} K" if q["T"] is not None else "isothermal decay"
                 rows += [fit("isothermal first-order decay", nm, "k [s^-1]", f["k"], f["ci_k"]),
                          fit("isothermal first-order decay", nm, "I0", f["I0"]),
+                         *([fit("isothermal first-order decay", nm, "I_inf", f["end"], f["ci_end"])] if "end" in f else []),
+                         fit("isothermal first-order decay", nm, "R^2", f["r2"]),
                          fit("isothermal first-order decay", nm, "points used", f["n"]),
                          fit("isothermal first-order decay", nm, "points", f["n_all"])]
         a = getattr(self, "arr_result", None)
