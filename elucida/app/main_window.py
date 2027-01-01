@@ -709,7 +709,33 @@ class MainWindow(QMainWindow):
             self, T("act_about"), T("about", v=APP_VERSION))))
 
         # ---- linke Spalte
+        # Rahmen von außen nach innen bauen: jedes Umhängen poliert den ganzen Teilbaum neu (27000 Stilwechsel beim Start)
+        shell, center, nav_page = QWidget(self), QStackedWidget(), QWidget()
+        sh = QHBoxLayout(shell)
+        sh.setContentsMargins(0, 0, 0, 0)
+        sh.setSpacing(0)
+        right_ = QVBoxLayout()
+        right_.setContentsMargins(0, 0, 0, 0)
+        right_.setSpacing(0)
+        self.side = self.sidebar()                          # nur Übersicht und Projektseite; Tabs behalten die volle Breite
+        sh.addWidget(self.side)
+        sh.addLayout(right_, 1)
+        right_.addWidget(center, 1)
+        center.addWidget(nav_page)
+        main_tabs = STYLE.LeanTabs()
+        QVBoxLayout(nav_page).addWidget(main_tabs, 1)
+        self.tab_parent = main_tabs.findChild(QStackedWidget)     # hier hinein bauen sich die Tabs (`FigureTab.__init__`)
+        split = QSplitter(Qt.Horizontal)
+        left_col, right = QWidget(), QWidget()
+        split.addWidget(left_col)
+        split.addWidget(right)
+        cv = QVBoxLayout(left_col)
+        cv.setContentsMargins(0, 0, 0, 0)
+        cv.setSpacing(0)
+        lscroll = QScrollArea()
+        cv.addWidget(lscroll, 1)
         left = QWidget()
+        lscroll.setWidget(left)
         lv = QVBoxLayout(left)
         lv.setContentsMargins(STYLE.COL_PAD, STYLE.COL_PAD, 0, STYLE.COL_PAD)   # wie STYLE.tidy in den übrigen Tabs
         lv.setSpacing(10)
@@ -996,8 +1022,6 @@ class MainWindow(QMainWindow):
         lv.addStretch(1)
         align_forms(forms)
 
-        lscroll = QScrollArea()
-        lscroll.setWidget(left)
         lscroll.setWidgetResizable(True)
         lscroll.setFrameShape(QFrame.NoFrame)
         # Fußleisten wie in allen Tabs (Entwurf 2026-11): links Zurücksetzen … Weiter, rechts SI-Text und Exportieren
@@ -1009,11 +1033,6 @@ class MainWindow(QMainWindow):
         if not POP.setup(self.btn_export, self, self.export_dialog):
             self.btn_export.hide()                      # alte Oberfläche: Exportieren im Tab „Export“, Strg+E bleibt
         self.btn_next = TABS.next_step_button()
-        left_col = QWidget()
-        cv = QVBoxLayout(left_col)
-        cv.setContentsMargins(0, 0, 0, 0)
-        cv.setSpacing(0)
-        cv.addWidget(lscroll, 1)
         bar = TABS.side_bar(TABS.reset_button(self.reset_layout, self.reset_defaults, lambda: self.clear_tab("eps")),
                             self.btn_next, stretch_at=1)
         cv.addWidget(bar)
@@ -1092,8 +1111,7 @@ class MainWindow(QMainWindow):
         si_sa.setFrameShape(QFrame.NoFrame)
         self.tabs.addTab(si_sa, T("tab_si_text"))
         self.kpi_box = TABS.kpi_corner(self.tabs)     # Ergebnis auf einen Blick: die ersten beiden Banden mit Fit
-        right = QWidget()                             # Rand oben wie in den anderen Tabs
-        rl_ = QVBoxLayout(right)
+        rl_ = QVBoxLayout(right)                      # Rand oben wie in den anderen Tabs
         rl_.setContentsMargins(0, TABS.PAGE_TOP, 0, 0)
         rl_.setSpacing(0)
         rl_.addWidget(self.tabs)
@@ -1105,9 +1123,6 @@ class MainWindow(QMainWindow):
         self.lbl_eps_note.hide()
         rl_.addWidget(self.lbl_eps_note)
         rl_.addWidget(TABS.side_bar(self.lbl_cap_bar, self.btn_export))
-        split = QSplitter(Qt.Horizontal)
-        split.addWidget(left_col)
-        split.addWidget(right)
         split.setSizes([left_col.minimumWidth(), 920])
         self.column_fit = STYLE.fit_column(left, lscroll, bar, left_col, split)   # nie abgeschnitten
         self.eps_page, self.eps_panel = split, None
@@ -1123,7 +1138,7 @@ class MainWindow(QMainWindow):
         for key in self._TAB_BUILD_ORDER:
             self.__dict__.pop(self._tab_spec(key)[0], None)
         # Reihenfolge wie die SI: Synthese, Charakterisierung, Spektroskopie, Elektrochemie, Struktur, Rechnung
-        self.main_tabs = STYLE.LeanTabs()
+        self.main_tabs = main_tabs
         self._tab_keys = []
         for key in self._TAB_ORDER:
             if key == "eps":
@@ -1143,25 +1158,15 @@ class MainWindow(QMainWindow):
             lambda i: self.dft_tab.fill_refs() if self._tab_keys[i] == "dft" and self._built("dft") else None)
         for i in range(self.main_tabs.count()):
             STYLE.tidy(self.main_tabs.widget(i))
-        self.center = QStackedWidget()
-        self.side = self.sidebar()                          # nur Übersicht und Projektseite; Tabs behalten die volle Breite
-        self.center.addWidget(self.welcome_page())          # 0: ohne Projekt
-        self.center.addWidget(self.nav_bar())               # 1: Tabs
+        self.center = center
+        self.center.insertWidget(0, self.welcome_page())    # 0: ohne Projekt
+        self.nav_bar(nav_page)                              # 1: Tabs
         self.pub_page = self._pub_page_class()(self)        # 2: Publikation (Verbindungen, Exporte)
         self.pub_page.set_publication(self.publication_dir)
         self.center.addWidget(self.pub_page)
-        shell = QWidget()
-        sh = QHBoxLayout(shell)
-        sh.setContentsMargins(0, 0, 0, 0)
-        sh.setSpacing(0)
-        sh.addWidget(self.side)
-        right = QVBoxLayout()
-        right.setContentsMargins(0, 0, 0, 0)
-        right.setSpacing(0)
-        right.addWidget(self.toolbar)
-        right.addWidget(self.center, 1)
-        sh.addLayout(right, 1)
+        right_.insertWidget(0, self.toolbar)
         self.setCentralWidget(shell)
+        STYLE.focus_order(self, self.side, self.toolbar, center.widget(0), self.nav_scroll)
         self.center.setCurrentIndex(self._center_index())
         if old_pdir and str(old_pdir) == self.publication_dir:
             self.pub_page.project_tabs.setCurrentIndex(old_pub_tab)
@@ -1449,6 +1454,9 @@ class MainWindow(QMainWindow):
             tab = cls(self, getattr(self, st_attr))
         except Exception:
             self._lazy.add(key)            # Platzhalter bleibt: sonst fehlte der Tab bis zum Neustart (AttributeError)
+            for w in self.tab_parent.children():     # halb gebaut, schon im Stapel, aber keine Seite
+                if w.isWidgetType() and self.tab_parent.indexOf(w) < 0:
+                    w.deleteLater()
             raise
         self.__dict__[attr] = tab
         i = self._tab_keys.index(key)
@@ -2059,7 +2067,7 @@ class MainWindow(QMainWindow):
 
     NAV_HEAD_H = 700                      # niedriger (Notebook mit 150 %): Gruppentitel weg, die Höhe gehört der Abbildung
 
-    def nav_bar(self):
+    def nav_bar(self, holder):
         """Tabs in vier Gruppen wie die SI (Leiste oben statt Reiter): kostet Höhe statt Breite – die Abbildung
         ist in der Breite begrenzt, eine Seitenleiste würde sie um ~20 % verkleinern."""
         from PySide6.QtWidgets import QButtonGroup
@@ -2142,13 +2150,10 @@ class MainWindow(QMainWindow):
         self._update_crumbs()
         STYLE.hide_bar(self.main_tabs)
         self.main_tabs.setDocumentMode(True)
-        holder = QWidget()
-        v = QVBoxLayout(holder)
+        v = holder.layout()
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
-        v.addWidget(bar)
-        v.addWidget(self.main_tabs, 1)
-        return holder
+        v.insertWidget(0, bar)
 
     def _append_log(self, msg):
         self.log.appendPlainText(msg)

@@ -2842,6 +2842,19 @@ def hide_bar(tabs):
     tabs.tabBar().setFocusPolicy(Qt.NoFocus)
 
 
+def focus_order(window, *parts):
+    """Die Tab-Taste geht durch `parts` in dieser Folge, das erste Feld bleibt, wo es ist: sonst gilt die Folge, in der die Teile
+    eingehängt wurden."""
+    chain, w = [], window.nextInFocusChain()
+    while w is not None and w is not window:
+        if w.focusPolicy() != Qt.NoFocus:
+            chain.append(w)
+        w = w.nextInFocusChain()
+    fields = [w for part in parts for w in chain if part.isAncestorOf(w)]
+    for a, b in zip(fields, fields[1:]):
+        QWidget.setTabOrder(a, b)
+
+
 def keyboard(root):
     """Die Tab-Taste verlässt jedes Feld: Tabellen mit den Pfeiltasten durchlaufen (Eingabetabellen: `EntryTable`), in
     mehrzeiligen Textfeldern ist Tab kein Zeichen."""
@@ -3648,8 +3661,10 @@ def apply(mode, cache_dir: Path):
     if app.font().family() == UI_FONT:                     # Windows gibt Tabellen, Menüs und Hinweisen sonst eine eigene Schrift
         own = (f"QAbstractItemView, QHeaderView, QMenuBar, QMenu, QToolTip {{ font-family: '{UI_FONT}'; font-size: {UI_PX}px; }}\n")
     css = own + stylesheet(c, arrows)
-    if app.styleSheet() != css:                            # poliert jedes Widget neu (~0,4 ms je Widget): weiteres
-        app.setStyleSheet(css)                             # Fenster oder Sprachwechsel im selben Design braucht es nicht
+    if app.styleSheet() != css:                            # poliert jedes Widget neu (~0,7 ms je Widget): weiteres
+        if app.styleSheet():                               # Fenster oder Sprachwechsel im selben Design braucht es nicht.
+            app.setStyleSheet("")                          # Erst leeren: ein Wechsel von Text zu Text poliert jedes Widget samt
+        app.setStyleSheet(css)                             # allen Kindern, also bei 16 Ebenen vielfach (5,6 statt 2,5 s)
     return _mode
 
 
