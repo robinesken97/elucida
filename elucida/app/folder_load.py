@@ -532,3 +532,4 @@ class Runner(QObject):
         self.quiet.__exit__(None, None, None)
         self.main._folder_busy = False
         self.finished.emit(value, ex)
+        self.main._system_scheme_changed()                    # Design des Systems inzwischen gewechselt

@@ -284,7 +284,7 @@ def files_of(pdir):
             and not k.startswith("exports")}
 
 
-def run(win, gen, log):
+def execute(win, gen, log):
     """Generator wie im Programm ausführen, ohne Uhr -> (Ergebnis, Fehler)."""
     from PySide6.QtWidgets import QWidget
     from elucida.app import folder_load as FL
@@ -365,12 +365,12 @@ def create(b, root, report):
                         val = yield say
                 except StopIteration as ex:
                     return ex.value
-            got = run(w, gen(), log)
+            got = execute(w, gen(), log)
             assert isinstance(got[1], FL.Stop if how == "cancel" else OSError), (how, got)
             assert not any(d.iterdir()), (how, list(d.iterdir()))
             assert not w.project_dir and not w.__dict__.get("_folder_busy") and w.settings.value("recent_projects") == recent, how
         log, p = FL.Log(), plan_of(root)
-        (to, ex) = run(w, FL.create(w, p, log, place=d, name="Mai"), log)
+        (to, ex) = execute(w, FL.create(w, p, log, place=d, name="Mai"), log)
         assert ex is None, ex
         assert not seen, seen
     assert Path(to) == d / "Mai" and [x.name for x in d.iterdir()] == ["Mai"], list(d.iterdir())
@@ -394,3 +394,367 @@ def create(b, root, report):
         assert not differences(x, y), (c, differences(x, y)[:12])
     report.append("Folder import: the project equals the one built by loading the same files tab by tab: OK")
     return Path(to)
+
+
+def stopped(gen, when, how):
+    """Denselben Ablauf an der Stelle `when(Texte)` abbrechen ("cancel") oder scheitern lassen ("disk")."""
+    from elucida.app import folder_load as FL
+    said, val = [], None
+    try:
+        while True:
+            say = gen.send(val)
+            said += [say.text] if say.text else []
+            if say.text and when(said):
+                gen.throw(FL.Stop() if how == "cancel" else OSError(28, "No space left on device"))
+            val = yield say
+    except StopIteration as ex:
+        return ex.value
+
+
+def into_project(b, root, report):
+    """Ins vorhandene Projekt: gleicher Name -> „_2“, Abbruch lässt Ordner und Projektdatei Byte für Byte, wie sie waren."""
+    from elucida.app import folder_import as FI
+    from elucida.app import folder_load as FL
+    from elucida.app import publication as PUB
+    w = b.win
+    small = b.out / "Nachschub"
+    _cv(small / "S3/S3 CV.DTA", seed=3)
+    _cv(small / "N1/N1 CV.DTA", seed=4)
+    shutil.copytree(b.out / "Ziel/Mai/K2", small / "K2")      # fertige Verbindung: kommt ganz mit, wird nicht neu gelesen
+    w.open_publication(b.pub)
+    was = digest(b.pub)
+    for how in ("cancel", "disk", None):
+        p, log = FI.Plan(FI.read_all(small)), FL.Log()
+        p.taken = {c.name.casefold() for c in PUB.sync(b.pub)[0]}
+        assert [p.renamed(g) for g in p.groups] == [None, "S3_2"] and len(p.scan.compounds) == 1, p.groups
+        gen = FL.create(w, p, log, add=b.pub)
+        with no_windows() as seen:
+            to, ex = execute(w, stopped(gen, lambda said: len(said) == 5, how) if how else gen, log)
+        assert not seen, seen
+        if how:
+            assert ex is not None and digest(b.pub) == was, (how, ex)
+            assert w.publication_dir and Path(w.publication_dir).resolve() == b.pub.resolve(), w.publication_dir
+    assert ex is None and not log.bad, (ex, log.bad)
+    got = {c.name for c in PUB.sync(b.pub)[0]}
+    assert {"S3", "S3_2", "N1", "K2"} <= got and not any(x.name.startswith(FL.STAGE) for x in b.pub.iterdir()), got
+    now = digest(b.pub)
+    assert all(now[k] == v for k, v in was.items() if k != PUB.PUB_FILE), "vorhandene Verbindung verändert"
+    report.append("Folder import into an open project: same name gets a number, finished compounds are copied, cancel restores the project file: OK")
+
+
+def one_step(b, root, report):
+    """Mehrere Dateien in die offene Verbindung: jede in ihren Tab, ein Schritt für Rückgängig; Abbruch = vorher."""
+    from elucida.app import folder_import as FI
+    from elucida.app import folder_load as FL
+    w = b.win
+    assert w.open_project(b.pub / "N1", ask=False) is not False
+    FL._opened(w)
+    pdir, r = Path(w.project_dir), Path(root)
+    picks = [r / x for x in ("K1/UV-Vis/K1 Verdünnungsreihe THF.csv", "K1/Zyklovoltammetrie/K1 CV 200 mVs.DTA", "IR/K1.0", "IR/K3_Raman.txt", "EPR/K3 X-Band 298K.DSC",
+                              "EPR/K3 X-Band 298K.DTA", "K2 Messungen/K2.cdxml", "NMR/K3_1H.svg", "DFT/K1_opt.out", "kaputt.cif")]
+    for key in ("compound", "nmr", "irms", "cv", "epr", "dft"):       # Vorgaben kommen beim ersten Zeigen dazu, nicht erst jetzt
+        getattr(w, w._tab_spec(key)[0])
+    FL._settle_tabs(w, ("compound", "nmr", "irms", "cv", "epr", "dft"))
+    pump(0.5)
+    w._flush_edits()
+    w.save_project()
+    before, n, files = w._snap(), len(w._undo), files_of(pdir)
+    for how in ("cancel", "disk", None):
+        p, log = FI.Plan(FI.read_all(r, paths=picks), one="N1"), FL.Log()
+        p.full = FL.occupied(w)
+        p.check()
+        assert p.counts() == {"use": 8, "bad": 1}, [(u.rel, u.state, u.why, u.note) for u in p.units]
+        gen = FL.add_to_open(w, p.of(0, "use"), log)
+        with no_windows() as seen:
+            _v, ex = execute(w, stopped(gen, lambda said: len(said) == 6, how) if how else gen, log)
+        assert not seen, seen
+        pump(0.5)
+        if how:
+            assert ex is not None and not differences(json.loads(w._snap()), json.loads(before)), (how, differences(json.loads(w._snap()), json.loads(before))[:8])
+            assert files_of(pdir) == files and len(w._undo) == n, (how, set(files_of(pdir)) ^ set(files), len(w._undo), n)
+    assert ex is None and not log.bad and len(log.loaded) == 8, (ex, log.bad)
+    assert len(w._undo) == n + 1, (len(w._undo), n)
+    after = json.loads(w._snap())
+    w.undo()
+    pump(0.6)
+    d = differences(json.loads(w._snap()), json.loads(before))
+    assert not d, d[:8]
+    w.redo()
+    pump(0.6)
+    d = differences(json.loads(w._snap()), after)
+    assert not d, d[:8]
+    # Was es nur einmal gibt, wird nicht still ersetzt
+    p = FI.Plan(FI.read_all(r, paths=[r / "K2 Messungen/K2.cdxml", r / "IR/K1.0"]), one="N1")
+    p.full = FL.occupied(w)
+    p.check()
+    assert all(u.state == "off" and u.note[0] == "fi_full" for u in p.units), [(u.rel, u.note) for u in p.units]
+    report.append("Several files into one compound: eight tabs filled, one undo and one redo step, cancel and a full disk restore state and files: OK")
+
+
+# ------------------------------------------------------------------------------------------------- Oberfläche
+def drop_on(w, paths):
+    """Ablegen wie aus dem Explorer."""
+    from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+    from PySide6.QtGui import QDropEvent
+    m = QMimeData()
+    m.setUrls([QUrl.fromLocalFile(str(p)) for p in paths])
+    w.dropEvent(QDropEvent(QPointF(5, 5), Qt.CopyAction, m, Qt.LeftButton, Qt.NoModifier))
+
+
+def other_tab(b, root, report):
+    """Ist „Weitere“ offen, gehören abgelegte PDF, SVG und PNG diesem Tab; sonst wie bisher."""
+    from PIL import Image
+    w = b.win
+    assert w.open_project(b.pub / "N1", ask=False) is not False
+    d = b.out / "Bilder"
+    d.mkdir()
+    Image.new("RGB", (80, 60), (40, 90, 160)).save(d / "a.png")
+    (d / "b.pdf").write_bytes(_pdf_text("Fertige Abbildung"))
+    shutil.copy(Path(root) / "NMR/K3_1H.svg", d / "c.svg")    # MNova-Export: auf „Weitere“ trotzdem eine Abbildung
+    w.show_tab("other")
+    was = [(w.compound or {}).get("structure"), len((w.nmr_state or {}).get("spectra") or []), [s.get("photo") for s in w.series.values()]]
+    n = len(w.other_tab.st.get("files") or w.other_tab.st.get("entries") or [])
+    drop_on(w, [d / "a.png", d / "b.pdf", d / "c.svg"])
+    pump(0.3)
+    assert not w.__dict__.get("_folder_job")
+    now = len(w.other_tab.st.get("files") or w.other_tab.st.get("entries") or [])
+    assert now == n + 3, (n, now)
+    assert was == [(w.compound or {}).get("structure"), len((w.nmr_state or {}).get("spectra") or []), [s.get("photo") for s in w.series.values()]]
+    w.show_tab("cv")
+    drop_on(w, [d / "c.svg"])
+    pump(0.3)
+    assert len((w.nmr_state or {}).get("spectra") or []) == was[1] + 1, "auf einem anderen Tab wie bisher: NMR"
+    assert len(w.other_tab.st.get("files") or w.other_tab.st.get("entries") or []) == now
+    report.append("Dropping PDF, SVG and PNG while the tab Other is open adds them there, on other tabs nothing changed: OK")
+
+
+def rules(b, root, report):
+    """Wann Ablegen zuerst die Vorschau zeigt."""
+    from elucida.app import folder_page as FP
+    from elucida.app import project as PRJ
+    w, r, keep = b.win, Path(root), PRJ.is_temporary
+    PRJ.is_temporary = lambda p: False                        # der Testordner liegt selbst im Temp-Ordner
+    cv = [r / "K1/Zyklovoltammetrie" / f"K1 CV {k} mVs.DTA" for k in (100, 200)]
+    try:
+        w.show_tab("cv")
+        for files, want in (([cv[0]], False), (cv, False), ([cv[0], r / "IR/K1.0"], True), ([r], True), ([r / "K1/NMR/K1-1H"], False), ([r / "K1/NMR/K1-1H/10"], False),
+                            ([b.pub], False), ([b.pub / "S3"], False), ([r / "kaputt.cif", r / "leer.csv"], False), ([cv[0], r / "Spektrum.csv"], True), ([], False)):
+            assert FP.wants_preview(w, [str(p) for p in files]) is want, (files, want)
+        PRJ.is_temporary = lambda p: True
+        assert not FP.wants_preview(w, [str(r)]), "Temp-Ordner sofort laden"
+    finally:
+        PRJ.is_temporary = keep
+    report.append("Dropping: preview only for mixed folders and files of several tabs, everything else loads directly as before: OK")
+
+
+def page(b, root, report):
+    from PySide6.QtCore import QItemSelectionModel, QPoint, Qt
+    from PySide6.QtTest import QTest
+    from elucida.app import folder_import as FI
+    from elucida.app import folder_page as FP
+    from elucida.app.i18n import T
+    w = b.win
+    w.close_project()
+    w.open_publication(b.pub)
+    w.resize(1200, 800)
+    p = FP.open_page(w, root)
+    pump(0.2)
+    assert w.center.currentWidget() is p and p.target == "add" and w.width() == 1200, (p.target, w.width())
+    p.set_target("new")
+    lst, rows = p.list, lambda: p.model.rows
+
+    def at(x):
+        return next(i for i, (_k, y) in enumerate(rows()) if y is x)
+
+    def click(x, dx=120, mod=Qt.NoModifier):
+        ix = p.model.index(at(x))
+        lst.scrollTo(ix)
+        r_ = lst.visualRect(ix)
+        QTest.mouseClick(lst.viewport(), Qt.LeftButton, mod, QPoint(r_.x() + dx, r_.center().y()))
+    u, g = by_name(p.scan), {x.name: x for x in p.plan.groups}
+    k1 = u["K1/Zyklovoltammetrie/K1 CV 100 mVs.DTA"]
+    click(k1, 24)
+    assert k1.state == "off" and u["2026-05-03/Messung 7.DTA"].state in ("ask", "off"), (k1.state, k1.note)
+    click(k1, 24)
+    assert k1.state == "use"
+    wrong, spec = u["K2 Messungen/K1_CV_falsch abgelegt.DTA"], u["Spektrum.csv"]
+    click(wrong)
+    assert p.picked_units() == [wrong] and not p.row_group.isHidden() and p.row_kind.isHidden() and p.row_use.isHidden()
+    m = p.model.mimeData([])                                  # auf die Überschrift von K1 ziehen
+    assert p.model.dropMimeData(m, Qt.MoveAction, -1, -1, p.model.index(at(g["K1"])))
+    pump(0.05)
+    assert wrong.gid == g["K1"].gid and wrong.state == "use"
+    click(spec)
+    p.sel_kind.picked.emit("uvkin")
+    assert spec.kind == "uvkin" and spec.state == "ask"
+    p.sel_group.picked.emit(FP.NEW)
+    p.ed_new.setText("K1")
+    p.b_new.click()
+    assert not p.lbl_wrong.isHidden() and spec.gid is None
+    p.ed_new.setText("K9")
+    p.b_new.click()
+    k9 = p.plan.group(spec.gid)
+    assert k9.name == "K9" and spec.state == "use" and p.picked_units() == [spec]
+    click(k9)
+    assert p.picked_group() is k9 and p.ed_group.text() == "K9"
+    p.ed_group.setText("K9 roh")
+    p.ed_group.editingFinished.emit()
+    assert k9.name == "K9 roh"
+    p.sel_merge.picked.emit(g["K3"].gid)
+    assert spec.gid == g["K3"].gid and k9 not in p.plan.groups
+    click(k1)
+    click(u["K1/Zyklovoltammetrie/K1 CV 200 mVs.DTA"], mod=Qt.ControlModifier)
+    assert len(p.picked_units()) == 2
+    QTest.keyClick(lst, Qt.Key_Space)
+    assert k1.state == "off" and len(p.picked_units()) == 2
+    QTest.keyClick(lst, Qt.Key_Space)
+    for show in ("ask", "off", "bad", "all"):
+        p.filter(show)
+        assert show == "all" or all(x.state == show for k, x in rows() if k == "unit"), show
+    click(g["K1"], 24)
+    assert not any(x is k1 for _k, x in rows())
+    click(g["K1"], 24)
+    lst.verticalScrollBar().setValue(300)                     # Ändern weit unten: die Liste springt nicht
+    p.set_use([k1], True)
+    assert lst.verticalScrollBar().value() == 300
+    # Ziel: ungültige Orte sperren den Knopf und nennen den Grund
+    for name, place, why in (("", p.place, "fi_t_name"), ("X", str(root), "fi_t_inside"), ("X", str(b.out / "fehlt"), "fi_t_place"), ("Projekt", str(b.out), "fi_t_exists")):
+        p.name, p.place = name, place
+        p.sync_target()
+        assert not p.b_go.isEnabled() and p.lbl_bad.text() and p.problem()[0] == why, (name, p.problem())
+    # Sprache wechseln: dieselbe Seite, derselbe Stand
+    (b.out / "Neu").mkdir()
+    p.name, p.place = "Sprache", str(b.out / "Neu")
+    w.switch_lang("en")
+    pump(0.2)
+    q = w._folder_job
+    assert q is not p and w.center.currentWidget() is q and q.plan is p.plan and q.name == "Sprache" and q.b_go.text() == T("fi_go_new") == "Create project"
+    w.switch_lang("de")
+    pump(0.2)
+    p = w._folder_job
+    with no_windows() as seen:
+        p.go()
+    pump(0.3)
+    assert not seen and Path(w.publication_dir) == b.out / "Neu/Sprache", (seen, w.publication_dir)
+    if w.__dict__.get("_folder_job"):
+        assert p.stack.currentIndex() == 2 and not p.log.bad, p.log.bad
+        p.b_go.click()
+    pump(0.2)
+    assert not w.__dict__.get("_folder_job") and w.center.currentIndex() == 2 and w.center.count() == 3
+    # Anderes geöffnet, während die Vorschau offen ist: sie schließt sich
+    p = FP.open_page(w, root)
+    w.open_publication(b.pub)
+    pump(0.2)
+    assert not w.__dict__.get("_folder_job") and w.center.count() == 3 and w.center.currentIndex() == 2
+    report.append("Preview page: check boxes, selection, drag, rename, merge, split, filters, target, language and creating by mouse and keyboard: OK")
+    # Viele Messungen
+    s = FI.Scan(str(root), [FI.Unit([f"C:/x/M{k % 40}/M{k % 40}_{k}.DTA"], f"M{k % 40}/M{k % 40}_{k}.DTA", f"M{k % 40}_{k}.DTA", "ec_cv", (), ("fi_head", {}), stem=f"M{k % 40}_{k}",
+                                    dirs=(f"M{k % 40}",)) for k in range(800)])
+    p = FP.FolderPage(w, root, None, "new")
+    p.scan = s
+    p._make_plan()
+    p.show_page()
+    p._show(1)
+    t0 = time.perf_counter()
+    p.sync_all()
+    p.list.viewport().repaint()
+    dt = time.perf_counter() - t0
+    assert len(p.plan.groups) == 40 and dt < 1.0, (len(p.plan.groups), dt)
+    p.close_page()
+    pump(0.1)
+    report.append(f"Preview page with 800 measurements in 40 compounds: one change in {dt * 1000:.0f} ms: OK")
+
+
+def in_background(b, root, report):
+    """Wie im Programm mit Threads und Uhr: Abbrechen beim Lesen und beim Anlegen, danach ein voller Lauf."""
+    from elucida.app import folder_page as FP
+    from elucida.app import jobs as JOBS
+    w, d, keep = b.win, b.out / "Hintergrund", JOBS.ON
+    d.mkdir()
+
+    def until(f, sec=90):
+        t0 = time.time()
+        while not f():
+            assert time.time() - t0 < sec, "zu lange"
+            pump(0.02)
+    JOBS.ON = True
+    try:
+        w.go_home()
+        p = FP.open_page(w, root)
+        assert p.plan is None
+        p.b_close.click()
+        pump(0.5)
+        assert not w.__dict__.get("_folder_job")
+        with no_windows() as seen:
+            for stop in (True, False):
+                p = FP.open_page(w, root)
+                until(lambda: p.plan is not None)
+                p.name, p.place = "Lauf", str(d)
+                p.sync_target()
+                texts = []
+                p.go()
+                assert w._folder_busy and not w.close(), "Fenster schließt mitten im Anlegen"
+                p.runner.said.connect(lambda t, _x: texts.append(t))
+                if stop:
+                    until(lambda: len(texts) > 6)
+                    p.b_close.click()
+                    until(lambda: p.runner is None)
+                    assert not any(d.iterdir()) and p.stack.currentIndex() == 1 and w._folder_job is p, list(d.iterdir())
+                    p.close_page()
+                else:
+                    until(lambda: p.runner is None, 200)
+        assert not seen and p.result and not p.log.bad, (seen, p.log.bad)
+        assert [x.name for x in d.iterdir()] == ["Lauf"]
+        if w.__dict__.get("_folder_job"):
+            p.leave()
+        pump(0.3)
+        assert not w._folder_busy and Path(w.publication_dir) == d / "Lauf"
+    finally:
+        JOBS.ON = keep
+    report.append("Folder import in the background: cancel while reading and while creating, the window stays open until it is done: OK")
+
+
+def run(section, report, out, pub=None):
+    from elucida.app import jobs as JOBS  # noqa: F401
+    b, root = None, None
+    here = Path(out) / "v210_folder_logic"
+    shutil.rmtree(here, ignore_errors=True)
+    here.mkdir(parents=True)
+
+    def bench():
+        nonlocal b, root
+        if b is None:
+            b = Bench(Path(out) / "v210_folder", pub)
+            root = messy(b.out / "Projekt Mai (roh)")
+        return b
+    try:
+        with section:
+            # v210 Ordner: Namen
+            names(report)
+        with section:
+            # v210 Ordner: erkennen und zuordnen
+            recognise(here, report)
+        with section:
+            # v210 Ordner: neues Projekt
+            create(bench(), root, report)
+        with section:
+            # v210 Ordner: in ein vorhandenes Projekt
+            into_project(bench(), root, report)
+        with section:
+            # v210 Ordner: mehrere Dateien in eine Verbindung
+            one_step(bench(), root, report)
+        with section:
+            # v210 Ordner: Tab „Weitere“
+            other_tab(bench(), root, report)
+        with section:
+            # v210 Ordner: wann die Vorschau kommt
+            rules(bench(), root, report)
+        with section:
+            # v210 Ordner: Seite
+            page(bench(), root, report)
+        with section:
+            # v210 Ordner: im Hintergrund
+            in_background(bench(), root, report)
+    finally:
+        if b is not None:
+            b.close()

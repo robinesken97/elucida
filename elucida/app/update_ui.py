@@ -123,7 +123,8 @@ class UpdateFlow(QObject):
     def busy(self):
         """Export, SI, Beispielaufbau, Hintergrundarbeit oder ein offenes Fenster: jetzt nichts anzeigen und nicht beenden."""
         m = self.main
-        return bool(m.__dict__.get("_si_progress") or m.__dict__.get("_demo_building") or m.job_bar.jobs or QApplication.overrideCursor()
+        return bool(m.__dict__.get("_si_progress") or m.__dict__.get("_demo_building") or m.__dict__.get("_folder_busy") or m.job_bar.jobs
+                    or QApplication.overrideCursor()
                     or any(t.isRunning() for t in list(m._tasks)) or QApplication.activeModalWidget() is not None)
 
     def offer(self, info):

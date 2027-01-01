@@ -8,10 +8,11 @@ TEXTS = {
                        "deiner Bestätigung etwas an. Der Ordner bleibt unverändert.",
                        "Choose a folder with mixed measurement files: Elucida recognizes the files, suggests compounds and creates something only "
                        "after you confirm. The folder is not changed."),
-    "fi_act_folder": ("Dateien aus einem Ordner laden …", "Load files from a folder …"),
+    "fi_act_folder": ("Messdaten aus einem Ordner …", "Data from a folder …"),
     "fi_act_files": ("Mehrere Dateien laden …", "Load several files …"),
     "fi_act_files_tip": ("Messdateien für mehrere Reiter auf einmal: erst die Vorschau, dann geht jede in ihren Reiter",
                          "Measurement files for several tabs at once: first a preview, then each goes to its tab"),
+    "fi_add_folder": ("Ordner einer Verbindung …", "Compound folder …"),
     "fi_all_files": ("Alle Dateien", "All files"),
     # Seite
     "fi_title_new": ("Projekt aus einem Ordner", "Project from a Folder"),

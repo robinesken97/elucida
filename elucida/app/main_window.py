@@ -538,6 +538,10 @@ class MainWindow(QMainWindow):
         m.addAction(act_new)
         m.addAction(act_open_prj)
         m.addAction(QAction(T("act_new_publication"), self, triggered=self.new_publication))
+        m.addAction(QAction(T("fi_act_folder"), self, toolTip=T("fi_act_new_tip"), triggered=lambda: self.folder_import()))
+        self.act_files = QAction(T("fi_act_files"), self, toolTip=T("fi_act_files_tip"), triggered=lambda: self.folder_import(files=True))
+        self.act_files.setEnabled(bool(self.project_dir))
+        m.addAction(self.act_files)
         self.act_to_pub = QAction(T("act_to_publication"), self, shortcut=QKeySequence("Ctrl+Shift+P"),
                                   triggered=self.go_publication)
         self.act_home = QAction(T("act_to_overview"), self, shortcut=QKeySequence("Ctrl+Shift+H"),
@@ -1150,6 +1154,8 @@ class MainWindow(QMainWindow):
         self.pub_page = self._pub_page_class()(self)        # 2: Publikation (Verbindungen, Exporte)
         self.pub_page.set_publication(self.publication_dir)
         self.center.addWidget(self.pub_page)
+        if self.__dict__.get("_folder_job"):                # 3: Vorschau „Dateien aus einem Ordner“, nur solange sie offen ist
+            self._folder_job = self._folder_job.again()
         shell = QWidget()
         sh = QHBoxLayout(shell)
         sh.setContentsMargins(0, 0, 0, 0)
@@ -2038,7 +2044,7 @@ class MainWindow(QMainWindow):
             self._pub_stale = True                     # verborgene Projektseite: beim nächsten Zeigen (update_title)
 
     def _system_scheme_changed(self, *_):
-        if self._theme_mode() == "system" and STYLE.look_of("system") != STYLE._look:
+        if self._theme_mode() == "system" and STYLE.look_of("system") != STYLE._look and not self.__dict__.get("_folder_busy"):
             self.switch_theme("system")
 
     def switch_lang(self, code):
@@ -2637,6 +2643,7 @@ class MainWindow(QMainWindow):
         self._late_import = None
 
     def undo(self):
+        if self.__dict__.get("_folder_job"): return         # Vorschau offen: die Verbindung darunter ist nicht zu sehen
         path = self.active_reaction_path()
         if path: return path.undo(-1)
         cmp_ = self.active_comparison() or self.active_si_structure()
@@ -2649,6 +2656,7 @@ class MainWindow(QMainWindow):
             self._restore(self._undo[-1])
 
     def redo(self):
+        if self.__dict__.get("_folder_job"): return
         path = self.active_reaction_path()
         if path: return path.undo(1)
         cmp_ = self.active_comparison() or self.active_si_structure()
@@ -2878,6 +2886,7 @@ class MainWindow(QMainWindow):
         m = QMenu(self.btn_new)
         m.setToolTipsVisible(True)
         for key, tip, fn in (("act_new_publication", "act_new_publication_tip", self.new_publication),
+                             ("fi_act_new", "fi_act_new_tip", lambda: self.folder_import("new")),
                              ("act_new_project", None, self.new_project), ("act_quick", "act_quick_tip", self.quick_evaluation),
                              ("qc_new", "qc_new_tip", self.quick_compare)):        # 1.5.0: Schnellvergleich
             a = m.addAction(T(key), lambda f=fn: f())
@@ -3230,6 +3239,8 @@ class MainWindow(QMainWindow):
     def _center_index(self):
         if self.__dict__.get("_demo_building"):         # erster Bau des Beispielprojekts: Startseite bleibt bis zur
             return 0                                     # Projektseite stehen (vorher sprang die Ansicht von S3 dorthin)
+        if self.__dict__.get("_folder_job") and self._folder_job.stays():   # Dateien aus einem Ordner: Vorschau und Anlegen
+            return 3
         return 1 if self.project_dir else 2 if self.publication_dir else 0
 
     def showEvent(self, ev):
@@ -3319,6 +3330,7 @@ class MainWindow(QMainWindow):
                 self._sync_side()
         if getattr(self, "act_folder", None) is not None:
             self.act_folder.setEnabled(bool(self.project_dir))
+            self.act_files.setEnabled(bool(self.project_dir))
         if getattr(self, "act_to_pub", None) is not None:
             self.act_to_pub.setEnabled(bool(self.publication_dir and self.project_dir))
         if getattr(self, "act_home", None) is not None:
@@ -4020,8 +4032,9 @@ class MainWindow(QMainWindow):
         if getattr(self, "btn_home", None) is None:
             return
         # erster Bau des Beispielprojekts: Leisten wie auf der Startseite, die bis zur Projektseite stehen bleibt
-        prj_ = None if self.__dict__.get("_demo_building") else self.project_dir
-        page = self.__dict__.get("pub_page")
+        folder = bool(self.__dict__.get("_folder_job"))      # Vorschau „Dateien aus einem Ordner“: eigene Seite, ohne Seitenleiste
+        prj_ = None if self.__dict__.get("_demo_building") or folder else self.project_dir
+        page = None if folder else self.__dict__.get("pub_page")
         path = page.path_workspace if page is not None else None
         cmp_ = page.compare_page if page is not None and page.compare_page.opened and not prj_ else None
         work = bool(prj_ or path or cmp_)
@@ -4040,9 +4053,11 @@ class MainWindow(QMainWindow):
         self._tb_theme.setVisible(work)
         self._sync_export_top(work)
         for a_ in (self._act_search, self._act_open, self._act_new):
-            a_.setVisible(not work)
-        self._act_view.setVisible(not work and not self.publication_dir)
-        STYLE.set_shown(self.side, not work)
+            a_.setVisible(not work and not folder)
+        self._act_view.setVisible(not work and not folder and not self.publication_dir)
+        STYLE.set_shown(self.side, not work and not folder)
+        if not self._mac_title:                                   # die Leiste wäre leer
+            STYLE.set_shown(self.toolbar, not folder)
         self._fit_title_bar()
         self._fit_toolbar()
         if self.publication_dir != self._search_pub:              # neue Seite: Suche beginnt leer
@@ -6273,10 +6288,28 @@ class MainWindow(QMainWindow):
         """Ablegen nur annehmen und danach laden: der Explorer wartet auf das Ende dieses Aufrufs („Der Server ist
         ausgelastet“). Dateien aus dem Temp-Ordner sofort: Packprogramme und Outlook löschen sie nach dem Ablegen."""
         files = [u.toLocalFile() for u in ev.mimeData().urls()]
+        if self.__dict__.get("_folder_job"):                # Vorschau offen: erst sie abschließen
+            return
+        if self._drop_preview(files):
+            return
         if JOBS.ON and not any(PRJ.is_temporary(p) for p in files):
             QTimer.singleShot(0, self, lambda: self.load_dropped(files))
         else:
             self.load_dropped(files)
+
+    def _drop_preview(self, files):
+        """Ordner mit gemischten Dateien oder Dateien für mehrere Tabs: erst die Vorschau (`folder_page.wants_preview`)."""
+        from elucida.app import folder_page as FP
+        if not FP.wants_preview(self, files):
+            return False
+        one = len(files) == 1 and Path(files[0]).is_dir()
+        QTimer.singleShot(0, self, lambda: FP.open_page(self, *((files[0], None) if one else (None, files))))
+        return True
+
+    def folder_import(self, target=None, files=False):
+        """Messdaten aus einem Ordner (oder mehrere Dateien): Vorschau, dann Verbindungen anlegen bzw. in die offene laden."""
+        from elucida.app import folder_page as FP
+        return FP.choose_files(self) if files else FP.choose_folder(self, target)
 
     def load_dropped(self, files):
         """Dateien/Ordner (abgelegt oder als Startargument) am Inhalt erkennen und laden, eine Meldung für alle."""
@@ -6995,7 +7028,7 @@ class MainWindow(QMainWindow):
         self._place_toast()
 
     def closeEvent(self, ev):
-        if self.__dict__.get("_demo_building") or self.__dict__.get("_si_progress") or not self.maybe_save():
+        if self.__dict__.get("_demo_building") or self.__dict__.get("_si_progress") or self.__dict__.get("_folder_busy") or not self.maybe_save():
             ev.ignore()
             return
         self.settings.setValue("geometry", self.saveGeometry())
