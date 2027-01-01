@@ -94,6 +94,7 @@ from elucida.app.style import HINT_CSS, align_forms, compact, make_form  # noqa:
 
 PREVIEW_DPI = 90
 FIGSIZE = (8.0, 6.0)
+EXTRAS_MS = 2500          # Pause nach dem letzten Speichern bis zu Vorschaubildern und Vergleichsstand (`save_extras`)
 
 
 def resource_path(rel):
@@ -442,7 +443,10 @@ class MainWindow(QMainWindow):
         self.timer = QTimer(self, singleShot=True, interval=400)
         self.timer.timeout.connect(self.render)
         self.autosave_timer = QTimer(self, singleShot=True, interval=800)
-        self.autosave_timer.timeout.connect(self.autosave)
+        self.autosave_timer.timeout.connect(lambda: self.autosave(later=True))
+        self.extras_timer = QTimer(self, singleShot=True, interval=EXTRAS_MS)     # Vorschaubilder und Vergleichsstand nach dem
+        self.extras_timer.timeout.connect(lambda: self.save_extras(step=True))    # Speichern, in einer Pause (`save_extras`)
+        self._extras = None
         # ChemDraw: Struktur/Schema der Verbindung überwachen; gespeichert -> automatisch übernehmen
         self.cd_watch = QFileSystemWatcher(self)
         self.cd_watch.fileChanged.connect(self._cd_changed)
@@ -1399,6 +1403,8 @@ class MainWindow(QMainWindow):
                 return
         if 0 <= i < len(self._tab_keys) and self._tab_keys[i] in self._marked_tabs:
             self.mark_tab(self._tab_keys[i], False)
+        if 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "export":
+            self.save_extras()                         # zeigt die Vorschaubilder
         if 0 <= i < len(self._tab_keys) and self._tab_keys[i] in self._lazy:
             self._build_tab(self._tab_keys[i])
         elif 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "eps" and self.__dict__.pop("_eps_stale", False):
@@ -3611,7 +3617,9 @@ class MainWindow(QMainWindow):
         self.removal.finish()
         self._flush_edits()
         self._save_late()
-        if self.autosave_timer.isActive() or self._save_failed:
+        if not self.autosave_timer.isActive() and not self._save_failed:
+            self.save_extras()                         # gespeichert, nur die Vorschaubilder stehen noch aus
+        else:
             self.autosave_timer.stop()
             while self.autosave() is False:
                 conflict = self._save_failed == "conflict"
@@ -3687,9 +3695,10 @@ class MainWindow(QMainWindow):
     def _conflict_links(self):
         return [(T("save_mine"), self.save_mine), (T("save_theirs"), self.load_theirs)]
 
-    def autosave(self, force=False):
+    def autosave(self, force=False, later=False):
         """Projekt speichern. Automatisch nicht während eines Ladevorgangs (_restoring: halb gesetzter Zustand);
         force (ausdrückliches Speichern, Beispielprojekt): Zustand ist vollständig gesetzt, immer speichern.
+        later: Vorschaubilder und Vergleichsstand erst in der nächsten Pause (`save_extras`), nicht zwischen zwei Eingaben.
         -> True gespeichert, False gescheitert (Meldung bleibt stehen), None nichts zu tun."""
         if not self.project_dir or (self._restoring and not force):
             return None
@@ -3703,20 +3712,50 @@ class MainWindow(QMainWindow):
             return self._save_problem("error", T("save_failed", e=e), [(T("save_retry"), lambda: self.autosave(force=True))])
         self._saved_snap = self._undo[-1] if self._undo else None
         self._save_done()
-        try:                                              # ab hier nur noch Beiwerk: gespeichert ist
-            from elucida.app import welcome as WEL       # Strukturbild für den Startbildschirm (nur wenn neuer)
-            WEL.write_thumb(self.project_dir, self.thumb_structure(), self.log_signal.emit)
-            self._export_thumb()                          # Vorschaubilder der Karten im Tab „Export“
-            try:                                          # Stand für den Vergleich im Projekt: nie das Speichern stören
-                from elucida.app import comparison as CMP
-                CMP.write_snapshot(self, saved)
-            except Exception:
-                self.log_signal.emit(T("cmp_snapshot_failed") + "\n" + traceback.format_exc())
+        self._extras = (self.project_dir, self._extra_steps(saved))
+        if later:
+            self.extras_timer.start(EXTRAS_MS)
+        else:
+            self.save_extras()
+        try:
             self._update_nav_dots()
             self.statusBar().showMessage(T("autosaved"), 2000)
         except Exception as e:
             self.log_signal.emit(f"{T('err_title')}: {e}")
         return True
+
+    def _extra_steps(self, saved):
+        """Beiwerk zum gespeicherten Stand `saved`, ein Schritt je `next`."""
+        from elucida.app import comparison as CMP
+        from elucida.app import welcome as WEL           # Strukturbild für den Startbildschirm (nur wenn neuer)
+        WEL.write_thumb(self.project_dir, self.thumb_structure(), self.log_signal.emit)
+        yield
+        for key in ("eps", *(k for k in self._TAB_BUILD_ORDER if k != "export")):
+            if self._export_thumb(key):                  # Vorschaubilder der Karten im Tab „Export“
+                yield
+        try:                                              # Stand für den Vergleich im Projekt: nie das Speichern stören
+            CMP.write_snapshot(self, saved)
+        except Exception:
+            self.log_signal.emit(T("cmp_snapshot_failed") + "\n" + traceback.format_exc())
+
+    def save_extras(self, step=False):
+        """Ausstehendes Beiwerk des letzten Speicherns (`_extra_steps`): alles, bevor es jemand liest (andere Verbindung, Projekt,
+        Tab „Export“, Schließen), oder ein Schritt je Pause. Es kostet je Tab 0,1–0,4 s, das Speichern selbst 0,05 s."""
+        self.extras_timer.stop()
+        if self._extras is None or self._extras[0] != self.project_dir or not os.path.isdir(self.project_dir):
+            self._extras = None
+            return
+        if step and (self._restoring or self.autosave_timer.isActive()):     # Tabs werden ersetzt, neuer Stand folgt gleich
+            return self.extras_timer.start(EXTRAS_MS)
+        steps = self._extras[1]
+        try:
+            for _ in steps:
+                if step:
+                    return self.extras_timer.start(50)
+        except Exception as e:
+            self.log_signal.emit(f"{T('err_title')}: {e}")
+        if self._extras is not None and self._extras[1] is steps:
+            self._extras = None
 
     def new_project(self):
         """Neue Verbindung – immer in einem Projekt (Nutzerwunsch): im offenen Projekt, sonst Projekt wählen/anlegen."""
@@ -5884,8 +5923,9 @@ class MainWindow(QMainWindow):
         self.export_state["fmt"] = {e: bool(fmt.get(e)) for e in ("pdf", "svg", "png")}
         self.push_undo()
 
-    def _export_thumb(self):
-        """Vorschaubilder der Karten im Tab „Export“ (.elucida/thumbs/<Tab>.png) beim Speichern: für jeden gebauten Tab
+    def _export_thumb(self, only=None):
+        """Vorschaubilder der Karten im Tab „Export“ (.elucida/thumbs/<Tab>.png) beim Speichern: für jeden gebauten Tab (only: nur
+        diesen; -> True, wenn neu gezeichnet)
         mit Abbildung, dessen Zustand sich seit dem letzten Bild geändert hat oder dessen Bild fehlt (frische Verbindung:
         keine Platzhalter). Verborgene Tabs zeichnen dafür einmal (`ensure_rendered`); ungebaute Tabs bleiben ungebaut.
         Ein Fehler stört das Speichern nie."""
@@ -5894,8 +5934,11 @@ class MainWindow(QMainWindow):
         fmt = json.dumps([self.text_fmt, self.tab_fmt], sort_keys=True, default=str)
         tabs = [("eps", self if self.groups else None)] + \
             [(k, self.__dict__.get(self._tab_spec(k)[0])) for k in self._TAB_BUILD_ORDER if k != "export"]
+        new = False
         for key, tab in tabs:
             try:
+                if only not in (None, key):
+                    continue
                 if tab is None or (tab is not self and not isinstance(tab, TABS.FigureTab)):
                     continue
                 st = self.get_state()["eps"] if tab is self else getattr(self, self._tab_spec(key)[2])
@@ -5920,8 +5963,10 @@ class MainWindow(QMainWindow):
                     for a in hide:
                         a.set_visible(True)
                 fps[key] = fp
+                new = True
             except Exception:
                 pass
+        return new
 
     def render_part_thumbs(self, key):
         """Vorschaubilder der Teile eines GEBAUTEN Tabs (Hyperfein, Packung, Orbitale …) für den Tab „Export“: einmal
