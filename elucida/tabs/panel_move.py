@@ -157,6 +157,11 @@ class Mover(QObject):
             self.sync()
             self.say(k)
 
+    def forget(self):
+        """Noch nicht gespeicherte Bewegung verwerfen (Rückgängig)."""
+        self.timer.stop()
+        self.moved, self.lay0, self.shot = {}, None, None
+
     def say(self, k):
         t = dict((b, a) for a, b in self.names()).get(k, "")
         if self.in_axes():

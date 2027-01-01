@@ -3333,6 +3333,34 @@ class FigureTab(OwnRanges, QWidget):
         self.sync_sizes(layout)
         self.main.push_undo()
 
+    def only_figure(self, new):
+        """Unterscheidet sich `new` vom Zustand nur in Lage und eigenen Texten der gezeigten Abbildung?"""
+        old, key, views = self.st, self.size_key(), (self.card_view(), self.label_view())
+        keys = {k for k in set(old) | set(new) if old.get(k) != new.get(k)}
+        if not keys or keys - {"layout", "extra_labels", "label_over", "text_over", *self.LAYOUT_ALSO}:
+            return False
+        for k in ("layout", *self.LAYOUT_ALSO):            # Lagen anderer Größen: die Felder der Größe können mitgehen
+            a, b = old.get(k) or {}, new.get(k) or {}
+            if any(a.get(x) != b.get(x) for x in set(a) | set(b) if x != key):
+                return False
+        a, b = old.get("text_over") or {}, new.get("text_over") or {}      # Texte einer Ergebnisseite zeichnet deren Seite
+        return all((v.get("view", "") if isinstance(v, dict) else "") in views
+                   for k in set(a) | set(b) if a.get(k) != b.get(k) for v in (a.get(k), b.get(k)) if v is not None)
+
+    def take_back(self, new):
+        """Rückgängig ohne Neuaufbau (`only_figure`): Zustand an Ort und Stelle ersetzen, weil Bedienelemente auf Einträge darin
+        verweisen; was an der bisherigen Lage hängt, beginnt wie in einem neuen Tab."""
+        self.timer.stop()
+        for k in ("layout", "extra_labels", "label_over", "text_over", *self.LAYOUT_ALSO):
+            if k in new:
+                self.st[k] = new[k]
+            else:
+                self.st.pop(k, None)
+        self.__dict__.pop("_follow", None)
+        mover = self.__dict__.get("mover")
+        if mover is not None:
+            mover.forget()
+
     def reset_layout(self):
         self.st["layout"][self.size_key()] = {}
         self.__dict__.setdefault("_follow", LayoutFollow()).cleared.add(self.size_key())

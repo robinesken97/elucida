@@ -4,6 +4,7 @@ verfällt, abgebrochene Exporte, Vorarbeit in Pausen. Erfundene Daten. Meldungen
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -428,6 +429,69 @@ def placing(bench, report):
     report.append("Files placed together: any spelling of the folder, a locked file holds back its tab only, nested steps never cancel: OK")
 
 
+def taking_back(b, report):
+    """Rückgängig von Lage und Text im Bild zeichnet nur neu: gleicher Tab, gleicher Zustand, gleiches Bild wie nach einem Neuaufbau."""
+    w, seen = b.win, {}
+    w.open_project(b.prj, ask=False, recent=False)
+
+    def picture(tab):
+        pump(0.05)
+        tab.canvas.draw()
+        return hashlib.sha1(np.asarray(tab.canvas.buffer_rgba()).tobytes()).hexdigest()
+    def settled():
+        pump(0.1)
+        while w._restoring:
+            pump(0.05)
+    for key in ("cv", "hcell", "irms", "uvkin", "epr", "hrms", "fluo", "overlay", "sec", "hplc"):
+        w.show_tab(key)
+        pump(0.3)
+        tab = w.__dict__[w._tab_spec(key)[0]]
+        if tab.F is None:
+            continue
+        if tab.timer.isActive():
+            tab.timer.stop()
+            tab.render()
+        w.push_undo()
+        start, before = w._snap(), picture(tab)
+        edits = []
+        lay = tab.F.current_layout() if hasattr(tab.F, "current_layout") else {}
+        k = next((k for k in lay if k != "legend" and len(lay[k]) == 2), None)
+        if k is not None:
+            edits.append(lambda: (tab.layout_changed({k: [lay[k][0] * 0.5 + 0.2, lay[k][1] * 0.5 + 0.2]}), tab.render()))
+        edits.append(lambda: tab.set_label_over(dict(tab.label_over_all(), **{"txt:x|" + tab.F.ax.get_xlabel(): {"text": "t / h", "view": tab.label_view() or ""}})))
+        if tab.label_view() is not None:
+            edits.append(lambda: tab.set_extra_labels([{"id": "xlab_1", "text": "abc", "x": 0.4, "y": 0.6}]))
+        for i, edit in enumerate(edits):
+            edit()
+            n, changed = len(w._undo), w._snap()
+            assert changed != start, (key, i)
+            w.undo()
+            settled()
+            assert w.__dict__[w._tab_spec(key)[0]] is tab, (key, i, "tab was rebuilt")
+            x, y = (json.loads(v).get(key) or {} for v in (w._snap(), start))
+            assert w._snap() == start and len(w._undo) == n - 1, (key, i, n, len(w._undo), {k: (x.get(k), y.get(k)) for k in {*x, *y} if x.get(k) != y.get(k)})
+            assert picture(tab) == before, (key, i, "picture after undo")
+            w.redo()
+            settled()
+            assert w._snap() == changed and w.__dict__[w._tab_spec(key)[0]] is tab, (key, i)
+            w.undo()
+            settled()
+        seen[key] = len(edits)
+        new = w.replace_tab(key)
+        new.ensure_rendered()
+        pump(0.2)
+        assert picture(new) == before, (key, "picture of a rebuilt tab")
+        new.sp_h.setValue(new.sp_h.value() + 1)                                # ein Feld: Neuaufbau wie bisher
+        new.timer.stop()
+        new.collect()
+        new.render()
+        w.undo()
+        settled()
+        assert w.__dict__[w._tab_spec(key)[0]] is not new and w._snap() == start, key
+    assert len(seen) >= 6 and max(seen.values()) == 3, seen
+    report.append(f"Undo of moved labels and own texts draws again without rebuilding the tab ({len(seen)} tabs): OK")
+
+
 def run(section, report, out, demo_pub):
     with section:
         start_imports(report)
@@ -445,7 +509,7 @@ def run(section, report, out, demo_pub):
         pacing(report)
     bench = Bench(Path(out) / "v210_tempo", demo_pub)
     try:
-        for part in (building, warming, saving, cancelling, placing):
+        for part in (building, warming, saving, cancelling, placing, taking_back):
             with section:
                 part(bench, report)
     finally:
