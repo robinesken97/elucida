@@ -138,7 +138,7 @@ def yield_field(bench, report):
     lab = t.f_per.label
     assert lab.isVisible() and lab.text() == T("syn_per") and "ref_per_product" not in w.syn_state
     row = next(i for i, r in enumerate(w.syn_state["reagents"]) if r.get("role") == "product")
-    eq = next(c for c in range(t.tbl.columnCount()) if "%" in t.tbl.item(row, c).text())
+    eq = next(c for c in range(t.tbl.columnCount()) if "%" in getattr(t.tbl.item(row, c), "text", str)())
     one = float(t.tbl.item(row, eq).text().strip(" %"))
     t.sp_per.setValue(2)
     assert abs(float(t.tbl.item(row, eq).text().strip(" %")) - 2 * one) < 1.01 and w.syn_state["ref_per_product"] == 2.0
