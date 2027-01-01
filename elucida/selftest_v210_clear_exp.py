@@ -145,7 +145,7 @@ def yield_field(bench, report):
     t.sp_per.stepBy(-1)
     t.sp_per.stepBy(-1)
     t.sp_per.stepBy(1)
-    assert t.sp_per.value() == 1                                   # die Knöpfe führen von 0.5 wieder auf 1
+    assert t.sp_per.value() == 1 and t.sp_per.text() == "1"        # die Knöpfe führen von 0.5 wieder auf 1
     t.sp_per.setValue(2)
     assert abs(float(t.tbl.item(row, eq).text().strip(" %")) - 2 * one) < 1.01 and w.syn_state["ref_per_product"] == 2.0
     t.sp_per.setValue(1)
@@ -381,7 +381,7 @@ def epr_end(bench, report):
     (r,) = t.iso_results
     assert abs(r["fit"]["k"] / k - 1) < 0.01 and abs(r["fit"]["end"] - 0.3) < 0.005 and not r["fit"]["trend"], r
     assert not t.tbl_iso.isColumnHidden(6) and t.tbl_iso.item(0, 6).text() == "0.3", t.tbl_iso.item(0, 6).text()
-    assert "I<sub>∞</sub>" in t.si_caption("X") and "∞" in t.methods_text(), (t.si_caption("X"), t.methods_text())
+    assert "I<sub>∞</sub> = 0.3," in t.si_caption("X") and "∞" in t.methods_text(), (t.si_caption("X"), t.methods_text())
     w.epr_state.clear()
     w.epr_state.update(keep)
     w.replace_tab("epr")

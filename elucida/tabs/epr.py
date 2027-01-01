@@ -1789,6 +1789,7 @@ class EPRTab(TABS.FigureTab):
                 v = f"k = {sup(f['k'])} {s1}" + (f", t<sub>1/2</sub> = {np.log(2) / f['k'] / 60:.3g} min"
                                                 if f["k"] > 0 else
                                                 ", intensity increased, no half-life" if f["k"] < 0 else "")
+                v += f", I<sub>∞</sub> = {f['end']:.3g}" if "end" in f else ""
                 v += f", R<sup>2</sup> = {core.r2_text(f['r2'])}"
                 vals.append((f"{r['T']:.0f} K: " if r["T"] is not None and len(iso) > 1 else "") + v)
             h += (" Solid line" + ("s" if len(iso) > 1 else "") + ": first-order fit" + ("s" if len(iso) > 1 else "")

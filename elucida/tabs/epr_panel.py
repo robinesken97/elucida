@@ -339,6 +339,7 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
             name = f"{r['T']:.0f} K: " if r["T"] is not None else ""
             half = f", t½ = {np.log(2) / f['k'] / 60:.3g} min" if f and f["k"] > 0 else ""
             out.append(name + (f"k = {EPR.sci_signed(f['k'])} s⁻¹{half}" if f else T("kin_end_none" if self.st.get("kin_end") else "epr_iso_short"))
+                       + (f", I∞ = {f['end']:.3g}" if f and "end" in f else "")
                        + (f", R² = {core.r2_text(f['r2'])}" if f else ""))
         txt = self.lbl_info.text()
         return "\n".join(out + ([] if txt.startswith(T("results_none_plain")) else [txt]))
