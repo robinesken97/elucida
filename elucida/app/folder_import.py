@@ -219,6 +219,10 @@ def _recognize(p):
         ks = ("ec_ca",) if why == "qc_why_nocompare" else ("ec_cv", "ec_ca")
     elif ext in {".csv", ".txt", ".mpt"} | core.BINARY_EXT:
         ks = SK.kinds(p)
+    elif ext in (".out", ".log") and _tddft(p):
+        return _bad("fi_tddft")
+    elif ext in (".xy", ".xye"):
+        return _bad("fi_pxrd")
     else:
         return _bad("fi_unknown", x=ext or "–")
     ks = tuple(dict.fromkeys(_SK.get(k, k) for k in ks))
@@ -240,6 +244,14 @@ def _recognize(p):
         from elucida.formats.xy import read_xy
         read_xy(p)
     return (ks[0], (), ("fi_columns_say", {})) if len(ks) == 1 else (None, ks, ("fi_several", {}))
+
+
+def _tddft(p):
+    from elucida.core.tddft import parse_tddft
+    try:
+        return len(parse_tddft(p)["E"]) > 0
+    except Exception:
+        return False
 
 
 def _chemdraw(p):
@@ -568,6 +580,7 @@ class Plan:
         self.scan, self.units, self.one = scan_, scan_.units, one
         self.groups, self.picks = [], 0
         self.taken = set()                                    # Namen, die es im Zielprojekt schon gibt (klein)
+        self.full = {}                                        # {Platz: Datei}: hat die offene Verbindung schon (`folder_load.occupied`)
         if one is not None:
             self.groups = [Group(0, one)]
             for u in self.units:
@@ -641,13 +654,19 @@ class Plan:
                 if d not in names:
                     names[d] = FN.folder_name(d[-1])
                 children.setdefault(d[:-1], set()).add(d)
-        out = {}
+        by = {id(self.units[i]): n for i, n in FN.by_names([u.stem for u in self.units]).items() if n.code}
+        often, series, out = Counter(n.key for n in by.values()), {}, {}
+        for u in self.units:
+            if id(u) in by:
+                series.setdefault(u.dirs, set()).add(u.kind)
         for u in self.units:
             path = [u.dirs[:k] for k in range(1, len(u.dirs) + 1)]
             for d in path:
                 n = names[d]
                 if n is None:
                     continue
+                if not n.code and id(u) in by and (often[by[id(u)].key] > 1 or len(series[u.dirs]) > 1):
+                    continue                                  # Ordner heißt nach Person oder Thema, die Dateien nach Verbindungen
                 subs = [names[c] for c in children.get(d, ()) if names[c] is not None]
                 kinds = {s.key for s in subs if s.code or not direct[d]}
                 if not n.code and len(kinds) > 1:             # Sammelordner
@@ -678,7 +697,11 @@ class Plan:
                 u.state = "ask"
         for g in self.groups:
             mine = [u for u in self.units if u.gid == g.gid and u.state == "use"]
-            slots = {}
+            for u in mine:
+                has = self.full.get(KINDS[u.kind][1] or u.kind)
+                if has and u.want is not True:
+                    u.state, u.note = "off", ("fi_full", {"p": has})
+            mine, slots = [u for u in mine if u.state == "use"], {}
             for u in mine:
                 slot = KINDS[u.kind][1]
                 if slot:
@@ -695,7 +718,7 @@ class Plan:
                     u.state, u.note = "ask", ("fi_eps_time", {})
                 elif len(eps) > 1 and not u.note:             # ε kennt einen Datensatz je Verbindung
                     u.note = ("fi_eps_set", {"n": len(eps)})
-            if not eps:
+            if not eps and "eps" not in self.full:
                 for u in mine:
                     if u.kind == "photo" and u.state == "use":
                         u.state, u.note = "ask", ("fi_photo_eps", {})

@@ -10038,3 +10038,6 @@ TEXTS.update({                                      # Vergleichsart „NMR gesta
 })
 from elucida.app.i18n_lab import TEXTS as _LAB  # noqa: E402  (HPLC + TGA, Berichte, JCAMP-DX, mzML: reine Daten)
 TEXTS.update(_LAB)
+from elucida.app.i18n_folder import TEXTS as _FOLDER  # noqa: E402  (Projekt aus einem Ordner: reine Daten)
+TEXTS.update(_FOLDER)
+_UI_ONLY += ("fi_",)

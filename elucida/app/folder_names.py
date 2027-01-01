@@ -37,6 +37,8 @@ jan feb mar apr jun jul aug sep sept okt oct nov dez dec mo di mi do fr sa so
 und and mit with in of der die das the von fuer for vs at bei
 whatsapp screenshot bildschirmfoto snapshot readme notizen notes literatur literature pdf word excel
 ch2cl2 chcl3 b3lyp pbe pbe0 bp86 tpssh r2scan svp tzvp def2 d3 d4 zora cpcm smd casscf nevpt2 nbo nics epr
+alte altes alter alten neue neues neuer neuen erste erster erstes zweite zweiter zweites dritte letzte first second third last gut gute good bad
+schlecht nochmal wiederholung repeat again mal backup archiv archive
 ueberblick overview uebersicht all alle si paper manuskript manuscript
 """.split())
 GENERIC -= {"ferrocen", "ferrocene", "fc", "do", "so"}       # kann die Verbindung selbst sein
