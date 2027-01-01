@@ -536,7 +536,7 @@ class PanelsTab(CMP.CompareTab):
         lay = copy.deepcopy((sub.get("layout") or {}).get(old) or {})   # von Hand Gezogenes bleibt
         sub.update(size="custom", w_cm=w, h_cm=h, layout={f"{w:g}x{h:g}": lay})
         page.build()
-        page.tab.panel = {"scale": self.scale()}
+        page.tab.panel = {"scale": self.scale(), "letter": bool(self.letter(0))}
         return page
 
     def _measure(self, tab, it, i):
@@ -565,7 +565,7 @@ class PanelsTab(CMP.CompareTab):
         for keys in cols.values():
             keys.sort(key=lambda k: place[k][0])
             for i, k in enumerate(keys):
-                pn = out[k] = {"scale": self.scale(), "margins": ok[k]["margins"]}
+                pn = out[k] = {"scale": self.scale(), "letter": bool(self.letter(0)), "margins": ok[k]["margins"]}
                 if self.st["align"] and len(keys) > 1:
                     pn["margins"] = tuple(max(ok[q]["margins"][s] for q in keys) for s in (0, 1))
                 # nur dieselbe Größe (Text der Achse samt Referenz); die H-Zelle setzt ihre Achse selbst

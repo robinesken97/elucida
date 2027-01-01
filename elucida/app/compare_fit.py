@@ -305,7 +305,7 @@ class FitTab(CMP.CompareTab):
             return None
         cfg = self.base_cfg()
         core.setup_fonts(TABS.plt, cfg)
-        cfg.update(xlabel="", ylabel="", legend=True, images=[], letter=bool(self.panel))
+        cfg.update(xlabel="", ylabel="", legend=True, images=[], letter=bool(self.panel.get("letter")))
         show_h = self.st["show_h"] or self.st["with_h"]
         mols = []
         for x in d["mols"]:
