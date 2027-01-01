@@ -3,6 +3,7 @@ Parameterdatei, von Hand eingestellte Feldverschiebung. Nur, was in der Datei al
 from __future__ import annotations
 
 import html
+import math
 from pathlib import Path
 
 
@@ -16,6 +17,11 @@ def _named(tab):
     return sum(bool(e["visible"]) and e["kind"] in ("sim", "iso") for e in tab.st["entries"]) > 1
 
 
+def num(v):
+    """Vier Nachkommastellen, bei kleinen Werten so viele, dass drei Ziffern stehen bleiben (30 MHz = 0.00100 cm⁻¹)."""
+    return f"{v:.{max(4, 2 - math.floor(math.log10(abs(v))))}f}".replace("-", "−") if v else "0"
+
+
 def parameters(e):
     """[(Zeichen, Wert)] der Parameterdatei: S, g (ein bis drei Hauptwerte), D und |E| in cm⁻¹, E/D."""
     from elucida.tabs import epr as EPR
@@ -25,7 +31,7 @@ def parameters(e):
         p = EPR.parse_easyspin(Path(e["params"]).read_text(encoding="utf-8", errors="replace"))
     except OSError:
         return []
-    out, num = [], lambda v: f"{v:.4f}".replace("-", "−")      # noqa: E731
+    out = []
     s, g, d = p.get("Sys.S"), p.get("Sys.g"), p.get("Sys.D")
     if isinstance(s, list) and len(s) == 1:
         out.append(("S", f"{s[0]:g}" if s[0] % 1 == 0 else f"{int(s[0] * 2)}/2"))

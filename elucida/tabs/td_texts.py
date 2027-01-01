@@ -71,7 +71,7 @@ SOC = {"soc": "with spin–orbit coupling", "nosoc": "without spin–orbit coupl
 def _source(s, name=False):
     """„TD-DFT at B3LYP/def2-TZVP, with spin–orbit coupling“."""
     lev, m = s.get("level") or "", s.get("method") or ""
-    head = lev if lev and (not name or m in lev) else f"{m} at {lev}" if lev and m else m if name else ""
+    head = lev if lev and (not name or m in lev) else f"{m} at {lev}" if lev and m else f"{m}, not specified further in the output" if name and m else ""
     return ", ".join(x for x in (head, SOC.get(s.get("soc"), "")) if x)
 
 

@@ -288,6 +288,8 @@ def epr_simulation(bench, report, d):
         assert "Simulation parameters" not in t.si_caption("X") and "shifted by" in t.si_caption("X")
         t.st["entries"].append(dict(t._new("sim", str(f)), label="Zwei", shift=0.0))
         assert "Simulated spectra were shifted along the field axis: Modell by −0.350 mT." in t.si_caption("X")
+        par.write_text("Sys.D = [30 3];\n", encoding="utf-8")                                   # kleine Werte nicht auf 0 runden
+        assert ET.parameters(dict(params=str(par))) == [("D", "0.00100 cm-1"), ("|E|", "0.000100 cm-1"), ("E/D", "0.100")], ET.parameters(dict(params=str(par)))
         par.write_text("Sys.S = 5/2;\nSys.g = 2;\nSys.D = [1 0.1]*3e4;\n", encoding="utf-8")       # Ausdruck: nichts raten
         assert ET.parameters(dict(params=str(par))) == [("g", "2.0000")], ET.parameters(dict(params=str(par)))
         e["visible"] = False
@@ -305,6 +307,7 @@ def overlay(bench, report, d):
     from elucida.app import demo as DEMO
     from elucida.core import tddft as X
     from elucida.selftest_v210_read import state_table
+    from elucida.tabs import epr_calc as EC
     from elucida.tabs import td_texts as TD
     w = bench.win
     assert w.open_project(bench.prj, ask=False, recent=False)
@@ -345,6 +348,23 @@ def overlay(bench, report, d):
         p = d / "jobs.out"
         p.write_text(one + Path(calc("j2", "BP86 def2-TZVP")).read_text(encoding="utf-8"), encoding="utf-8", newline="")
         assert TD.level(str(p), None, "TD-DFT", t.cache) == "PBE0/def2-SVP", TD.level(str(p), None, "TD-DFT", t.cache)
+        # Gaussian: Anregungen im ersten Job, danach ein eigener Job mit anderem Niveau
+        g1, g2 = (EC.write_gaussian_epr(d / f"g{k}.log", ["C", "H"], [(0, 0, 0), (0, 0, 1.1)], [.9, .1], [50., 9.], route=r_, charge=0)
+                  for k, r_ in enumerate(("#p td ucam-b3lyp/6-31G(d)", "#p ubp86/def2TZVP")))
+        state = " Excited State   1:      2.000-A      3.1000 eV  399.95 nm  f=0.2000  <S**2>=0.750\n"
+        g2_ = Path(g2).read_text(encoding="utf-8")
+        p = d / "jobs.log"
+        p.write_text(Path(g1).read_text(encoding="utf-8") + state + " Link1:  Proceeding to internal job step number  2.\n" + g2_, encoding="utf-8", newline="")
+        lv = TD.level(str(p), None, "TD-DFT", t.cache)
+        assert lv.lower().startswith("ucam-b3lyp/6-31g(d)"), lv
+        # Ausgabe ohne Kopf: kein Niveau behaupten
+        p = d / "kopflos.out"
+        p.write_text(state_table(rows), encoding="utf-8", newline="")
+        t.st["entries"] = []
+        t.add_calc([str(p)])
+        pump(0.2)
+        assert "Level of theory: TD-DFT, not specified further in the output." in t.methods_text() and "Level of theory" not in t.si_caption("X"), t.methods_text()
+        t.st["entries"] = [e]
         # Broken Symmetry: gedruckte Multiplizität 3 ist keine; Gegenprobe ohne die Lösung und mit einer im Job davor
         ref = state_table(rows).replace("   1   25000.0", "  0-1A  ->  1-3A    3.099605   25000.0").replace("   2   32258.1", "  0-1A  ->  2-1A    3.999490   32258.1")
         bs = "                                   MS(BS) =   0.0\n"
