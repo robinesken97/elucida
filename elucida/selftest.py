@@ -2332,6 +2332,7 @@ def _g_uvvis(ctx):
             from elucida.formats.calc import read_text as rt_bg
             from elucida.tabs import nto as NTOV_bg
             real_bg, calls_bg = ORB_bg.render, []
+            loop_bg = dict(turns=0, hold=0)                  # Umläufe der Ereignisschleife; hold: so viele wartet die Attrappe ab
             main_th_bg = th_bg.current_thread()
 
             def fake_bg(*a, cancel=None, **kw):
@@ -2340,18 +2341,22 @@ def _g_uvvis(ctx):
                            state="run")
                 calls_bg.append(me_)
                 if not me_["main"]:
-                    for _ in range(60):
+                    n0_, t_end_ = loop_bg["turns"], t_bg.perf_counter() + 20.0
+                    for i_ in range(100000):
+                        if i_ >= 60 and (loop_bg["turns"] - n0_ >= loop_bg["hold"] or t_bg.perf_counter() > t_end_):
+                            break
                         try:
                             cancel()
                         except ORB_bg.Cancelled:
                             me_["state"] = "cancelled"
                             raise
                         t_bg.sleep(0.02)
+                    me_["turns"] = loop_bg["turns"] - n0_
                 img_ = real_bg(*a, cancel=cancel, **kw)
                 me_["state"] = "done"
                 return img_
 
-            def started_bg(limit=5.0):
+            def started_bg(limit=30.0):
                 # wartet, bis der Worker die Rechnung angefangen hat (sonst Wettlauf mit dem Thread-Start)
                 t0_ = t_bg.perf_counter()
                 while not calls_bg and t_bg.perf_counter() - t0_ < limit:
@@ -2366,6 +2371,7 @@ def _g_uvvis(ctx):
                     QApplication.processEvents()
                     now_ = t_bg.perf_counter()
                     gap_, last_ = max(gap_, now_ - last_), now_
+                    loop_bg["turns"] += 1
                     t_bg.sleep(0.005)
                 assert not ORB_bg.busy(), "background render did not finish"
                 pump(0.2)
@@ -2390,15 +2396,33 @@ def _g_uvvis(ctx):
                 can_bg.orb_background = True                 # wie XrayMouse
                 art_bg = F_bg.orb_art
                 # 1) sichtbare Vorschau: Zeichnen kehrt ohne Raster zurueck, Bild kommt aus dem Hintergrund-Thread
-                t0_bg = t_bg.perf_counter()
+                # (ohne Uhr: die Attrappe wird erst fertig, wenn die Ereignisschleife umlief; sie steht hier still)
+                loop_bg["hold"] = 20
                 can_bg.draw()
-                dt_bg = t_bg.perf_counter() - t0_bg
-                assert ORB_bg.busy() and dt_bg < 1.0, (dt_bg, calls_bg)
+                assert ORB_bg.busy() and all(c_["state"] != "done" for c_ in calls_bg), ("draw waited for the picture", calls_bg)
                 started_bg()
                 assert not calls_bg[-1]["main"], calls_bg
-                gap_bg = idle_bg()
-                assert calls_bg[-1]["state"] == "done" and calls_bg[-1]["aa"] and art_bg._want is None, calls_bg
-                assert gap_bg < 0.25, f"GUI blocked {gap_bg:.3f} s while rendering in the background"
+                # Das Fenster bleibt bedienbar. Erstens, unabhängig vom Tempo des Rechners: die Attrappe wird erst fertig, wenn
+                # die Ereignisschleife 20-mal umlief (wartet das Fenster auf sie, bleibt es bei 0, Abbruch nach 20 s).
+                # Zweitens die längste Lücke: unter 0,25 s bzw. dem Dreifachen eines gewöhnlichen Zeichnens auf diesem
+                # Rechner; eine Lastspitze trifft nicht dreimal hintereinander, eine echte Blockade jedes Mal.
+                gaps_bg = []
+                for i_bg in range(3):
+                    if i_bg:
+                        F_bg.set_view(XRAY.rot("y", 0.1 * i_bg) @ R_bg)
+                        del calls_bg[:]
+                        can_bg.draw()
+                        started_bg()
+                    gap_bg = idle_bg(40.0)
+                    assert calls_bg[-1]["state"] == "done" and calls_bg[-1]["aa"] and art_bg._want is None, calls_bg
+                    assert calls_bg[-1]["turns"] >= 20, f"GUI waits for the background render ({calls_bg[-1]['turns']} turns)"
+                    t0_bg = t_bg.perf_counter()
+                    can_bg.draw()                            # Bild ist fertig: reines Zeichnen
+                    gaps_bg.append((round(gap_bg, 3), round(max(0.25, 3 * (t_bg.perf_counter() - t0_bg)), 3)))
+                    if gap_bg < gaps_bg[-1][1]:
+                        break
+                loop_bg["hold"] = 0
+                assert gaps_bg[-1][0] < gaps_bg[-1][1], f"GUI blocked while rendering in the background (gap, limit in s): {gaps_bg}"
                 assert art_bg._key is not None and art_bg.get_array().shape[:2] == (art_bg._key[1], art_bg._key[0])
                 # 2) neue Ansicht waehrend der Rechnung: die alte bricht ab, das Bild gehoert zur neuen Ansicht
                 del calls_bg[:]
@@ -22729,7 +22753,13 @@ def _g_lanes(ctx):
                 w.resize(1300, 560)
                 w.cv_tab.steps.set_step(len(w.cv_tab.steps.pages) - 1)
                 pump_sr(0.3)
-                sb_sr = w.cv_tab._left_parts[2].verticalScrollBar()
+                sb_sr, high_sr = w.cv_tab._left_parts[2].verticalScrollBar(), [None, 0.0]
+
+                def still_sr():                                            # Höhe der Spalte seit 1 s dieselbe (Hinweise kommen später)
+                    if sb_sr.maximum() != high_sr[0]:
+                        high_sr[:] = [sb_sr.maximum(), time.time()]
+                    return time.time() - high_sr[1] > 1.0
+                assert _until(still_sr, pump_sr, 60), high_sr
                 sb_sr.setValue(sb_sr.maximum())
                 want_sr = sb_sr.value()
                 assert want_sr > 0, "Spalte rollt nicht: Prüfung wäre leer"
@@ -22739,8 +22769,9 @@ def _g_lanes(ctx):
                 while not done_sr and time.time() - t0_sr < 120:           # auf das Zeichnen warten, nicht auf eine
                     pump_sr(0.1)                                           # feste Zeit (langsame Runner)
                 assert done_sr, "CV tab not rendered after the rebuild"
-                pump_sr(1.0)                                               # Layout nach dem Zeichnen, < 1,5 s
                 sb_sr = w.cv_tab._left_parts[2].verticalScrollBar()
+                _until(lambda: sb_sr.value() == want_sr, pump_sr, 60)        # Layout nach dem Zeichnen
+                pump_sr(0.3)                                               # und dort bleiben
                 assert sb_sr.value() == want_sr, (sb_sr.value(), want_sr, sb_sr.maximum())
             finally:
                 if own_sr is None:
@@ -28026,6 +28057,7 @@ def _panels_nmr(ctx):
             assert "MHz" not in NMR_.caption_html(two_, [typed_], "X1") and "?" not in NMR_.caption_html(two_, [typed_], "X1")
             assert "500 MHz" in NMR_.caption_html(img_, [dict(own_b_, typed=typed_)], "X1")     # sein eigener MNova-Text gilt weiter
             assert "600 MHz" in NMR_.caption_html(dict(img_, uid="o", source="bruker"), [own_b_], "X1")
+            from elucida.app import exporting as EXP_
             t_ = w.nmr_tab
             text_ = t_.st.get("text")
             s_ = next(s_ for s_ in t_.spectra() if t_._kind(s_) == "own" and s_["nuclei"] == ["1H"] and (s_.get("ana") or {}).get("signals"))

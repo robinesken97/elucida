@@ -21,6 +21,7 @@ from elucida.app import publication as PUB
 from elucida.app import si_doc as SIDOC
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
+from elucida.selftest_exports import until
 from elucida.selftest_removal import differs, pump, state_of
 from elucida.si import document as D
 from elucida.si import flow as FLOW
@@ -694,9 +695,12 @@ def page(w, pub, out):
         for width in (1200, 1400):
             w.resize(width, 900)
             pump(0.4)
-            v, (i_, box) = page_().preview, page_().preview.paper.boxes("cv:main")[0]
-            at = v.paper.rect_of(i_, box).top() - v.verticalScrollBar().value()
-            assert -2 <= at < v.viewport().height(), (width, at, v.viewport().height())
+            v = page_().preview
+
+            def at():                                      # Seiten werden nach dem Ändern der Breite neu gesetzt: warten, bis es steht
+                i_, box = v.paper.boxes("cv:main")[0]
+                return v.paper.rect_of(i_, box).top() - v.verticalScrollBar().value()
+            assert until(lambda: -2 <= at() < v.viewport().height()), (width, at(), v.viewport().height())
 
         # „SI (Word)“ in der Werkzeugleiste schreibt genau diesen Aufbau, bei dunklem Canvas dieselben hellen Bilder
         mode = w.settings.value("ui/canvas")

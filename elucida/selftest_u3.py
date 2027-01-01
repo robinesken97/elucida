@@ -10,7 +10,7 @@ import numpy as np
 
 from elucida.app import demo_photo as DP
 from elucida.app.i18n import T
-from elucida.selftest_exports import Bench, pump
+from elucida.selftest_exports import Bench, pump, until
 
 NEW_KEYS = ("binding", "eyring", "qy")
 
@@ -141,21 +141,18 @@ def binding(bench, report):
     assert len(t.spectra.rows) == len(DP.EQUIV) and t.volume_shown(3, es) == round(v0[3] - v0[2], 6)
     n = len(w._undo)
     t.put_volume(3, t.volume_shown(3, es) + 5.0)               # eine Zugabe größer: alle späteren verschieben sich
-    pump(0.6)
-    for _ in range(50):                                        # langsame Macs in CI: der Schritt kommt über einen Timer
-        if len(w._undo) > n:
-            break
-        pump(0.2)
+    until(lambda: len(w._undo) > n)                            # langsame Macs in CI: der Schritt kommt über einen Timer
+    pump(0.3)                                                  # und es bleibt bei einem
     assert [round(e["v_ul"] - v, 6) for e, v in zip(f.entries(), v0)] == [0.0] * 3 + [5.0] * (len(v0) - 3), (v0, f.entries())
     assert len(w._undo) == n + 1, len(w._undo) - n
     assert T("uvb_eq_differs", name="", a="", b="")[:12] in " ".join(t._notes), t._notes      # Volumen passt nicht mehr zu den Äq.
     t.fill_from_eq()
-    pump(0.6)
-    assert np.allclose([e["v_ul"] for e in f.entries()], v0, atol=0.06) and f.bind["res"] is not None
-    w.undo()
-    pump(0.8)
-    w.undo()
-    pump(0.8)
+    assert until(lambda: f.bind is not None and f.bind["res"] is not None and len(w._undo) > n + 1), (f.bind, len(w._undo) - n)
+    assert np.allclose([e["v_ul"] for e in f.entries()], v0, atol=0.06)
+    for k_left in (n + 1, n):
+        w.undo()
+        assert until(lambda: len(w._undo) == k_left and not w._restoring), (len(w._undo), k_left)
+    pump(0.3)
     t = shown(bench, "uvkin", "S2")
     f = t.part
     assert [e["v_ul"] for e in f.entries()] == v0
@@ -240,24 +237,22 @@ def steep_limit(bench, report):
     redraw(t)
     assert f.ey["res"] is None and f.ey["why"].key in ("calc_few_points", "calc_few_temps") and not t.kpis()
     t.add_k_row()
-    pump(0.6)
+    assert until(lambda: len(t.ey_table.rows) > 3), len(t.ey_table.rows)
     t.ey_table.rows[3].n.setValue(DP.TEMPS[5] - 273.15)
     pump(0.2)
     ln = t.ey_table.rows[3].k
     ln.setText(f"{DP.rate(DP.TEMPS[5]):.5e}".replace(".", ","))
     ln.editingFinished.emit()
-    pump(0.7)
-    r = f.ey["res"]
+    until(lambda: f.ey is not None and f.ey["res"] is not None)   # gerechnet wird beim Zeichnen, das über einen Timer kommt
+    r = f.ey and f.ey["res"]
     assert r is not None and abs(r["dH"] - DP.DH_TRUE) < 50 and abs(r["dS"] - DP.DS_TRUE) < 0.3, (r and r["dH"], t.st["eyring"])
     from elucida.tabs.uvkin_fits_panel import k_short
     assert [k_short(v) for v in (3.92e-4, 0.0123, 1.2345678e-7, None)] == ["3.92e-4", "0.0123", "1.2345678e-7", ""]
-    n = len(t.st["eyring"]["rows"])
+    n, steps = len(t.st["eyring"]["rows"]), len(w._undo)
     t.drop_k_row(3)
-    pump(0.6)
-    assert len(t.st["eyring"]["rows"]) == n - 1
+    assert until(lambda: len(t.st["eyring"]["rows"]) == n - 1 and len(w._undo) > steps), (len(t.st["eyring"]["rows"]), len(w._undo), steps)
     w.undo()
-    pump(0.8)
-    assert len(w.uvkin_state["eyring"]["rows"]) == n
+    assert until(lambda: len(w.uvkin_state["eyring"]["rows"]) == n and not w._restoring), len(w.uvkin_state["eyring"]["rows"])
     # Emissionsdatei auf einem anderen Tab abgelegt: sie kommt in den Fluoreszenz-Tab
     pe = DP.eclipse_csv(bench.out / "dropped_emission.csv", DP.yield_series("x")[1][:1], 372.0)
     w.show_tab("cv")
@@ -274,9 +269,9 @@ def eyring(bench, report):
     t = shown(bench, "uvkin", "S2")
     t.seg_kind.set_current(0)
     t.seg_form.set_current(2)
-    pump(0.7)
     f = t.part
-    r = f.ey["res"]
+    until(lambda: t.view() == "eyring" and f.ey is not None and f.ey["res"] is not None)
+    r = f.ey and f.ey["res"]
     assert t.view() == "eyring" and r is not None and r["nT"] == 6, (t.view(), f.points)
     assert r["ci_dH"][0] < DP.DH_TRUE < r["ci_dH"][1] and r["ci_dS"][0] < DP.DS_TRUE < r["ci_dS"][1], (r["ci_dH"], r["ci_dS"])
     assert all(abs(p[2] / DP.rate(p[1]) - 1) < 0.03 for p in f.points), f.points
@@ -297,13 +292,13 @@ def eyring(bench, report):
     assert f.ey["res"]["nT"] == 6
     # Verlauf: SI und Export bringen die Eyring-Auswertung mit, die Ansicht bleibt
     t.seg_form.set_current(1)
-    pump(0.6)
+    until(lambda: t.view() == "trace" and "Eyring equation" in t.methods_text())
     assert t.view() == "trace" and t.views() == ["trace", "eyring"] and "Eyring equation" in t.methods_text()
     blocks = t.si_figure(bench.out / "si", "S2")
     assert [b[0] for b in blocks] == ["image", "figcap"] * 2 and "Eyring" in blocks[3][1] and "against time" in blocks[1][1], blocks
     assert t.view() == "trace"
     t.seg_kind.set_current(1)
-    pump(0.6)
+    until(lambda: t.methods_title() == "UV-Vis titration" and "association constant" in t.methods_text())
     assert t.methods_title() == "UV-Vis titration" and t.views() == ["titr", "titr_trace", "binding"] and "association constant" in t.methods_text()
     report.append(f"Eyring from the fits of six temperatures: dH = {r['dH'] / 1000:.1f} (true 88.0) kJ/mol, dS = {r['dS']:.0f} (true -20) "
                   "J/mol/K, extrapolated dG named, own figure in the SI: OK")
@@ -318,7 +313,7 @@ def quantum_yield(bench, report):
     assert abs(r["phi"] - DP.PHI_TRUE) < 2 * r["u"] and r["u"] < 0.03, (r["phi"], r["u"])
     assert list(~r["sample"]["used"]) == [False] * 5 + [True] and r["standard"]["used"].all()
     t.show_topic("qy")
-    pump(0.6)
+    until(lambda: t.page_key() == "qy" and p.stack.currentIndex() == 1 and p.F is not None)
     assert t.page_key() == "qy" and t.kpis()[0][0] == "Φ" and p.stack.currentIndex() == 1 and p.host.isVisibleTo(p.stack)
     hollow = [ln for ln in p.F.ax.get_lines() if ln.get_markerfacecolor() == "none"]
     assert "not in fit" in p.F.legend.get_texts()[1].get_text() and p.F.legend.legend_handles[1].get_markerfacecolor() == "none"
@@ -346,10 +341,12 @@ def quantum_yield(bench, report):
     n = len(w._undo)
     row = p.rows("x")[0]
     assert p.remove("x", [row["uid"]], row["label"])
-    pump(0.4)
+    until(lambda: len(w._undo) > n and p.res is not None and p.res["sample"]["n"] == 4)
+    pump(0.3)                                                 # und es bleibt bei einem Schritt
     assert len(p.rows("x")) == 5 and len(w._undo) == n + 1 and p.res["sample"]["n"] == 4 and Path(row["em_file"]).exists()
     w.undo()
-    pump(0.8)
+    until(lambda: len(w._undo) == n and not w._restoring)
+    pump(0.3)
     t = shown(bench, "fluo", "S3")
     p = t.qy
     assert len(p.rows("x")) == 6
@@ -367,7 +364,7 @@ def quantum_yield(bench, report):
     redraw(t)
     assert p.res is not None and abs(p.res["phi"] - DP.PHI_TRUE) < 2 * p.res["u"] and len(p.res["sample"]["A"]) == 6
     t.take_phi()
-    pump(0.5)
+    until(lambda: t.st["phi"] == t._phi_text())
     assert t.st["phi"] == t._phi_text() and abs(float(t.st["phi"]) - DP.PHI_TRUE) < 0.05
     blocks = t.si_figure(bench.out / "si", "S3")
     assert len(blocks) == 6 and "quantum yield" in blocks[5][1] and "Φ" in blocks[5][1]
