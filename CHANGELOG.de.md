@@ -77,6 +77,7 @@
 - **Tabellen in der SI:** mehr Abstand zwischen Kopf und erster Zeile.
 
 ### Behoben
+- Summenformeln stehen auch im Methodentext mit tiefgestellten Zahlen (CH₂Cl₂), wie schon in den Bildunterschriften.
 - **Nach dem SI-Export** steht in der Meldung, wenn NMR-Daten geladen, aber noch nicht bestätigt sind. Bisher hieß es, sie seien nicht vorhanden.
 - **Projektseite:** Eine neue Verbindung erscheint gleich nach dem Schließen.
 - **„Weitere“ offen:** PDF, SVG und PNG, die bei offenem Reiter „Weitere“ ins Fenster gezogen wurden, landeten als Struktur, NMR-Spektrum oder Foto statt in diesem Reiter.

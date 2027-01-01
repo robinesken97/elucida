@@ -77,6 +77,7 @@
 - **Tables in the SI:** more space between the header and the first row.
 
 ### Fixed
+- Chemical formulas in methods texts have subscripts too (CH₂Cl₂), as in the captions.
 - **After the SI export** the message says when NMR data are loaded but not confirmed yet. Before, it called them missing.
 - **Project page:** a new compound appears right after you close it.
 - **Tab “Other” open:** PDF, SVG and PNG files dropped while the tab “Other” was open ended up as structure, NMR spectrum or photo instead of in that tab.

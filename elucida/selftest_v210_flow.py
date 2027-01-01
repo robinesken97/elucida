@@ -40,7 +40,7 @@ def first_steps(b, report):
     dlg.ed_project.setText("Farbstoffe: 1")
     assert not dlg.btn_ok.isEnabled()                                           # Verbindung fehlt noch
     dlg.ed_compound.setText("AB-101")
-    assert dlg.btn_ok.isEnabled() and dlg.folder == home / "Farbstoffe_ 1" and "AB-101" in dlg.lbl_state.text()
+    assert dlg.btn_ok.isEnabled() and dlg.folder == home / "Farbstoffe_ 1" and "AB-101" in dlg.lbl_state.text().replace("\u200b", "")
     assert not any(home.iterdir())                                              # bis „Anlegen“ entsteht nichts
     assert w.first_project(dlg=dlg) is True and Path(w.project_dir) == home / "Farbstoffe_ 1" / "AB-101"
     assert w.compound["name"] == "AB-101" and PUB.is_publication(home / "Farbstoffe_ 1") and PUB.load(home / "Farbstoffe_ 1")["title"] == "Farbstoffe: 1"
@@ -159,6 +159,18 @@ def si_lines(b, d, report):
     report.append("SI text pages show the finished line, no caption without a figure, useful first topic, open NMR named as such: OK")
 
 
+def formulas(report):
+    """Summenformeln im Methodentext stehen tief, Methodennamen, Atomnamen und Formelzeichen bleiben."""
+    from elucida.si import lines as SI
+    h = SI.methods_html("C6F5I in CH2Cl2 under N2, n-Bu4NPF6, Al2O3, S3+ and n")
+    for x in ("C<sub>6</sub>F<sub>5</sub>I", "CH<sub>2</sub>Cl<sub>2</sub>", "under N<sub>2</sub>", "n-Bu<sub>4</sub>NPF<sub>6</sub>", "S3<sup>+</sup> and"):
+        assert x in h, (x, h)
+    keep = "B3LYP-D4/def2-TZVP, B3PW91, BP86, CC2, NBO7, ring C2, N2, C16, S1, NICS(1)zz, 6-311+G(d), HR-MS-ESI(+), [M+H]+"
+    assert SI.methods_html(keep) == keep, SI.methods_html(keep)
+    assert SI.chem_html("BP86 and B3PW91") == "BP86 and B3PW91"
+    report.append("Formulas in methods texts as in the captions, names of methods and atoms unchanged: OK")
+
+
 def run(section, report, out, pub):
     out = Path(out) / "v210_flow"
     b = Bench(out, pub=lambda w, d: d)
@@ -166,6 +178,9 @@ def run(section, report, out, pub):
         with section:
             # v210_flow: erste Schritte
             first_steps(b, report)
+        with section:
+            # v210_flow: Formeln im Methodentext
+            formulas(report)
         with section:
             # v210_flow: Dateien ablegen
             drops(b, raw(b, pub), report)

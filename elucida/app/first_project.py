@@ -6,6 +6,7 @@ from PySide6.QtCore import QStandardPaths
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from elucida.app import style as STYLE
+from elucida.app.folder_page import brk
 from elucida.app.i18n import T
 from elucida.core import uvvis as core
 
@@ -100,7 +101,7 @@ class FirstProject(QDialog):
 
     def sync(self):
         p = self.folder
-        self.lbl_where.setText(str(self.where))
+        self.lbl_where.setText(brk(str(self.where)))
         bad = p is not None and bool(self._prj.is_project(p))
         if p is None:
             text = ""
@@ -112,7 +113,7 @@ class FirstProject(QDialog):
             text = T("fp_exists")
         else:
             text = T("fp_makes", p=str(p / core.safe_name(self.compound) if self.ask_compound and self.compound else p))
-        self.lbl_state.setText(text)
+        self.lbl_state.setText(brk(text))
         self.btn_ok.setEnabled(p is not None and not bad and (not self.ask_compound or bool(self.compound)))
 
     def create(self):

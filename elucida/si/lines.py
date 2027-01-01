@@ -151,6 +151,7 @@ _FORMULA_SYMS = sorted(set(ELEMENTS) | {"D", "Me", "Et", "Pr", "Bu", "Ph", "Cp",
                                         "Py", "Fc", "Cy", "Mes", "Dipp"}, key=len, reverse=True)
 _FORMULA_RE = re.compile(r"(?:(?:" + "|".join(_FORMULA_SYMS) + r")\d{0,3}|\(|\)\d{0,3})+")
 _GASES = {"H", "N", "O", "F", "Cl", "Br", "I"}          # ein Symbol mit kleiner Zahl nur so (N2, O2), nicht „S1“, „D3“
+_NO_FORMULA = {"BP86", "B3P86", "BPW91", "B3PW91", "PW91", "VWN3", "VWN5", "CC2", "CC3", "NBO3", "NBO5", "NBO6", "NBO7"}      # Methoden
 _REF_WORD = re.compile(r"(?:Figures?|Fig\.|Tables?|Schemes?|Charts?|Eqs?\.|Equations?|Sections?)\s*$")
 
 
@@ -158,7 +159,7 @@ def _formula_sub(m):
     tok = m.group(0)
     units = re.findall(r"[A-Z][a-z]*", tok)
     nums = [int(n) for n in re.findall(r"\d+", tok)]
-    if not nums or not _FORMULA_RE.fullmatch(tok) or max(nums) > 99 and len(nums) < 2:
+    if not nums or tok in _NO_FORMULA or not _FORMULA_RE.fullmatch(tok) or max(nums) > 99 and len(nums) < 2:
         return tok                                     # B3LYP, def2-SVP, PBE0, M06-2X, SP300 (C100H202 ja)
     if len(units) == 1 and not (units[0] in _GASES or units[0] != "D" and nums[0] >= 4
                                 and not _REF_WORD.search(m.string[:m.start()])):
@@ -172,6 +173,14 @@ def chem_html(text):
     h = _html.escape(text or "", quote=False)
     h = re.sub(r"(?<=[A-Za-z])(-\d)\b", r"<sup>\1</sup>", h)      # eine Ziffer: „P-100“ und „SP-50“ sind Geräte
     return re.sub(r"(?<![A-Za-z0-9])[A-Z(][A-Za-z0-9()]*", _formula_sub, h)
+
+
+def _compound_sub(m):
+    """Formel im Methodentext: nur mit mindestens zwei Elementen (CH2Cl2, C6F5I) oder „under N2“. Ein Symbol mit Zahl ist dort
+    meist ein Atom, ein Zustand oder ein Formelzeichen (N2, S1, I0)."""
+    tok = m.group(0)
+    many = len(re.findall(r"[A-Z][a-z]*", tok)) > 1
+    return _formula_sub(m) if many or tok in ("N2", "O2") and m.string[:m.start()].endswith("under ") else tok
 
 
 _LOCANT = re.compile(r"(?<![A-Za-z>])((?:[NOSP](?:,[NOSP])*)|tert|sec|cis|trans|[nitompEZRS])(?=-[A-Za-z(\[<])")
@@ -198,9 +207,11 @@ from elucida.core.tables import MARK, marks, unmark  # noqa: E402,F401  (Größe
 def methods_html(text):
     """Methodentext (mit Markierung, sonst Klartext wie „SI-Text kopieren“) -> HTML für Word: Größen kursiv (`k`,
     Griechisch τ Φ ε ν λ χ, Indexgrößen A_0, E1/2, t1/2, Epa, ip, ΔBpp, v1/2, µB), Einheiten „cm-1“/„cm2“ und
-    Zehnerpotenzen „10^-2“ hochgestellt, Indizes mit Unterstrich (A_red, τ_1, χ²_red) tiefgestellt. Keine Formel-Regel
-    wie chem_html (E1/2 ≠ E₁/2)."""
+    Zehnerpotenzen „10^-2“ hochgestellt, Indizes mit Unterstrich (A_red, τ_1, χ²_red) tiefgestellt. Summenformeln
+    (CH2Cl2) wie in den Unterschriften, aber enger gefasst (`_compound_sub`; E1/2 ≠ E₁/2)."""
     h = _html.escape(text or "", quote=False)
+    h = re.sub(r"(?<![A-Za-z0-9`])[A-Z(][A-Za-z0-9()]*(?![`/\d])", _compound_sub, h)
+    h = re.sub(r"(?<![\w\-])([A-Z][A-Za-z0-9]*)\+(?=[\s.,;)]|$)", r"\1<sup>+</sup>", h)      # Kation: S3+, Fc+
     h = re.sub(r"(?<=[A-Za-z])(-\d)\b", r"<sup>\1</sup>", h)      # wie `chem_html`: Gerätenamen bleiben
     h = re.sub(r"10\^(-?\d+)", r"10<sup>\1</sup>", h)   # 3.90 × 10^-2 (core.sci_text)
     h = re.sub(r"10\^\(([-−]?)([A-Z])\)", r"10<sup>\1<i>\2</i></sup>", h)   # 1 − 10^(−A) (Quantenausbeute)
