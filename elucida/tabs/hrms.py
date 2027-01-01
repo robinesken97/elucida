@@ -939,6 +939,7 @@ class HRMSTab(TABS.FigureTab):
         """Hinweise, Kandidaten- und Prüftabelle ändern Text, Höhe und Sichtbarkeit; danach (update_ms) das Formular nach
         der Ereignisschleife neu aufteilen: QFormLayout mit umbrechenden Zeilen behielt sonst die alte Aufteilung und die
         Kandidatentabelle ragte über die Zeile „found“ (gemessen: sofort invalidiert half nicht)."""
+        self.ionis_note = ""
         st = self.st
         self._ion, self._lc, self._found = None, None, None
         self._ms_error = None
@@ -1088,6 +1089,7 @@ class HRMSTab(TABS.FigureTab):
         self.cmb_found.setCurrentIndex(max(0, self.cmb_found.findData(want)) if want is not None else -1)
         self.cmb_found.blockSignals(False)
         ionis, note_ = self.ionisation(rep, raw)
+        self.ionis_note = note_                      # steht auch unter dem Feld in der Karte „Ion“
         if note_:
             notes.append(note_)
         plain, html, calc = ms_line(formula, self.adduct(), found, ionis)

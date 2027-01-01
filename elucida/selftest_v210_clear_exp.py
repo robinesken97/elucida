@@ -336,6 +336,7 @@ def ionisation(bench, report):
     t = w.hrms_tab
     t.render()
     assert t._ms_line[0].startswith("HR-MS(+)") and T("ms_ionis_none") in t.lbl_ms_warn.text(), (t._ms_line[0], t.lbl_ms_warn.text())
+    assert t.ionis_note == T("ms_ionis_none")
     t.cmb_ionis.setCurrentIndex(t.cmb_ionis.findData("APCI"))
     assert t._ms_line[0].startswith("HR-MS-APCI(+)") and T("ms_ionis_none") not in t.lbl_ms_warn.text(), t._ms_line[0]
     cap = t.si_caption("X")
