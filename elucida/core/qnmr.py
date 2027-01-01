@@ -63,6 +63,14 @@ def relaxation(repeat_s=None, t1_s=None, pulse_deg=None):
     return None if a >= 1 - math.exp(-RELAX) - 1e-9 else note("relax_short", p=sig(100 * a), f=sig(repeat_s / t1_s, 2), w=f"{p:g}")
 
 
+def overlap(ranges, windows=()):
+    """Bereiche [(lo, hi)], die sich überschneiden oder ein Restsignal des Lösungsmittels (`windows`) enthalten -> (Paare von
+    Nummern, Nummern). Nur was sich am Bereich ablesen lässt; eine verdeckte Linie darin findet die Rechnung nicht."""
+    rs = [tuple(sorted(r)) for r in ranges]
+    pairs = [(i, j) for i in range(len(rs)) for j in range(i + 1, len(rs)) if min(rs[i][1], rs[j][1]) > max(rs[i][0], rs[j][0])]
+    return pairs, [i for i, (lo, hi) in enumerate(rs) if any(lo < (a + b) / 2 < hi for a, b in windows)]
+
+
 def _result(kind, f, vals, u, nx, extra):
     """Wert je Signal, Mittel über die Signale, Unsicherheit aus den Eingaben (gemeinsame Größen richtig gemeinsam)."""
     n = len(nx)

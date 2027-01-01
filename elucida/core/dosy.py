@@ -11,9 +11,12 @@ Beginn). Für Rechtecke stehen beide Formen so im Bruker-Handbuch „DOSY and Di
 Johnson, J. Magn. Reson. A 1995, 115, 260).
 Bruker (dasselbe Handbuch, Kap. 4.2): D20 = Δ, P30 = δ, bei bipolaren Programmen P30 = δ/2. Die mit dem Programm „dosy“ erzeugte
 Liste difflist enthält bereits σ·g (Kap. 2): `gradient` = „effective“, sonst ginge σ doppelt ein. Einheit hier T/m (1 G/cm = 0.01
-T/m). τ steht in keinem gelesenen Dokument als Parameter (vermutlich D16 + P2): der Nutzer gibt es an oder bestätigt es.
+T/m). τ zeichnet das Handbuch (Kap. 1) als Pause zwischen den beiden Pulsen eines Paars, nennt aber keinen Parameter dafür (D16 heißt dort
+nur „gradient recovery delay“; Pause vermutlich D16 + P2): der Nutzer gibt es an oder bestätigt es.
 Bekannt sind nur die Pulsprogramme in PROGRAMS und die Formen in SHAPES (oder eingegebene Formpunkte); alles andere wird
-abgelehnt, auch Doppel-STE, INEPT-DOSY und SMSQ (Form nicht belegt: Punkte der Formdatei angeben).
+abgelehnt, auch Doppel-STE und INEPT-DOSY. Geglättetes Rechteck (SMSQ…): die genaue Form ist nicht belegt, ihr Integral steckt
+aber in der Liste difflist. Darum nur mit „effective“, Δ' wie beim Rechteck; die wahre Form liegt zwischen Rechteck und halbem
+Sinus, der Fehler von Δ' ist also höchstens δ/12 (monopolar) bzw. δ/48 (bipolar) und steht als Anteil im Methodentext.
 """
 from __future__ import annotations
 
@@ -23,12 +26,12 @@ import numpy as np
 
 from elucida.core import tables as TBL
 from elucida.core import uvvis as core
-from elucida.core.calc_common import Refused, columns, levenberg, note, number, plain, pm, positive, sig
+from elucida.core.calc_common import K_B, Refused, columns, levenberg, note, number, plain, pm, positive, sig
 
 GAMMA_H = 2.6752218744e8                         # rad s⁻¹ T⁻¹ (CODATA 2018, Proton)
 # Handbuch „DOSY and Diffusion by NMR“, Kap. 4.1 (2D-Serien): Name -> bipolar
 PROGRAMS = {"stegp1s": False, "ledgp2s": False, "stebpgp1s": True, "stebpgp1s19": True, "ledbpgp2s": True}
-SHAPES = ("rect", "sine")
+SHAPES = ("rect", "sine", "smooth")
 MIN_STEPS = 6
 ALPHA_CURVE = 0.99                               # Hinweis „nicht monoexponentiell“: Krümmung auf diesem Niveau von 0 verschieden
 
@@ -46,15 +49,17 @@ def shape_name(name):
     key = str(name).strip().strip("<>").split(".")[0].upper()
     if key in ("SINE", "RECT", "SQUARE"):
         return "sine" if key == "SINE" else "rect"
+    if key.startswith("SMSQ"):
+        return "smooth"
     raise Refused("dosy_shape", s=str(name))
 
 
 def shape_factors(shape):
-    """σ, λ, κ für „rect“, „sine“ (halbe Sinuswelle) oder eine Folge gleich langer Formpunkte (0…1, größter Wert 1)."""
+    """σ, λ, κ für „rect“, „sine“ (halbe Sinuswelle), „smooth“ (σ unbekannt = None, λ und κ wie Rechteck) oder eine Folge gleich langer Formpunkte (0…1, größter Wert 1)."""
     if isinstance(shape, str):
         if shape not in SHAPES:
             raise Refused("dosy_shape", s=shape)
-        return (1.0, 0.5, 1 / 3) if shape == "rect" else (2 / math.pi, 0.5, 0.375)
+        return {"rect": (1.0, 0.5, 1 / 3), "sine": (2 / math.pi, 0.5, 0.375), "smooth": (None, 0.5, 1 / 3)}[shape]
     s = columns(shape, least=10)
     if s.min() < 0 or abs(s.max() - 1) > 1e-3:
         raise Refused("dosy_points")
@@ -76,6 +81,8 @@ def b_values(g_T_m, delta_s, Delta_s, bipolar, shape, gradient, tau_s=None, gamm
         raise Refused("dosy_negative")
     d, D = positive("delta", delta_s), positive("Delta", Delta_s)
     sigma, lam, kap = shape_factors(shape)
+    if sigma is None and gradient == "peak":
+        raise Refused("dosy_smooth_peak")
     if bipolar:
         tau = number("tau", tau_s, 0.0, strict=False)
         eff = D - tau / 2 + (kap - lam - 0.5) * d / 2
@@ -132,23 +139,35 @@ def fit(b, intensity, level=0.95):
             "resid": y - I0 * ys * np.exp(-D * x)}
 
 
+def hydrodynamic_radius(D, T_K, eta_mPas, ci=None):
+    """Stokes-Einstein r_H = k_B·T/(6π·η·D) [m] einer Kugel mit haftender Randbedingung. D [m² s⁻¹], η [mPa s]; ci: Grenzen von D
+    -> (r_H, halbe Breite aus dem Fit von D oder None). Unsicherheiten von η und T sind nicht enthalten."""
+    k = K_B * positive("temp", T_K) / (6 * math.pi * positive("viscosity", eta_mPas) * 1e-3)
+    D = positive("diffusion", D)
+    return k / D, None if ci is None else (k / ci[0] - k / ci[1]) / 2
+
+
 @TBL.marks
-def methods_text(fits, delta_s, Delta_s, bipolar, shape, gradient, tau_s=None, g_range=None, names=None, nucleus="1H"):
-    """Englischer Methodentext; fits: Liste aus `fit`, names: Bezeichnung je Signal (z. B. „7.26 ppm“), g_range [T/m]."""
-    form = {"rect": "rectangular", "sine": "half-sine-shaped"}.get(shape if isinstance(shape, str) else "", "shaped")
+def methods_text(fits, delta_s, Delta_s, bipolar, shape, gradient, tau_s=None, g_range=None, names=None, nucleus="1H",
+                 T_K=None, eta_mPas=None):
+    """Englischer Methodentext; fits: Liste aus `fit`, names: Bezeichnung je Signal (z. B. „7.26 ppm“), g_range [T/m]; T_K und
+    eta_mPas: dazu die hydrodynamischen Radien."""
+    form = {"rect": "rectangular", "sine": "half-sine-shaped", "smooth": "smoothed rectangular"}.get(shape if isinstance(shape, str) else "", "shaped")
     k = shape_factors(shape)
     if bipolar:
-        red = "Δ' = Δ − τ/2 " + ("− δ/3" if shape == "rect" else f"− {sig(-(k[2] - k[1] - 0.5) / 2)}δ")
+        red = "Δ' = Δ − τ/2 " + ("− δ/3" if shape in ("rect", "smooth") else f"− {sig(-(k[2] - k[1] - 0.5) / 2)}δ")
     else:
-        red = "Δ' = Δ " + ("− δ/3" if shape == "rect" else "− δ/4" if shape == "sine" else f"− {sig(2 * (k[1] - k[2]))}δ")
+        red = "Δ' = Δ " + ("− δ/3" if shape in ("rect", "smooth") else "− δ/4" if shape == "sine" else f"− {sig(2 * (k[1] - k[2]))}δ")
     one, eff = fits[0], gradient == "effective"
     m = [f"Diffusion coefficients were obtained from the {nucleus} signal intensities at {one['n']} {'effective ' if eff else ''}gradient strengths"
          + (f" ({plain(g_range[0])}–{plain(g_range[1])} T m-1)" if g_range is not None else "")
          + f" by unweighted nonlinear least-squares fits of the Stejskal–Tanner equation `I` = I_0·exp(−`D`γ²`g`²{'' if eff else 'σ²'}δ²Δ') with "
          f"{red}, δ = {plain(delta_s * 1e3)} ms" + (" (total length of the bipolar pair)" if bipolar else "")
          + f", Δ = {plain(Delta_s * 1e3)} ms" + (f", τ = {plain(tau_s * 1e3)} ms" if bipolar else "")
-         + f" and {form} gradient pulses (shape factor σ = {sig(k[0])}"
-         + (", contained in the effective gradient strength)." if eff else ")."),
+         + f" and {form} gradient pulses "
+         + ("(shape factor contained in the effective gradient strength; Δ' taken as for rectangular pulses, which changes `D` by at most "
+            f"{sig(100 * delta_s / (48 if bipolar else 12) / (Delta_s - (tau_s or 0) / 2 - delta_s / 3), 2)}%)." if k[0] is None else
+            f"(shape factor σ = {sig(k[0])}" + (", contained in the effective gradient strength)." if eff else ").")),
          f"Uncertainties are {100 * one['level']:g}% confidence intervals from the fit; the calibration of the gradient strength is "
          "not included."]
     bent = [i for i, f in enumerate(fits) if f["curved"]]
@@ -156,7 +175,13 @@ def methods_text(fits, delta_s, Delta_s, bipolar, shape, gradient, tau_s=None, g
         m.append(f"The decay deviated significantly (`p` < {1 - ALPHA_CURVE:.2g}, additional quadratic term in the exponent) from "
                  f"a single exponential for {len(bent)} of {len(fits)} signals; the values of these signals are apparent "
                  "diffusion coefficients.")
+    radii = [hydrodynamic_radius(f["D"], T_K, eta_mPas, f["ci"]) for f in fits] if T_K is not None and eta_mPas is not None else None
+    if radii:
+        m.append(f"Hydrodynamic radii were calculated with the Stokes–Einstein equation r_H = k_B`T`/(6πη`D`) for η = {plain(eta_mPas)} mPa s "
+                 f"and `T` = {plain(T_K)} K, assuming spherical particles that are large compared with the solvent molecules (stick boundary "
+                 "condition); their uncertainties contain only the fit of `D`.")
     names = names or [f"signal {i + 1}" for i in range(len(fits))]
     return " ".join(m) + "\n\n" + "; ".join(
         (f"{n}: " if len(fits) > 1 or names[0] != "signal 1" else "") + f"`D` = {pm(f['D'], f['t'] * f['se'], 'm2 s-1')}"
-        + (" (apparent)" if f["curved"] else "") for n, f in zip(names, fits)) + "."
+        + (" (apparent)" if f["curved"] else "") + (f", r_H = {pm(radii[i][0] * 1e10, radii[i][1] * 1e10, 'Å')}" if radii else "")
+        for i, (n, f) in enumerate(zip(names, fits))) + "."

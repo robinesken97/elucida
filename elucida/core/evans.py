@@ -10,6 +10,7 @@ Soc. 1959, 2003) zählt die Verschiebung im Feld, daher dort umgekehrt. Faktoren
 Chem. 1970, 42, 791; Schubert, J. Chem. Educ. 1992, 69, 62.
 Lösungsmittel (Massensuszeptibilität χ0, Dichten d0 rein, ds Lösung): χ_g = … + χ0 + χ0·(d0 − ds)/m. Beide Glieder heben
 sich weitgehend auf (Grant, J. Chem. Educ. 1995, 72, 39): nur beide zusammen oder keines, nie nur das erste.
+Gegenprobe: bei 60 MHz und ⟂ ist µ_eff = 2.522e-4·√(Δν·T/c) mit c in mol/cm³ (Loeliger & Scheffold, zitiert bei Grant 1995).
 χ_para = χ_M − χ_dia (χ_dia < 0, eingegeben; Bain & Berry, J. Chem. Educ. 2008, 85, 532); µ_eff = √(3k_B/(N_A·µ_B²)·χ·T)
 = 2.828·√(χ·T). Alles in cm³ mol⁻¹ (emu mol⁻¹); nichts ist vorbelegt.
 """
@@ -18,7 +19,7 @@ from __future__ import annotations
 import math
 
 from elucida.core import tables as TBL
-from elucida.core.calc_common import K_B, MU_B, N_A, Refused, note, number, plain, pm, positive, propagate, uncertainties
+from elucida.core.calc_common import K_B, MU_B, N_A, Refused, note, number, plain, pm, positive, propagate, sig, uncertainties
 
 GEOMETRY = {"parallel": 3.0 / (4.0 * math.pi), "perpendicular": -3.0 / (2.0 * math.pi)}
 MU_FACTOR = 3.0 * K_B * 1e7 / (N_A * (MU_B * 1e3) ** 2)          # 7.997 (cgs: erg K⁻¹, erg G⁻¹); √ = 2.828
@@ -101,9 +102,19 @@ def spin_only(n):
     return math.sqrt(n * (n + 2))
 
 
+def estimated_chi_dia(M):
+    """Grobe Schätzung χ_dia ≈ −M/2 · 10⁻⁶ cm³/mol (Bain & Berry 2008): nur auf ausdrücklichen Wunsch, der Text nennt sie."""
+    return -positive("molar", M) / 2 * 1e-6
+
+
+SOURCES = {"pascal": "from Pascal's constants", "estimate": "estimated as −`M`/2 × 10^-6 cm3 mol-1",
+           "ligand": "measured on a diamagnetic reference compound"}
+
+
 @TBL.marks
-def methods_text(r):
-    """Englischer Methodentext aus den benutzten Angaben (cgs-emu)."""
+def methods_text(r, source=None, n=None):
+    """Englischer Methodentext aus den benutzten Angaben (cgs-emu). source: Herkunft der diamagnetischen Korrektur (Schlüssel
+    aus SOURCES oder eigener Text), n: ungepaarte Elektronen für den Vergleich mit dem Spin-only-Wert."""
     d = r["inputs"]
     par = r["geometry"] == "parallel"
     fac = "3Δν/(4π·ν_0·c)" if par else "−3Δν/(2π·ν_0·c)"
@@ -119,7 +130,8 @@ def methods_text(r):
     if r["density"]:
         m.append("The concentration was corrected for the density of the solution at the measurement temperature "
                  f"({plain(r['density']['measured'])} g cm-3; {plain(r['density']['prepared'])} g cm-3 as prepared).")
-    m.append(f"A diamagnetic correction of {plain(d['chi_dia'])} cm3 mol-1 was applied." if "chi_dia" in d else
+    m.append(f"A diamagnetic correction of {plain(d['chi_dia'])} cm3 mol-1"
+             + (f" ({SOURCES.get(source, source)})" if source else "") + " was applied." if "chi_dia" in d else
              "No diamagnetic correction was applied.")
     m.append("The effective magnetic moment was obtained as µ_eff = (3k_B·χ·T/(N_A·µ_B²))^½ = 2.828(χT)^½.")
     if r["u_mu"] is not None:
@@ -127,4 +139,5 @@ def methods_text(r):
                  + (", assumed to be independent" if len(r["parts"]) > 1 else "") + "; other contributions are not included.")
     lab = "χ_para" if "chi_dia" in d else "χ_M"
     return (" ".join(m) + f"\n\n{lab} = {pm(r['chi_para'], r['u_chi_para'], 'cm3 mol-1')}, "
-            f"χT = {pm(r['chiT'], None, 'cm3 K mol-1')}, µ_eff = {pm(r['mu_eff'], r['u_mu'], 'µ_B')} at {plain(d['T'])} K.")
+            f"χT = {pm(r['chiT'], None, 'cm3 K mol-1')}, µ_eff = {pm(r['mu_eff'], r['u_mu'], 'µ_B')} at {plain(d['T'])} K"
+            + (f" (spin-only value for {n:g} unpaired electron{'' if n == 1 else 's'}: {sig(spin_only(n))} µ_B)" if n is not None else "") + ".")

@@ -234,6 +234,11 @@ def check_qnmr():
     refused("bad_u", QN.purity, sigs, std, 10, 250, u={"m_x": -1})
 
 
+def check_qnmr_ranges():
+    assert QN.overlap([(1.0, 2.0), (1.9, 3.0), (5.0, 4.0)], [(4.4, 4.5)]) == ([(0, 1)], [2])
+    assert QN.overlap([(1.0, 2.0), (2.0, 3.0)]) == ([], [])
+
+
 # ---------------------------------------------------------------------------- 4 Evans
 def check_evans():
     # Vorwärts unabhängig in SI: Curie-Gesetz mit µ0, Verschiebung Δν/ν0 = κ_SI/3 (Zylinder ∥ Feld) bzw. −κ_SI/6 (⟂)
@@ -267,6 +272,13 @@ def check_evans():
     text_ok(EV.methods_text(u), "3Δν/(4π·ν_0·c)", "parallel", "solvent terms were neglected", "No diamagnetic correction", "± ")
     text_ok(EV.methods_text(p), "−3Δν/(2π·ν_0·c)", "perpendicular", "2.83 µ_B")
     text_ok(EV.methods_text(s), "both solvent terms")
+    # Literatur: µ = 2.522e-4·√(Δν·T/c) bei 60 MHz, Feld ⟂ Röhrchen, c in mol/cm³ (Loeliger & Scheffold, nach Grant 1995)
+    lit = EV.evans(-25.0, 60.0, 303.0, 40.0, "molar", "perpendicular")
+    near(lit["mu_eff"], 2.522e-4 * math.sqrt(25.0 * 303.0 / 40e-6), 5e-4)
+    near(EV.estimated_chi_dia(400.0), -2e-4, 1e-12)
+    text_ok(EV.methods_text(r, "pascal", 2), "(from Pascal's constants)", "spin-only value for 2 unpaired electrons: 2.83 µ_B")
+    text_ok(EV.methods_text(r, "estimate"), "(estimated as −M/2 × 10^-6 cm3 mol-1)")
+    assert "spin-only" not in EV.methods_text(r)
     refused("geometry", EV.evans, dnu, nu0, T, c, "molar", None)
     refused("basis", EV.evans, dnu, nu0, T, c, None, "parallel")
     assert "parallel" in refused("shift_sign", EV.evans, -dnu, nu0, T, c, "molar", "parallel")[0]
@@ -675,7 +687,22 @@ def check_dosy():
     assert "σ²" not in text_ok(DO.methods_text([r], 3e-3, 0.08, False, "rect", "effective"), "effective gradient", "− δ/3")
     near(DO.gamma_of("19F") / 2.51815e8, 1, 1e-3)                               # γ(19F) aus Harris 2001: 25.18148e7
     refused("dosy_program", DO.program, "dstegp3s")
-    refused("dosy_shape", DO.shape_name, "SMSQ10.100")
+    refused("dosy_shape", DO.shape_name, "GAUSS.100")
+    # geglättetes Rechteck: nur mit effektiver Gradientenstärke; die Trapezform mit 10 % Rampen liegt innerhalb der genannten Schranke
+    assert DO.shape_name("SMSQ10.100") == "smooth"
+    refused("dosy_smooth_peak", DO.b_values, g, 3e-3, 0.08, True, "smooth", "peak", 2e-4)
+    st = DO.shape_factors(pts(trap) / pts(trap).max())[0]
+    for bip, tau, part in ((False, None, 12), (True, 2e-4, 48)):
+        true = _b_numeric(trap, 4e-3, 20e-3, bip, tau, 0.3)
+        b0 = DO.b_values([0.3 * st] * 2, 4e-3, 20e-3, bip, "smooth", "effective", tau)[0]
+        assert -1e-4 < 1 - b0 / true < 4e-3 / part / 0.018 + 1e-4, (b0, true)
+    text_ok(DO.methods_text([r], 3e-3, 0.08, True, "smooth", "effective", 2e-4), "smoothed rectangular", "at most 0.079%")
+    # Stokes-Einstein gegen einen Literaturwert: Wasser bei 25 °C, D = 2.299e-9 (Mills 1973), η = 0.890 mPa s -> 1.07 Å
+    near(DO.hydrodynamic_radius(2.299e-9, 298.15, 0.890)[0] * 1e10, 1.067, 1e-3)
+    rh, du = DO.hydrodynamic_radius(6.0e-10, 298.15, 0.890, (5.9e-10, 6.1e-10))
+    near(du / rh, 1 / 60, 1e-3)
+    text_ok(DO.methods_text([r], 3e-3, 0.08, False, "sine", "peak", T_K=298.15, eta_mPas=0.89), "Stokes–Einstein", "η = 0.89 mPa s", "r_H = ", " Å")
+    refused("need", DO.hydrodynamic_radius, 1e-9, 298, None)
     refused("dosy_shape", DO.b_values, g, 3e-3, 0.08, False, "gauss", "peak")
     refused("dosy_gradient", DO.b_values, g, 3e-3, 0.08, False, "rect", None)
     refused("need", DO.b_values, g, 3e-3, 0.08, True, "rect", "peak")                # bipolar ohne τ
@@ -692,6 +719,7 @@ CHECKS = (
     (check_common, "calculation kernels, base (line and LM covariance, propagation, texts DE/EN)"),
     (check_cell, "H-Cell voltage and energy efficiency (EE = CE x VE, same cycles as CE, reference potential, incomplete steps)"),
     (check_qnmr, "qNMR purity and yield (forward case, Monte Carlo uncertainty, relaxation, refusals)"),
+    (check_qnmr_ranges, "qNMR ranges (overlap, residual solvent)"),
     (check_dosy, "DOSY (b against numerical sequence integral, fit two ways, coverage, curvature, unknown programs refused)"),
     (check_evans, "Evans method (SI forward model, both geometries, solvent terms, density, sign)"),
     (check_qy, "relative quantum yield (slopes, absorption factor, Monte Carlo, A < 0.1, refusals)"),
