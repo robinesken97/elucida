@@ -108,18 +108,19 @@ def _label(kind, num, text, again=False):
 
 def _table(header, rows, widths, size=20, after=0, bold_rows=(), span_equal=(), bold_cols=(), top=None, gaps=()):
     """Dreilinien-Tabelle wie `lines._table` (Breiten in twips, Schrift in halben Punkten)."""
-    n, pad = len(rows), after / 40
+    n, pad, edge, hp = len(rows), after / 40, SI.EDGE_PAD / 20, f' style="padding-top:{SI.HEAD_PAD / 20:g}pt;padding-bottom:{SI.HEAD_PAD / 20:g}pt"'
     x = [f'<table class="{"keep" if n <= SI.KEEP_ROWS else ""}" style="width:{sum(widths) / 20:.2f}pt;font-size:{size / 2:g}pt"><colgroup>',
          "".join(f'<col style="width:{w / 20:.2f}pt">' for w in widths), "</colgroup><thead>"]
     if top:
-        x.append("<tr>" + "".join(f'<th class="t{" b" if t else ""}" colspan="{k}">{_mark(t, True)}</th>' for t, k in top) + "</tr>")
-    x.append("<tr>" + "".join(f'<th class="{"" if j in gaps else "b" if top else "t b"}">{_mark(h, True)}</th>' for j, h in enumerate(header)))
-    x.append("</tr></thead><tbody>")
+        x.append("<tr>" + "".join(f'<th class="t{" b" if t else ""}" colspan="{k}"{hp}>{_mark(t, True)}</th>' for t, k in top) + "</tr>")
+    x.append("<tr>" + "".join(f'<th class="{"" if j in gaps else "b" if top else "t b"}"{hp}>{_mark(h, True)}</th>' for j, h in enumerate(header)))
+    x.append("</tr>" + ("" if after else f'<tr><td colspan="{len(header)}" style="padding:0;height:{edge:g}pt"></td></tr>') + "</thead><tbody>")
     for i, r in enumerate(rows):
         line = "b" if i == n - 1 else ""
         vals = r[1:]
         x.append("<tr>")
-        st = f' style="padding-top:{pad:g}pt;padding-bottom:{pad:g}pt"' if pad else ""
+        up, low = max(pad, edge if i == 0 and after else 0), max(pad, edge if i == n - 1 else 0)
+        st = f' style="padding-top:{up:g}pt;padding-bottom:{low:g}pt"' if up or low else ""
         if i in span_equal and len(vals) > 1 and len(set(vals)) == 1:
             x.append(f'<td class="{line}"{st}>{_mark(r[0])}</td><td class="{line}" colspan="{len(vals)}"{st}>{_mark(vals[0])}</td>')
         else:
@@ -240,7 +241,7 @@ def to_html(blocks, dst, columns=1, missed=None):
         elif k == "crystal":
             w, size = SI.table_widths(b[1], b[2])
             at = lambda t: [j for j, r in enumerate(b[2]) if r[0] == t]                                  # noqa: E731
-            out.append(f"<div{cls()}>" + _table(b[1], b[2], w, size, 30, bold_rows=at("Internal reference"),
+            out.append(f"<div{cls()}>" + _table(b[1], b[2], w, size, SI.CRYSTAL_PAD, bold_rows=at("Internal reference"),
                                                 span_equal=at("Refinement method")) + "</div>")
         elif k == "params":
             opts = dict(b[3]) if len(b) > 3 else {}

@@ -48,7 +48,7 @@ class CalcTopics(StateFields):
         d = {k: v for k, v in dict(old, **kw).items() if v not in (None, [])}
         if d == old:
             return
-        if set(d) - {"si", "from"}:
+        if set(d) - {"si", "si_in", "from"}:
             self.st[part] = d
         else:
             self.st.pop(part, None)
@@ -114,6 +114,10 @@ class CalcTopics(StateFields):
         off.clicked.connect(lambda: self.calc_clear(key))
         there = lambda: NCE.has(self.st, key)                                                                       # noqa: E731
         self._rows_when(there, t.field(T("nc_si"), on))
+        more = P.Toggle(None, T("nc_si_in"))
+        more.pull = lambda *_: self._quiet(more, NCE.inputs_in_si(self.st, key))
+        more.toggled.connect(lambda v: self.calc_put(key, si_in=True if v else None))
+        self._rows_when(lambda: there() and NCE.in_si(self.st, key), t.field(T("nc_si_in"), more, tip=T("nc_si_in_tip")))
         self._rows_when(there, t.line(off))
 
     def calc_clear(self, key):

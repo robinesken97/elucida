@@ -11,6 +11,11 @@ TEXTS = {
     "nc_add_tip": ("qNMR, Evans-Methode oder DOSY aus eingetippten Werten", "qNMR, Evans method or DOSY from typed values"),
     "nc_need": ("Es fehlt noch: {what}.", "Still missing: {what}."),
     "nc_si": ("In die SI", "Include in SI"),
+    "nc_si_in": ("Eingaben-Tabelle in die SI", "Inputs table in SI"),
+    "nc_si_in_tip": ("Die Tabelle „Eingaben, Korrekturen und Annahmen“ auch in der SI. Der Methodentext nennt die Angaben in jedem Fall, Excel und CSV "
+                     "enthalten die Tabelle immer.",
+                     "The table “Inputs, corrections and assumptions” in the SI as well. The methods text states the inputs in any case, Excel and CSV "
+                     "always contain the table."),
     "nc_result": ("Ergebnis", "Result"),
     "nc_method": ("Methodentext", "Methods Text"),
     "nc_clear": ("Rechnung löschen", "Delete calculation"),

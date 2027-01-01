@@ -34,7 +34,7 @@ UNITS = {"Gcm": 0.01, "Tm": 1.0, "pct": None}                 # Gradient -> T/m;
 
 def has(nmr, key):
     """Gibt es zu dieser Rechnung Angaben (der Schalter für die SI allein zählt nicht)?"""
-    return any(v not in (None, "", []) for k, v in ((nmr or {}).get(key) or {}).items() if k not in ("si", "from"))
+    return any(v not in (None, "", []) for k, v in ((nmr or {}).get(key) or {}).items() if k not in ("si", "si_in", "from"))
 
 
 def present(nmr):
@@ -43,6 +43,11 @@ def present(nmr):
 
 def in_si(nmr, key):
     return bool(((nmr or {}).get(key) or {}).get("si", True))
+
+
+def inputs_in_si(nmr, key):
+    """Steht auch die Tabelle der Eingaben, Korrekturen und Annahmen in der SI? Ohne Angabe nicht: der Methodentext nennt sie."""
+    return bool(((nmr or {}).get(key) or {}).get("si_in"))
 
 
 def _out(res=None, lacking=(), why=None, notes=(), **kw):

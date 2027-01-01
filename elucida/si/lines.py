@@ -843,6 +843,8 @@ def table_widths(header, rows):
 
 
 FOLD_ROWS = 16              # ab so vielen Zeilen stehen schmale Tabellen in zwei oder drei Blöcken nebeneinander
+HEAD_PAD, EDGE_PAD = 40, 60  # Luft (twips) um den Text im Kopf; mindestens über der ersten und unter der letzten Zeile
+CRYSTAL_PAD = 60            # Zeilenabstand der Kristalldaten (twips)
 KEEP_ROWS = 12              # bis zu so vielen Zeilen bleibt eine Tabelle auf einer Seite
 
 
@@ -855,7 +857,7 @@ def params_shape(header, rows, opts=()):
         w = w0 if all(a >= b for a, b in zip(w0, w)) else w
     k = min(3, (TEXT_W + 300) // (sum(w) + 300), -(-len(rows) // 8)) if plain and len(rows) >= FOLD_ROWS else 1
     if k < 2:
-        return header, rows, w, size, 120 if len(rows) <= KEEP_ROWS else 40, ()
+        return header, rows, w, size, 120 if len(rows) <= KEEP_ROWS else 80, ()
     m, n = -(-len(rows) // k), len(header)
     out = []
     for i in range(m):
@@ -869,7 +871,7 @@ def params_shape(header, rows, opts=()):
             gaps.append(len(head))
             head, wide = head + [""], wide + [300]
         head, wide = head + list(header), wide + list(w)
-    return head, out, wide, size, 40, tuple(gaps)
+    return head, out, wide, size, 80, tuple(gaps)
 
 
 def table_cm(b, cols=1):
@@ -884,12 +886,12 @@ def table_cm(b, cols=1):
     header, rows = b[1], b[2]
     if b[0] == "params":
         head, rows, w, size, after, _g = params_shape(header, rows, dict(b[3]) if len(b) > 3 else {})
-        return h([head], w, size, 0) + h(rows, w, size, after) + 0.1
+        return h([head], w, size, 2 * HEAD_PAD) + h(rows, w, size, after) + 0.2
     if b[0] == "crystal":
         w, size = table_widths(header, rows)
-        return h([header], w, size, 0) + h(rows, w, size, 30) + 0.1
+        return h([header], w, size, 2 * HEAD_PAD) + h(rows, w, size, CRYSTAL_PAD) + 0.2
     size = (14 if b[0] == "coords" else 16) if cols > 1 else 18
-    return (len(rows) + 1) * 0.0203 * size + 0.3
+    return (len(rows) + 1) * 0.0203 * size + 0.65
 
 
 def _spacer(pt=6):
@@ -911,10 +913,12 @@ def _table(header, rows, widths, row_after=0, line=240, bold_rows=(), span_equal
          '<w:tblCellMar><w:left w:w="60" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr>'
          f'<w:tblGrid>{grid}</w:tblGrid>')
 
-    def cell(runs, w, sides, span=1, head=False, keep=False):
+    def cell(runs, w, sides, span=1, head=False, keep=False, first=False, last=False):
         tcpr = f'<w:tcW w:w="{w}" w:type="dxa"/>' + (f'<w:gridSpan w:val="{span}"/>' if span > 1 else "") + \
             _border(sides) + '<w:vAlign w:val="center"/>'
-        sp = dict(line=240, after=0) if head else dict(line=line, before=row_after // 2, after=row_after // 2)
+        pad = row_after // 2
+        sp = dict(line=240, before=HEAD_PAD, after=HEAD_PAD) if head else \
+            dict(line=line, before=max(pad, EDGE_PAD if first else 0), after=max(pad, EDGE_PAD if last else 0))
         return f"<w:tc><w:tcPr>{tcpr}</w:tcPr>" + _para(runs, size=size, align="center", keep_next=head or keep, **sp) + "</w:tc>"
     if top:
         x += '<w:tr><w:trPr><w:tblHeader/></w:trPr>'
@@ -926,18 +930,21 @@ def _table(header, rows, widths, row_after=0, line=240, bold_rows=(), span_equal
     x += '<w:tr><w:trPr><w:tblHeader/></w:trPr>' + "".join(
         cell(_head_runs(h), widths[j], () if j in gaps else ("bottom",) if top else ("top", "bottom"), head=True)
         for j, h in enumerate(header)) + "</w:tr>"
+    if not row_after:                                       # enge Zeilen (Koordinaten): Luft unter dem Kopf auf jeder Seite, als Teil des Kopfs
+        x += (f'<w:tr><w:trPr><w:trHeight w:val="{EDGE_PAD}" w:hRule="exact"/><w:tblHeader/></w:trPr><w:tc><w:tcPr><w:tcW w:w="{tw}" w:type="dxa"/>'
+              + (f'<w:gridSpan w:val="{len(widths)}"/>' if len(widths) > 1 else "") + f"</w:tcPr>{_spacer(1)}</w:tc></w:tr>")
     n = len(rows)
     for i, r in enumerate(rows):
         sides = ("bottom",) if i == n - 1 else ()
         x += "<w:tr><w:trPr><w:cantSplit/></w:trPr>"
         vals = r[1:]
         keep = i < n - 1 and (n <= KEEP_ROWS or i < 2 or i >= n - 3)
+        edge = dict(keep=keep, first=i == 0 and bool(row_after), last=i == n - 1)
         if i in span_equal and len(vals) > 1 and len(set(vals)) == 1:
-            x += cell(markup_runs(r[0]), widths[0], sides, keep=keep) + cell(markup_runs(vals[0]), sum(widths[1:]), sides,
-                                                                              span=len(vals), keep=keep)
+            x += cell(markup_runs(r[0]), widths[0], sides, **edge) + cell(markup_runs(vals[0]), sum(widths[1:]), sides, span=len(vals), **edge)
         else:
             x += "".join(cell(markup_runs(c or "", bold=(j > 0 and i in bold_rows) or j in bold_cols), widths[j],
-                              () if j in gaps else sides, keep=keep)
+                              () if j in gaps else sides, **edge)
                          for j, c in enumerate(r))
         x += "</w:tr>"
     return x + "</w:tbl>"
@@ -1202,7 +1209,7 @@ def write_docx(path, blocks, columns=1):
             widths, size = table_widths(header, rows)
             ref_row = [i for i, r in enumerate(rows) if r[0] == "Internal reference"]
             meth = [i for i, r in enumerate(rows) if r[0] == "Refinement method"]
-            body.append(_table(header, rows, widths, row_after=30, bold_rows=ref_row, span_equal=meth, size=size))
+            body.append(_table(header, rows, widths, row_after=CRYSTAL_PAD, bold_rows=ref_row, span_equal=meth, size=size))
         elif k == "params":
             header, rows = b[1], b[2]                      # optional b[3]: dict(bold_cols, top) (Vergleichstabelle)
             opts = dict(b[3]) if len(b) > 3 else {}        # fit: Breiten nach Inhalt statt des festen Musters

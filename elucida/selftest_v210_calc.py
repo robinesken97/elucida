@@ -253,6 +253,9 @@ def nmr_tab(bench, report, out):
         heads = [b[1] for b in t.docx_blocks(out / "v210_img") if b[0] == "heading"]
         assert [h for h in heads if "NMR" in h or "Evans" in h][-3:] == list(__import__("elucida.core.nmr_calc_eval", fromlist=["HEADS"]).HEADS.values()), heads
         inputs = lambda: [b for b in t.docx_blocks(out / "v210_img") if "Inputs, corrections and assumptions" in repr(b)]     # noqa: E731
+        assert not inputs()                                            # Eingaben-Tabelle nur auf Wunsch, je Rechnung
+        for k in ("qnmr", "evans", "dosy"):
+            t.calc_put(k, si_in=True)
         assert len(inputs()) == 3 and "read from the data file" in repr(t.docx_blocks(out / "v210_img")), len(inputs())
         full = t.methods_text()
         assert "line broadening" in full or "processed spectrum stored" in full, full               # Verarbeitung hinter den Flächen

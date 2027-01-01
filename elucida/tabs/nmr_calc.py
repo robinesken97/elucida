@@ -356,7 +356,7 @@ class CalcPart:
                  "dosy": "Diffusion coefficients of"}[key]
         tabs, d = self.tables(key, T_en), self.result(key)
         said = STYLE.sci(TRACE.meaning(key, d, T_en))
-        for k, (_n, _s, head, rows) in ((0, tabs[0]), (1, tabs[-1])):
+        for k, (_n, _s, head, rows) in ((0, tabs[0]), (1, tabs[-1]))[:2 if NCE.inputs_in_si(self.st, key) else 1]:
             what = f"{title} <b>{html.escape(name)}</b>. {said}" if k == 0 else f"Inputs, corrections and assumptions for the {WHAT[key]} of <b>{html.escape(name)}</b>."
             out += table_blocks(grid_table(what, head, rows))
         return out
