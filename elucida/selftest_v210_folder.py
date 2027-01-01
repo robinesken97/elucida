@@ -866,6 +866,15 @@ def page(b, root, report):
     w.switch_lang("de")
     pump(0.2)
     p = w._folder_job
+    # Design wechseln und die verworfene Projektseite in einer Pause neu bauen: die Vorschau bleibt vorn
+    for mode in ("dark", "light"):
+        w.switch_theme(mode)
+        w.pub_page                                            # noqa: B018
+        pump(0.1)
+        p = w._folder_job
+        assert w.center.currentWidget() is p and w.center.count() == 4 and p.name == "Sprache" and p.plan is q.plan, mode
+    w.switch_theme("system")
+    p = w._folder_job
     with no_windows() as seen:
         p.go()
     pump(0.3)

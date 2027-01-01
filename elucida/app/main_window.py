@@ -3821,6 +3821,8 @@ class MainWindow(QMainWindow):
             return
         if step and (self._restoring or self.autosave_timer.isActive() or "_export_run" in self.__dict__):     # Tabs werden ersetzt, neuer Stand folgt gleich
             return self.extras_timer.start(EXTRAS_MS)
+        if step and WARM.ON and (QApplication.mouseButtons() != Qt.NoButton or self.warmer.input.recent(0.5)):
+            return self.extras_timer.start(300)           # nie mitten in einer Bewegung (Label ziehen, Mausrad, Tippen)
         steps = self._extras[1]
         try:
             for _ in steps:

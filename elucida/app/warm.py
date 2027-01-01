@@ -72,6 +72,10 @@ class Input(QObject):
             self.window = win
             win.installEventFilter(self)
 
+    def recent(self, seconds):
+        self.attach()
+        return time.monotonic() - self.last < seconds
+
     def eventFilter(self, obj, ev):
         if ev.type() in _INPUT:
             self.last = time.monotonic()
