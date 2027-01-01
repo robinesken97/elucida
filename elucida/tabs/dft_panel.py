@@ -296,7 +296,7 @@ class DftPanel(MolPanel, DFT.DFTTab):
         known = g.rows(e) if rows else []
         self.orp_checks["energy"].setEnabled(any(r["ev"] is not None for r in known))
         self.orp_checks["occ"].setEnabled(any(r["occ"] is not None for r in known))
-        self.orp_checks["name"].setEnabled(any(r["front"] for r in known))
+        self.orp_checks["name"].setEnabled(any(OP.front_of(r) for r in known))
 
     def _acid_topic(self):
         t, g = self.topic("acid", "ACID"), self.acid_page

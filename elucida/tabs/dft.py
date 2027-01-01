@@ -1394,7 +1394,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         return e
 
     def molden_of(self, p):
-        return self.cache(("molden", p), lambda: ORB.parse_molden(read_text(p)))
+        return self.cache(("molden", p), lambda: dict(ORB.parse_molden(read_text(p)), natural=ORB.natural_file(p)))
 
     def basis_of(self, p):
         """Basis der Molden-Datei mit geprüfter Konvention (CᵀSC = 1), sonst ValueError."""
@@ -1456,10 +1456,11 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         self.render()
 
     def mo_label(self, m, i):
-        """Bezeichnung des i-ten MOs einer Molden-Datei: „HOMO (MO 7, −12.05 eV)“, aktives „MO 45 (n = 1.23, −8.20 eV)“."""
+        """Bezeichnung des i-ten MOs einer Molden-Datei: „HOMO (MO 7, −12.05 eV)“, aktives „MO 45 (n = 1.23, −8.20 eV)“,
+        natürliches Orbital „MO 45 (n = 1.23)“ (`ORB.natural_file`)."""
         if "_names" not in m:                              # alle auf einmal: die Liste zeigt jedes MO der Datei
             tab, act, count, names = ORB.molden_table(m), ORB.active_mos(m), {}, []
-            fronts = {} if act else {spin: ORB.frontier_names(spin, tab) for spin in tab}
+            fronts = {} if act or m.get("natural") else {spin: ORB.frontier_names(spin, tab) for spin in tab}
             for j, mo in enumerate(m["mos"]):
                 spin = mo["spin"] if "" not in tab else ""
                 k = count.get(mo["spin"], 0)
@@ -1468,7 +1469,8 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
                 fr = fronts.get(spin, {}).get(no)
                 sp = {"a": " α", "b": " β"}.get(spin, "")
                 en = f"{mo['energy'] * ORB.HARTREE_EV:.2f} eV".replace("-", "\u2212")
-                names.append(f"MO {no} (n = {act[j]:.2f}, {en})" if j in act else
+                names.append(f"MO {no}{sp} (n = {round(mo['occ'], 2) + 0.0:.2f})".replace("-", "\u2212") if m.get("natural") else
+                             f"MO {no} (n = {act[j]:.2f}, {en})" if j in act else
                              f"{fr}{sp} (MO {no}{sp}, {en})" if fr else f"MO {no}{sp}, {en}")
             m["_names"] = names
         return m["_names"][i]
@@ -1563,8 +1565,9 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         c = self.cube_of(item["file"])
         mo, spin = ORB.cube_mo(item["file"], c) if len(c["data"]) == 1 else (c["mos"][item.get("idx", 0)], "")
         tab = self.orb_table(e)
-        fr = ORB.frontier_name(mo, spin, tab) if mo is not None else None
-        en = ORB.orbital_energy(mo, spin, tab) if mo is not None else None
+        own = mo is not None and not ORB.natural_file(item["file"])      # die Tabelle der Ausgabe gehört zu den kanonischen Orbitalen
+        fr = ORB.frontier_name(mo, spin, tab) if own else None
+        en = ORB.orbital_energy(mo, spin, tab) if own else None
         sp = {"a": " α", "b": " β"}.get(spin, "")
         bits = [f"MO {mo}{sp}"] if mo is not None else []
         if en is not None:
@@ -2763,7 +2766,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
     def orbital_caption(self, e, item, name):
         """Unterschrift (HTML, englisch): „HOMO (−5.43 eV) of <b>X</b>, isosurface enclosing 80% of the orbital
         density.“ bzw. mit absolutem Isowert."""
-        lab = self.orb_name(e, item)
+        lab = ("Natural orbital " if ORB.natural_file(item["file"]) else "") + self.orb_name(e, item)
         if self.st.get("orb_iso_mode", "frac") == "abs":
             iso = f"isovalue ±{self.st.get('orb_abs', ORB.ISO_ABS):g} a.u."
         else:

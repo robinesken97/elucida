@@ -1078,6 +1078,12 @@ def spin_density_grid(basis: Basis, spacing=0.15, margin=4.0, thresh=2e-4):
     return rho(G).reshape(tuple(n)), lo, np.eye(3) * spacing
 
 
+def natural_file(path):
+    """Datei mit natürlichen Orbitalen nach ihrem Namen (ORCA: name.uno, name.unso, name.mp2nat …)? Sie haben eine Besetzung, aber keine
+    Orbitalenergie: ORCA schreibt dort der Reihe nach die Energien der kanonischen α-Orbitale hinein (geprüft an .uno und .unso)."""
+    return bool(re.search(r"\.(uno|unso|nat|mp2nat)(?=\.|$)", Path(path).name, re.I))
+
+
 def molden_table(m):
     """Orbitalenergien aus der Molden-Datei wie orbital_energies: {Spin: [(Nummer, Besetzung, eV)]}.
     Nummern je Spin ab 0 (ORCA) bzw. ab 1 (andere); ohne β-Orbitale Spin ""."""
