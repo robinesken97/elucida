@@ -18,6 +18,7 @@ Ströme: IUPAC-Konvention wie aufgezeichnet (Gamry: anodisch positiv); optional 
 from __future__ import annotations
 
 import csv
+import functools
 import io
 import re
 import uuid
@@ -284,7 +285,18 @@ def one_cycle(c) -> bool:
 
 def couple_of(c, lo, hi, *a):
     """`analyze_couple` für einen Zyklus aus `CVTab.cycle_of`, None ohne auswertbaren Zyklus."""
-    return None if not one_cycle(c) else analyze_couple(c["E"], c["I"], lo, hi, *a)
+    if not one_cycle(c):
+        return None
+    E, I = np.asarray(c["E"], float), np.asarray(c["I"], float)         # noqa: E741
+    r = _couple(E.tobytes(), I.tobytes(), lo, hi, *a)
+    return None if r is None else dict(r, bl=None if r["bl"] is None else dict(r["bl"]))      # Aufrufer dürfen ergänzen
+
+
+@functools.lru_cache(256)
+def _couple(E, I, lo, hi, *a):                                          # noqa: E741
+    """Der Schlüssel sind die Messwerte selbst: dasselbe Paar wird je Zeichnen rund vierzigmal gefragt (Bezug je Messung, Tabelle,
+    Bildunterschrift)."""
+    return analyze_couple(np.frombuffer(E), np.frombuffer(I), lo, hi, *a)
 
 
 def suggest_couples(E, I, min_rel=PEAK_REL, max_sep=0.25, half=0.25):
