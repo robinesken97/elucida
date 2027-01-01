@@ -573,6 +573,24 @@ class _Paper(QWidget):
         f.setBold(bold)
         return f
 
+    def _image(self, p, b, r, _s, _ink):
+        im = self.image(b.path, r.width()) if b.path else None
+        if im is not None:
+            pm = C.scaled(im, max(1, round(r.width())), max(1, round(r.height())), self.devicePixelRatioF(), False)
+            z = pm.deviceIndependentSize()
+            p.save()                                       # Bildgrund wie Papier: eine Hervorhebung daneben bleibt ganz
+            p.setCompositionMode(p.CompositionMode.CompositionMode_Multiply)
+            p.drawPixmap(round(r.x() + (r.width() - z.width()) / 2), round(r.y() + (r.height() - z.height()) / 2), pm)
+            p.restore()
+            return
+        pen = QPen(paper("control"), 1, Qt.DashLine)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
+        p.setPen(paper("text2"))
+        p.setFont(C.font(self, 12))
+        p.drawText(r.adjusted(8, 4, -8, -4), Qt.AlignCenter | Qt.TextWordWrap, self.view.name_of(b.ref))
+
     def _bars(self, p, r, s, first=0.0):
         """Text, dessen Wortlaut hier nicht zu lesen ist: graue Zeilen."""
         c, line = paper("border_strong", t=0.62), max(4.0, SI.LINE_CM * s)
@@ -602,6 +620,17 @@ class _Paper(QWidget):
         text = html.unescape(re.sub(r"<[^>]+>", "", b.text))
         text = p.fontMetrics().elidedText(text, Qt.ElideRight, round(r.width()))
         p.drawText(r, Qt.AlignLeft | Qt.AlignVCenter, text)
+
+    def _cap(self, p, b, r, s, ink):
+        """„Figure S3:“ fett, danach der Text."""
+        head = self._number(b)
+        if b.text.strip(BLANK + " ") and 0.39 * s >= 7.5:
+            return self._text(p, replace(b, text=self._numbered(b)), r, s, ink)
+        p.setFont(self.word(max(8, 0.39 * s), True))
+        p.setPen(ink)
+        w = p.fontMetrics().horizontalAdvance(head) + 6
+        p.drawText(QRectF(r.x(), r.y() + 0.1 * s, w + 20, min(r.height(), SI.LINE_CM * s)), Qt.AlignLeft | Qt.AlignVCenter, head)
+        self._bars(p, r.adjusted(0, 0.1 * s, 0, 0), s, w)
 
     def _table(self, p, b, r, s, _ink):
         c = paper("border_strong", t=0.62)
