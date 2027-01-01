@@ -2005,7 +2005,7 @@ Instead of AICD, a Gaussian cube with the ACID scalar field also works: surface 
 
 ### NBO
 
-**File:** an ORCA 6 output with an NBO 7.0 analysis (`! … NBO` and a `%nbo` block with `NBOKEYLIST`).
+**File:** an output of ORCA 6 or 7.0 with an NBO 7.0 analysis (`! … NBO` and a `%nbo` block with `NBOKEYLIST`).
 
 1. Under “⋯”, open **NBO** and press **Load NBO output …**.
 2. Under **Atoms** and **Bonds**, choose what the figure shows. **Threshold**, **Elements** and **Decimals** are set there.
@@ -2036,7 +2036,7 @@ As in the X-Ray tab, from the calculated geometry. If there is a NICS calculatio
 | “3D NICS: … Are partial calculations missing?” | the grid is incomplete | load all parts together |
 | “The file gives no HOMO …” | fractional or unknown occupation | choose the range by **Numbers** |
 | “Solvent counted twice …” | the single point already contains it | choose another term or equation |
-| NBO file refused | other NBO version, Gaussian/GENNBO, or multiplicity 3 or higher | use ORCA 6 with NBO 7.0 |
+| NBO file refused | other NBO version, Gaussian/GENNBO, or multiplicity 3 or higher | use ORCA 6 or 7.0 with NBO 7.0 |
 
 *Conventions, reading rules and formulas: [How Elucida calculates](methods.en.md#dft-tab).*
 

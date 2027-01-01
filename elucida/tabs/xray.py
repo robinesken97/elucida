@@ -588,11 +588,6 @@ class Molecule:
                 return k
         return None
 
-    def footnotes(self):
-        """['i: 1−x, 1−y, 1−z', …]"""
-        return [f"{r}: {op}" for op, r in self.ops.items()]
-
-
 # Bekannte Lösungsmittel und Gegenionen (Hill-Formel mit H; ohne H zusätzlich über die Schweratome, weil H in
 # fehlgeordneten Lösungsmitteln oft nicht verfeinert sind). Name "" = mehrdeutig (dann Formel in der Bildunterschrift).
 SOLVENTS = {"C4H8O": "THF", "C4H10O": "Et₂O", "CH2Cl2": "CH₂Cl₂", "CHCl3": "CHCl₃", "CCl4": "CCl₄", "C7H8": "toluene",
@@ -1797,12 +1792,6 @@ def rod_layouts(style, dx, dy):
     return np.where(hit, (u2 - u1) / 2, 0.0), np.where(hit, (u1 + u2) / 4, 0.0)
 
 
-def rod_layout(style, dx, dy):
-    """Ein Stab (siehe rod_layouts): je Schicht (Breitenanteil, Versatz in Stabbreiten zur Lichtseite)."""
-    fr, off = rod_layouts(style, [dx], [dy])
-    return [(float(f), float(o)) for f, o in zip(fr[0], off[0])]
-
-
 def rod_levels(style):
     """Schichten eines Stabs: [(Art, Schwelle, Wert)] – gleiche Helligkeitsstufen wie die Kugeln, gröber."""
     sp = SHADE[style]
@@ -2030,10 +2019,6 @@ class PackMol:
 
     neighbors = Molecule.neighbors
     find_key = Molecule.find_key
-
-    def footnotes(self):
-        return []
-
 
 def _plane(P):
     """Schwerpunkt, Normale und RMS-Abweichung einer Ebene durch die Punkte P."""
@@ -2524,11 +2509,6 @@ class XrayFigure:
         S = (P - self.center) @ self.R.T
         lo, hi = S[:, :2].min(axis=0), S[:, :2].max(axis=0)
         return [(lo[0], lo[1]), (hi[0], hi[1])]
-
-    def occluder(self, xl, yl, W, H):
-        """Tiefe der vordersten Atom-/Stabfläche je Pixel (Szene) und Tiefe der Szenenmitte relativ zu self.center."""
-        spheres, rods, zoff = self.occluders()
-        return ORB.occluder_depth(spheres, rods, xl, yl, W, H), zoff
 
     def occluders(self):
         """-> (Kugeln, Stäbe, zoff) der aktuellen Ansicht für `ORB.occluder_depth` (nur Zahlen, auch für den Hintergrund)."""

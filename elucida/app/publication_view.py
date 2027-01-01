@@ -108,66 +108,6 @@ class PathCard(WEL.ClickCard):
         v.addLayout(b, 1)
 
 
-class PublicationRow(QWidget):
-    """Zeile „Publikation“ auf dem Startbildschirm: bis zu vier Strukturen, Titel, Verbindungen als Abzeichen."""
-    opened = Signal(str)
-
-    def __init__(self, info):
-        super().__init__()
-        self.info = info
-        self.setObjectName("recentRow")
-        self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setCursor(Qt.PointingHandCursor)
-        h = QHBoxLayout(self)
-        h.setContentsMargins(14, 10, 14, 10)
-        h.setSpacing(14)
-        tile = QFrame(objectName="recentThumb")          # weiße Kachel wie bei Verbindungen (auch im dunklen Modus)
-        tile.setAttribute(Qt.WA_StyledBackground, True)
-        tile.setFixedSize(64, 64)
-        g = QGridLayout(tile)
-        g.setContentsMargins(2, 2, 2, 2)
-        g.setSpacing(0)
-        dpr = max(1.0, self.devicePixelRatioF())
-        for k, t in enumerate(info["thumbs"]):
-            lb = QLabel(alignment=Qt.AlignCenter)
-            pm = QPixmap(t).scaled(int(29 * dpr), int(29 * dpr), Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            pm.setDevicePixelRatio(dpr)
-            lb.setPixmap(pm)
-            register_canvas(lb)
-            g.addWidget(lb, k // 2, k % 2)
-        if not info["thumbs"]:
-            g.addWidget(QLabel(T("pub_mono"), objectName="recentMono", alignment=Qt.AlignCenter), 0, 0)
-        h.addWidget(tile)
-        v = QVBoxLayout()
-        v.setSpacing(2)
-        v.addWidget(WEL.ElidedLabel(info["title"], objectName="recentTitle"))
-        sub = WEL.ElidedLabel(T("pub_n_compounds", n=len(info["compounds"])) + "  ·  " + WEL.short_path(info["path"]),
-                              objectName="recentSub")
-        sub.setToolTip(info["path"])
-        v.addWidget(sub)
-        badges = QHBoxLayout()
-        badges.setSpacing(4)
-        names = info["compounds"]
-        for n in names[:10]:
-            badges.addWidget(QLabel(n, objectName="recentBadge"))
-        if len(names) > 10:
-            badges.addWidget(QLabel(f"+{len(names) - 10}", objectName="recentSub"))
-        badges.addStretch(1)
-        v.addLayout(badges)
-        h.addLayout(v, 1)
-        when = QLabel(WEL.relative_time(info["modified"]), objectName="recentWhen", alignment=Qt.AlignRight | Qt.AlignTop)
-        h.addWidget(when, 0, Qt.AlignTop)
-
-    def mouseReleaseEvent(self, ev):
-        if ev.button() == Qt.LeftButton:
-            self.opened.emit(self.info["path"])
-        super().mouseReleaseEvent(ev)
-
-    def matches(self, text):
-        t = text.strip().lower()
-        return not t or any(t in s.lower() for s in [self.info["title"], self.info["path"]] + self.info["compounds"])
-
-
 IN = STYLE.COL_PAD                # Einzug der Projektseite: Kopf, Reiter und Seiten bündig mit den Karten des Vergleichs
 PAGE_MARGINS = (28 - IN, 24, 28 - IN, 16)    # (der eingebettete Tab bringt seinen Spaltenrand selbst mit)
 HEAD_GAP = 14                     # Abstand Tabelle – nächste Gruppenüberschrift (mit dem Listenabstand 20)

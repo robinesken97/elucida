@@ -2005,7 +2005,7 @@ Statt AICD geht auch ein Gaussian-Cube mit dem ACID-Skalarfeld: nur die Fläche,
 
 ### NBO
 
-**Datei:** ORCA-6-Ausgabe mit NBO-7.0-Analyse (`! … NBO` und ein `%nbo`-Block mit `NBOKEYLIST`).
+**Datei:** Ausgabe von ORCA 6 oder 7.0 mit NBO-7.0-Analyse (`! … NBO` und ein `%nbo`-Block mit `NBOKEYLIST`).
 
 1. Öffne unter „⋯“ **NBO** und drück **NBO-Ausgabe laden …**.
 2. Wähle unter **Atome** und **Bindungen**, was im Bild steht. **Schwelle**, **Elemente** und **Nachkommastellen** stellst du dort ein.
@@ -2036,7 +2036,7 @@ Wie im X-Ray-Tab, aus der berechneten Geometrie. Gibt es eine NICS-Rechnung ders
 | „3D-NICS: … Fehlen Teilrechnungen?“ | das Gitter ist unvollständig | alle Teile gemeinsam laden |
 | „Die Datei nennt kein HOMO …“ | gebrochene oder unbekannte Besetzung | Bereich über **Nummern** wählen |
 | „Lösungsmittel doppelt gezählt …“ | der Einzelpunkt enthält es schon | anderen Summanden oder Gleichung wählen |
-| NBO-Datei abgelehnt | andere NBO-Version, Gaussian/GENNBO oder Multiplizität ab 3 | ORCA 6 mit NBO 7.0 verwenden |
+| NBO-Datei abgelehnt | andere NBO-Version, Gaussian/GENNBO oder Multiplizität ab 3 | ORCA 6 oder 7.0 mit NBO 7.0 verwenden |
 
 *Konventionen, Leseregeln und Formeln: [Wie Elucida rechnet](methods.de.md#dft-tab).*
 

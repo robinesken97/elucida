@@ -91,13 +91,6 @@ def _current(h, key):
     return _num(h, key, 3) if len(p) > 5 and p[5].strip() == "Constant Current" else None
 
 
-def is_cycling(path) -> bool:
-    try:
-        return _tag(_lines(path)[:10]) == MAIN_TAG
-    except OSError:
-        return False
-
-
 def read_cycling(path) -> dict:
     """Hauptdatei -> dict(meta, halves=[dict(cycle, kind, end_s, charge_C, duration_s)]). ValueError mit
     übersetzter Meldung bei anderem TAG oder ohne Kapazitätstabelle."""

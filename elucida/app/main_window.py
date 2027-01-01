@@ -3396,27 +3396,6 @@ class MainWindow(QMainWindow):
             return fresh
         return s_t if kind == "structure" else sch_t
 
-    def edit_in_elucida(self, kind):
-        if not self.ensure_project():
-            return
-        from elucida.app.drawing_editor import DrawingEditor, DrawingDialog
-        dlg = DrawingDialog(self)
-        dlg.setWindowTitle(T("draw_title"))
-        dlg.resize(1250, 850)
-        layout = QVBoxLayout(dlg)
-        editor = DrawingEditor(dlg, scheme_actions=False)
-        editor.subject = lambda: (None if kind == "structure" else T("draw_access_scheme"),
-                                  self.compound.get("name"), self.compound.get("formula"))
-        editor.set_canvas_dark(self.canvas_is_dark())
-        editor.external_requested.connect(lambda: self.edit_in_chemdraw(kind))
-        layout.addWidget(editor)
-        dlg.editor = editor
-        path = self.chemdraw_file(kind)
-        editor.open_path(path)
-        dlg.exec()
-        self.chemdraw_saved(str(path))
-        dlg.deleteLater()
-
     def save_drawings(self):
         for attr in ("comp_tab", "syn_tab"):
             editor = getattr(self.__dict__.get(attr), "drawing_editor", None)

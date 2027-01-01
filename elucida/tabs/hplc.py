@@ -112,9 +112,6 @@ class HplcTab(TABS.FigureTab):
         finally:
             self._now = old
 
-    def by_kind(self, *kinds):
-        return [e for e in self.entries() if e["kind"] in kinds]
-
     def data(self, e):
         """Gelesene Datei (Bericht: None); unlesbar: Ausnahme mit Grund."""
         if e["kind"] == "report":

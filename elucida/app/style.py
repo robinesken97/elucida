@@ -1565,15 +1565,6 @@ def item_at(layout, *pos):
     return None if it is None else _Item(it)
 
 
-def _fw(fl, r):
-    """Breite einer Formularzeile aus Beschriftung + Feld (Hinweis für die Einrück-Regel)."""
-    li, fi = fl.itemAt(r, QFormLayout.LabelRole), fl.itemAt(r, QFormLayout.FieldRole)
-    w = 0 if li is None or fi is None else li.sizeHint().width() + fl.horizontalSpacing() + fi.sizeHint().width()
-    _release_item(li)
-    _release_item(fi)
-    return w
-
-
 def _cell(x, w):
     """Feld fest auf eine Rasterbreite setzen (Zahlenfelder setzt _WheelGuard nach dem Stylesheet erneut)."""
     x.setProperty("fieldw", w)
