@@ -4919,7 +4919,7 @@ def _g_electrochem(ctx):
             assert t_hc.figure_spec() is None and T("hcell_no_cycle", n=99) in t_hc._notes
             st_hc.update(cycles="1, 6")
             cap_hc = t_hc.si_caption("TEST-1")
-            assert cap_hc == ("Potential over time during the cycling of <b>TEST-1</b>; cut-off potentials for charge "
+            assert cap_hc == ("Potential (vs. Ag<sup>0/+</sup>) over time during the cycling of <b>TEST-1</b>; cut-off potentials for charge "
                               "1 V and discharge 0.2 V, constant-current electrolysis with 2 mA."), cap_hc
             t_hc.render()
             assert t_hc.F is not None and t_hc.hover_text(0.01, 0.5, "").startswith("t = ")

@@ -142,13 +142,23 @@ def parse_cycles(text):
     return sorted(out), bad
 
 
+_REF_CHARGE = re.compile(r"(.*?[A-Za-z)\]])([0-9]?[+−-]?/[+−-][0-9]?|[+−-]/[0-9]?)")       # „Ag0/+“: Paar am Ende
+
+
 def ref_axis(ref):
     """Referenz für die Achse wie CV/SEC: „Ag0/+“ -> Ag$^{0/+}$, Ziffern in Formeln tief (AgNO$_3$)."""
     ref = str(ref).strip()
-    m = re.fullmatch(r"(.*?[A-Za-z)\]])([0-9]?[+−-]?/[+−-][0-9]?|[+−-]/[0-9]?)", ref)
+    m = _REF_CHARGE.fullmatch(ref)
     if m:
         return CV.axis_ref(m[1]) + "$^{" + m[2].replace("−", "-") + "}$"
     return CV.axis_ref(ref)
+
+
+def ref_html(ref):
+    """Dasselbe für die Unterschrift: Ag<sup>0/+</sup>."""
+    from elucida.si.lines import chem_html
+    m = _REF_CHARGE.fullmatch(str(ref).strip())
+    return chem_html(m[1]) + f"<sup>{m[2]}</sup>" if m else chem_html(ref)
 
 
 def _pale(color):
@@ -1145,7 +1155,7 @@ class HCellTab(TABS.FigureTab):
             foc = next((r for r in res if r[0]["uid"] == st["current"]), res[0] if res else None)
             m = foc[1]["meta"] if foc else {}
             volt = foc[0].get("volt") if foc else None
-            h = ("Cell voltage" if volt == "cell" else "Potential" + (f" (vs. {chem_html(st['ref'])})" if st["ref"] else
+            h = ("Cell voltage" if volt == "cell" else "Potential" + (f" (vs. {ref_html(st['ref'])})" if st["ref"] else
                  " (vs. reference electrode)" if volt == "reference" else "")) + f" over time during the cycling of {b}"
             cuts = []
             if m.get("charge_cut_V") is not None:
