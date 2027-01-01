@@ -61,6 +61,7 @@ from elucida.core import gpu3d as GPU  # noqa: E402
 from elucida.app.i18n import T, get_lang, set_lang  # noqa: E402
 from elucida.tabs import base as TABS  # noqa: E402
 from elucida.app import panel as PANEL  # noqa: E402
+from elucida.app import places as PLACES  # noqa: E402
 from elucida.app import curve_colors as CCOL  # noqa: E402
 from elucida.app import jobs as JOBS  # noqa: E402
 from elucida.app import project as PRJ  # noqa: E402
@@ -611,6 +612,13 @@ class MainWindow(QMainWindow):
             act.setToolTip(f"{act.text().rstrip('…')} ({keys})" if keys else act.text())
             tb = QToolButton(iconSize=QSize(18, 18))        # eigene Knöpfe: ausgeblendet bleibt das Tastenkürzel im Menü aktiv
             tb.setDefaultAction(act)
+            if act is self.act_folder:                     # Klick: Ordner der Verbindung, Pfeil: gleich der richtige Unterordner
+                m_ = QMenu(tb)
+                m_.setToolTipsVisible(True)
+                m_.aboutToShow.connect(lambda m_=m_: PLACES.fill_menu(m_, self))
+                tb.setMenu(m_)
+                tb.setPopupMode(QToolButton.MenuButtonPopup)
+                self.btn_folder = tb
             self._tb_edit.append(self.toolbar.addWidget(tb))
         # Erscheinungsbild umschalten (Nutzerwunsch): Symbol = aktueller Zustand (Mond dunkel, Sonne hell)
         dark = STYLE._mode == "dark"
@@ -6182,7 +6190,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ Schnellauswertung (FB-3)
     def quick_dir(self) -> Path:
         """Internes Projekt für Einzelauswertungen (normales Projekt im Datenordner, erscheint im Startbildschirm)."""
-        return IMG.app_data_dir() / "Einzelauswertungen"
+        return IMG.app_data_dir() / PRJ.QUICK_NAME
 
     def is_quick(self) -> bool:
         try:
@@ -6623,6 +6631,9 @@ class MainWindow(QMainWindow):
         if self.__dict__.get("_batch") is not None:     # „Alles exportieren“: eine Meldung am Ende
             return self._batch.append(([str(f) for f in folders], list(files), list(used)))
         folders = sorted({str(f) for f in folders})
+        from elucida.app import folder_readme           # SI und Datenpakete gehen nicht über `PRJ.place_exports`
+        for f in folders:
+            folder_readme.update(f)
         if not folders and self.skips_text():            # nichts geschrieben, weil der einzige Teil unlesbar war
             return self.error(self.skips_text())
         extra = self.__dict__.pop("_export_extra", None)  # Dialoge (Datenpaket), die die Meldung selbst auslösen

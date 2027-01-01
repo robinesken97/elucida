@@ -253,6 +253,9 @@ class SlotPanelTab(HandPanelTab):
         self.timer.start()
         self.sync_soon()
 
+    def item_data(self, i):
+        return [self.st.get(f) for f in self.filled()[i].files]
+
     def fill_chip_menu(self, m, i):
         d, s = self.chips.sig[i], self.filled()[i]
         if s.color:

@@ -115,6 +115,9 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
         self.pview["sel"] = text
         self._changed_rows()
 
+    def item_data(self, i):
+        return self.rows_of(self.names()[i])
+
     def fill_chip_menu(self, m, i):
         on = self.chips.sig[i]["visible"]
         if self.chips.sig[i]["color"]:

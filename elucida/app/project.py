@@ -38,6 +38,7 @@ OLD_PROJECT_FILES = ("project.uvvis",)          # bis 2.0 (UVVisTool/Spectravolt
 FORMAT_VERSION = 1
 STRUCTURES = "structures"
 SI_DIR, FIGURES, TABLES, WORK = "SI", "figures", "tables", ".elucida"
+QUICK_NAME = "Einzelauswertungen"                             # internes Projekt der Schnellauswertung (Datenordner)
 # Unterordner von data/ je Tab (Schlüssel = STATE_KEY, ε-Tab „eps“)
 DATA_SUB = {"eps": "uvvis", "overlay": "overlay", "uvkin": "uvvis-kinetics", "fluorescence": "fluorescence", "cv": "cv", "sec": "sec",
             "hcell": "hcell", "epr": "epr", "irms": "ir", "hrms": "hrms", "nmr": "nmr", "xray": "xray", "dft": "dft", "syn": "synthesis",
@@ -649,6 +650,9 @@ def place_exports(project_dir, files) -> list:
         out.append(dst)
         if f.parent.parent.name == "export" and not any(f.parent.iterdir()):
             f.parent.rmdir()                           # leerer Zwischenordner (.elucida/export/<Tab>)
+    if out:
+        from elucida.app import folder_readme
+        folder_readme.update(project_dir)
     return out
 
 

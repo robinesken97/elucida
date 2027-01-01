@@ -622,6 +622,7 @@ class PublicationPage(QWidget):
         self.b_restore.setVisible(panel.removed.count() > 0)
 
     def _path_menu(self, card, pos):
+        from elucida.app.reaction_paths import directory
         panel, item = self.path_panel, card.item
 
         def select():
@@ -638,6 +639,7 @@ class PublicationPage(QWidget):
         m = QMenu(self)
         m.addAction(T('rp_open'), lambda: panel.open_item(item))
         m.addAction(T('group_rename'), rename)
+        m.addAction(T("recent_reveal"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(directory(self.pdir, item["uid"])))))
         m.addSeparator()
         m.addAction(T('remove'), lambda: (select(), panel.remove()))
         m.exec(card.mapToGlobal(pos))

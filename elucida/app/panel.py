@@ -19,7 +19,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter
 from PySide6.QtGui import QTextLayout, QTextOption
 from PySide6.QtWidgets import (QBoxLayout, QAbstractButton, QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel,
                                QLineEdit, QPlainTextEdit, QScrollArea, QScrollBar, QSizePolicy, QStyle, QStyleOptionComboBox, QStylePainter,
-                               QVBoxLayout, QWidget)
+                               QTextEdit, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
 from elucida.app import style as STYLE
@@ -307,6 +307,8 @@ class TextButton(QAbstractButton):
         self.icon_name, self.soft = icon, soft
         if icon == "open":                                    # zeigt nach der Wahl den Dateinamen
             self.most = WIDE_W - 22
+        if icon == "trash":                                   # als Erstes: sonst bekäme der nächste Eintrag den getippten Namen
+            self.clicked.connect(lambda: commit_field(self))
         self.setText(text)
         self.setToolTip(tip)
         self.setCursor(Qt.PointingHandCursor)
@@ -850,6 +852,14 @@ class Select(QComboBox):
         self.initStyleOption(opt)
         p.drawComplexControl(QStyle.CC_ComboBox, opt)
         p.drawControl(QStyle.CE_ComboBoxLabel, opt)
+
+
+def commit_field(near):
+    """Offene Eingabe im Fenster von `near` übernehmen, bevor die Auswahl wechselt: Chips und Zeichenfläche nehmen beim Klick
+    keinen Fokus, der getippte Name ginge sonst an den neu gewählten Eintrag."""
+    w = near.window().focusWidget()
+    if w is not None and isinstance(w, (QLineEdit, QPlainTextEdit, QTextEdit, QAbstractSpinBox)):
+        w.clearFocus()
 
 
 class Line(QLineEdit):
@@ -2046,6 +2056,7 @@ class Chip(QAbstractButton):
         super().mouseReleaseEvent(ev)
 
     def contextMenuEvent(self, ev):
+        commit_field(self.owner)
         self.owner.menu.emit(self.i, ev.globalPos())
 
 
@@ -2141,7 +2152,7 @@ class Chips(QScrollArea):
             self.chips = [Chip(self, i, d) for i, d in enumerate(items)]
             for i, c in enumerate(self.chips):
                 self.h.insertWidget(i, c)
-                c.clicked.connect(lambda _=False, i=i: self.picked.emit(i))
+                c.clicked.connect(lambda _=False, i=i: (commit_field(self), self.picked.emit(i)))
             self.updateGeometry()
             self.fit(current if at is None else min(at, len(self.chips) - 1))
             if at is not None and self.chips:

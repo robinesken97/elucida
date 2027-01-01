@@ -42,6 +42,9 @@ class CVPanelTab(PanelTab, CVTab):
             self.table.selectRow(cur)
         return out, cur
 
+    def item_data(self, i):
+        return self.st["files"][i]
+
     def build_item(self, r):
         cur = self.current_file
         self.ed_name = P.Line.on(lambda: (cur() or {}).get("label", ""), lambda t: self._set_cell(1, t))

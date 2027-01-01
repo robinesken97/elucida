@@ -21,6 +21,7 @@ VALUE_W, ICON_W, NAME_W = 88, 28, 170                        # Spalten der Liste
 class SECPanel(FilePanelTab, SECTab):
     OPEN = "view"
     KINDS = ("spectra", "potential")
+    FILE_FIELDS = {"spectra": "spec_files", "potential": "dta"}
     LOOK = FilePanelTab.LOOK + ("view", "which")
     SKIP = ("curves",)                                       # Farben und Linienbreite stehen bei den Spektren
     GONE = {"cmb_hm_value": "cb_diff"}                       # A/ΔA der Heatmap: derselbe Schalter in jeder Ansicht

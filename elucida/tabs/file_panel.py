@@ -292,6 +292,11 @@ class FilePanelTab(SpanPanelTab):
     def move_item(self, _src, _dst):
         """Dateien haben keine Reihenfolge."""
 
+    FILE_FIELDS = {}                                          # Schlüssel der Datei -> Feld im Zustand
+
+    def item_data(self, i):
+        return self.st.get(self.FILE_FIELDS.get(self._files[i][0]))
+
     def fill_chip_menu(self, m, i):
         other, off = self.file_texts(self._files[i][0])
         m.addAction(STYLE.icon("open"), other, lambda: self.change_file(self._files[i][0]))

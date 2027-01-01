@@ -63,6 +63,9 @@ class HCellPanel(EntryPanelTab, HCellTab):
         self.sync_panel()
         self.show_topic("item" if self.pview["sel"] else None)
 
+    def item_data(self, i):
+        return self.el.entries[i] if self.el_mode() else super().item_data(i)
+
     def show_item(self, i, on):
         if not self.el_mode():
             return super().show_item(i, on)

@@ -286,6 +286,10 @@ class SpecRow(QAbstractButton):
         self.off.clicked.connect(lambda: tab.remove_item(self.i))
         self.clicked.connect(lambda: tab.show_item_at(self.i))
 
+    def contextMenuEvent(self, ev):
+        P.commit_field(self)
+        self.tab._chip_menu(self.i, ev.globalPos())
+
     def show_data(self, d, current):
         self.setChecked(current)
         tab_quiet(self.use, d["use"])
@@ -1080,6 +1084,9 @@ class NMRPanel(PanelTab, NW.NMRWebTab):
         off = [NW.Api.name(x) for x in self.spectra() if x["uid"] in was and not x.get("si_use") and x["uid"] != sp[i]["uid"]]
         if off:
             self.tell(T("nsi_use_moved", name=", ".join(off)), links=[(T("act_undo"), self.main.undo)])
+
+    def item_data(self, i):
+        return self.spectra()[i]
 
     def fill_chip_menu(self, m, i):
         s = self.spectra()[i]

@@ -18,6 +18,7 @@ from shiboken6 import isValid
 
 from elucida.app import panel as P
 from elucida.app import panel_pages as PP
+from elucida.app import places as PLACES
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
 from elucida.core import figtexts as FT
@@ -609,12 +610,25 @@ class PanelTab:
         m = QMenu(self)
         m.setAttribute(Qt.WA_DeleteOnClose)
         self.fill_chip_menu(m, i)
+        files = self.item_files(i)
+        if files:
+            m.addSeparator()
+            m.addAction(STYLE.icon("reveal"), T("recent_reveal"), lambda: PLACES.show_file(files[0]))
         n = len(self.chips.chips)
         if self.can_move() and n > 1:                           # dasselbe wie Ziehen und Strg+Pfeil
             m.addSeparator()
             for key, icon, d in (("acc_move_left", "to_left", -1), ("acc_move_right", "to_right", 1)):
                 m.addAction(STYLE.icon(icon), T(key), lambda d=d: self.nudge_item(d, i)).setEnabled(0 <= i + d < n)
         m.popup(pos)
+
+    def item_data(self, i):
+        """Was der Chip i im Zustand ist: Eintrag, Liste von Einträgen oder Dateien (`item_files` liest die Pfade daraus)."""
+        rows = self.listed() if hasattr(self, "listed") else self.entries() if hasattr(self, "entries") else ()
+        return rows[i] if 0 <= i < len(rows) else None
+
+    def item_files(self, i):
+        """Vorhandene Dateien hinter dem Chip i, die Messung zuerst."""
+        return PLACES.files_of(self.item_data(i))
 
     def fill_chip_menu(self, m, i):
         d = self.chips.sig[i]
@@ -964,6 +978,7 @@ class PanelTab:
         if p is None or ev.x is None or max(abs(ev.x - p[0]), abs(ev.y - p[1])) > self.CLICK_PX:
             return
         if self.F is not None and self.click_free():
+            P.commit_field(self)
             self.figure_clicked(ev)
 
     def click_free(self):

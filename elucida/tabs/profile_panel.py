@@ -419,6 +419,10 @@ class ProfilePanel(PathPages, HandPanelTab, ProfileTab):
         self.pages.select_level(self.uids[i])
         self.pages._level_set("color", c)
 
+    def item_data(self, i):
+        d = self.listed()[i][1]
+        return d.get("entry") or d
+
     def fill_chip_menu(self, m, i):
         if self.mode == "levels":
             return super().fill_chip_menu(m, i)

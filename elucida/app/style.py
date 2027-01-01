@@ -3851,6 +3851,8 @@ QPushButton#crumbNow {{ background: transparent; border: none; border-radius: 7p
 QLabel#crumbSep {{ color: {c['text2']}; font-size: 13px; min-height: 30px; max-height: 30px; }}
 QToolBar QToolButton:hover {{ background: {c['hover']}; border-color: {c['border']}; }}
 QToolBar QToolButton:pressed {{ background: {c['border']}; }}
+QToolBar QToolButton[popupMode="1"] {{ padding-right: 20px; }}
+QToolBar QToolButton::menu-button {{ border: none; background: transparent; width: 18px; }}
 QToolBar::separator {{ background: {c['border']}; width: 1px; margin: 5px 6px; }}
 QLabel#toast {{ background: {c['card']}; color: {c['text']}; border: 1px solid {c['border']}; border-radius: 8px; }}
 QLabel#toast[bar="true"] {{ background: {c['window']}; border: none; border-radius: 0; }}

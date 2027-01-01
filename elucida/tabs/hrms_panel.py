@@ -30,6 +30,7 @@ class ImageSelect(P.Select):
 class HRMSPanel(FilePanelTab, MS.HRMSTab):
     OPEN = "found"
     KINDS = ("report", "raw")
+    FILE_FIELDS = {"report": "ms_file", "raw": "ms_raw"}
     MORE = ("own", "size")
     _drawn = False                                            # schon einmal gezeichnet (vorher ist jedes Bild leer)
 
