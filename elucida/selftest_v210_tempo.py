@@ -93,6 +93,25 @@ def raster_threads(report):
     report.append("ACID picture does not depend on the number of threads: OK")
 
 
+def png_bytes(report, out):
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    from matplotlib.transforms import Bbox
+    from elucida.core import pngthread
+    a, b = Path(out) / "tempo_a.png", Path(out) / "tempo_b.png"
+    for kw in (dict(dpi=300, bbox_inches=Bbox.from_bounds(0.1, 0.1, 1.8, 1.3), facecolor="white"),
+               dict(dpi=150, bbox_inches=Bbox.from_bounds(0, 0, 2, 1.5), facecolor="none", transparent=True)):
+        for pil in (None, {"compress_level": 1}):
+            fig = Figure(figsize=(2, 1.5))
+            FigureCanvasAgg(fig)
+            fig.add_subplot().plot(np.sin(np.arange(200)))
+            fig.savefig(a, pil_kwargs=pil, **kw)
+            with pngthread.packing() as save:
+                save(fig, b, pil, **kw)
+            assert a.read_bytes() == b.read_bytes(), (kw, pil)
+    report.append("PNG files packed in a thread have the same bytes as before: OK")
+
+
 def pacing(report):
     from PySide6.QtWidgets import QDoubleSpinBox
     from elucida.app import pace as PACE
@@ -183,6 +202,11 @@ def warming(bench, report):
         todo.append(k)
         warmer.build(k) if k != "dft" else warmer.skip.add(k)
     assert len(todo) > 5 and not [k for k in todo if k != "dft" and not w._built(k)], todo
+    drawn = []
+    while (t := warmer.undrawn()) is not None and len(drawn) < 30:
+        drawn.append(t)
+        warmer.draw(t)
+    assert len(drawn) > 4 and sum(getattr(t, "F", None) is not None for t in drawn) > 4, drawn
     assert len(w._undo) == steps and (w._snap() != w._saved_snap) == dirty and not dirty
     w.show_tab("cv")
     pump(1.2)
@@ -270,6 +294,8 @@ def run(section, report, out, demo_pub):
         couple_copies(report)
     with section:
         raster_threads(report)
+    with section:
+        png_bytes(report, out)
     with section:
         pacing(report)
     bench = Bench(Path(out) / "v210_tempo", demo_pub)
