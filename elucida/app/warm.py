@@ -15,6 +15,8 @@ import time
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer
 from PySide6.QtWidgets import QApplication
 
+from elucida.core import memory
+
 ON = False
 PAUSE = 1.5                     # Sekunden ohne Maus und Tastatur vor dem ersten Schritt
 LONG = 4.0                      # Sekunden Pause vor einem Tab, der am Stück länger braucht (DFT: 2-3 s)
@@ -130,7 +132,7 @@ class TabWarmer(QTimer):
         tab = self.undrawn()
         if key is None and tab is None:
             return self.stop()
-        if not self.quiet():
+        if not self.quiet() or not memory.roomy():              # alle Tabs zusammen belegen mehrere Hundert MB
             return
         long = key == "dft" and self.ready == w.project_dir if tab is None else tab.STATE_KEY == "dft"
         if long and not self.quiet(max(PAUSE, LONG)):

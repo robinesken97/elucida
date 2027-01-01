@@ -225,6 +225,19 @@ def warming(bench, report):
     w.show_tab("compound")
     pump(1.0)
     w.save_project()
+    from elucida.core import memory
+    free, calls = memory.free_gb(), []
+    assert free is None or 0 < free < 10000, free
+    keep, memory.free_gb, build, w.warmer.build = memory.free_gb, lambda: 1.0, w.warmer.build, calls.append
+    quiet, w.warmer.quiet = w.warmer.quiet, lambda pause=None: True
+    try:
+        w.warmer.step()                                       # wenig Speicher frei: nichts auf Vorrat
+        assert not calls and w.warmer.missing()
+        memory.free_gb = lambda: 64.0
+        w.warmer.step()
+        assert len(calls) == 1, calls
+    finally:
+        memory.free_gb, w.warmer.build, w.warmer.quiet = keep, build, quiet
     steps, dirty, warmer = len(w._undo), w._snap() != w._saved_snap, w.warmer
     todo = []
     while (k := warmer.missing()) and len(todo) < 30:
@@ -248,7 +261,7 @@ def warming(bench, report):
     pump(0.6)
     assert w.cv_tab is tab or n > steps, "undo rebuilt a tab that had not changed"
     assert WARM._stamp(("x", str(bench.prj / "project.elucida"))) and not WARM._stamp(("x", "no such file"))
-    report.append(f"Tabs built ahead in pauses ({len(todo)}) leave undo and saved state alone: OK")
+    report.append(f"Tabs built ahead in pauses ({len(todo)}) leave undo and saved state alone, none while memory is short: OK")
 
 
 def saving(bench, report):
