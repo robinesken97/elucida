@@ -1,4 +1,11 @@
-"""ORCA 6 multireference results. Printed decimal values remain strings.
+"""ORCA multireference results. Printed decimal values remain strings.
+
+Read per version and method only as far as real outputs prove the layout (`PROVEN`):
+  5.0  CASSCF (checked on public outputs of 5.0.3, two multiplicity blocks with 14 + 14 averaged roots, and 5.0.4, single root)
+  6.x  CASSCF, NEVPT2 and QD-NEVPT2 (public outputs of 6.1.1), SORCI (6.0.1)
+  7.0  CASSCF (public outputs of 7.0.0, one and two averaged multiplicity blocks; same job as a 6.1.1 output)
+5.0 prints states like 6 ("ROOT 0: E= ... Eh", "0.9 [ 5]: 220"), 7.0 prints "STATE 0 MULT 1: E= ... [Eh]" and configurations
+without index. Everything else is refused; `unread` names what an output holds beyond that.
 
 Result sets are scoped to a final CASSCF block and method; initial CI guesses,
 iteration energies, perturbative corrections and state averages are never used
@@ -19,7 +26,32 @@ _CI_UNSEL = re.compile(r"Root=\s*(\d+)\s+E\(unsel\)=\s*(" + NUMBER + r")")
 _CI_CONFIG = re.compile(r"\s*(" + NUMBER + r")\s*:\s*(\S*\[[012]+\]\S*)\s*")
 _CI_ROW = re.compile(r"(\d+)\s+(\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)\s+(" + NUMBER + r")\s+(" + NUMBER + r")\s+(" + NUMBER + r")")
 _SCHMIDT = re.compile(r"found\s+(" + NUMBER + r")\s+between\s+\d+\s+and\s+\d+\s+-\s+redoing schmidt")
+_STATE7 = re.compile(r"STATE\s+(\d+)\s+MULT\s+(\d+):\s+E=\s*(" + NUMBER + r")\s+\[Eh\](?:\s+" + NUMBER + r"\s+\[eV\]\s+" + NUMBER
+                     + r"\s+\[cm\*\*-1\])?")
+_CONFIG7 = re.compile(r"\s*(" + NUMBER + r")\s+:\s+([012]+)\s*")
+_WEIGHT = re.compile(r"ROOT=\s*\d+\s+WEIGHT=\s*(" + NUMBER + r")")
+_VERSION = re.compile(r"Program Version\s+(\d+)\.(\d+)")
+PROVEN = {"5.0": ("CASSCF",), "6": ("CASSCF", "NEVPT2", "SORCI"), "7.0": ("CASSCF",)}
+# other methods: their headings, the announcement of the PT2 step, the input (not the list of authors in the header)
+_OTHER = {"NEVPT2": re.compile(r"(?im)^\s*(?:(?:QD-)?NEVPT2 Results\s*$|.*\(PT2\s*=|\|\s*\d+>[^#\n]*(?:NEVPT2|CASPT2|PTMethod))"),
+          "SORCI": re.compile(r"(?im)^(?:\W*S O R C I \(DDCI|\|\s*\d+>\s*%mrci\b)"),
+          "MC-PDFT": re.compile(r"(?m)^\s*MCPDFT STATES FOR BLOCK")}
 MAX_SCHMIDT = 0.5                # darüber waren die eingelesenen Orbitale nicht mehr orthogonal (zerstörter Start, echte H2-Ausgabe)
+
+
+def _version(text):
+    """-> (key of PROVEN or None); 6.x is read as one layout, other versions only as major.minor."""
+    m = _VERSION.search(text)
+    key = None if not m else "6" if m[1] == "6" else f"{m[1]}.{m[2]}"
+    return key if key in PROVEN else None
+
+
+def unread(text):
+    """Names of the methods in the output that are not read for its version (ORCA 6: none, as before)."""
+    key = _version(text)
+    if key == "6":
+        return []
+    return [name for name, pat in _OTHER.items() if pat.search(text)]
 
 
 def parse_orca_mr(text):
@@ -29,9 +61,10 @@ def parse_orca_mr(text):
     as state-specific natural orbitals. Explicit N[i] tables keep their title
     and context. Unassigned densities cannot generate a diradical indicator.
     """
-    version = re.search(r"Program Version\s+(\d+)\.", text)
-    if not version or version[1] != "6":
+    version = _version(text)
+    if version is None:
         return []
+    proven, state7 = PROVEN[version], version == "7.0"
     if "CASSCF RESULTS" not in text and "S O R C I (DDCI3-STEP)" not in text:
         return []                                      # without one of these no result set can start
     lines = text.splitlines()
@@ -39,7 +72,7 @@ def parse_orca_mr(text):
     nel = norb = active_start = maxiter = None
     pt_method, converged = "NEVPT2", False
     active_type = "unconfirmed"
-    occ = None
+    occ, weights = None, []
 
     def result(method, i):
         nonlocal current, state, occ
@@ -62,6 +95,7 @@ def parse_orca_mr(text):
             pt_method, converged = "NEVPT2", False
             active_type = "unconfirmed"
             current, state, occ, block, group = None, None, None, None, None
+            weights = []
         for label, key in (("Number of active electrons", "nel"), ("Number of active orbitals", "norb"),
                            ("Max. number of iterations", "maxiter")):
             m = re.match(r"\s*\.\.\.\s*(\d+)", s[len(label):]) if s.startswith(label) else None
@@ -78,14 +112,21 @@ def parse_orca_mr(text):
         m = re.search(r"\(PT2\s*=\s*([^ )]+)\)", s) if "(PT2" in s else None
         if m:
             pt_method = m[1]
-        if "THE CAS-SCF ENERGY" in s and "HAS CONVERGED" in s:
+        m = _WEIGHT.fullmatch(s) if "WEIGHT" in s else None
+        if m:
+            weights.append(Decimal(m[1]))
+        if ("THE CAS-SCF ENERGY" in s or "THE CAS-SCF GRADIENT" in s) and "HAS CONVERGED" in s:   # ORCA prints one of the two
             converged = True
         if s == "CASSCF RESULTS":
             group = i + 1
             result("CASSCF", i)
+            current.update(roots=len(weights), averaged=sum(w != 0 for w in weights))   # roots printed in the CI-STEP list
             block = None
             continue
         if s in ("NEVPT2 Results", "QD-NEVPT2 Results") and group is not None:
+            if "NEVPT2" not in proven:                 # nothing behind this heading may be attached to the CASSCF result
+                current, state, occ, block = None, None, None, None
+                continue
             result("QD-" + pt_method if s.startswith("QD-") else pt_method, i)
             block = None
             continue
@@ -99,9 +140,12 @@ def parse_orca_mr(text):
             current["expected_roots"][m[1]] = int(m[4])
             state, occ = None, None
             continue
-        m = _ROOT.match(s)
-        if m and block is not None and current["method"] == "CASSCF":
-            state = dict(root=int(m[1]), energy=m[2], line=i + 1, configurations=[], **block)
+        m = (_STATE7.fullmatch(s) if state7 else _ROOT.match(s)) if block is not None and current["method"] == "CASSCF" else None
+        if m and state7 and int(m[2]) != block["multiplicity"]:
+            state = None                               # contradicts its block heading: not read, reported as incomplete
+            continue
+        if m:
+            state = dict(root=int(m[1]), energy=m[3 if state7 else 2], line=i + 1, configurations=[], **block)
             current["states"].append(state)
             continue
         if "NEVPT2" in current["method"]:
@@ -126,14 +170,14 @@ def parse_orca_mr(text):
                     if m:
                         state[key] = m[1]
         if state is not None:
-            m = _CONFIG.fullmatch(line)
+            m = (_CONFIG7 if state7 else _CONFIG).fullmatch(line)
             if m:
-                state["configurations"].append(dict(weight=m[1], index=m[2], occupation=m[3], line=i + 1))
+                state["configurations"].append(dict(weight=m[1], index=None if state7 else m[2], occupation=m[m.lastindex], line=i + 1))
         if s == "ORBITAL ENERGIES" and current["method"] == "CASSCF" and block is None:
             occ = dict(kind="printed-orbital-occupations", scope="unassigned", line=i + 1, rows=[])
             current["occupations"].append(occ)
             continue
-        if s == "Natural Orbital Occupation Numbers:":
+        if s == "Natural Orbital Occupation Numbers:" and "NEVPT2" in proven:
             # A title alone does not identify the state/density. Keep provenance;
             # never inherit an unrelated previous MULT/ROOT from the output.
             occ = dict(kind="natural-orbital-occupations", scope="unassigned", line=i + 1, rows=[])
@@ -154,19 +198,20 @@ def parse_orca_mr(text):
         r["states"] = [s for s in r["states"] if s.get("energy") is not None]
         r["occupations"] = [o for o in r["occupations"] if o["rows"]]
         if r["method"] == "CASSCF":
-            complete = sum(r["expected_roots"].values()) == len(r["states"])
+            complete = sum(r["expected_roots"].values()) == len(r["states"]) >= r["roots"]
             if not complete:
                 r["warnings"].append("Incomplete CASSCF state table; occupations cannot be assigned to a single state.")
             for o in r["occupations"]:
                 if o["kind"] == "printed-orbital-occupations":
-                    o["scope"] = "single-state" if complete and len(r["states"]) == 1 else "state-averaged-or-unspecified"
+                    o["scope"] = (f"state-averaged over {r['averaged']} roots" if r["averaged"] > 1 else
+                                  "single-state" if complete and len(r["states"]) == 1 else "state-averaged-or-unspecified")
     roots = {r["group"]: sum(r["expected_roots"].values()) for r in out if r["method"] == "CASSCF"}
     for r in out:
         if "NEVPT2" in r["method"] and roots.get(r["group"]) not in (None, len(r["states"])):
             r["warnings"].append(f"Incomplete {r['method']} results: {len(r['states'])} of {roots[r['group']]} states.")
         if "ORCA TERMINATED NORMALLY" not in text:
             r["warnings"].append("Output does not end with ORCA TERMINATED NORMALLY; results may be incomplete.")
-    out = [r for r in out if r["states"] or r["occupations"]] + _sorci_results(lines)
+    out = [r for r in out if r["states"] or r["occupations"]] + (_sorci_results(lines) if "SORCI" in proven else [])
     if "ORCA TERMINATED NORMALLY" not in text:
         for r in out:
             if r["method"] == "SORCI":

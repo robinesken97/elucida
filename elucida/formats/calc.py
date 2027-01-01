@@ -100,8 +100,14 @@ def _calc():
                 normal=False, geometry=None, nuc_rep=None)
 
 
+_ORCA_RELEASE = re.compile(r"(?m)^[ \t]*Program Version[ \t]+\d+\.\d+\.\d+[ \t]+-[ \t]+RELEASE[ \t]+-")
+
+
 def is_orca(text):
-    return "O   R   C   A" in text[:20000] or "Program Version 6" in text[:20000]
+    """Kopf mit Schriftzug oder, wenn er fehlt (gekürzte Ausgaben), die Zeile „Program Version x.y.z - RELEASE -“ bzw. die der
+    Version 6."""
+    head = text[:20000]
+    return "O   R   C   A" in head or "Program Version 6" in head or _ORCA_RELEASE.search(head) is not None
 
 
 def is_gaussian(text):
@@ -301,12 +307,13 @@ def _orca_job(text) -> dict:
     kw = " ".join(c["keywords"]).upper()
     c["opt_requested"] = c["opt_requested"] or bool(re.search(r"\b\w*OPT\b", kw))
     c["freq_requested"] = bool(re.search(r"\b(NUM|AN)?FREQ\b", kw)) or c["freqs"] is not None
-    from elucida.formats.multireference import parse_orca_mr
+    from elucida.formats.multireference import parse_orca_mr, unread
     c["multireference"] = parse_orca_mr(text)
     m = _ORCA_MOIST.search(text)                         # ORCA 7: eigene Tabelle, nur gemeldet (o7_w_moist)
     if m:
         c["moist"] = list(dict.fromkeys(_ORCA_MOIST_PART.findall(text, m.end())))
-    c["mr_unread"] = not c["version"].startswith("6.") and bool(_ORCA_MR.search(text))     # Leser: nur ORCA 6
+    # Ergebnisse, die der Leser für diese Version nicht liest (`multireference.PROVEN`); ORCA 6: wie bisher keine Meldung
+    c["mr_unread"] = not c["version"].startswith("6.") and bool(unread(text) if c["multireference"] else _ORCA_MR.search(text))
     c.pop("_natoms", None)
     return c
 

@@ -70,7 +70,7 @@ def calc_warnings(c):
     if c["program"] == "ORCA" and not c["version"].startswith(ORCA_CHECKED):
         w.append(T("dft_w_orca_version", v=c["version"] or "?"))
     if c.get("mr_unread"):
-        w.append(T("o7_w_mr", v=c["version"] or "?"))
+        w.append(T("o7_w_mr_part" if c.get("multireference") else "o7_w_mr", v=c["version"] or "?"))
     if c.get("moist") is not None:
         w.append(T("o7_w_moist", c=" + ".join(c["moist"]) or "?"))
     if c["freq_requested"] and not c["freqs"]:

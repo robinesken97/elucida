@@ -126,7 +126,7 @@ TEXTS = {
                     "{n} NBO analyses in one output: not supported (unchecked)."),
     "nbo_program": ("Nur ORCA-Ausgaben mit NBO werden gelesen (Gaussian/GENNBO-Layout ungeprüft).",
                     "Only ORCA outputs with NBO are read (Gaussian/GENNBO layout unchecked)."),
-    "nbo_orca_version": ("ORCA {v}: nur ORCA 6 wird gelesen.", "ORCA {v}: only ORCA 6 is read."),
+    "nbo_orca_version": ("ORCA {v}: nur ORCA 6 und 7.0 werden gelesen.", "ORCA {v}: only ORCA 6 and 7.0 are read."),
     "nbo_open_shell": ("Offenschalige NBO-Ausgabe (Multiplizität {m}): nur Dubletts im Layout von ORCA 6 + NBO 7.0 "
                        "(Gesamtteil, dann „Alpha/Beta spin orbitals“) werden gelesen.",
                        "Open-shell NBO output (multiplicity {m}): only doublets in the layout of ORCA 6 + NBO 7.0 (total "
@@ -250,7 +250,7 @@ TEXTS = {
     'rp_profile_orbital_view': ('Orbitalansicht im Profil', 'Profile Orbital View'),
     'rp_the_orbital_file_changed_please_capture_a_new_view': ('Die Orbitaldatei wurde geändert. Ansicht bitte neu übernehmen.', 'The orbital file changed. Please capture a new view.'),
     'rp_include_selected_result_in_si': ('Gewähltes Ergebnis in SI', 'Include selected result in SI'),
-    'rp_no_multireference_result_selected_supported_orca_6_casscf_sc_nevpt2_an': ('Kein Multireferenzergebnis gewählt. Unterstützt: ORCA 6 CASSCF, SC-\u2060NEVPT2, QD-\u2060SC-\u2060NEVPT2 und SORCI.', 'No multireference result selected. Supported: ORCA 6 CASSCF, SC-\u2060NEVPT2, QD-\u2060SC-\u2060NEVPT2 and SORCI.'),
+    'rp_no_multireference_result_selected_supported_orca_6_casscf_sc_nevpt2_an': ('Kein Multireferenzergebnis gewählt. Unterstützt: CASSCF aus ORCA 5.0, 6 und 7.0, SC-\u2060NEVPT2, QD-\u2060SC-\u2060NEVPT2 und SORCI aus ORCA 6.', 'No multireference result selected. Supported: CASSCF from ORCA 5.0, 6 and 7.0, SC-\u2060NEVPT2, QD-\u2060SC-\u2060NEVPT2 and SORCI from ORCA 6.'),
     'rp_select_a_method_and_result_block_explicitly_energies_and_weights_retai': ('Methode und Ergebnisblock explizit wählen. Energien und Gewichte bleiben wie in der Ausgabe. Orbitalbesetzungen ohne eindeutige Zustandszuordnung werden nicht als Diradikalcharakter ausgegeben.', 'Select a method and result block explicitly. Energies and weights retain output precision. Occupations without an unambiguous state assignment are not reported as diradical character.'),
     'rp_select_result': ('Ergebnis wählen …', 'Select result …'),
     'rp_select_singlet': ('Singulett wählen …', 'Select singlet …'),
@@ -4285,10 +4285,16 @@ TEXTS = {
     "dft_w_not_converged": ("⚠ Optimierung nicht konvergiert.", "⚠ optimization not converged."),
     "dft_w_orca_version": ("⚠ ORCA {v}: geprüft sind nur ORCA 6 und 7.0 – Werte im SI-Text mit der Ausgabe vergleichen.",
                            "⚠ ORCA {v}: only ORCA 6 and 7.0 have been verified – compare the SI values with the output."),
-    "o7_w_mr": ("⚠ ORCA {v}: CASSCF/NEVPT2/SORCI-Ergebnisse werden aus dieser Ausgabe nicht gelesen (nur ORCA 6). E(el) ist "
+    "o7_w_mr": ("⚠ ORCA {v}: CASSCF/NEVPT2/SORCI-Ergebnisse werden aus dieser Ausgabe nicht gelesen (CASSCF nur aus ORCA "
+                "5.0, 6 und 7.0, NEVPT2 und SORCI nur aus ORCA 6, jeweils nur vollständige Ergebnisse). E(el) ist "
                 "die letzte Gesamtenergie der Ausgabe und keinem Zustand zugeordnet.",
-                "⚠ ORCA {v}: CASSCF/NEVPT2/SORCI results are not read from this output (ORCA 6 only). E(el) is the last "
+                "⚠ ORCA {v}: CASSCF/NEVPT2/SORCI results are not read from this output (CASSCF only from ORCA 5.0, 6 and 7.0, "
+                "NEVPT2 and SORCI only from ORCA 6, complete results only). E(el) is the last "
                 "total energy of the output and not assigned to a state."),
+    "o7_w_mr_part": ("⚠ ORCA {v}: gelesen werden nur die CASSCF-Ergebnisse. NEVPT2, SORCI und MC-PDFT fehlen, ihr Layout ist für "
+                     "diese Version an keiner echten Ausgabe geprüft.",
+                     "⚠ ORCA {v}: only the CASSCF results are read. NEVPT2, SORCI and MC-PDFT are missing, their layout has not been "
+                     "checked against a real output of this version."),
     "o7_w_moist": ("⚠ Solvatation über MOIST ({c}): Modell und ε werden nicht gelesen und fehlen im SI-Text – bitte selbst "
                    "ergänzen.",
                    "⚠ Solvation through MOIST ({c}): model and ε are not read and are missing in the SI text – please add "

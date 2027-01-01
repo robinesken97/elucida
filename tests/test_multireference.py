@@ -39,7 +39,7 @@ class MultireferenceTests(unittest.TestCase):
         r = parse_orca_mr(read_text(self.path))
         self.assertEqual(len(r[0]['states']), 1)
         self.assertNotEqual(r[0]['states'][0]['energy'], '-99.000000')
-        self.assertEqual(parse_orca_mr(self.text.replace('6.1.1','5.0.4')), [])
+        self.assertEqual(parse_orca_mr(self.text.replace('6.1.1','4.2.1')), [])       # 5.0: gelesen seit 2.1 (selftest_v210_read)
 
     def test_repeated_blocks_and_fixed_orbitals(self):
         r = parse_orca_mr(self.text + self.text.replace('... 100', '... 1'))
