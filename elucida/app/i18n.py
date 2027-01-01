@@ -907,7 +907,7 @@ TEXTS = {
                      "contain more)"),
     "tab_empty": ("Noch keine Daten – Dateien hinzufügen oder ins Fenster ziehen.", "No data yet – add files or drop them into the window."),
     "guide_syn_title": ('Synthese: „Synthesis of …“ mit Schema und Vorschrift für die SI', 'Synthesis: “Synthesis of …” with scheme and procedure for the SI'),
-    "guide_syn_files": ('Dateien: ChemDraw-Schema als CDXML – das Bild zeichnet Elucida daraus; optional mit gleichem Namen daneben: SVG/PDF (Bild hat Vorrang), .cdx (in Word bearbeitbares Objekt), .emf (dessen Vorschau)', 'Files: ChemDraw scheme as CDXML – Elucida draws the picture from it; optionally next to it with the same name: SVG/PDF (picture takes precedence), .cdx (object editable in Word), .emf (its preview)'),
+    "guide_syn_files": ('Dateien: ChemDraw-Schema als CDXML – das Bild zeichnet Elucida daraus; optional mit gleichem Namen daneben: SVG/PDF (Bild hat Vorrang), .cdx (bearbeitbares Objekt für Word und PowerPoint), .emf (dessen Vorschau in Word)', 'Files: ChemDraw scheme as CDXML – Elucida draws the picture from it; optionally next to it with the same name: SVG/PDF (picture takes precedence), .cdx (editable object for Word and PowerPoint), .emf (its preview in Word)'),
     "guide_syn_steps": ("Namen eintragen (Vorgabe: Name der Verbindung)\nSchema wählen und die Vorschrift schreiben – Mengen "
                         "wie „(1.03 g, 5.00 mmol, 1.0 eq.)“\nReagenzien eintragen oder „Aus Schema“ – die Mengen in der "
                         "Vorschrift werden geprüft\nAusgabe: Tab „Export“ (Word-Datei) oder Datei → SI-Abschnitt "
@@ -3402,13 +3402,14 @@ TEXTS = {
     "syn_scheme_pick": ("Schema wählen …", "Choose scheme …"),
     "syn_scheme_hint": ("CDXML wählen oder „In ChemDraw bearbeiten“ (Speichern übernimmt das Schema). Das Bild "
                         "zeichnet Elucida aus der CDXML; eine gleichnamige SVG/PDF daneben hat Vorrang und wird "
-                        "unverändert übernommen. Optional, ebenfalls gleichnamig: .cdx = in Word bearbeitbares "
-                        "ChemDraw-Objekt, .emf = dessen scharfe Vorschau. Dateien, die älter als die CDXML sind, "
-                        "werden ignoriert.",
+                        "unverändert übernommen. In Word und PowerPoint ist das Schema ein bearbeitbares ChemDraw-Objekt. "
+                        "Optional, ebenfalls gleichnamig: .cdx = Inhalt dieses Objekts, .emf = seine scharfe Vorschau in "
+                        "Word. Dateien, die älter als die CDXML sind, werden ignoriert.",
                         "Choose the CDXML or use “Edit in ChemDraw” (saving takes over the scheme). Elucida draws the "
                         "picture from the CDXML; an SVG/PDF of the same name next to it takes precedence and is used "
-                        "unchanged. Optional, also with the same name: .cdx = ChemDraw object editable in Word, "
-                        ".emf = its sharp preview. Files older than the CDXML are ignored."),
+                        "unchanged. In Word and PowerPoint the scheme is an editable ChemDraw object. Optional, also with "
+                        "the same name: .cdx = content of this object, .emf = its sharp preview in Word. Files older than "
+                        "the CDXML are ignored."),
     "syn_scheme_hint_short": ("CDXML wählen oder „In ChemDraw bearbeiten“ (Speichern übernimmt das Schema; "
                               "gleichnamige SVG/PDF, .cdx, .emf: siehe Tooltip).",
                               "Choose the CDXML or use “Edit in ChemDraw” (saving takes over the scheme; SVG/PDF, "
@@ -3421,13 +3422,15 @@ TEXTS = {
                          "from ChemDraw next to it is used unchanged."),
     "syn_scheme_notdrawn": ("Nicht gezeichnet: {what} – dafür SVG/PDF aus ChemDraw daneben speichern.",
                             "Not drawn: {what} – save an SVG/PDF from ChemDraw next to it."),
-    "syn_scheme_cdx": ("Word: bearbeitbares ChemDraw-Objekt (CDX gefunden),", "Word: editable ChemDraw object (CDX "
-                                                                              "found),"),
+    "syn_scheme_cdx": ("Word und PowerPoint: bearbeitbares ChemDraw-Objekt (CDX gefunden),",
+                       "Word and PowerPoint: editable ChemDraw object (CDX found),"),
     "syn_scheme_emf": ("Vorschau als Vektor (EMF).", "vector preview (EMF)."),
     "syn_scheme_png": ("Vorschau als Bild (für Vektor-Vorschau .emf aus ChemDraw daneben legen).",
                        "picture preview (place an .emf from ChemDraw next to it for a vector preview)."),
-    "syn_scheme_nocdx": ("Word: Bild (für ein bearbeitbares Objekt die .cdx aus ChemDraw daneben legen).",
-                         "Word: picture (place the .cdx from ChemDraw next to it for an editable object)."),
+    "syn_scheme_nocdx": ("Word und PowerPoint: bearbeitbares ChemDraw-Objekt, wenn der Zeicheneditor die Datei vollständig "
+                         "lesen kann, sonst ein Bild (dann die .cdx aus ChemDraw daneben legen).",
+                         "Word and PowerPoint: editable ChemDraw object if the drawing editor can read the whole file, otherwise "
+                         "a picture (then place the .cdx from ChemDraw next to it)."),
     "syn_need_cdxml": ("Für die Molmassen eine CDXML als Schema wählen.", "Choose a CDXML scheme for the molar masses."),
     "syn_proc": ("Vorschrift", "Procedure"),
     "syn_proc_ph": ("In a round-bottom flask S1 (1.03 g, 5.00 mmol, 1.0 eq.) was dissolved in …",
@@ -4436,11 +4439,11 @@ TEXTS = {
                           "Opens the structure of the compound in ChemDraw (an empty file is already prepared). When "
                           "you save, Elucida takes over structure, formula and molar mass automatically."),
     "chemdraw_edit_scheme_tip": ("Öffnet das Reaktionsschema in ChemDraw (eine leere Datei liegt schon bereit). Beim "
-                                 "Speichern übernimmt Elucida das Schema automatisch. Für das bearbeitbare Objekt in "
-                                 "Word zusätzlich als .cdx, für die Vorschau als .emf speichern.",
+                                 "Speichern übernimmt Elucida das Schema automatisch. In Word und PowerPoint ist es ein "
+                                 "bearbeitbares ChemDraw-Objekt; für eine Vektor-Vorschau in Word zusätzlich als .emf speichern.",
                                  "Opens the reaction scheme in ChemDraw (an empty file is already prepared). When you "
-                                 "save, Elucida takes over the scheme automatically. For the editable object in Word "
-                                 "also save as .cdx, for the preview as .emf."),
+                                 "save, Elucida takes over the scheme automatically. In Word and PowerPoint it is an "
+                                 "editable ChemDraw object; for a vector preview in Word also save as .emf."),
     "chemdraw_opened": ("{name} in ChemDraw geöffnet – Speichern übernimmt die Änderung", "{name} opened in ChemDraw – "
                         "saving takes over the change"),
     "chemdraw_taken": ("Aus ChemDraw übernommen: {name}", "Taken over from ChemDraw: {name}"),

@@ -6,6 +6,8 @@ Referenzdatei Element für Element abgeleitet; keine Office-Design-XML, keine pr
 docProps ohne Personen und Datum. Bild wie in Word: SVG (svgBlip), daneben nur ein kleines Ersatz-PNG
 (Entscheidung 75), eingepasst im Seitenverhältnis; darunter die Unterschrift als bearbeitbares Textfeld
 (fett/kursiv/tief/hoch als eigene Läufe). Tabellen sind echte Tabellen (`si/pptx_table.py`), ihre Überschrift steht darüber.
+Ein Reaktionsschema (`Drawing`) ist ein bearbeitbares ChemDraw-Objekt wie in Word (Aufbau nach einer von PowerPoint
+geschriebenen Datei, ohne deren zusätzliche VML-Zeichnung); gezeigt wird bis zum ersten Bearbeiten unser Bild.
 """
 from __future__ import annotations
 
@@ -71,6 +73,12 @@ class Table(NamedTuple):
     header: list
     rows: list
     note: str = ""                                  # Fußnote unter der Tabelle (letzte Folie)
+
+
+class Drawing(NamedTuple):
+    """Abbildung, die in PowerPoint ein ChemDraw-Objekt ist: figure wie jede andere, contents = CDX oder CDXML der Zeichnung."""
+    figure: tuple                                   # (PNG, Breite, Höhe, SVG oder None, Unterschrift)
+    contents: bytes
 
 
 def table_slides(table, name=""):
@@ -145,14 +153,24 @@ def _xfrm(x, y, cx, cy):
     return f'<a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
 
 
-def slide_xml(n, pic, cap, cap_html, svg):
+def slide_xml(n, pic, cap, cap_html, svg, size=None):
+    """size: (Breite, Höhe) in cm der Zeichnung -> Bild als Vorschau eines ChemDraw-Objekts (Beziehung rId4)."""
     blip = '<a:blip r:embed="rId2">' + (
         '<a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip '
         'xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId3"/></a:ext></a:extLst>'
         if svg else "") + "</a:blip>"
-    tree = (f'<p:pic><p:nvPicPr><p:cNvPr id="2" name="Figure {n}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/>'
+    tree = (f'<p:pic><p:nvPicPr><p:cNvPr id="{0 if size else 2}" name="{"" if size else f"Figure {n}"}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/>'
             f'</p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill>{blip}<a:stretch><a:fillRect/></a:stretch></p:blipFill>'
             f'<p:spPr>{_xfrm(*pic)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>')
+    if size:
+        from elucida.formats import ole as OLE
+        w, h = (int(x * 360000) for x in size)
+        tree = (f'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="2" name="Figure {n}"/><p:cNvGraphicFramePr>'
+                '<a:graphicFrameLocks noChangeAspect="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
+                f'{_xfrm(*pic).replace("a:xfrm", "p:xfrm")}<a:graphic>'
+                '<a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole">'
+                f'<p:oleObj name="{OLE.CHEMDRAW_TYPE}" r:id="rId4" imgW="{w}" imgH="{h}" progId="{OLE.CHEMDRAW_PROGID}"><p:embed/>'
+                f'{tree}</p:oleObj></a:graphicData></a:graphic></p:graphicFrame>')
     if cap:
         tree += _textbox(3, f"Caption {n}", cap, cap_html)
     return _slide(tree)
@@ -171,7 +189,7 @@ def _slide(tree):
 
 
 def write_pptx(path, figures):
-    """figures: [(PNG, Breite, Höhe, SVG oder None, Unterschrift-HTML ohne „Figure Sn:“ oder "") | Table] -> Pfad.
+    """figures: [(PNG, Breite, Höhe, SVG oder None, Unterschrift-HTML ohne „Figure Sn:“ oder "") | Drawing | Table] -> Pfad.
     Eine Folie je Abbildung, eine oder mehrere je Tabelle; atomar geschrieben (offene Datei: PermissionError, die alte
     bleibt)."""
     if not figures:
@@ -179,7 +197,8 @@ def write_pptx(path, figures):
     slides = []                                       # je Folie: Abbildung (Tupel) oder fertiger Inhalt (Tabelle)
     for f in figures:
         slides += table_slides(f) if isinstance(f, Table) else [f]
-    figures, n = slides, len(slides)
+    oles = {i: s.contents for i, s in enumerate(slides, 1) if isinstance(s, Drawing)}
+    figures, n = [s.figure if isinstance(s, Drawing) else s for s in slides], len(slides)
     pres = _PRESENTATION.replace(
         "</p:sldMasterIdLst>", "</p:sldMasterIdLst><p:sldIdLst>" +
         "".join(f'<p:sldId id="{256 + i}" r:id="rId{100 + i}"/>' for i in range(1, n + 1)) + "</p:sldIdLst>", 1)
@@ -194,6 +213,7 @@ def write_pptx(path, figures):
              '<Default Extension="xml" ContentType="application/xml"/>'
              '<Default Extension="png" ContentType="image/png"/><Default Extension="svg" ContentType="image/svg+xml"/>'
              '<Default Extension="emf" ContentType="image/x-emf"/>'
+             '<Default Extension="bin" ContentType="application/vnd.openxmlformats-officedocument.oleObject"/>'
              f'<Override PartName="/ppt/presentation.xml" ContentType="{ct}presentation.main+xml"/>'
              f'<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="{ct}slideMaster+xml"/>'
              f'<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="{ct}slideLayout+xml"/>'
@@ -225,14 +245,14 @@ def write_pptx(path, figures):
                    f'<Relationship Id="rId1" Type="{_REL}/slideMaster" Target="../slideMasters/slideMaster1.xml"/>'
                    '</Relationships>')
     media = []                                        # fehlt ein Bild: Fehler, bevor die alte Datei weg ist
-    for fig in figures:
+    for i, fig in enumerate(figures, 1):
         if isinstance(fig, str):
             media.append(None)
             continue
         png, w, h, svg, cap_html = fig
         svg_b = Path(svg).read_bytes() if svg and Path(svg).is_file() else None
         png_b = Path(png).read_bytes()
-        if svg_b is not None:                         # angezeigt wird das SVG: PNG nur als kleiner Ersatz (Entscheidung 75)
+        if svg_b is not None and i not in oles:       # angezeigt wird das SVG: PNG nur als kleiner Ersatz (Entscheidung 75)
             png_b = fallback_png(png_b, place(w, h, cap_html)[0][2])
         media.append((png_b, svg_b))
     path = Path(path)
@@ -260,14 +280,18 @@ def write_pptx(path, figures):
             (png, w, h, svg, cap_html), (png_b, svg_b) = fig, med
             ext = "emf" if str(png).lower().endswith(".emf") else "png"     # EMF (NMR aus MNova) bleibt Vektor
             pic, cap = place(w, h, cap_html)
-            z.writestr(f"ppt/slides/slide{i}.xml", slide_xml(i, pic, cap, cap_html, svg_b is not None))
+            z.writestr(f"ppt/slides/slide{i}.xml", slide_xml(i, pic, cap, cap_html, svg_b is not None, (w, h) if i in oles else None))
             z.writestr(f"ppt/slides/_rels/slide{i}.xml.rels", rels_ +
                        f'<Relationship Id="rId2" Type="{_REL}/image" Target="../media/image{i}.{ext}"/>' +
-                       (f'<Relationship Id="rId3" Type="{_REL}/image" Target="../media/image{i}.svg"/>' if svg_b else "")
+                       (f'<Relationship Id="rId3" Type="{_REL}/image" Target="../media/image{i}.svg"/>' if svg_b else "") +
+                       (f'<Relationship Id="rId4" Type="{_REL}/oleObject" Target="../embeddings/oleObject{i}.bin"/>' if i in oles else "")
                        + "</Relationships>")
             z.writestr(f"ppt/media/image{i}.{ext}", png_b)
             if svg_b is not None:
                 z.writestr(f"ppt/media/image{i}.svg", svg_b)
+            if i in oles:
+                from elucida.formats import ole as OLE
+                z.writestr(f"ppt/embeddings/oleObject{i}.bin", OLE.write_cfb(OLE.chemdraw_streams(oles[i])))
     replace_file(tmp, path)
     return path
 

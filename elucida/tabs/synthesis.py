@@ -410,6 +410,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QFrame
 from elucida.app import project as PRJ, style as STYLE  # noqa: E402
 from elucida.app import removal as RM  # noqa: E402
 from elucida.app.style import HINT_CSS  # noqa: E402
+from elucida.tabs import scheme_object  # noqa: E402
 
 ROLES = ("ref", "reagent", "product", "other")
 COLS = ("name", "M", "m_mg", "V_mL", "c_M", "rho", "role")          # bearbeitbare Spalten, danach n und eq./%
@@ -1146,6 +1147,14 @@ class SynthTab(QWidget):
         self.txt_prev.setHtml(f"<p>Synthesis of <b>{_h.escape(name)}</b></p><p style='text-align:justify'>"
                               f"{self.st.get('proc') or ''}</p>")
 
+    def scheme_cdx(self):
+        """CDX des ganzen gezeigten Schemas für ein ChemDraw-Objekt (PowerPoint) -> Bytes oder None (dann bleibt es beim Bild)."""
+        sp = self.scheme_parts()
+        if sp is None:
+            return None
+        cdx = sp["cdx"] or scheme_object.converted(self.drawing_editor, self.st["scheme"], PRJ.work_dir(self.main.project_dir, self.STATE_KEY))
+        return Path(cdx).read_bytes() if cdx else None
+
     def si_blocks(self, img_dir):
         """„Synthesis of Name“, Schema (ChemDraw-Objekt mit CDX, sonst Vektorbild), Vorschrift."""
         blocks = [("synthesis", self.compound_name())]
@@ -1179,6 +1188,8 @@ class SynthTab(QWidget):
         if sp is not None:
             img_dir = Path(img_dir)
             img_dir.mkdir(parents=True, exist_ok=True)
+            if sp["cdx"] is None:                               # ChemDraw-Datei ohne .cdx: trotzdem bearbeitbar, wenn nichts verloren geht
+                sp["cdx"] = scheme_object.converted(self.drawing_editor, self.st["scheme"], img_dir)
             w_cm = h_cm = None
             if st is not None and st.get("clip"):
                 x0, y0, x1, y1 = st["clip"]
@@ -1188,19 +1199,19 @@ class SynthTab(QWidget):
                 from PIL import Image
                 png = img_dir / (Path(self.st["scheme"]).stem + "_scheme.png")
                 Image.fromarray(st["rgba"]).save(png)
+            svg = None
+            if png is not None and st.get("pdf"):                   # Vektor für Word und PDF: Seite der Exportdatei als SVG
+                import pymupdf
+                with pymupdf.open("pdf", st["pdf"]) as doc:
+                    doc[0].set_cropbox(pymupdf.Rect(*st["clip"]))
+                    svg = img_dir / (Path(self.st["scheme"]).stem + "_scheme.svg")
+                    svg.write_text(doc[0].get_svg_image(text_as_path=True), encoding="utf-8")
             if sp["cdx"] and (sp["emf"] or png):
                 prev = sp["emf"] or png
                 if sp["emf"]:
                     w_cm, h_cm = emf_size_cm(sp["emf"])
-                blocks.append(("ole", str(sp["cdx"]), str(prev), w_cm or 12.0, h_cm or 4.0) + ((str(png),) if png and prev != png else ()))
+                blocks.append(("ole", str(sp["cdx"]), str(prev), w_cm or 12.0, h_cm or 4.0, str(png) if png else None, str(svg) if svg else None))
             elif png is not None:
-                svg = None
-                if st.get("pdf"):                                   # Vektor für Word: Seite der Exportdatei als SVG
-                    import pymupdf
-                    doc = pymupdf.open("pdf", st["pdf"])
-                    doc[0].set_cropbox(pymupdf.Rect(*st["clip"]))
-                    svg = img_dir / (Path(self.st["scheme"]).stem + "_scheme.svg")
-                    svg.write_text(doc[0].get_svg_image(text_as_path=True), encoding="utf-8")
                 blocks.append(("image", str(png), w_cm or 12.0, h_cm or 4.0, str(svg) if svg else None))
         if (self.st.get("proc") or "").strip():
             blocks.append(("char", self.st["proc"]))

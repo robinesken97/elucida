@@ -19,6 +19,7 @@ FREESECT, ENDOFCHAIN, FATSECT, NOSTREAM = 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFD, 0x
 
 CHEMDRAW_CLSID = "41BA6D21-A02E-11CE-8FD9-0020AFD1F20C"
 CHEMDRAW_PROGID = "ChemDraw.Document.6.0"
+CHEMDRAW_TYPE = "CS ChemDraw Drawing"
 
 
 def editable_directory(docx):
@@ -86,7 +87,7 @@ def _compobj(clsid, user_type, clipboard, progid):
 
 def chemdraw_streams(contents: bytes, preview_emf: bytes | None = None):
     """Streams eines ChemDraw-OLE-Objekts. contents = CDX (oder versuchsweise CDXML)."""
-    st = {"\x01CompObj": _compobj(CHEMDRAW_CLSID, "CS ChemDraw Drawing", "ChemDraw Interchange Format",
+    st = {"\x01CompObj": _compobj(CHEMDRAW_CLSID, CHEMDRAW_TYPE, "ChemDraw Interchange Format",
                                   CHEMDRAW_PROGID),
           "\x01Ole": struct.pack("<II", 0x02000001, 0) + b"\x00" * 12,
           "\x03ObjInfo": b"\x00\x00\x03\x00\x0d\x00",
