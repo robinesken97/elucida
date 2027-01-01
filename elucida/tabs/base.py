@@ -786,6 +786,39 @@ class LabelCard(QObject):
             self.menu_empty(xy).exec(QCursor.pos())
 
 
+class LateLabels:
+    """Stellvertreter einer `LabelCard` in der neuen Oberfläche: merkt sich die Zeilen der Abbildung, Liste und Editor (45 Widgets)
+    entstehen erst, wenn jemand sie braucht. make() -> LabelCard; danach reicht er alles an sie weiter."""
+    body = None
+
+    def __init__(self, make, get_over, get_view):
+        self.make, self.get_over, self.get_view, self.card, self._shown = make, get_over, get_view, None, []
+
+    def real(self):
+        if self.card is None:
+            self.card = self.make()
+            self.card.fill(self._shown)
+        return self.card
+
+    def fill(self, rows):
+        self._shown = list(rows)
+        if self.card is not None:
+            self.card.fill(rows)
+
+    @property
+    def rows(self):
+        return self._shown + LabelCard._stale_rows(self, self._shown) if self.card is None else self.card.rows
+
+    def popup(self, key):                                    # an die Abbildung gebunden: erst beim Rechtsklick bauen
+        self.real().popup(key)
+
+    def popup_empty(self, xy):
+        self.real().popup_empty(xy)
+
+    def __getattr__(self, name):
+        return getattr(self.real(), name)
+
+
 def move_extra_labels(extra, layout):
     """Gezogene eigene Labels (`xlab_<id>` im gemeldeten Layout): Lage in den Eintrag (Achsenbruchteile, gilt für jede
     Exportgröße) statt ins Layout je Größe; entfernt die Schlüssel aus layout. -> neue Liste oder None (keins bewegt)."""
@@ -2244,9 +2277,10 @@ class PageTexts:
         self.tab, self.view, self.redraw = tab, view, redraw
         self.box = QGroupBox(T(title))
         self.box.setProperty("page_texts", True)          # neue Oberfläche: eigenes Thema der Seite (`add_page_figure`)
-        self.card = LabelCard(self.box, self.get, self.set,
-                              lambda w: tab.steps.reveal(w) if getattr(tab, "steps", None) else None,
-                              get_view=self.view)
+        def make():
+            return LabelCard(self.box, self.get, self.set,
+                             lambda w: tab.steps.reveal(w) if getattr(tab, "steps", None) else None, get_view=self.view)
+        self.card = LateLabels(make, self.get, self.view) if getattr(tab, "RAW_COLUMN", False) else make()
 
     def get(self):
         return dict(self.tab.st.get("text_over") or {})
@@ -2412,7 +2446,9 @@ class FigureTab(OwnRanges, QWidget):
         self.grp_common = self.common_box()
         self.lv.addWidget(self.grp_common)
         self.label_card = None
-        if self.LABEL_CARD:                                # Labels im Bild: eigener Text, ausblenden, zurücksetzen
+        if self.LABEL_CARD and raw:
+            self.label_card = self.late_labels()
+        elif self.LABEL_CARD:                              # Labels im Bild: eigener Text, ausblenden, zurücksetzen
             g = QGroupBox(T("lab_card"))
             self.label_card = LabelCard(g, self.label_over_all, self.set_label_over,
                                         lambda w: self.steps.reveal(w) if getattr(self, "steps", None) else None,
@@ -2437,7 +2473,7 @@ class FigureTab(OwnRanges, QWidget):
             c_.box = QGroupBox(T("tf_title_colors" if self.COLOR_ROLES else "tf_title_lines" if self.LINE_STYLE
                                   else "tf_title"))
             QVBoxLayout(c_.box).addWidget(c_)
-            last = self.label_card.body if self.label_card is not None else self.grp_common   # bleibt die letzte Karte
+            last = self.grp_common if self.label_card is None or raw else self.label_card.body    # bleibt die letzte Karte
             self.lv.insertWidget(self.lv.indexOf(last) + 1, c_.box)
             c_.fold = STYLE.Fold(c_.box, f"{self.STATE_KEY}/text_format", main.settings, c_.differs)
             self.folds.append(c_.fold)

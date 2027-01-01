@@ -1,6 +1,7 @@
 """CV-Tab mit der neuen Oberfläche (Muster der anderen Tabs). Rechnung, Zustand, Abbildung, Export und SI kommen unverändert
 aus `CVTab`."""
 from PySide6.QtGui import QTextDocumentFragment
+from PySide6.QtWidgets import QCheckBox
 
 from elucida.app import panel as P
 from elucida.app.i18n import T
@@ -15,6 +16,11 @@ class CVPanelTab(PanelTab, CVTab):
     MORE = ("diffusion", "electrons", "setup", "size")
     OPEN = "couples"
     DISPLAY_EXTRA = {"axes": {}}                              # eigene Achsenvorgaben: Vorlagen tragen sie, Zurücksetzen leert
+
+    def prepare(self):
+        for cb in (self.cb_density, self.cb_gradient, self.cb_invert, self.cb_e12_each, self.cb_bar, self.cb_arrow,
+                   *self.tf_card.findChildren(QCheckBox)):
+            P.STYLE.long_tip(cb)
 
     # -- Messungen ------------------------------------------------------------------------------------
     def item_rows(self):

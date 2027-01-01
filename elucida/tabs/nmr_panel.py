@@ -368,6 +368,7 @@ class NMRPanel(CalcTopics, PanelTab, NW.NMRWebTab):
     REMOVE = "nsi_remove"
     OPEN = "spectra"
     SKIP = ("axes", "curves", "texts", "font", "size")
+    RAW_COLUMN = False                                        # eigener Rahmen (`_make`); ohne WebEngine bleibt die frühere Ansicht
     MORE = ("compare", "pred", "size", "raw")
     TOPIC_PAGES = {"spectra": None, "assign": ("si",), "report": ("si",), "imp": ("si",), "qnmr": ("calc",), "evans": ("calc",), "dosy": ("calc",)}
     _ready = False                                            # erst mit Webfenster und fertigem Rahmen gilt die neue Ansicht
@@ -393,7 +394,7 @@ class NMRPanel(CalcTopics, PanelTab, NW.NMRWebTab):
         STYLE.tidy(self)
         self.setProperty("tidied", True)                      # Karte und Leiste ordnen sich selbst
         self.topics, self._places, self._topic, self._el, self._page, self.page_figs = {}, [], None, None, "", {}
-        self._mirrors, self._parts = {}, []
+        self._mirrors, self._parts, self._fills, self._styled = {}, [], {}, set()
         self.mover = GripMover(self)
         self.btn_next.hide()
         self.btn_web.hide()

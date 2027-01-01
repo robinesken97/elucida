@@ -315,8 +315,8 @@ class PanelsPanel(ComparePanel):
         self.btn_files.setToolTip(T("cmp_pn_add_tip"))
 
     def _size_topic(self):
-        self.topic("size", T("formats"))                     # Breite und Höhe stehen in „Anordnung der Felder“
-        self.formats(self.topics["size"])
+        self.topic("size", T("formats"))
+        self.fill_later("size", self.formats)                      # Breite und Höhe stehen in „Anordnung der Felder“
 
     def figure_clicked(self, ev):
         x, y = self.fig.transFigure.inverted().transform((ev.x, ev.y))

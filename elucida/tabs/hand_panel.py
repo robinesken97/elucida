@@ -147,6 +147,7 @@ class HandPanelTab(AutoPanelTab):
         return head
 
     def reveal(self, widget):
+        self.build_topics()
         super().reveal(self.mirrors.get(widget, widget))
 
     def build_eval(self):

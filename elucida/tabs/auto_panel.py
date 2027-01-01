@@ -367,6 +367,7 @@ class AutoPanelTab(PanelTab):
 
     def lost(self):
         """Bedienelemente der alten Karten, die nirgends mehr stehen: [(Karte, Klasse, Text)], für den Selbsttest."""
+        self.build_topics()
         skip = {T(k) for ks, *_x, place in self.CARDS if place == "skip" for k in ks}
         there = set(self.auto_rows) | {src for src, _k in self._places} | set(self.replaced())
         kinds, c = (QAbstractSpinBox, QCheckBox, QComboBox, QLineEdit, QTableWidget), self.tf_card
@@ -439,6 +440,7 @@ class AutoPanelTab(PanelTab):
         super().set_range(k, lim)
 
     def reveal(self, widget):
+        self.build_topics()
         r = self.auto_rows.get(widget)
         if r is None or r.widget is None:
             return super().reveal(widget)
