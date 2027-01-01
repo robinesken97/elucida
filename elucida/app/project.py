@@ -644,11 +644,24 @@ def export_kind(path) -> str:
     return TABLES
 
 
+def patient(do, *args, wait=2.0):
+    """Schritt an einer eben erst geschriebenen Datei: Virenscanner und Cloud-Abgleich halten sie unter Windows kurz offen, dann
+    noch einmal. Bleibt sie länger gesperrt (in Word, Excel geöffnet), kommt der Fehler wie sonst."""
+    end = time.monotonic() + wait
+    while True:
+        try:
+            return do(*args)
+        except PermissionError:
+            if time.monotonic() > end:
+                raise
+            time.sleep(0.05)
+
+
 def staging(project_dir, key) -> Path:
     """Leerer Zwischenordner für einen Export; place_exports verteilt die Dateien danach."""
     d = work_dir(project_dir, "export", key)
     for f in d.iterdir():
-        shutil.rmtree(f) if f.is_dir() else f.unlink()
+        patient(shutil.rmtree if f.is_dir() else os.unlink, f)
     return d
 
 
@@ -677,7 +690,7 @@ def place_exports(project_dir, files) -> list:
         if not f.exists():
             continue
         dst = export_dir(project_dir, export_kind(f)) / f.name
-        os.replace(f, dst)
+        patient(os.replace, f, dst)
         from elucida.formats.ole import copy_editable_companions
         copy_editable_companions(f, dst)               # erst nach der Word-Datei (gesperrt = keine halbe Ablage)
         out.append(dst)

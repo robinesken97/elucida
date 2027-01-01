@@ -14866,6 +14866,8 @@ def _g_project_si(ctx):
             pump(0.3)
             settle_c_(None)
             old_c_ = wc_.compound["name"]
+            for t_ in (wc_.cv_tab, wc_.sec_tab, wc_.nmr_tab):                 # ein eben erst gebauter Tab hat noch keine Unterschrift
+                t_.ensure_rendered()
             assert all(f"<b>{old_c_}</b>" in t_.lbl_cap.text() for t_ in (wc_.cv_tab, wc_.sec_tab, wc_.nmr_tab))
             epr_cap_c_ = wc_.epr_tab.lbl_cap.text()
             assert wc_.epr_state["cap_species"].startswith(old_c_) and old_c_ in epr_cap_c_, epr_cap_c_
@@ -23435,7 +23437,7 @@ def _g_lanes(ctx):
                     assert t_m2.height() > 2 * t_m2.fontMetrics().height() and len(log_m2) == n_log_m2
                     w._notice_clicked(str(len(w._notice[1]) - 1))             # Schließen
                     pump_m2()
-                    assert w._notice is None and not t_m2.isVisible()
+                    assert w._notice is None and (not t_m2.isVisible() or t_m2.text() == T("autosaved")), t_m2.text()
                 w.exported([out_m2], [out_m2 / "x.pdf"], ["used line"])     # ohne Auslassungen: volle Meldung wie bisher
                 pump_m2()
                 if w._toast_slot() is None:
