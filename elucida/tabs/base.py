@@ -1374,7 +1374,7 @@ def kpi_corner(tabs):
     box.labels = []
 
     def show_items(items):
-        items = list(items)[:2]
+        items = box.items = list(items)[:2]
         while len(box.labels) < len(items):
             lb = QLabel(objectName="kpi")
             lb.setTextFormat(Qt.RichText)

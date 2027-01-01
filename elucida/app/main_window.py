@@ -1155,13 +1155,16 @@ class MainWindow(QMainWindow):
         rl_.addWidget(TABS.side_bar(self.lbl_cap_bar, self.btn_export))
         split.setSizes([left_col.minimumWidth(), 920])
         self.column_fit = STYLE.fit_column(left, lscroll, bar, left_col, split)   # nie abgeschnitten
-        self.eps_page, self.eps_panel = split, None
-        if PANEL.enabled(self.settings):
-            from elucida.tabs.eps_panel import EpsPanel
+        self._eps_scroll, self._eps_view = lscroll, None
+        if PANEL.enabled(self.settings):                # Leiste und Karten erst beim ersten Zeigen (`_build_eps`)
             self._eps_parts = (left, bar, lscroll, left_col, split)
             self.eps_sections = (self.sec_conc, self.sec_images, self.sec_eval, self.sec_plot)
-            self.eps_page = self.eps_panel = EpsPanel(self, self.glob)
-        self._eps_scroll = self.eps_panel.card.scroll if self.eps_panel else lscroll
+            self.__dict__.pop("eps_panel", None)
+            self.eps_page = QWidget()
+            split.hide()
+            split.setParent(self.eps_page)
+        else:
+            self.eps_page, self.eps_panel = split, None
         # Tabs erst bei Bedarf bauen (sichtbar oder Zugriff auf self.<x>_tab, siehe __getattr__): beim Öffnen nur
         # der angezeigte; die übrigen sind Platzhalter
         self._lazy = set()
@@ -1180,6 +1183,8 @@ class MainWindow(QMainWindow):
             self._tab_keys.append(key)
         if self._tab_key in self._lazy and self.project_dir:    # ohne Verbindung zu sehen: nichts (gebaut in `update_title`)
             self._build_tab(self._tab_key)
+        elif self._tab_key == "eps" and self.project_dir:
+            self._build_eps()
         self.main_tabs.setCurrentIndex(self._tab_keys.index(self._tab_key) if self._tab_key in self._tab_keys else 0)
         self.main_tabs.currentChanged.connect(self._tab_shown)
         self.main_tabs.currentChanged.connect(lambda i: setattr(self, "_tab_key", self._tab_keys[i]))
@@ -1187,7 +1192,8 @@ class MainWindow(QMainWindow):
         self.main_tabs.currentChanged.connect(                    # Vorlagen (CIF aus X-Ray) aktuell halten
             lambda i: self.dft_tab.fill_refs() if self._tab_keys[i] == "dft" and self._built("dft") else None)
         for i in range(self.main_tabs.count()):
-            STYLE.tidy(self.main_tabs.widget(i))
+            if self.main_tabs.widget(i) is not self.eps_page or "eps_panel" in self.__dict__:      # sonst nach dem Bau (`_build_eps`)
+                STYLE.tidy(self.main_tabs.widget(i))
         self.center = center
         self.center.insertWidget(0, self.welcome_page())    # 0: ohne Projekt
         self.nav_bar(nav_page)                              # 1: Tabs
@@ -1240,7 +1246,10 @@ class MainWindow(QMainWindow):
                   self.cb_pptx):
             w.toggled.connect(self._update_sections)
         self._update_sections()
-        TABS.apply_view(self.tabs, self._eps_scroll, eps_view)
+        if "eps_panel" in self.__dict__:
+            TABS.apply_view(self.tabs, self._eps_scroll, eps_view)
+        else:
+            self._eps_view = eps_view
 
     def _capture_views(self):
         """-> ({Tab: Ansicht} der gebauten Tabs, Ansicht von ε) vor einem Neuaufbau."""
@@ -1248,7 +1257,9 @@ class MainWindow(QMainWindow):
         tabs = self.__dict__.get("tabs")
         pub = self.__dict__.get("pub_page")
         ws = pub.path_workspace if pub is not None else None    # Pfad: Reiter und Bildlauf der Spalte
-        return (views, TABS.view_state(tabs, self.__dict__.get("_eps_scroll")) if tabs is not None else None,
+        eps = self.__dict__.get("_eps_view") if "eps_panel" not in self.__dict__ else \
+            TABS.view_state(tabs, self.__dict__.get("_eps_scroll")) if tabs is not None else None
+        return (views, eps,
                 ws.view_now() if ws else None)
 
     def _tab_view(self, key):
@@ -1330,6 +1341,8 @@ class MainWindow(QMainWindow):
         for key in lazy:
             if self._tab_spec(key)[0] == name:
                 return self._build_tab(key)
+        if name == "eps_panel" and "_eps_parts" in self.__dict__:
+            return self._build_eps()
         if name == "pub_page" and "center" in self.__dict__:    # nach einem Designwechsel verworfen (switch_theme)
             page = self.__dict__["pub_page"] = self._pub_page_class()(self)
             page.project_tabs.setCurrentIndex(self.__dict__.pop("_pub_tab", 0))
@@ -1361,7 +1374,7 @@ class MainWindow(QMainWindow):
 
     def show_tab(self, key):
         i = self._tab_keys.index(key)
-        if i == self.main_tabs.currentIndex() and key in self._lazy:
+        if i == self.main_tabs.currentIndex() and (key in self._lazy or key == "eps" and "eps_panel" not in self.__dict__):
             self._tab_shown(i)                         # nach dem Schließen einer Verbindung noch nicht gebaut
         self.main_tabs.setCurrentIndex(i)
 
@@ -1449,9 +1462,13 @@ class MainWindow(QMainWindow):
         if 0 <= i < len(self._tab_keys) and self._tab_keys[i] in self._lazy:
             if not self.__dict__.get("_closing"):      # Verbindung schließt: den Tab sähe niemand (`close_project`)
                 self._build_tab(self._tab_keys[i])
+        elif 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "eps" and self.__dict__.get("_closing"):
+            pass
         elif 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "eps" and self.__dict__.pop("_eps_stale", False):
+            self.eps_panel                             # noqa: B018 – baut ihn beim ersten Zeigen
             self.render()                              # Design gewechselt, während ε verborgen war (switch_theme)
         elif 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "eps":
+            self.eps_panel                             # noqa: B018
             self.eps_drawn()
         elif 0 <= i < len(self._tab_keys) and self._tab_keys[i] == "overlay" and \
                 any(e.get("link") for e in self.ov_state.get("entries") or []):
@@ -1522,6 +1539,32 @@ class MainWindow(QMainWindow):
         if old is not None:
             old.setParent(None)
             old.deleteLater()
+        return tab
+
+    def _build_eps(self):
+        """Neue Oberfläche des ε-Tabs (Leiste, Karten) beim ersten Zeigen: sie übernimmt die Bedienelemente des Hauptfensters."""
+        from elucida.tabs.eps_panel import EpsPanel
+        old, self.eps_panel = self.eps_page, None             # None: nicht noch einmal, wenn der Bau selbst danach fragt
+        i, cur = self._tab_keys.index("eps"), self.main_tabs.currentIndex()
+        try:
+            self._eps_parts[4].show()
+            self.eps_page = self.eps_panel = tab = EpsPanel(self, self.glob)
+        except Exception:
+            self.__dict__.pop("eps_panel", None)
+            raise
+        self.main_tabs.blockSignals(True)
+        self.main_tabs.removeTab(i)
+        self.main_tabs.insertTab(i, tab, T("tab_eps"))
+        self.main_tabs.setCurrentIndex(cur)
+        self.main_tabs.blockSignals(False)
+        STYLE.tidy(tab)
+        self._eps_scroll = tab.card.scroll
+        TABS.apply_view(self.tabs, self._eps_scroll, self._eps_view)
+        old.setParent(None)
+        old.deleteLater()
+        if self._eps_wait is None and self.__dict__.get("_eps_F") is not None:      # schon gezeichnet (Export): Beschriftungen und Maus
+            self.label_card.fill(TABS.card_rows(self.F))                            # gehören jetzt zur neuen Karte
+            self._eps_mouse()
         return tab
 
     def replace_tab(self, key):
@@ -3450,6 +3493,8 @@ class MainWindow(QMainWindow):
         if getattr(self, "center", None) is not None:
             if self._center_index() == 1 and self._tab_key in self._lazy:
                 self._build_tab(self._tab_key)
+            elif self._center_index() == 1 and self._tab_key == "eps":
+                self.eps_panel                               # noqa: B018 – baut ihn beim ersten Zeigen
             elif self._center_index() == 2 and "pub_page" not in self.__dict__:
                 self.pub_page                                # noqa: B018 – baut die Projektseite an ihren Platz
             self.center.setCurrentIndex(self._center_index())
@@ -5004,7 +5049,7 @@ class MainWindow(QMainWindow):
         if before is not None:
             self.F = self.follow_of(g).settle(self.series[g]["layout"], self.size_key(), self.F, before,
                                               lambda: self.eps_figure(cfg2, spectra, results, g, self.fig))
-        self.dragger = GuiDragger(self.F, self.layout_changed, self.label_card.popup, self.label_card.popup_empty)
+        self._eps_mouse()
         rows = getattr(self.F, "label_rows", [])
         self.label_card.fill(TABS.card_rows(self.F))
         notes = TABS.label_number_notes(rows)          # eigener Text mit Zahl: weicht von Tabelle/SI ab
@@ -5020,6 +5065,12 @@ class MainWindow(QMainWindow):
         self.sync_image_sizes(self.F.current_layout())
         self.canvas.draw_idle()
         self.notice_fixed()
+
+    def _eps_mouse(self):
+        """Ziehen und Rechtsklick im Bild; die Menüs gehören zur Karte „Beschriftungen im Bild“."""
+        if self.dragger:
+            self.dragger.disconnect()
+        self.dragger = GuiDragger(self.F, self.layout_changed, self.label_card.popup, self.label_card.popup_empty)
 
     def eps_drawn(self):
         """Das ausstehende Bild der ε-Serie jetzt zeichnen; was dabei an Vorgaben dazukommt, ist keine Änderung des Nutzers."""

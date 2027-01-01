@@ -139,7 +139,10 @@ class TabWarmer(QTimer):
         if not self.quiet() or not memory.roomy():              # alle Tabs zusammen belegen mehrere Hundert MB
             return
         if w._eps_wait is not None:
-            w.eps_drawn()
+            if "eps_panel" not in w.__dict__:                   # zuerst die Karten, das Bild im nächsten Schritt
+                self.silent(lambda: w.eps_panel)
+            else:
+                w.eps_drawn()
             self.input.last = time.monotonic() - PAUSE + BREAK
             return
         long = key == "dft" and self.ready == w.project_dir if tab is None else tab.STATE_KEY == "dft"
