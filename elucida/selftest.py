@@ -6979,9 +6979,9 @@ def _g_epr_kinetics(ctx):
             rows_ = cp_.rows("spin", d_)
             assert len(rows_) == 7 and rows_[-1][2] == "100" and rows_[2][2] == "\u22123", rows_  # Tabelle: alle
             assert cp_.rows("hfc", d_)[2][-1].startswith("4\u2009×\u2009") and cp_.rows("hfc", d_)[0][-1] == ""
-            assert len(cp_.headers("hfc")) == 4 and cp_.rows("hfc", d_)[2][2] == "\u221240.00"     # eine Spalte A_iso
+            assert len(cp_.headers("hfc")) == 4 and cp_.rows("hfc", d_)[2][2] == "\u221240.00"     # Gaussian: nur A_FC
             w.epr_state.update(hfc_dipole=True, hfc_unit="mT")
-            assert cp_.headers("hfc")[2:6] == ["A_iso [mT]", "B_aa [mT]", "B_bb [mT]", "B_cc [mT]"]
+            assert cp_.headers("hfc")[2:6] == ["A_FC [mT]", "B_aa [mT]", "B_bb [mT]", "B_cc [mT]"]
             assert cp_.rows("hfc", d_)[2][5] == "\u22121.071", cp_.rows("hfc", d_)[2]             # 0.75 x -40 MHz als Gauss der Datei (3 Stellen) in mT
             w.epr_state.update(hfc_dipole=False, hfc_unit="MHz")
             cap_ = cp_.caption("spin", "1") + cp_.caption("hfc", "1") + cp_.methods_text()
@@ -11732,11 +11732,11 @@ def _g_dft(ctx):
             assert "mr_result" not in pg_.prof["species"][r_a_["uid"]]          # Vorgabe wird nicht gespeichert
             pg_.tbl_sp.setCurrentCell(row_ts_, 1)
             assert pg_.cmb_level_mr.isHidden() and pg_.cmb_level_root.isHidden()  # nur bei Multireferenz
-            # Multireferenz ohne eigene Frequenzrechnung: G nicht erfunden, E mit Hinweis
+            # Multireferenz ohne eigene Frequenzrechnung: G nicht erfunden, keine Stufe, Hinweis
             mr_only_ = dict(label="M", step=0, paths=["A"], uid="m", mr="CASSCF, root 0 (multiplicity 1)",
                             opt=dict(energy="-10.0", thermo={}), sp=None)
             rows_el_, notes_el_ = PG.profile_rows([mr_only_, dict(mr_only_, mr=None, uid="n", label="N")], "G")
-            assert [r_["label"] for r_ in rows_el_] == ["M"] and rows_el_[0]["el_only"], rows_el_
+            assert not rows_el_ and len(notes_el_) == 2 and len(PG.blocking(notes_el_)) == 1, notes_el_      # E steht nie als G im Bild
             w.dft_state["entries"] = keep_e_
             w.dft_state["profile"] = json.loads(json.dumps(PG.PROFILE_DEFAULT))
             t_d.sync_widgets()
@@ -18589,7 +18589,7 @@ def _g_comparison(ctx):
             assert PG3_.level_of_theory({"program": "Gaussian", "keywords": ["#p opt freq cam-b3lyp/def2svp"]}) \
                 == "cam-b3lyp/def2svp"
             assert PG3_.level_of_theory({"program": "Gaussian", "keywords": [
-                "#p opt freq b3lyp def2svp empiricaldispersion=gd3bj gfinput iop(6/7=3)"]}) == "b3lyp/def2svp"
+                "#p opt freq b3lyp def2svp empiricaldispersion=gd3bj gfinput iop(6/7=3)"]}) == "b3lyp-D3BJ/def2svp"
             assert PG3_.level_of_theory({"program": "Gaussian", "keywords": ["#p opt freq oniom b3lyp def2svp"]}) == ""
             report.append("X-ray vs. calculation (graph assignment, Kabsch RMSD as constructed, calc./Delta columns, "
                           "symmetric molecule, composition refused, fragment choice, reopen, Word/CSV): OK")
@@ -19338,7 +19338,7 @@ def _g_comparison(ctx):
                 assert w.ov_tab.si_caption("S3") == "UV-Vis spectra of <b>S3</b>."
                 for e_ in w.ov_state["entries"]:
                     e_["visible"] = e_["kind"] == "calc"
-                assert w.ov_tab.si_caption("S3") == "Calculated (TD-DFT) UV-Vis spectra of <b>S3</b>."
+                assert w.ov_tab.si_caption("S3").startswith("Calculated (TD-DFT) UV-Vis spectra of <b>S3</b>. Level of theory: ")
             finally:
                 for e_, v_ in zip(w.ov_state["entries"], vis_r2):
                     e_["visible"] = v_
@@ -34100,6 +34100,20 @@ def _g_v210_read(ctx):
             w.show()
 
 
+def _g_v210_clear_calc(ctx):
+    """Selbsttest-Gruppe „v210_clear_calc“: Herkunft und Annahmen in den Texten der Rechenreiter (eigene Datei, eigenes Fenster)."""
+    from elucida import selftest_v210_clear_calc
+    w = ctx.get("w")
+    shown = w is not None and w.isVisible()
+    if shown:
+        w.hide()
+    try:
+        selftest_v210_clear_calc.run(ctx["section"], ctx["report"], ctx["out"], ctx["demo_pub"])
+    finally:
+        if shown:
+            w.show()
+
+
 def _g_nmrstack(ctx):
     """Selbsttest-Gruppe „nmrstack“: Vergleich gestapelter NMR-Spektren (eigene Datei, eigenes Fenster)."""
     from elucida import selftest_nmrstack
@@ -34128,7 +34142,7 @@ def _g_orbpanel(ctx):
             w.show()
 
 
-_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210_read, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_nmr_own)
+_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210_read, _g_v210_clear_calc, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_nmr_own)
 # Frühere Gruppen, die eine Gruppe allein braucht (still als Fixture): aus der Namensanalyse (Dateien, Namen) und aus
 # Einzelläufen (Zustand des Fensters, den die Namen nicht zeigen; Selbsttest Stufe 2, Bericht „Hebel 6“). Unklare
 # Zustandsabhängigkeit = alle früheren Gruppen (konservativ).
@@ -34153,6 +34167,7 @@ GROUP_NEEDS = {
     'v201': (),
     'v202': (),
     'v210_read': (),
+    'v210_clear_calc': (),
     'nmrstack': (),
     'orbpanel': (),
     'access': ('start',),
