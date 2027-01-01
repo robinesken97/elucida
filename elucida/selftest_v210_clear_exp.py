@@ -160,7 +160,7 @@ def charge_unit(report, out):
     d = Path(out) / "v210_clear_charge"
     d.mkdir(parents=True, exist_ok=True)
     DEMO.write_cycling(d, "cell", 5.0, 0.01, (1.0, 0.98), (0.99, 0.99))
-    files = [p for p in sorted(d.rglob("*.DTA")) if "Charge" in p.read_text(encoding="latin-1")]
+    files = [p for p in sorted(d.rglob("*.DTA")) if GC.MAIN_TAG in p.read_text(encoding="latin-1")]
     assert files, list(d.rglob("*"))
     f = files[0]
     text = f.read_text(encoding="latin-1")

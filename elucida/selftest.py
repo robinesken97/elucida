@@ -1010,7 +1010,7 @@ def _g_uvvis(ctx):
                 (w_k25.table.rowCount(), w_k25.txt_si.text())
             assert w_k25.sec_conc.btn.isChecked() and not err_k25                 # Konzentrationen eintragen wie bisher
             w_k25.undo()
-            pump(0.5)
+            _until(lambda: w_k25.table.rowCount(), pump)
             assert w_k25.table.rowCount() and w_k25.csv_path.endswith("k25_a.csv")
             _drop_window(w_k25)
             report.append("file without concentrations: old results cleared, undo restores them: OK")
@@ -3980,7 +3980,7 @@ def _g_electrochem(ctx):
             from PySide6.QtCore import QMimeData as QMD_k0, QUrl as QU_k0
             m_k0 = QMD_k0()
             m_k0.setUrls([QU_k0.fromLocalFile(str(gdrop_)), QU_k0.fromLocalFile(str(bdrop_ / "spec.DTA"))])
-            w.dropEvent(type("Drop_k0", (), {"mimeData": lambda self_: m_k0})())
+            w.load_dropped([u_.toLocalFile() for u_ in m_k0.urls()])     # außerhalb von Temp käme vorher die Vorschau
             assert len(st_cv["files"]) == 1 and len(w.epr_tab.st["entries"]) == n_epr_ + 1, \
                 (st_cv["files"], w.epr_tab.st["entries"][n_epr_:])
             assert w.main_tabs.currentWidget() is w.eps_page and {"cv", "epr"} <= set(w._marked_tabs)
@@ -4140,6 +4140,8 @@ def _g_electrochem(ctx):
                     rt_ = t_cv.right_tabs
                     rt_.setCurrentIndex(next(k_ for k_ in range(rt_.count()) if rt_.widget(k_).isAncestorOf(t_cv.tbl_res)))
                     pump(0.4)
+                    from elucida.app import panel as PNL_rc
+                    PNL_rc.BY_SETTING = False                  # die Oberfläche der Nutzer, nicht die frühere
                     for lang_ in ("en", "de"):
                         w.switch_lang(lang_)
                         t_cv = w.cv_tab
@@ -4164,10 +4166,11 @@ def _g_electrochem(ctx):
                                  .horizontalAdvance("Abschnitt 0123"))
             finally:
                 if sys.platform != "win32":
+                    from elucida.app import panel as PNL_rc
+                    PNL_rc.BY_SETTING = True
                     w.hide()
                     w.resize(size0_)
-                    if get_lang() != lang0_:
-                        w.switch_lang(lang0_)
+                    w.switch_lang(lang0_)
                     w.show_tab(key0_)
                 st_cv.clear()
                 st_cv.update(keep_rc)
@@ -5514,10 +5517,11 @@ def _g_electrochem(ctx):
                 before_pn = json.dumps(st_cv, sort_keys=True, default=str)
                 for k_, (x_, y_), topic_ in want_pn:
                     t_pn.show_topic(None)
-                    QTest.mouseClick(t_pn.canvas, Qt.LeftButton, Qt.NoModifier,
-                                     QPoint_pn(round(x_ / q_pn), round(t_pn.canvas.height() - y_ / q_pn)))
-                    pump(0.05)
-                    assert t_pn.pview["open"] == topic_, (k_, t_pn.pview, topic_)
+                    at_pn = QPoint_pn(round(x_ / q_pn), round(t_pn.canvas.height() - y_ / q_pn))
+                    QTest.mouseClick(t_pn.canvas, Qt.LeftButton, Qt.NoModifier, at_pn)
+                    _until(lambda: t_pn.pview["open"] == topic_, pump, 5)
+                    assert t_pn.pview["open"] == topic_, (k_, t_pn.pview, topic_, at_pn.toTuple(), t_pn.canvas.size().toTuple(), t_pn.F is F_pn,
+                                                         [(n_, a_.get_window_extent(rend_pn).bounds) for n_, a_ in F_pn.ann_items.items()])
                     assert k_ not in "xy" or t_pn.pview["axis"] == "xy".index(k_), (k_, t_pn.pview)
                     assert k_ == "legend" or t_pn.mark.isVisible(), k_                 # Rahmen um das Element
                 assert json.dumps(st_cv, sort_keys=True, default=str) == before_pn
@@ -13612,7 +13616,7 @@ def _g_nmr_synthesis(ctx):
                 assert any(k_ == "scheme" and c_ is w.syn_state for c_, k_, _ in PRJ._path_slots(w.get_state()))
                 (Path(w.syn_state["scheme"]).with_suffix(".cdx")).unlink()           # ohne CDX: der Zeicheneditor wandelt um, ohne Editor Vektorbild
                 ed_s = t_s.drawing_editor
-                want_s = "ole" if ed_s is not None and ed_s.view is not None and ed_s.wait_ready() and ed_s.editable else "image"
+                want_s = "ole" if ed_s is not None and ed_s.view is not None and ed_s.wait_ready() else "image"     # auch ohne WebGL
                 assert [b_[0] for b_ in t_s.si_blocks(out / "syn")][1] == want_s, want_s
                 # Schema ohne ChemDraw-Export: selbst gezeichnet (Pfeil, Bedingungen), Reagenzien aus den Pfeiltexten
                 import xml.etree.ElementTree as _ET
@@ -17093,8 +17097,9 @@ def _g_publication(ctx):
                     tb31_.setItem(r_, c_, QTableWidgetItem(t_))
             STYLE.fit_columns(tb31_)
             fm_ = tb31_.fontMetrics()
-            need31_ = [max(map(fm_.horizontalAdvance, t_)) + 24 for t_ in (("a longer name",), ("20 uM", "10 uM"),
-                                                                           ("2026-03-02 10:15", "2026-03-02 10:18"))]
+            hm_ = tb31_.horizontalHeader().fontMetrics()
+            need31_ = [max(hm_.horizontalAdvance(h_), *map(fm_.horizontalAdvance, t_)) + 24 for h_, *t_ in (
+                ("Name", "a longer name"), ("Series", "20 uM", "10 uM"), ("Recorded", "2026-03-02 10:15", "2026-03-02 10:18"))]
             got31_ = [tb31_.columnWidth(c_) for c_ in (2, 3)]
             spare31_ = STYLE.INNER_W - 2 - STYLE.CHECK_COL_W - max(56, need31_[0]) - sum(max(56, n_) for n_ in need31_[1:])
             assert tb31_.columnWidth(0) == STYLE.CHECK_COL_W
@@ -23212,7 +23217,7 @@ def _g_lanes(ctx):
                      shutil.copy(next((dp_f3 / "S3").rglob("*_IR.0")), out / "f3_IR.0")]
             m_f3 = QMD_f3()
             m_f3.setUrls([QU_f3.fromLocalFile(str(f_)) for f_ in fs_f3])
-            w.dropEvent(type("Drop_f3", (), {"mimeData": lambda self_: m_f3})())
+            w.load_dropped([u_.toLocalFile() for u_ in m_f3.urls()])     # außerhalb von Temp käme vorher die Vorschau
             pump_f3(0.5)
             msg_f3 = w.last_notice[0]
             assert msg_f3.count(T("drop_part_1", tab="X").split("„")[0]) == 2 and T("tab_hrms") in msg_f3 \
@@ -23555,7 +23560,8 @@ def _g_lanes(ctx):
             assert w.export_fmt()["svg"] and w._tab_key == "export" and w.export_tab.cb_fmt["svg"].isChecked()
             # Vorschaubilder ohne Tab-Bau: aus dem letzten Export (figures/*.png); nie veraltet: das neueste gewinnt
             old_th = w.export_tab.thumb("cv", 0, None)
-            assert old_th is not None and old_th.parent.name == PRJ_x.FIGURES and w.export_tab.thumb("syn", 0, None) is None
+            assert old_th is not None and old_th.parent.name == PRJ_x.FIGURES and w.export_tab.thumb("syn", 0, None) is None, \
+                (old_th, w.export_tab.thumb("syn", 0, None), sorted(p_.name for p_ in Path(w.project_dir, PRJ_x.FIGURES).glob("*CV*")))
             time.sleep(1.1)
             w.show_tab("cv")
             pump_x(0.3)

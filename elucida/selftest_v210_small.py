@@ -122,6 +122,9 @@ def path_style(bench, report):
         report.append("Composition of a path in the figure style: no drawing editor here, skipped")
         return
     assert until(lambda: c.editor.ready and c.editor.path and not c._auto_pending, 60), c.editor.status.text()
+    if not c.editor.editable:
+        report.append("Composition of a path in the figure style: no WebGL 2 here, skipped")
+        return
     c.insert_profile()                                     # zweites Diagramm darunter
     png = io.BytesIO()
     Image.linear_gradient("L").convert("RGB").save(png, format="PNG")
