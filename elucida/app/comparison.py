@@ -328,7 +328,8 @@ def _eps_entry(main):
                                                  if e.get("conc") and fac else None)}
         out.append({"name": g, "solvent": (main.series.get(g) or {}).get("solvent", ""), "molar": molar,
                     "bands": bands, "curve": curve})
-    return {"series": out}
+    # Bandenlagen nach früherer Regel, die sich beim Neubestimmen ändern würden: der Vergleich nennt die Verbindung
+    return {"series": out, **({"band_old": True} if main.glob.get("band_pos") != "raw" and main.band_changes() else {})}
 
 
 def _quiet(fn):
@@ -825,7 +826,7 @@ def read_compound(cdir, rel=None) -> dict:
             "formula": comp.get("formula") or "", "mw": comp.get("mw"), "mp": comp.get("mp") or "",
             "oil": bool(comp.get("oil")), "structure": struct if struct and Path(struct).exists() else None,
             "tabs": tabs, "stale": stale, "missing": missing, "old": [k for k, e in tabs.items() if old_rule(k, e, state.get(k), cdir)],
-            "kept": [k for k in tabs if kept_rule(k, state.get(k))], "nmr1d": NC.entries(state.get("nmr"), cdir)}
+            "kept": [k for k in tabs if kept_rule(k, state.get(k)) or tabs[k].get("band_old")], "nmr1d": NC.entries(state.get("nmr"), cdir)}
 
 
 def nmr_specs(rec, nuc=None) -> list:

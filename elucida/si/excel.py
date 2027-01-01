@@ -89,6 +89,10 @@ TXT = {
     "model": ("Modell", "Model"), "model_b": ("A/d = m·c + b", "A/d = m·c + b"),
     "model_0": ("A/d = m·c (durch den Ursprung)", "A/d = m·c (through the origin)"),
     "bl": ("Basislinie", "Baseline"), "bl_window": ("Fenster {a:.0f}–{b:.0f} nm", "window {a:.0f}–{b:.0f} nm"),
+    "bl_mean": ("abgezogen: Mittelwert im Fenster", "subtracted: mean in the window"),
+    "bl_median": ("abgezogen: Median im Fenster", "subtracted: median in the window"),
+    "bl_kept": ("abgezogen: Median im Fenster ohne den zu c proportionalen Anteil (Steigung {k:.3g} je {u} belassen)",
+                "subtracted: median in the window without the part proportional to c (slope {k:.3g} per {u} retained)"),
     "program": ("Programm", "Program"),
     "calc_title": ("Regression je Bande", "Regression per band"),
     "calc_hint": ("Gelbe Zellen („im Fit“: 1 oder 0) lassen sich ändern, Excel rechnet die Bande neu "
@@ -502,7 +506,9 @@ def _results_sheet(ws, cs, calc, spec, cfg, results, series, files, version, uni
             (t("mw"), mw if mw is not None else "–", "0.00"),
             (t("model"), t("model_b" if cfg["fit_intercept"] else "model_0"), None),
             (t("cut"), float(cfg["max_abs_fit"]), "0.00"),
-            (t("bl"), t("bl_window", a=bl["window"][0], b=bl["window"][1]) if bl.get("window") else "–", None),
+            (t("bl"), t("bl_window", a=bl["window"][0], b=bl["window"][1]) + "; " + (
+                t("bl_kept", k=bl["kept_slope"], u=unit) if bl.get("kept_slope") else
+                t("bl_mean" if cfg["baseline_mode"] == "window" else "bl_median")) if bl.get("window") else "–", None),
             (t("files"), ", ".join(Path(f).name for f in files) or "–", None),
             (t("date"), _dt.datetime.now().strftime("%Y-%m-%d %H:%M"), None),
             (t("program"), f"Elucida {version}".strip(), None)]

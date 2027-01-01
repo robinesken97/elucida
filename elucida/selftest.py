@@ -34100,6 +34100,20 @@ def _g_v210(ctx):
             w.show()
 
 
+def _g_v210_clear_exp(ctx):
+    """Selbsttest-Gruppe „v210_clear_exp“: fehlende Angaben, Annahmen der Auswertungen, Lage der ε-Banden (eigene Datei, eigenes Fenster)."""
+    from elucida import selftest_v210_clear_exp
+    w = ctx.get("w")
+    shown = w is not None and w.isVisible()
+    if shown:
+        w.hide()
+    try:
+        selftest_v210_clear_exp.run(ctx["section"], ctx["report"], ctx["out"], ctx["demo_pub"])
+    finally:
+        if shown:
+            w.show()
+
+
 def _g_nmrstack(ctx):
     """Selbsttest-Gruppe „nmrstack“: Vergleich gestapelter NMR-Spektren (eigene Datei, eigenes Fenster)."""
     from elucida import selftest_nmrstack
@@ -34128,7 +34142,7 @@ def _g_orbpanel(ctx):
             w.show()
 
 
-_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_nmr_own)
+_GROUP_FUNCS = (_g_start, _g_uvvis, _g_electrochem, _g_epr_kinetics, _g_ui, _g_ir_hrms, _g_xray, _g_dft, _g_nmr_synthesis, _g_project_si, _g_publication, _g_comparison, _g_lanes, _g_panels, _g_removal, _g_access, _g_calc, _g_si_doc, _g_exports, _g_echem_files, _g_u3, _g_v201, _g_v202, _g_v210, _g_v210_clear_exp, _g_nmrstack, _g_orbpanel, _g_lab, _g_presets, _g_axes, _g_newui, _g_nmr_own)
 # Frühere Gruppen, die eine Gruppe allein braucht (still als Fixture): aus der Namensanalyse (Dateien, Namen) und aus
 # Einzelläufen (Zustand des Fensters, den die Namen nicht zeigen; Selbsttest Stufe 2, Bericht „Hebel 6“). Unklare
 # Zustandsabhängigkeit = alle früheren Gruppen (konservativ).
@@ -34153,6 +34167,7 @@ GROUP_NEEDS = {
     'v201': (),
     'v202': (),
     'v210': (),
+    'v210_clear_exp': (),
     'nmrstack': (),
     'orbpanel': (),
     'access': ('start',),

@@ -54,6 +54,10 @@ TEXTS = {
                      "bisherigen Werte.",
                      "The band positions come from a smoothed curve. At the measured maximum it would be: {what}. Until then the previous "
                      "values stay."),
+    "cmp_kept_rule": ("Im Tab der Verbindung nach früherer Regel ausgewertet: {names}. Die Werte ändern sich erst mit dem Link im "
+                      "Hinweis dieses Tabs.",
+                      "Evaluated by an earlier rule in the tab of the compound: {names}. The values change only with the link in the "
+                      "note of that tab."),
     "band_pos_again": ("Neu bestimmen", "Determine again"),
     # Lebensdauer: Zählraten oder nicht
     "fluo_counts": ("Messwerte sind", "Data are"),

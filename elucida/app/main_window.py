@@ -2319,7 +2319,7 @@ class MainWindow(QMainWindow):
         dabei die Einstellungen der verschobenen Banden mitnehmen."""
         from elucida.core import band_position as BPOS
         own = ("band_cutoff", "band_hidden", "mw")
-        key = json.dumps([self.csv_paths, self.glob, self.conc, {g: [st.get(k) for k in own] for g, st in self.series.items()}],
+        key = json.dumps([self.csv_paths, self.glob, self.conc, self.compound, {g: [st.get(k) for k in own] for g, st in self.series.items()}],
                          sort_keys=True, default=str)
         hit = self.__dict__.get("_band_changes")
         if hit and hit[0] == key and not move:

@@ -2893,9 +2893,9 @@ def prepare_series(cfg, spectra, tag=""):
     cfg["peak_range_nm"] = [None if lo in (None, -np.inf) else float(lo),
                             None if hi in (None, np.inf) else float(hi)]
     manual = [] if cfg["wavelengths_nm"] in ("auto", None, []) else [float(v) for v in cfg["wavelengths_nm"]]
-    auto = []
+    from elucida.core import band_position as BPOS
+    auto, cfg["_band_pos"] = BPOS.place([], spectra, cfg)
     if not manual or cfg.get("bands_add_auto"):
-        from elucida.core import band_position as BPOS
         found = detect_peaks(spectra, cfg)
         auto, cfg["_band_pos"] = BPOS.place(found, spectra, cfg)
         if cfg.get("find_shoulders"):

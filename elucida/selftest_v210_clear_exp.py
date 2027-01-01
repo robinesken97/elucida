@@ -1,0 +1,397 @@
+"""elucida/selftest_v210_clear_exp.py - Selbsttest-Gruppe „v210_clear_exp“: Angaben, die weder Datei noch Nutzer gemacht haben
+(Bezugselektrode, λex, Ionisierung), Zerfall mit Endwert und Hinweis bei Gang, Ausbeute je Produktmolekül, Lage der ε-Banden.
+Erfundene Daten mit Gegenproben, eigenes Fenster. Meldungen nur mit cp1252-Zeichen."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from elucida.selftest_exports import Bench, pump
+
+NO_EL = "reference electrode (not specified)"
+
+
+# ---------------------------------------------------------------------------- ohne Fenster
+def first_order(report):
+    """Zerfall mit und ohne Endwert: bekannte Werte, Intervall trifft wie angegeben, Gang wird gemeldet, Rauschen nicht."""
+    from elucida.core import first_order as FO
+    from elucida.tabs.epr import fit_first_order
+    t, rng = np.arange(0.0, 20.0, 1.0), np.random.default_rng(4)
+    y = 0.3 + 0.7 * np.exp(-0.3 * t)
+    f = FO.fit_with_end(t, y)
+    assert abs(f["k"] - 0.3) < 1e-6 and abs(f["end"] - 0.3) < 1e-6 and abs(f["I0"] - 1) < 1e-6 and not f["trend"], f
+    assert np.allclose(FO.curve(f, t), y, atol=1e-6)
+    up = FO.fit_with_end(t, 1 - y)                                 # steigende Kurve: dieselbe Gleichung
+    assert abs(up["k"] - 0.3) < 1e-6 and abs(up["end"] - 0.7) < 1e-6, up
+    old = fit_first_order(t, y)
+    assert old["k"] < 0.1 and old["trend"] and "end" not in old, old          # ohne Endwert: falsches k, aber gemeldet
+    good = fit_first_order(t, np.exp(-0.3 * t))
+    assert abs(good["k"] - 0.3) < 1e-6 and not good["trend"], good
+    for bad in ((t, 1 - 0.01 * t), (t, np.ones(len(t))), (t[:3], y[:3]), (np.zeros(5), y[:5])):
+        assert FO.fit_with_end(*bad) is None, bad                  # Gerade, konstant, drei Punkte, eine Zeit: nichts geschätzt
+    hit = false = 0
+    for _ in range(200):
+        noisy = FO.fit_with_end(t, y + rng.normal(0, 0.02, len(t)))
+        hit += noisy["ci_k"][0] <= 0.3 <= noisy["ci_k"][1]
+        false += fit_first_order(t, np.exp(-0.1 * t) + rng.normal(0, 0.02, len(t)))["trend"]
+    assert 180 <= hit <= 198 and false <= 14, (hit, false)
+    report.append("First-order fit with a final value, interval coverage, note on trends but not on noise: OK")
+
+
+X = np.arange(250.0, 801.0)
+
+
+def _band(left, right, at=450.0):
+    return np.exp(-0.5 * ((X - at) / np.where(X < at, left, right)) ** 2)
+
+
+def _evaluate(shape, mode, noise=0.0, seed=0, **cfg):
+    from elucida.core import uvvis as core
+    rng = np.random.default_rng(seed)
+    sp = [dict(x=X, y=12000 * shape * c * 1e-6 + rng.normal(0, noise, len(X)), c=c, name=str(c)) for c in (20, 40, 60, 80)]
+    quiet, core.LOG = core.LOG, lambda *a: None
+    try:
+        return core.prepare_series(core.deep_merge(core.DEFAULTS, dict(conc_unit="uM", band_pos=mode, **cfg)), sp)
+    finally:
+        core.LOG = quiet
+
+
+def _near(res, at=450.0):
+    return [(int(r["lam"]), round(r["eps"])) for r in res[2] if abs(r["lam"] - at) < 12]
+
+
+def band_position(report):
+    """Lage der Bande: unsymmetrisch richtig, symmetrisch gleich, im Rauschen keine zufällige Spitze; der Text sagt es."""
+    from elucida.core import band_position as BPOS
+    from elucida.core import uvvis as core
+    from elucida.si import lines as SI
+    assert _near(_evaluate(_band(6, 20), "smooth")) == [(452, 11940)] and _near(_evaluate(_band(6, 20), "raw")) == [(450, 12000)]
+    for sides in ((20, 6), (3, 8), (10, 40), (15, 15), (40, 40)):
+        assert _near(_evaluate(_band(*sides), "raw")) == [(450, 12000)], sides
+    assert core.DEFAULTS["band_pos"] == "raw"
+    pos = {"smooth": [], "raw": []}
+    for seed in range(60):                                         # breite flache Bande, A bis 1, Rauschen 0.003
+        for mode, got in pos.items():
+            got.append(_near(_evaluate(_band(40, 40), mode, 0.003, seed))[0])
+    moved = sum(a != b for a, b in zip(pos["smooth"], pos["raw"]))
+    assert moved <= 3, moved                                       # die Spitze im Rauschen zieht die Bande nicht an
+    assert abs(np.mean([e for _, e in pos["raw"]]) - np.mean([e for _, e in pos["smooth"]])) < 10
+    naive = [max(range(-4, 5), key=lambda d, r=np.random.default_rng(s).normal(0, 0.003, 9): _band(40, 40)[200 + d] * 0.96 + r[d + 4])
+             for s in range(60)]
+    assert np.std(naive) > 1.5, np.std(naive)                      # Gegenprobe: ohne Rauschgrenze spränge sie
+    spike = _band(40, 40).copy()
+    spike[203] += 0.03                                             # eine einzelne Spitze in sonst glatter Bande liegt über dem
+    cfg = _evaluate(spike, "raw")[0]                               # Rauschen des Umfelds und ist gemessen: sie zählt
+    assert list(cfg["_band_pos"]["how"].values()) == ["raw"], cfg["_band_pos"]
+    assert BPOS.refine(450.0, [], 1.0) == (450.0, "none")
+    texts = {}
+    for key, res in (("raw", _evaluate(_band(6, 20), "raw")), ("smooth", _evaluate(_band(6, 20), "smooth")),
+                     ("noise", _evaluate(_band(40, 40), "raw", 0.01)), ("manual", _evaluate(_band(6, 20), "raw", wavelengths_nm=[460.0]))):
+        texts[key] = SI.eps_methods(res[0], res[2], res[1], "THF", False)
+    assert "set to the maximum of the unsmoothed spectrum" in texts["raw"] and "times the noise" not in texts["raw"], texts["raw"]
+    assert "positions on this curve were used" in texts["smooth"] and "unsmoothed" not in texts["smooth"], texts["smooth"]
+    assert "5 times the noise" in texts["noise"], texts["noise"]
+    assert "The wavelength 460 nm was chosen manually." in texts["manual"] and "located" not in texts["manual"], texts["manual"]
+    assert not any("Elucida" in x for x in texts.values())
+    st = {"layout": {"label_452": [0.1, 0.2], "inset": [0, 0, 1, 1]}, "band_cutoff": {"452": 0.8, "300": 1}, "band_hidden": [452]}
+    BPOS.move_keys(st, {452.0: 450.0, 300.0: 300.0})
+    assert st == {"layout": {"label_450": [0.1, 0.2], "inset": [0, 0, 1, 1]}, "band_cutoff": {"450": 0.8, "300": 1}, "band_hidden": [450]}, st
+    report.append("Band position: maximum of the measured spectrum, symmetric bands unchanged, noise does not move it, methods text: OK")
+
+
+def yields(report):
+    """Ausbeute mit mehreren Bezugsmolekülen je Produktmolekül (Dimer)."""
+    from elucida.tabs import synthesis as SYN
+    row = dict(name="P", M="200", m_mg="200", role="product")
+    assert abs(SYN.row_amounts(row, 2.0)["yld"] - 50) < 1e-9 and abs(SYN.row_amounts(row, 2.0, 2.0)["yld"] - 100) < 1e-9
+    proc = ("<b>A1</b> (200 mg, 2.00 mmol, 1.0 eq.) was dissolved in MeOH (10 mL) to give <b>A2</b> (200 mg, 1.00 mmol, 100%).")
+    tab = {"A1": {"M": 100.0}, "A2": {"M": 200.0}}
+    levels = [[lv for lv, _ in SYN.check_amounts(SYN.parse_amounts(proc), tab, n)] for n in (1.0, 2.0)]
+    assert "warn" in levels[0] and "warn" not in levels[1], levels
+    report.append("Yield with several reference molecules per product molecule: OK")
+
+
+def charge_unit(report, out):
+    """Ladung in einer anderen Einheit als C wird abgelehnt statt falsch gelesen."""
+    from elucida.app import demo as DEMO
+    from elucida.formats import gamry_cycling as GC
+    d = Path(out) / "v210_clear_charge"
+    d.mkdir(parents=True, exist_ok=True)
+    DEMO.write_cycling(d, "cell", 5.0, 0.01, (1.0, 0.98), (0.99, 0.99))
+    files = [p for p in sorted(d.rglob("*.DTA")) if "Charge" in p.read_text(encoding="latin-1")]
+    assert files, list(d.rglob("*"))
+    f = files[0]
+    text = f.read_text(encoding="latin-1")
+    GC.read_cycling(f)
+    head = next(ln for ln in text.splitlines() if "\tC\t" in ln or ln.endswith("\tC"))
+    f.write_text(text.replace(head, head.replace("\tC", "\tmAh", 1)), encoding="latin-1")
+    try:
+        GC.read_cycling(f)
+    except ValueError as e:
+        assert "mAh" in str(e), e
+    else:
+        raise AssertionError("charge in mAh read as C")
+    report.append("H cell: charge in another unit than C is refused: OK")
+
+
+# ---------------------------------------------------------------------------- im Fenster
+def electrode(bench, report):
+    """Bezugselektrode: neue Daten ohne Annahme, alte mit Hinweis und Bestätigen; Umkehrung des Stroms wird gesagt."""
+    from elucida.app.i18n import T
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    files = [dict(e) for e in w.cv_state["files"] if e["visible"]][:1]
+    assert w.create_project(bench.out / "cv_new")
+    w.show_tab("cv")
+    w.cv_state.update(files=files, ref_mode="none")
+    w.replace_tab("cv")
+    t = w.cv_tab
+    t.render()
+    assert w.cv_state["ref_electrode"] == "" and NO_EL in t.F.cfg["xlabel"] and T("ec_ref_empty") in t.note, (t.F.cfg["xlabel"], t.note)
+    assert " at " not in t.si_caption("X") and "Ag/" not in t.methods_text(), t.methods_text()
+    t.ed_electrode.setText("Ag/AgCl")
+    t.collect()
+    t.render()
+    assert "Ag/AgCl" in t.F.cfg["xlabel"] and T("ec_ref_empty") not in t.note and w.cv_state["ref_electrode_named"], t.note
+    t.cb_invert.setChecked(True)
+    t.collect()
+    t.render()
+    assert T("cv_invert_note") in t.note and "cathodic currents positive" in t.methods_text(), (t.note, t.methods_text())
+    t.cb_invert.setChecked(False)
+    t.collect()
+    t.render()
+    assert T("cv_invert_note") not in t.note and "reversed sign" not in t.methods_text()
+    # Projekt von früher: die Vorgabe steht im Zustand und ist als solche nicht zu erkennen -> bleibt, mit Hinweis
+    w.cv_state.update(ref_electrode="Ag/AgNO₃")
+    w.cv_state.pop("ref_electrode_named")
+    w.replace_tab("cv")
+    t = w.cv_tab
+    t.render()
+    note = T("ec_ref_unstated", axis="Ag/AgNO₃")
+    assert "AgNO" in t.F.cfg["xlabel"] and note in t.note, t.note
+    t.confirm_electrode()
+    t.render()
+    assert note not in t.note and w.cv_state["ref_electrode"] == "Ag/AgNO₃"
+    report.append("CV: reference electrode only as stated, earlier default kept with a note, inverted current stated: OK")
+
+
+def excitation(bench, report):
+    """λex: ohne Angabe keine Behauptung; alte Vorgabe bleibt mit Hinweis."""
+    from elucida.app.i18n import T
+    w = bench.win
+    d = bench.out / "input"
+    d.mkdir(exist_ok=True)
+    f = d / "emission.csv"
+    x = np.arange(400.0, 701.0)
+    f.write_text("EM A,,\r\nWavelength (nm),Intensity (a.u.),\r\n" + "".join(
+        f"{a:.1f},{500 * np.exp(-((a - 520) / 30) ** 2):.4f},\r\n" for a in x), encoding="utf-8", newline="")
+    assert w.create_project(bench.out / "fl_new")
+    w.show_tab("fluo")
+    t = w.fl_tab
+    assert t.st["ex"] == 0
+    w.fl_state.update(em_file=w.import_file(str(f), "fluorescence"), em_sample="EM A")
+    w.replace_tab("fluo")
+    t = w.fl_tab
+    t.render()
+    assert T("fl_ex_missing") in t.note and "ex</sub>" not in t.si_caption("X") and "350" not in t.si_caption("X"), (t.note, t.si_caption("X"))
+    t.sp_ex.setValue(380)
+    t.collect()
+    t.render()
+    assert T("fl_ex_missing") not in t.note and "= 380 nm" in t.si_caption("X"), t.si_caption("X")
+    for k in ("ex", "ex_named"):                                   # Stand einer früheren Version: Schlüssel fehlt
+        w.fl_state.pop(k)
+    w.replace_tab("fluo")
+    t = w.fl_tab
+    t.render()
+    assert t.st["ex"] == 350 and T("fl_ex_preset") in t.note and "= 350 nm" in t.si_caption("X"), t.note
+    t.confirm_ex()
+    t.render()
+    assert T("fl_ex_preset") not in t.note and t.st["ex"] == 350
+    report.append("Fluorescence: excitation wavelength only as stated, earlier default kept with a note: OK")
+
+
+def ionisation(bench, report):
+    """HRMS: Rohdaten ohne Ionisierung -> nichts behauptet; gewählt steht sie in der Zeile; alte Daten behalten „ESI“."""
+    from elucida.app.i18n import T
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("hrms")
+    pump(0.3)
+    t = w.hrms_tab
+    assert t.ms_raw() is not None and not t.ms_raw().get("ionisation")
+    keep = dict(w.hrms_state)
+    if t.st["ms_file"]:                                            # der Bericht des Beispiels nennt sie
+        assert t.ionisation(t.ms_report(), t.ms_raw())[0]
+    w.hrms_state.update(ms_file=None, found="manual", found_manual=round(t._ms_vals[1], 4), ms_ionis="")
+    w.replace_tab("hrms")
+    t = w.hrms_tab
+    t.render()
+    assert t._ms_line[0].startswith("HR-MS(+)") and T("ms_ionis_none") in t.lbl_ms_warn.text(), (t._ms_line[0], t.lbl_ms_warn.text())
+    t.cmb_ionis.setCurrentIndex(t.cmb_ionis.findData("APCI"))
+    assert t._ms_line[0].startswith("HR-MS-APCI(+)") and T("ms_ionis_none") not in t.lbl_ms_warn.text(), t._ms_line[0]
+    cap = t.si_caption("X")
+    assert "isotope pattern calculated for" in cap and "scan" in cap and cap.endswith("."), cap
+    w.hrms_state.pop("ms_ionis")
+    w.replace_tab("hrms")
+    t = w.hrms_tab
+    t.render()
+    assert t._ms_line[0].startswith("HR-MS-ESI(+)") and T("ms_pdf_ionis", ion="ESI") in t.lbl_ms_warn.text(), t._ms_line[0]
+    w.hrms_state.clear()
+    w.hrms_state.update(keep)
+    w.replace_tab("hrms")
+    report.append("HRMS: ionization only as stated or chosen, caption says what is shown: OK")
+
+
+def kinetics(bench, report):
+    """UV-Vis-Kinetik im Tab: R² und Hinweis immer, Endwert nur eingeschaltet; die gespeicherte Rechnung bleibt ohne Haken."""
+    import datetime as dt
+    from elucida.app import demo as DEMO
+    from elucida.app.i18n import T
+    w = bench.win
+    assert w.create_project(bench.out / "kin_new")
+    d, wl = bench.out / "input", np.arange(350.0, 601.0)
+    d.mkdir(exist_ok=True)
+    band, t0, files = np.exp(-((wl - 450) / 30) ** 2), dt.datetime(2026, 4, 1, 9, 0, 0), []
+    for i in range(9):
+        a = 0.25 + 0.6 * np.exp(-0.4 * i)
+        t = t0 + dt.timedelta(days=i)
+        files.append(str(DEMO.cary_csv(d / f"kin{i}.csv", [("KIN-20uM", wl, a * band, f"{t:%d.%m.%Y %H:%M:%S}")])))
+    w.show_tab("uvkin")
+    t = w.uvkin_tab
+    t.load_files(files)
+    w.uvkin_state.update(view="trace", fit=True, lam=450.0)
+    w.replace_tab("uvkin")
+    t = w.uvkin_tab
+    t.render()
+    f = next(iter(t.fits.values()))
+    assert "end" not in f and f["trend"] and T("kin_trend", what="20 µM") in t.note, (f, t.note)
+    assert "R" in t.methods_text() and "final absorbance" not in t.methods_text()
+    t.cb_end.setChecked(True)
+    t.collect()
+    t.render()
+    f = next(iter(t.fits.values()))
+    assert abs(f["k"] * 86400 - 0.4) < 1e-3 or abs(f["k"] - 0.4) < 1e-3, f
+    assert abs(f["end"] - 0.25) < 1e-3 and "approaching a final absorbance" in t.methods_text() and "⚠" not in t.note, t.note
+    assert "final absorbance" in t.si_caption("X"), t.si_caption("X")
+    report.append("UV-Vis kinetics: final value on request, R2 and a note on trends: OK")
+
+
+def hcell(bench, report):
+    """H-Zelle: Achse und Unterschrift sagen, worauf sich Prozent und Potential beziehen."""
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("hcell")
+    pump(0.3)
+    t = w.hcell_tab
+    cap = t.si_caption("X")
+    assert "Symmetric" not in cap and "ymmetric" not in t.methods_text(), cap
+    if t.st["unit"] == "pct":
+        assert "% of theoretical" in t.F.cfg["ylabel"] and "percent of the theoretical capacity" in cap, (t.F.cfg["ylabel"], cap)
+    report.append("H cell: axis and caption say what the percentages refer to: OK")
+
+
+def band_note(bench, report):
+    """Schon ausgewertete Verbindung behält ihre Werte; der Hinweis nennt alt und neu, der Link bestimmt neu, Rückgängig geht.
+    Ohne Unterschied kein Hinweis; neue Messungen gelten gleich nach der neuen Regel."""
+    from elucida.app import comparison as CMP
+    from elucida.app.i18n import T
+    w, PRJ = bench.win, bench.PRJ
+
+    def csv(name, left, right):
+        rows = ["".join(f"Q {c}uM,," for c in (80, 60, 40, 20)), "Wavelength (nm),Abs," * 4]
+        for i in range(len(X) - 1, -1, -1):
+            rows.append("".join(f"{X[i]:.1f},{12000 * c * 1e-6 * _band(left, right)[i]:.6f}," for c in (80, 60, 40, 20)))
+        f = bench.out / "input" / name
+        f.parent.mkdir(exist_ok=True)
+        f.write_text("\r\n".join(rows), encoding="utf-8", newline="")
+        return f
+
+    def shown():
+        w.render()
+        return [(int(r["lam"]), round(r["eps"])) for r in w._last[1]]
+
+    def age(prj):                                                   # wie von einer früheren Version gespeichert
+        w.close_project()
+        st = PRJ.load(prj)
+        assert st["eps"]["glob"].pop("band_pos") == "raw"
+        PRJ.save(prj, st)
+        assert w.open_project(prj, ask=False, recent=False)
+        w.show_tab("eps")
+        pump(0.5)
+    prj = bench.out / "eps_old"
+    assert w.create_project(prj) and w.open_files([csv("skew.csv", 6, 20)])
+    w.show_tab("eps")
+    assert shown() == [(450, 12000)] and w.lbl_eps_note.isHidden(), shown()
+    g = next(iter(w.groups))
+    w.series[g]["band_cutoff"] = {"450": 0.9}
+    assert w.save_project()
+    age(prj)
+    w.series[g]["band_cutoff"] = {"452": 0.9}
+    old = shown()
+    note = w.lbl_eps_note.text()
+    assert old == [(452, 11940)] and T("band_pos_again") in note and "452 → 450 nm" in note and "11940" in note and "12000" in note, (old, note)
+    assert "positions on this curve were used" in w.eps_methods_text()
+    assert w.save_project() and "band_pos" not in PRJ.load(prj)["eps"]["glob"]            # Anschauen und Speichern ändert nichts
+    assert CMP._eps_entry(w).get("band_old") is True
+    pump(0.6)
+    w.lbl_eps_note.linkActivated.emit("band_pos")
+    pump(0.3)
+    assert shown() == [(450, 12000)] and w.lbl_eps_note.isHidden() and w.series[g]["band_cutoff"] == {"450": 0.9}, (shown(), w.series[g])
+    assert "set to the maximum of the unsmoothed spectrum" in w.eps_methods_text() and "band_old" not in CMP._eps_entry(w)
+    w.undo()
+    pump(0.6)
+    assert shown() == old and not w.lbl_eps_note.isHidden() and w.series[g]["band_cutoff"] == {"452": 0.9}
+    w.redo()
+    pump(0.6)
+    assert shown() == [(450, 12000)] and w.lbl_eps_note.isHidden()
+    prj = bench.out / "eps_same"                                   # symmetrische Bande: nichts zu melden
+    assert w.create_project(prj) and w.open_files([csv("even.csv", 15, 15)]) and w.save_project()
+    age(prj)
+    assert shown() == [(450, 12000)] and w.lbl_eps_note.isHidden() and "band_pos" not in w.glob
+    assert w.open_files([csv("skew2.csv", 6, 20)]) and shown() == [(450, 12000)] and w.glob["band_pos"] == "raw"
+    report.append("Band position: saved evaluation kept, note with old and new values, determine again, undo, none without a change: OK")
+
+
+def run(section, report, out, pub=None):
+    b = None
+
+    def bench():
+        nonlocal b
+        if b is None:
+            b = Bench(Path(out) / "v210_clear_exp", pub)
+        return b
+    try:
+        with section:
+            # v210_clear_exp: Zerfall erster Ordnung mit Endwert
+            first_order(report)
+        with section:
+            # v210_clear_exp: Lage der ε-Banden (Rechnung, Text)
+            band_position(report)
+        with section:
+            # v210_clear_exp: Ausbeute je Produktmolekül
+            yields(report)
+        with section:
+            # v210_clear_exp: Ladung in anderer Einheit
+            charge_unit(report, out)
+        with section:
+            # v210_clear_exp: Bezugselektrode
+            electrode(bench(), report)
+        with section:
+            # v210_clear_exp: Anregungswellenlänge
+            excitation(bench(), report)
+        with section:
+            # v210_clear_exp: Ionisierung
+            ionisation(bench(), report)
+        with section:
+            # v210_clear_exp: UV-Vis-Kinetik im Tab
+            kinetics(bench(), report)
+        with section:
+            # v210_clear_exp: H-Zelle
+            hcell(bench(), report)
+        with section:
+            # v210_clear_exp: Lage der ε-Banden (Hinweis, Neu bestimmen)
+            band_note(bench(), report)
+    finally:
+        if b is not None:
+            b.close()
