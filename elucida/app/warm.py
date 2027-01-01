@@ -5,6 +5,7 @@ Nur in der laufenden App (`main_window.main()` setzt `ON`); Selbsttest und Werkz
 Ein Aufbau dauert 0,2-1 s und lässt sich nicht unterbrechen, deshalb nur nach einer echten Pause und nie, während etwas läuft."""
 import contextlib
 import copy
+import gc
 import importlib
 import json
 import os
@@ -21,6 +22,18 @@ _INPUT = {QEvent.MouseMove, QEvent.MouseButtonPress, QEvent.MouseButtonRelease, 
           QEvent.TouchBegin, QEvent.TouchUpdate, QEvent.Resize}
 
 
+def begin(main):
+    """Nach dem ersten Zeigen des Fensters. Pythons Speicherbereinigung durchläuft sonst mitten im Zeichnen alle Objekte (je Lauf
+    60-90 ms): was nach dem Start da ist, prüft sie nicht mehr, der große Lauf kommt seltener und in einer Pause."""
+    global ON
+    ON = True
+    gc.set_threshold(700, 10, 60)
+    main.warmer.rest.start()
+    if main.project_dir:
+        main.warmer.start()
+    QTimer.singleShot(300, load_packages)
+
+
 def load_packages():
     """Was fehlt oder nicht lädt, meldet wie bisher die Stelle, die es braucht."""
     def work():
@@ -29,6 +42,7 @@ def load_packages():
                 importlib.import_module(name)
             except Exception:                                   # noqa: BLE001
                 pass
+        gc.freeze()
     threading.Thread(target=work, name="packages", daemon=True).start()
 
 
@@ -69,6 +83,13 @@ class TabWarmer(QTimer):
         self.main, self.input, self.skip, self.project = main, Input(main), set(), None
         self.ready = None                                       # Verbindung, deren Rechnungen gelesen sind
         self.timeout.connect(self.step)
+        self.rest = QTimer(self, interval=5000)
+        self.rest.timeout.connect(self.tidy)
+
+    def tidy(self):
+        """Der große Lauf der Speicherbereinigung, wenn ohnehin niemand wartet."""
+        if gc.get_count()[2] >= 5 and self.quiet():
+            gc.collect()
 
     def quiet(self):
         w, app = self.main, QApplication

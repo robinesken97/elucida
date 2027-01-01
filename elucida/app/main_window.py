@@ -7108,13 +7108,13 @@ def main():
                    else QSettings(APP_NAME, APP_NAME), os.environ)
     _OWN_SCALE = not had_scale and "QT_SCALE_FACTOR" in os.environ
     install_crash_handler()
-    JOBS.ON = WARM.ON = True                                       # große Dateien im Hintergrund (Selbsttest und Werkzeuge: sofort)
+    JOBS.ON = True                                       # große Dateien im Hintergrund (Selbsttest und Werkzeuge: sofort)
     QApplication.setApplicationName(APP_NAME)
     QApplication.setApplicationVersion(APP_VERSION)
     app = QApplication(sys.argv)
     w = MainWindow()
     w.show()
-    QTimer.singleShot(300, WARM.load_packages)
+    WARM.begin(w)
     if getattr(sys, "frozen", False):                    # nach einem Update: dem Helfer melden, dass diese Version läuft
         QTimer.singleShot(0, w.updates.report_started)
     w.open_start_args(sys.argv[1:])
