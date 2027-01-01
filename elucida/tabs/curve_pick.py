@@ -69,9 +69,9 @@ def stick_f(x, v, name):
 
 
 def value_html(text):
-    """Wertezeile im Formelsatz; auch die Oszillatorstärke f ist kursiv. Umbrechen nur zwischen den Größen, nie vor dem Wert."""
+    """Wertezeile im Formelsatz; auch f (Oszillatorstärke) und y sind kursiv. Umbrechen nur zwischen den Größen, nie vor dem Wert."""
     gap = "\u00a0\u00a0\u00a0 "
-    return gap.join(STYLE.sci(re.sub(r"\bf(?= = )", "f" + STYLE.QTY, x)).replace(" ", "\u00a0") for x in text.split(gap))
+    return gap.join(STYLE.sci(re.sub(r"\b([fy])(?= = )", r"\1" + STYLE.QTY, x)).replace(" ", "\u00a0") for x in text.split(gap))
 
 
 def shifted(c):
@@ -474,18 +474,24 @@ class Layer(QWidget):
         inset = ax if ax in list(h.F.axes_items.values()) else None
         sc = h.scene(inset)
         own = next(k for k, x in enumerate(sc.curves) if x is hit[0])
-        far = 3 * self.GAP + max(w, hgt) + 60
-        s = sc.near(p[0] - far * q, p[1] - far * q, p[0] + far * q, p[1] + far * q)
-        lo, hi, mine = sc.lo[s] / q, sc.hi[s] / q, sc.k[s] == own
         H, best = self.height(), None
-        for n, (dx, dy, gap) in enumerate([(sx, sy, g) for g in (self.GAP, 3 * self.GAP, 6 * self.GAP) for sx, sy in
-                                           ((1, -1), (-1, -1), (1, 1), (-1, 1), (1, 0), (-1, 0), (0, -1), (0, 1))]):
-            x = at.x() + (gap if dx > 0 else -gap - w if dx < 0 else -w / 2)
-            y = at.y() + (gap if dy > 0 else -gap - hgt if dy < 0 else -hgt / 2)
+        sides = ((1, -1), (-1, -1), (1, 1), (-1, 1), (1, 0), (-1, 0), (0, -1), (0, 1))
+        near = [(sx, sy, g, g) for g in (1, 3, 6) for sx, sy in sides]
+        wide = sorted(((sx, sy, gx, gy) for gx in (1, 6, 11, 16, 21) for gy in (1, 6, 11, 16) for sx, sy in sides[:4]), key=lambda v: v[2] + v[3])
+        for n, (dx, dy, gx, gy) in enumerate(near + wide):
+            if n == 0 or n == len(near):                     # nahe Plätze; weiter weg nur, wenn alle die eigene Kurve verdecken
+                if best is not None and best[0] < 1000:
+                    break
+                far = (6 if n == 0 else 21) * self.GAP + max(w, hgt)
+                s = sc.near(p[0] - far * q, p[1] - far * q, p[0] + far * q, p[1] + far * q)
+                lo, hi, mine = sc.lo[s] / q, sc.hi[s] / q, sc.k[s] == own
+            x = at.x() + (gx * self.GAP if dx > 0 else -gx * self.GAP - w if dx < 0 else -w / 2)
+            y = at.y() + (gy * self.GAP if dy > 0 else -gy * self.GAP - hgt if dy < 0 else -hgt / 2)
             if x < 2 or y < 2 or x + w > self.width() - 2 or y + hgt > H - 2:
                 continue
             over = (lo[:, 0] <= x + w) & (hi[:, 0] >= x) & (lo[:, 1] <= H - y) & (hi[:, 1] >= H - y - hgt)
-            cost = 1000 * bool((over & mine).any()) + 10 * len(set(sc.k[s][over & ~mine].tolist())) + gap / 4 + n % 8 - 6 * (n % 8 == self.corner)
+            hid = int((over & mine).sum())
+            cost = (1000 + min(hid, 900) if hid else 0) + 10 * len(set(sc.k[s][over & ~mine].tolist())) + (gx + gy) * self.GAP / 8 + n % 8 - 6 * (n % 8 == self.corner)
             if best is None or cost < best[0]:
                 best = cost, x, y, n % 8
         if best is None:
