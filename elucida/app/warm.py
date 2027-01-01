@@ -29,8 +29,7 @@ def begin(main):
     ON = True
     gc.set_threshold(700, 10, 60)
     main.warmer.rest.start()
-    if main.project_dir:
-        main.warmer.start()
+    main.warmer.start()
     QTimer.singleShot(300, load_packages)
 
 
@@ -103,8 +102,10 @@ class TabWarmer(QTimer):
         return not (w._restoring or w.removal.busy or w.job_bar.jobs or any(t is not None and t.isActive() for t in timers))
 
     def missing(self):
-        """Nächster Tab mit Daten (Punkt am Tab-Knopf), der noch Platzhalter ist."""
+        """Nächster Tab mit Daten (Punkt am Tab-Knopf), der noch Platzhalter ist; auf der Startseite die Projektseite."""
         w = self.main
+        if not w.project_dir:
+            return None if "pub_page" in w.__dict__ else "pub_page"
         for i, key in enumerate(w._tab_keys):
             b = w.nav_buttons.get(i)
             if key in w._lazy and key not in self.skip and key not in ("compound", "export", "syn", "nmr") and getattr(b, "has_data", False):
@@ -115,14 +116,17 @@ class TabWarmer(QTimer):
         w = self.main
         if w.project_dir != self.project:
             self.project, self.skip, self.ready = w.project_dir, set(), None
-        key = self.missing() if w.project_dir else None
+        key = self.missing()
         if key is None:
             return self.stop()
         if not self.quiet():
             return
         if key == "dft" and self.read(key):
             return
-        self.build(key)
+        if key == "pub_page":
+            w.pub_page                                          # noqa: B018 – baut sie an ihren Platz
+        else:
+            self.build(key)
         self.input.last = time.monotonic()
 
     def read(self, key):

@@ -1155,7 +1155,7 @@ class MainWindow(QMainWindow):
                 self._lazy.add(key)
             self.main_tabs.addTab(page, T(label))
             self._tab_keys.append(key)
-        if self._tab_key in self._lazy:
+        if self._tab_key in self._lazy and self.project_dir:    # ohne Verbindung zu sehen: nichts (gebaut in `update_title`)
             self._build_tab(self._tab_key)
         self.main_tabs.setCurrentIndex(self._tab_keys.index(self._tab_key) if self._tab_key in self._tab_keys else 0)
         self.main_tabs.currentChanged.connect(self._tab_shown)
@@ -1168,9 +1168,13 @@ class MainWindow(QMainWindow):
         self.center = center
         self.center.insertWidget(0, self.welcome_page())    # 0: ohne Projekt
         self.nav_bar(nav_page)                              # 1: Tabs
-        self.pub_page = self._pub_page_class()(self)        # 2: Publikation (Verbindungen, Exporte)
-        self.pub_page.set_publication(self.publication_dir)
-        self.center.addWidget(self.pub_page)
+        if old_pdir or self.publication_dir:                # 2: Publikation (Verbindungen, Exporte)
+            self.pub_page = self._pub_page_class()(self)
+            self.pub_page.set_publication(self.publication_dir)
+            self.center.addWidget(self.pub_page)
+        else:                                               # Startseite: erst mit einem Projekt oder in einer Pause
+            self.__dict__.pop("pub_page", None)
+            self.center.addWidget(QWidget())
         right_.insertWidget(0, self.toolbar)
         self.setCentralWidget(shell)
         STYLE.focus_order(self, self.side, self.toolbar, center.widget(0), self.nav_scroll)
@@ -3321,6 +3325,10 @@ class MainWindow(QMainWindow):
     def update_title(self):
         self.drop_old_notice()
         if getattr(self, "center", None) is not None:
+            if self._center_index() == 1 and self._tab_key in self._lazy:
+                self._build_tab(self._tab_key)
+            elif self._center_index() == 2 and "pub_page" not in self.__dict__:
+                self.pub_page                                # noqa: B018 – baut die Projektseite an ihren Platz
             self.center.setCurrentIndex(self._center_index())
             if self._center_index() == 0 and not self.__dict__.get("_demo_building"):   # Liste nur lesen, wenn sie
                 self.fill_recent_list()                                                  # zu sehen ist (nicht je Bauschritt)
@@ -4047,9 +4055,11 @@ class MainWindow(QMainWindow):
         self.update_title()
 
     def close_publication(self):
-        if not self.pub_page.close_path(): return False
+        page = self.__dict__.get("pub_page")
+        if page is not None and not page.close_path(): return False
         self.publication_dir = None
-        self.pub_page.set_publication(None)
+        if page is not None:
+            page.set_publication(None)
         self.update_title()
 
     def _crumb_pub(self):
