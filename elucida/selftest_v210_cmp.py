@@ -482,6 +482,46 @@ def overlays(bench, report):
     report.append("Comparison overlay of structures: crystal against calculation, RMSD recalculated from the exported pairs, rotation, H atoms, other compounds, exports: OK")
 
 
+def together(bench, report):
+    """Die neuen Arten als Felder a, b, c, d einer Zusammenstellung und in der Gesamt-SI, je mit eigener Unterschrift."""
+    from elucida.app import comparison as CMP
+    made = {}
+    for kind, st in (("curves", dict(content="hcell_q")), ("xy", dict(x={"kind": "auto", "key": "dft_homo"}, y={"kind": "auto", "key": "cv1_e12"})), ("mo", {}), ("geo", {})):
+        cp, _t = fresh(bench, kind, **st)
+        made[kind] = (cp.item["uid"], cp.tab.si_caption(""))
+        assert made[kind][1] and cp.tab.F is not None, kind
+    cp.add("panels")
+    pump(0.4)
+    for u, _cap in made.values():
+        cp.tab.add_panel(u)
+        pump(0.5)
+    cap = plain(cp.tab.si_caption(""))
+    assert len(cp.tab.F.boxes) == 4 and not any("x-Ach" in n for n in cp.tab._notes), cp.tab._notes
+    for kind, (_u, own) in made.items():                     # jede Unterschrift steht ganz in der gemeinsamen
+        first = plain(own).split(",")[0].strip(" .")
+        assert first[:40].lower() in cap.lower(), (kind, first, cap)
+    assert "RMSD" in cap and "HOMO" in cap, cap
+    files, bad = bench.export("all", bench.pub)
+    assert not bad and {".svg", ".pdf", ".png", ".pptx", ".docx"} <= {f.suffix for f in files}, (bad, files)
+    items = [x for x in cp.items() if x["uid"] in {u for u, _ in made.values()} | {cp.item["uid"]}]
+    cp.save()
+    out = bench.pub / ".elucida" / "v210_si"
+    out.mkdir(parents=True, exist_ok=True)
+    built = CMP.si_built(bench.win, bench.pub, out, items)
+    assert len(built) == 5, [x[2]["kind"] for x in built]
+    for _key, blocks, it in built:
+        kinds = [b[0] for b in blocks]
+        assert "image" in kinds and "figcap" in kinds, (it["kind"], kinds)
+        if it["kind"] != "panels":
+            assert made[it["kind"]][1] in next(b[1] for b in blocks if b[0] == "figcap"), it["kind"]
+    report.append("New comparisons together: four panels with their own captions, exports, SI of the whole project: OK")
+
+
+def plain(html):
+    import html as H
+    return re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", "", html)))
+
+
 def slides(bench, report):
     """„Folien aus Auswahl“: Packung, PXRD, Orbitale, NTO und „Weitere“ kommen auf Folien, abgewählte Karten nicht."""
     import re
@@ -564,6 +604,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210_cmp: Strukturen überlagert
             overlays(bench(), report)
+        with section:
+            # v210_cmp: neue Vergleiche zusammen in Zusammenstellung und Gesamt-SI
+            together(bench(), report)
         with section:
             # v210_cmp: Folien aus Auswahl mit Packung, PXRD, Orbitalen, NTO und Weiteren
             slides(bench(), report)
