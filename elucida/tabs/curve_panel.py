@@ -14,12 +14,12 @@ Die Auswahl steht in `pview` (Ansicht im Fenster), nie im Zustand: Sie ist nicht
 import numpy as np
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication, QColorDialog, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QColorDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from elucida.app import panel as P
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
-from elucida.tabs.curve_pick import only_points
+from elucida.tabs.curve_pick import only_points, value_html
 
 
 def _base(c):
@@ -65,6 +65,7 @@ class CurveBar(QWidget):
         v.addLayout(self._line(self.sw, (self.name, 1), self.b_hide, self.b_close))
         self.value = P.label("", "text")
         self.value.setWordWrap(True)
+        self.value.setTextFormat(Qt.RichText)
         self.b_prev, self.b_next = P.IconButton("left", T("cp_prev")), P.IconButton("right", T("cp_next"))
         self.b_prev.clicked.connect(lambda: picker.step(-1))
         self.b_next.clicked.connect(lambda: picker.step(1))
@@ -119,8 +120,8 @@ class CurveBar(QWidget):
         self.sw.setEnabled("color" in tools)
         self.sw.setToolTip(T("pan_color_tip") if "color" in tools else "")
         self.sw.update()
-        text = h.line((c, i), False)                         # umbrechen nur zwischen den Größen, nie vor dem Wert
-        self.value.setText("\u00a0\u00a0\u00a0 ".join(x.replace(" ", "\u00a0") for x in text.split("\u00a0\u00a0\u00a0 ")))
+        self.value._plain = h.line((c, i), False)            # text() bleibt der Klartext
+        QLabel.setText(self.value, value_html(self.value._plain))
         notes = h.notes((c, i)) + [x for x in (tools.get("note"),) if x]
         self.note.setText("\n".join(notes))
         self.note.setVisible(bool(notes))

@@ -725,7 +725,8 @@ class UVKinTab(TABS.FigureTab):
                 yf = f["I0"] * np.exp(-f["k"] * tf)
                 if rel:
                     yf = 100.0 * yf / d["A"][0]
-                curves.append({"x": tf / UNIT_S[unit], "y": yf, "color": col, "label": None, "ls": "--", "lw": 1.2})
+                curves.append({"x": tf / UNIT_S[unit], "y": yf, "color": col, "label": None, "ls": "--", "lw": 1.2, "fitted": True,
+                               "hover_name": f"{T('cp_fit')} {name}".strip()})
             elif st["fit"]:
                 self.add_note(T("uvkin_fit_short", s=name, n=int(np.isfinite(d["A"]).sum())))
         if not curves:
@@ -872,8 +873,24 @@ class UVKinTab(TABS.FigureTab):
         if self.view() == "titr_trace":
             return f"{fmt_eq(x)} equiv    A = {val:.4g}" if val is not None else f"{fmt_eq(x)} equiv"
         if self.view() == "trace":
-            return f"t = {x:.3g} {self.unit_used}    A = {val:.4g}    {name}" if val is not None else f"t = {x:.3g}"
-        return super().hover_text(x, val, name)
+            q = f"A/A₀ = {val:.1f} %" if val is not None and self.st["y"] == "rel" else f"A = {val:.4g}" if val is not None else ""
+            return f"t = {x:.3g} {self.unit_used}    {q}    {name}" if val is not None else f"t = {x:.3g}"
+        return f"λ = {x:.1f} nm    A = {val:.4f}    {name}" if val is not None else super().hover_text(x, val, name)
+
+    def hover_note(self, c, i):
+        """Punkte eines Verlaufs: wie A bei dieser Wellenlänge aus dem Spektrum kommt (`value_at`)."""
+        if self.view() not in ("trace", "titr_trace") or c.get("fitted"):
+            return ""
+        lam, win, out = self.lam_used, self.st["win"], []
+        rows = self.titr_data if self.view() == "titr_trace" else [r for r in self.series_rows().get(c.get("label")) or [] if r["time"] is not None]
+        if win > 0:
+            out.append(T("cp_h_win", lam=core.fmt_lam(lam), win=f"{win:g}"))
+        elif i < len(rows) and not np.isclose(np.asarray(rows[i]["x"], float), lam).any():
+            out.append(T("cp_h_lam", lam=core.fmt_lam(lam)))
+        if self.view() == "trace" and self.st["y"] == "rel":
+            A = self.rows_data.get(c.get("label"), {}).get("A")
+            out.append((f"A = {float(A[i]):.4g}; " if A is not None and i < len(A) else "") + T("cp_in_fig", how=T("cp_h_t0")))
+        return "; ".join(out)
 
     # -- SI ---------------------------------------------------------------------------
     def _cap_tail(self):

@@ -11,7 +11,7 @@ import re
 
 import numpy as np
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QLabel, QWidget
 from shiboken6 import isValid
 
@@ -21,6 +21,7 @@ from elucida.core import figtexts as FT
 from elucida.core import uvvis as core
 
 REACH = 12                                                   # Abstand (Bildschirmpunkte), in dem eine Kurve als gemeint gilt
+MARK = 4  # Halbmesser eines Symbols in Bildschirmpunkten
 CLOSE = 5                                                    # … über Labels, Legende und Bildern: nur wer wirklich darauf zeigt
 RED = "#d9534f"
 
@@ -42,9 +43,10 @@ def curves_of(F, note=None):
     for c in F.curves:
         if c.get("aux"):
             continue
-        new = dict(c, val=c.get("val", c["y"]), name=name_of(c))
+        new = dict(c, val=c.get("val", c["y"]), name=name_of(c) or (T("cp_fit") if c.get("fitted") else ""))
         up = shifted(c)
-        new["note"] = lambda i, c=c, up=up: "; ".join(x for x in (note(c, i) if note is not None else "", T("cp_up") if up else "") if x)
+        new["note"] = lambda i, c=c, up=up: "; ".join(
+            x for x in (T("cp_h_fitted") if c.get("fitted") else "", note(c, i) if note is not None else "", T("cp_up") if up else "") if x)
         out.append(new)
     for c in getattr(F, "sticks", ()):                       # Striche: berechnete Übergänge, Linien eines Massenspektrums
         ax = F.ax2 if c.get("axis2") else None
@@ -56,9 +58,20 @@ def curves_of(F, note=None):
     return out
 
 
+def _minus(t):
+    """Echtes Minus; eine gerundete Null hat keins."""
+    return re.sub(r"−(?=0(?:\.0+)?(?![\d.]))", "", re.sub(r"(?<![\w.)])-(?=\d)", "−", t))
+
+
 def stick_f(x, v, name):
     """Berechneter Übergang: Wellenlänge und Oszillatorstärke (die Strichhöhe ist skaliert)."""
     return f"λ = {x:.1f} nm    f = {v:.4f}    {name}"
+
+
+def value_html(text):
+    """Wertezeile im Formelsatz; auch die Oszillatorstärke f ist kursiv. Umbrechen nur zwischen den Größen, nie vor dem Wert."""
+    gap = "\u00a0\u00a0\u00a0 "
+    return gap.join(STYLE.sci(re.sub(r"\bf(?= = )", "f" + STYLE.QTY, x)).replace(" ", "\u00a0") for x in text.split(gap))
 
 
 def shifted(c):
@@ -80,6 +93,7 @@ class Scene:
     def __init__(self, curves, ax, cuts):
         self.curves, self.axes = curves, [c.get("ax") or ax for c in curves]
         self.px, self.inside, seg, self.first = [], [], [], []
+        self.dot = np.array([only_points(c) for c in curves], bool)
         n = 0
         box = ax.bbox
         for k, (c, a) in enumerate(zip(curves, self.axes)):
@@ -111,9 +125,10 @@ class Scene:
         """Strecken, deren Rechteck in dieses Fenster reicht."""
         return np.flatnonzero((self.lo[:, 0] <= x1) & (self.hi[:, 0] >= x0) & (self.lo[:, 1] <= y1) & (self.hi[:, 1] >= y0))
 
-    def nearest(self, px, py, r, prefer=None, same=1.0):
+    def nearest(self, px, py, r, prefer=None, same=0.5):
         """-> (Nummer der Kurve, Nummer ihres nächsten Messpunkts) oder None. Liegen Kurven aufeinander (`same`), zählt die
-        gewählte, sonst die zuletzt gezeichnete (sie liegt oben)."""
+        gewählte, sonst die zuletzt gezeichnete (sie liegt oben). Ein Symbol zählt als Fläche (`MARK`): Messpunkte gehen der Geraden
+        durch sie vor."""
         s = self.near(px - r, py - r, px + r, py + r)
         if not len(s):
             return None
@@ -123,7 +138,10 @@ class Scene:
         dist = np.hypot(*(a + t[:, None] * d - q).T)
         if dist.min() > r:
             return None
-        ks = set(self.k[s][dist <= dist.min() + same].tolist())
+        dot = self.dot[self.k[s]]
+        dist = np.where(dot, np.maximum(dist - 2 * same * MARK, 0.0), dist)
+        on = dist <= dist.min() + same
+        ks = set(self.k[s][on & dot if (on & dot).any() else on].tolist())
         k = prefer if prefer in ks else max(ks)
         if self.curves[k].get("stick"):                       # der getroffene Strich; sein Wert steht an der Spitze
             own = self.k[s] == k
@@ -140,15 +158,26 @@ class CurveHover:
 
     def __init__(self, F, curves, on_text, fmt, on_pick=None):
         self.F, self.curves, self.on_text, self.fmt, self.on_pick = F, curves, on_text, fmt, on_pick
-        self.hit, self.text, self.chosen, self._said, self._scenes = None, "", None, False, {}
+        self.hit, self.text, self.chosen, self._said, self._scenes, self._boxes = None, "", None, False, {}, None
         c = F.fig.canvas
         self.canvas = c
         self.layer = Layer.of(c)
         self.layer.show_for(self)
-        self.cids = [c.mpl_connect("draw_event", lambda _ev: self.layer.place()),
+        self.cids = [c.mpl_connect("draw_event", self.drawn),
                      c.mpl_connect("motion_notify_event", self.move),
                      c.mpl_connect("figure_leave_event", self.leave),
                      c.mpl_connect("button_press_event", self.press)]
+
+    def drawn(self, _ev=None):
+        self._boxes = None
+        self.layer.place()
+
+    def over_element(self, ev):
+        """Maus auf Label, Pfeil oder Balken? Erst das Rechteck (je Zeichnen einmal gemessen): den Umriss eines Pfeils zu prüfen dauert
+        je Bewegung mehrere Millisekunden."""
+        if self._boxes is None:
+            self._boxes = [(a, a.get_window_extent().padded(6 * self.ratio())) for a in self.F.ann_items.values()]
+        return any(b.contains(ev.x, ev.y) and a.contains(ev)[0] for a, b in self._boxes)
 
     def disconnect(self):
         for cid in self.cids:
@@ -191,7 +220,7 @@ class CurveHover:
         if "inset" in over:
             return 0
         leg = getattr(self.F, "legend", None)
-        if over or leg is not None and leg.contains(ev)[0] or any(a.contains(ev)[0] for a in self.F.ann_items.values()):
+        if over or leg is not None and leg.contains(ev)[0] or self.over_element(ev):
             return CLOSE * self.ratio()
         return REACH * self.ratio()
 
@@ -206,7 +235,7 @@ class CurveHover:
         if not sc.curves:
             return None
         mine = next((k for k, c in enumerate(sc.curves) if self.chosen and c is self.chosen[0]), None)
-        hit = sc.nearest(px, py, REACH * self.ratio() if r is None else r, mine, self.ratio())
+        hit = sc.nearest(px, py, REACH * self.ratio() if r is None else r, mine, 0.5 * self.ratio())
         return None if hit is None else (sc.curves[hit[0]], hit[1])
 
     def pixel(self, hit):
@@ -227,19 +256,20 @@ class CurveHover:
         """Werte des Messpunkts als ein Satz; name=False: ohne den Namen der Kurve."""
         c, i = hit
         t = (c.get("fmt") or self.fmt)(float(c["x"][i]), float(c["val"][i]), c["name"] if name else "").strip()
-        return re.sub(r" {2,}", "\u00a0\u00a0\u00a0 ", re.sub(r"(?<![\w.)])-(?=\d)", "−", t))       # Abstand, den auch HTML behält; echtes Minus
+        return re.sub(r" {2,}", "\u00a0\u00a0\u00a0 ", _minus(t))       # Abstand, den auch HTML behält; echtes Minus
 
     def notes(self, hit):
         """Was zum gezeigten Wert gesagt werden muss: wie er entstand, und ob der Punkt außerhalb des Bilds liegt."""
         c, i = hit
         note = c.get("note")
         note = note(i) if callable(note) else note
-        return [x for x in (note, T("cp_outside") if self.pixel(hit) is None else "") if x]
+        far = T("cp_outside_calc" if c.get("fitted") else "cp_outside") if self.pixel(hit) is None else ""
+        return [_minus(x) for x in (note, far) if x]
 
     def box_html(self, hit):
         c = STYLE.colors()
         name = hit[0]["name"]
-        rows = [f"<b>{core.unit_html(name)}</b>" if name else "", STYLE.sci(self.line(hit, False))]
+        rows = [f"<b>{core.unit_html(name)}</b>" if name else "", value_html(self.line(hit, False))]
         rows += [f"<span style='color:{c['text2']}'>{STYLE.sci(x)}</span>" for x in self.notes(hit)]
         return "<br>".join(r for r in rows if r)
 
@@ -301,7 +331,7 @@ class Layer(QWidget):
         super().__init__(canvas.parentWidget() or canvas)
         self.canvas, self.hover, self.hit = canvas, None, None
         self.halo, self.marks, self.box, self.corner = QPainterPath(), [], QRectF(), 0
-        self.clip = QRectF()
+        self.clip, self.glow = QRectF(), None
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.setFocusPolicy(Qt.NoFocus)
         self.label = QLabel(self, textFormat=Qt.RichText)
@@ -331,7 +361,7 @@ class Layer(QWidget):
         if not isValid(self) or old is not None and self.hover is not old:
             return
         self.hover, self.hit = hover, None
-        self.halo, self.marks, self.box = QPainterPath(), [], QRectF()
+        self.halo, self.glow, self.marks, self.box = QPainterPath(), None, [], QRectF()
         self.label.hide()
         self.follow()
         self.update()
@@ -369,7 +399,7 @@ class Layer(QWidget):
         self.update()
 
     def _chosen_path(self):
-        self.halo = QPainterPath()
+        self.halo, self.glow = QPainterPath(), None
         h = self.hover
         if h is None or h.chosen is None:
             return
@@ -465,16 +495,27 @@ class Layer(QWidget):
         lb.move(int(self.box.x()) + self.PAD + 1, int(self.box.y()) + self.PAD - 2)
         lb.show()
 
-    def paintEvent(self, ev):
+    def _glow(self, accent):
+        """Hervorhebung als Bild: eine dichte Kurve nachzuziehen kostet je Mausbewegung sonst bis zu 70 ms."""
+        q = self.devicePixelRatioF()
+        if self.glow is None or self.glow[0] != (accent, self.size(), q):
+            m = QPixmap(self.size() * q)
+            m.setDevicePixelRatio(q)
+            m.fill(Qt.transparent)
+            p, col = QPainter(m), QColor(accent)
+            col.setAlpha(95)
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setClipRect(self.clip)
+            p.strokePath(self.halo, QPen(col, 7, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.end()
+            self.glow = (accent, self.size(), q), m
+        return self.glow[1]
+
+    def paintEvent(self, _ev):
         p, c = QPainter(self), STYLE.colors()
         p.setRenderHint(QPainter.Antialiasing)
         if not self.halo.isEmpty():
-            col = QColor(c["accent"])
-            col.setAlpha(95)
-            p.save()
-            p.setClipRect(self.clip.intersected(QRectF(ev.rect())))
-            p.strokePath(self.halo, QPen(col, 7, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-            p.restore()
+            p.drawPixmap(0, 0, self._glow(c["accent"]))
         for at, full in self.marks:
             p.setPen(QPen(QColor(c["accent"] if full else RED), 2))
             p.setBrush(QColor(c["card"]) if full else Qt.NoBrush)

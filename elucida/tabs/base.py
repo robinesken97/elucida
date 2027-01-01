@@ -4953,14 +4953,15 @@ class OverlayTab(FigureTab):
                     stick_max = sh[ssel].max() if ssel.any() and sh[ssel].max() > 0 else sh.max()
                     k = 1 / (stick_max if mode == "max" else band_max)
                 y, h = eps * k, sh * k
+                calc = [T("cp_h_calc")] + ([T("cp_h_shift", d=f"{e['shift']:+.2f}")] if e.get("shift") else [])
                 c = {"x": lam, "y": y * sc + off, "val": y * (1 if eps_mode else sc), "color": e["color"],
                      "label": e["label"], "ls": ls, "uid": e["uid"],
-                     "how": ", ".join([T("cp_h_calc")] + ([] if eps_mode or only_trip else [T("cp_h_norm")])
+                     "how": ", ".join(calc + ([] if eps_mode or only_trip else [T("cp_h_norm")])
                                       + ([T("cp_h_factor", f=f"{sc:g}")] if sc != 1 else []))}
                 calc_x.append(sl if st.get("triplets") or trip.all() else sl[~trip])   # ohne ausgeblendete Tripletts
                 if st["sticks"]:
                     sticks.append({"x": sl[~trip], "h": (h * sc)[~trip], "color": e["color"], "base": off, "uid": e["uid"],
-                                   "name": e["label"], "val": np.asarray(f, float)[~trip], "fmt": CURVES.stick_f})
+                                   "name": e["label"], "val": np.asarray(f, float)[~trip], "fmt": CURVES.stick_f, "note": ", ".join(calc)})
                     fa, hs = np.asarray(f, float), h * sc
                     ok = ~trip & (fa > 0) & (hs > 0)
                     if mode == "faxis" and ok.any():
@@ -4972,7 +4973,7 @@ class OverlayTab(FigureTab):
                     ht = 0.15 * sc * (float(np.nanmax(y)) if eps_mode and np.nanmax(y) > 0 else 1.0)
                     sticks.append({"x": sl[trip], "h": np.full(int(trip.sum()), ht), "color": e["color"],
                                    "base": off, "ls": "dashed", "uid": e["uid"], "name": e["label"], "val": np.asarray(f, float)[trip],
-                                   "fmt": CURVES.stick_f})
+                                   "fmt": CURVES.stick_f, "note": ", ".join(calc)})
             if (eps_mode or abs_mode) and (sc != 1 or e.get("offset")):
                 self._scaled.append((e["label"], sc, e.get("offset", 0.0)))
             if e.get("lw"):

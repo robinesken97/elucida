@@ -444,6 +444,12 @@ def to_transmission(a):
     return 100.0 * np.power(10.0, -np.asarray(a, float))
 
 
+def calc_how(st):
+    """Herkunft des berechneten Spektrums für die Wertezeile: auch der Skalierungsfaktor der Wellenzahlen."""
+    s = float(st.get("irc_scale", 1.0) or 1.0)
+    return ", ".join([T("cp_h_calc")] + ([f"ṽ × {s:g}"] if s != 1 else []) + [T("cp_h_fit")])
+
+
 def display_y(sp, mode):
     """Spektrum in der gewählten Darstellung (T = Transmission in %, A = Absorbanz). Die Peaksuche läuft immer auf
     den Originaldaten (pick_peaks mit sp["kind"]), die Darstellung ändert nur das Bild."""
@@ -1498,7 +1504,7 @@ class IRMSTab(TABS.FigureTab):
             yr = yr / ((np.nanmax(yr[rsel] if rsel.any() else yr)) or 1.0)
             off = 1.0 + STACK_GAP
             curves = [{"x": sp["wn"], "y": yi + off, "color": st.get("ir_color") or IR_COLOR, "label": "IR", "ls": "-",
-                       "lw": lw, "uid": "ir", "raw": display_y(sp, mode), "raw_q": mode, "raw_u": " %" if mode == "T" else "", "how": T("cp_h_norm")},
+                       "lw": lw, "uid": "ir", "raw": sp["y"], "raw_q": sp["kind"], "raw_u": " %" if sp["kind"] == "T" else "", "how": T("cp_h_norm")},
                       {"x": rs["wn"], "y": yr, "color": col, "label": "Raman", "ls": "-", "lw": lw,
                        "uid": "raman", "raw": rs["y"], "how": T("cp_h_norm")}]
             cfg.update(xlim=[x1, x0], ylim=[-0.04, 2 + STACK_GAP + 0.04], legend=True, legend_beside=True,
@@ -1523,7 +1529,7 @@ class IRMSTab(TABS.FigureTab):
             else:
                 curves[0]["label"] = "exp."
                 curves.append({"x": prof[0], "y": ymin + prof[1] * span, "color": st.get("irc_color") or IRC_COLOR,
-                               "ls": "-", "label": "calc.", "lw": lw, "uid": "calc", "how": T("cp_h_calc") + ", " + T("cp_h_fit")})
+                               "ls": "-", "label": "calc.", "lw": lw, "uid": "calc", "how": calc_how(st)})
                 cfg.update(legend=True, legend_beside=True)
                 self._ram_calc_drawn = fw
         elif self.calc_modes() is not None and st.get("ram_calc", True):
@@ -2240,7 +2246,7 @@ class IRMSTab(TABS.FigureTab):
             elif sel.any():
                 curves[0]["label"] = "exp."
                 curves.append({"x": prof[0], "y": calc_ir_display(prof[1], y[sel], mode),
-                               "color": st.get("irc_color") or IRC_COLOR, "ls": "-", "label": "calc.", "uid": "calc", "how": T("cp_h_calc") + ", " + T("cp_h_fit"),
+                               "color": st.get("irc_color") or IRC_COLOR, "ls": "-", "label": "calc.", "uid": "calc", "how": calc_how(st),
                                "lw": min(20.0, max(0.05, float(st.get("ir_lw", 1.0))))})
                 cfg["legend"] = True
                 cfg["legend_beside"] = True              # keine freie Stelle: neben die Achse, nie über die Kurven
@@ -2350,6 +2356,8 @@ class IRMSTab(TABS.FigureTab):
     def hover_note(self, c, i):
         sp = self.spectrum() if c.get("uid") == "ir" else None
         turned = T("cp_h_from_" + sp["kind"]) if sp is not None and self.mode() != sp["kind"] else ""
+        if turned and c.get("raw") is None:
+            turned = T("cp_raw", q=sp["kind"], v=f"{float(sp['y'][i]):.4g}" + (" %" if sp["kind"] == "T" else ""), how=turned)
         return "; ".join(x for x in (super().hover_note(c, i), turned) if x)
 
     def export_to(self, base: Path):

@@ -2355,7 +2355,7 @@ class CVTab(TABS.FigureTab):
                     if fit:
                         xf = np.array([0.0, float(xv.max()) * 1.05])
                         curves.append(dict(color=col, ls="--", lw=1.0, x=xf, y=fit["slope"] * xf + fit["intercept"],
-                                           label=None))
+                                           label=None, fitted=True, hover_name=f"{T('cp_fit')} ip{tag}"))
             elif st["plot"] == "loglog":
                 lv = np.log10(v / 1000.0)
                 for key, tag, m_ in (("ipa", "a", "^"), ("ipc", "c", "v")):
@@ -2368,7 +2368,7 @@ class CVTab(TABS.FigureTab):
                     if fit:
                         xf = np.array([lv.min() - 0.1, lv.max() + 0.1])
                         curves.append(dict(color=col, ls="--", lw=1.0, x=xf, y=fit["slope"] * xf + fit["intercept"],
-                                           label=None))
+                                           label=None, fitted=True, hover_name=f"{T('cp_fit')} ip{tag}"))
             elif st["plot"] == "ratio":
                 ok = np.array([bool(np.isfinite(r["ratio"])) for r in rr])
                 if ok.any():
@@ -2881,7 +2881,7 @@ class CVTab(TABS.FigureTab):
     def hover_note(self, c, i):
         """Potential und Strom wie in der Messdatei, wo Referenz, Vorzeichen oder Fläche sie im Bild ändern."""
         if c.get("_scale") is None:
-            return ""
+            return "" if c.get("fitted") or self.st.get("plot", "cv") == "cv" else T("cp_h_cv")
         out = []
         if c.get("_off_e"):
             out.append(f"E = {float(c['x'][i]) + c['_off_e']:.3f} V vs. {self.st['ref_electrode']}")

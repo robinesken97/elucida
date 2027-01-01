@@ -2160,7 +2160,7 @@ class EPRTab(TABS.FigureTab):
                 Bd, Id = decimate(Bx * fac, Ix * norm[e["uid"]])
                 curves.append({"x": Bd, "y": Id + off, "val": Id, "color": "#7f7f7f" if kind == "res" else "#e08a00",
                                "label": "sum" if kind == "sum" else "residual",
-                               "ls": ":" if kind == "res" else "-.", "lw": 1.0})
+                               "ls": ":" if kind == "res" else "-.", "lw": 1.0, "fitted": True})
             if e["kind"] == "exp" and e.get("dark"):
                 m1, m2 = self.spectrum(e)["meta"], self.spectrum(
                     next(x for x in st["entries"] if x["uid"] == e["dark"]))["meta"]
@@ -2388,7 +2388,7 @@ class EPRTab(TABS.FigureTab):
                            "marker": "o"})
             self.roles_idle = {}
             curves.append({"x": xl, "y": a["lnA"] - a["Ea"] / R_GAS * xl / 1000.0, "color": TABS.role_color(self.st, "col_fit", FIT_COLOR),
-                           "label": "fit", "ls": "-", "lw": 1.6})
+                           "label": "fit", "ls": "-", "lw": 1.6, "fitted": True})
             ally = np.concatenate([c["y"] for c in curves])
             cfg["xlim"] = [float(xl[0]), float(xl[1])] if st["x_auto"] else [st["x_min"], st["x_max"]]
             ypad = 0.08 * (np.ptp(ally) or 1.0)
@@ -2414,7 +2414,7 @@ class EPRTab(TABS.FigureTab):
                     tf = np.linspace(0.0, x[ii][f["n"] - 1] * 60.0 - f["t0"], 100)
                     curves.append({"x": (tf + f["t0"]) / 60.0, "y": f["I0"] * np.exp(-f["k"] * tf),
                                    "color": col if many else TABS.role_color(st, "col_fit", FIT_COLOR), "label": None if many else "fit",
-                                   "ls": "-", "lw": 1.6})
+                                   "ls": "-", "lw": 1.6, "fitted": True})
             pad = 0.05 * (np.ptp(x) or 1.0)
             cfg["xlim"] = [float(x.min() - pad), float(x.max() + pad)] if st["x_auto"] else [st["x_min"], st["x_max"]]
             top = float(np.nanmax(y))
@@ -2890,14 +2890,18 @@ class EPRTab(TABS.FigureTab):
         """Rechenweg bis zur gezeigten Kurve (wie im Methodentext); gemittelt wird nur für das Bild."""
         st, e = self.st, next((x for x in self.st["entries"] if x["uid"] == c.get("uid")), None)
         if st["mode"] != "spectra" or e is None:
-            return ""
+            return "" if c.get("fitted") or st["mode"] == "spectra" else T("cp_h_eval")
         out = [] if e["kind"] == "exp" else [T("cp_h_sim")]
         if e["kind"] == "exp":
             s = self.spectrum(e)
-            n = int(np.ceil(len(s["B"]) / max(1, len(c["x"])))) if len(s["B"]) > 6000 else 1
+            n = max(1, int(np.ceil(len(s["B"]) / 6000)))             # wie `decimate`
             out = [T(k) for k, on in (("cp_h_dark", e.get("dark")), ("cp_h_base", bl_method(st) != "off"),
                                       ("cp_h_smooth", st["smooth"]), ("cp_h_field", self.field_moved(e))) if on]
             out += [T("cp_h_mean", n=n)] if n > 1 else []
+            j = i * n + (n - 1) // 2                          # mittlerer der gemittelten Messpunkte
+            if st["normalize"]:
+                out.append(T("cp_h_norm"))
+            return T("cp_file", v=f"B = {s['B'][j]:.2f} mT, I = {s['I'][j]:.4g}") + "; " + T("cp_in_fig", how=", ".join(out)) if out and j < len(s["B"]) else ""
         return ", ".join(out + ([T("cp_h_norm")] if st["normalize"] else []))
 
     def field_moved(self, e):

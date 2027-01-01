@@ -88,7 +88,7 @@ def geometry(report):
             c, i = hv.hit
             k = next(k for k, y in enumerate(curves) if y is c)
             assert far[k] <= min(far) + 1.6, (q, far, c["name"])                 # die nächste Kurve
-            assert hv.text == f"{c['x'][i]:.6f} {c['val'][i]:.6f} {c['name']}".replace("-", "−"), hv.text     # genau dieser Messpunkt
+            assert hv.text == f"{c['x'][i]:.6f} {c['val'][i]:.6f} {c['name']}".replace(" -", " −"), hv.text     # genau dieser Messpunkt
             seen = (px[k][:, 0] >= box.x0 - 1) & (px[k][:, 0] <= box.x1 + 1) & (px[k][:, 1] >= box.y0 - 1) & (px[k][:, 1] <= box.y1 + 1)
             d = np.hypot(*(px[k] - q).T)
             assert not seen.any() or d[i] <= d[seen].min() + 1e-6, (q, c["name"])   # kein näherer Messpunkt dieser Kurve im Bild
@@ -96,6 +96,10 @@ def geometry(report):
             assert lay.rect().contains(b.toAlignedRect()), (b, lay.rect())        # Wertefeld ganz in der Fläche …
             assert not seen[i] or not b.contains(lay.point(px[k][i])), (b, q)     # … und nicht auf dem Punkt
     assert tried > 120, tried
+    # Ein Symbol zählt als Fläche: Messpunkt vor der Geraden, die knapp daneben durchläuft; zwischen den Punkten die Gerade
+    sc = CP.Scene([dict(x=np.array([400.0, 600.0]), y=np.array([0.3, 0.7]), ls="none"), dict(x=np.array([300.0, 800.0]), y=np.array([0.105, 1.105]), ls="--")], ax, ())
+    p = sc.px[0][0]
+    assert sc.nearest(p[0], p[1] - 2, 12)[0] == 0 and sc.nearest(p[0] + 3, p[1], 12)[0] == 0 and sc.nearest(*((sc.px[0][0] + sc.px[0][1]) / 2), 12)[0] == 1
     hv.disconnect()
     assert hv.layer.isHidden() and said[-1] == ""
     host.close()
@@ -109,13 +113,53 @@ def sticks_and_notes(report):
     from elucida.tabs import curve_pick as CP
     x = np.linspace(0, 10, 50)
     F = SimpleNamespace(curves=[dict(x=x, y=np.sin(x) + 2, val=np.sin(x), label="E$_{1}$"), dict(x=x, y=3 * np.sin(x), val=np.sin(x), label="b"),
-                                dict(x=x, y=x, aux=True)], sticks=[dict(x=np.array([1.0, 2.0]), h=np.array([0.5, 1.5]), val=np.array([0.1, 0.3]), name="calc")])
+                                dict(x=x, y=x, aux=True), dict(x=x, y=-x, fitted=True)], sticks=[dict(x=np.array([1.0, 2.0]), h=np.array([0.5, 1.5]), val=np.array([0.1, 0.3]), name="calc")])
     got = CP.curves_of(F)
-    assert [c["name"] for c in got] == ["E₁", "b", "calc"], got
+    assert [c["name"] for c in got] == ["E₁", "b", "Fit", "calc"], got
     assert got[0]["note"](0) and not got[1]["note"](0)
-    s = got[2]
+    assert got[2]["note"](0) and CP._minus("A = -0.000, b = -0.10, c-1") == "A = 0.000, b = −0.10, c-1"
+    s = got[3]
     assert s["stick"] and s["val"][1] == 0.1 and s["y"][4] == 1.5 and np.isnan(s["y"][2])
     report.append("Hover readout: names as plain text, stacked curves say that they are shifted, sticks carry the value of their tip: OK")
+
+
+def origin(b, report):
+    """Was nicht so in der Datei steht, sagt es: Gerechnetes heißt gerechnet, Umgerechnetes nennt den Wert der Datei."""
+    from elucida.app.i18n import T
+    w, n = b.win, 0
+    note = lambda t, k, i=None: "; ".join(t.hover.notes((t.hover.curves[k], len(t.hover.curves[k]["x"]) // 2 if i is None else i)))          # noqa: E731
+    t = _tab(w, "epr")
+    e = next(e for e in t.st["entries"] if e["uid"] == t.hover.curves[0]["uid"])
+    s, c = t.spectrum(e), t.hover.curves[0]
+    f = max(1, int(np.ceil(len(s["B"]) / 6000)))
+    for i in (0, 100, len(c["x"]) - 1):                       # der genannte Messpunkt ist einer der gemittelten
+        j = i * f + (f - 1) // 2
+        assert abs(s["B"][j] - c["x"][i]) <= f * np.abs(np.diff(s["B"])).max() and f"B = {s['B'][j]:.2f} mT" in note(t, 0, i), (i, note(t, 0, i))
+        n += 1
+    assert T("cp_h_mean", n=f) in note(t, 0) and T("cp_h_sim") in note(t, 1)
+    t = _tab(w, "overlay")
+    assert all(T("cp_h_calc") in note(t, k) for k, c in enumerate(t.hover.curves) if c["uid"] in [e["uid"] for e in t.st["entries"] if e["kind"] == "calc"])
+    t = _tab(w, "irms")
+    sp, old = t.spectrum(), {k: t.st.get(k) for k in ("ir_mode", "ram_view")}
+    t.st["ram_view"] = "ir"
+    for m in ("T", "A"):
+        t.st["ir_mode"] = m
+        t.render()
+        pump(0.3)
+        v = f"{float(sp['y'][len(sp['y']) // 2]):.4g}"
+        assert (v in note(t, 0)) == (m != sp["kind"]), (m, note(t, 0))
+        n += 1
+    t.st.update(old)
+    t.render()
+    t = _tab(w, "cv")
+    for plot in ("rs", "cv"):
+        t.cmb_plot.setCurrentIndex(t.cmb_plot.findData(plot))
+        pump(1.0)
+        for k, c in enumerate(t.hover.curves):
+            want = T("cp_h_fitted") if c.get("fitted") else T("cp_h_cv") if plot == "rs" else ""
+            assert want in note(t, k, 0) and (plot == "cv" or bool(c.get("fitted")) == (c["ls"] == "--")), (plot, c["name"], note(t, k, 0))
+            n += 1
+    report.append(f"Hover readout: fits, simulations and calculations are named as such, converted values come with the value of the file ({n} cases): OK")
 
 
 def _spot(t, k, fx):
@@ -206,8 +250,10 @@ def select(b, report):
             t.picker.run("acts", n)
             assert _settle(w, n0) == 1, (key, old[n], len(w._undo) - n0)
             t = _tab(w, key)
-            assert t.picker.chosen() is not None, (key, "Auswahl übersteht das Zeichnen")
-            if key != "uvkin":                                 # dort ist der Nachbar gewählt, mit demselben Befehl
+            if key == "uvkin":                                 # dieser Punkt ist aus dem Verlauf genommen
+                assert t.picker.chosen() is None, "still den Nachbarn gewählt"
+            else:
+                assert t.picker.chosen() is not None, (key, "Auswahl übersteht das Zeichnen")
                 assert [a[0] for a in t.picker.tools["acts"]] != old, (key, old)
             _undo(w, before)
             t = _tab(w, key)
@@ -359,6 +405,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210 hover: Namen, Striche, Versatz
             sticks_and_notes(report)
+        with section:
+            # v210 hover: Herkunft der Werte
+            origin(bench(), report)
         with section:
             # v210 hover: Kurve wählen in jedem Tab
             select(bench(), report)

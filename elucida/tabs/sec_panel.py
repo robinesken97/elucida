@@ -446,7 +446,8 @@ class SECPanel(FilePanelTab, SECTab):
         return dict(out, acts=acts)
 
     def _on_top(self, i):
-        """Liegt am Klick eine hervorgehobene Kurve, ist sie gemeint: die grauen darunter unterscheiden sich dort kaum."""
+        """Liegt am Klick eine hervorgehobene Kurve, ist sie gemeint: die grauen darunter unterscheiden sich dort kaum. Nicht weiter
+        weg als 1,5 px: sonst wählte der Klick eine andere Kurve, als das Wertefeld nennt."""
         top = {self._mid_seen[k][1] for k in self._mid_seen} | {self.current_series()[0][0], self.current_series()[0][-1]}
         x, y = self._click or (None, None)
         if x is None or i in top or not self.st["highlight"]:
@@ -457,7 +458,7 @@ class SECPanel(FilePanelTab, SECTab):
                 px = self.F.ax.transData.transform(np.column_stack([c["x"], c["y"]]))
                 near.append((float(np.min(np.hypot(px[:, 0] - x, px[:, 1] - y))), c["uid"]))
         d, j = min(near, default=(99.0, i))
-        return j if d <= 5 * self.canvas.device_pixel_ratio else i
+        return j if d <= 1.5 * self.canvas.device_pixel_ratio else i
 
     def show_topic(self, key, save=True):
         super().show_topic(key, save)

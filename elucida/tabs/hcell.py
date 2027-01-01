@@ -843,7 +843,7 @@ class HCellTab(TABS.FigureTab):
                 col, marker, mfc = SI_LOOK[kind]
                 col = TABS.role_color(self.st, "col_" + kind, col)   # Stilkarte
             c = {"x": x, "y": y * y1 / r1 if kind in EFF else y, "color": col, "label": LEGEND[kind], "ls": "none",
-                 "marker": marker, "mfc": mfc, "ms": 3.5 if len(x) > 60 else 4.5, "uid": e["uid"]}
+                 "marker": marker, "mfc": mfc, "ms": 3.5 if len(x) > 60 else 4.5, "uid": e["uid"], "kind": kind}
             if kind in EFF:
                 c["val"] = y
             c, faint = split_skipped(c, skipped, kind)
@@ -927,7 +927,7 @@ class HCellTab(TABS.FigureTab):
             xs, xe, t0 = seg_of[n]
             curves.append({"x": t - t0 + xs, "y": E, "color": TABS.role_color(self.st, "col_" + kind, SI_LOOK[kind][0]),
                            "ls": "-", "lw": 1.3,
-                           "label": kind if kind not in named else None, "uid": e["uid"]})
+                           "label": kind if kind not in named else None, "uid": e["uid"], "hover_name": f"{LEGEND[kind]}, {T('cp_cycle', n=n)}"})
             named.add(kind)
             Es.append(E)
         for n in sorted({p[0] for p in parts}):
@@ -1001,6 +1001,16 @@ class HCellTab(TABS.FigureTab):
             return n
         pct = name not in (LEGEND["charge"], LEGEND["discharge"]) or "%" in self.F.cfg["ylabel"]
         return f"{n}    {val:.1f} %    {name}" if pct else f"{n}    Q = {val:.3f} mAh    {name}"
+
+    def hover_note(self, c, i):
+        """Prozent und Effizienzen sind gerechnet: die Kapazität aus der Messung dazu."""
+        if self.st["view"] == "potential" or c.get("kind") is None:
+            return ""
+        if c["kind"] in EFF:
+            return T("cp_h_eff")
+        rows = next((r[2] for r in self._results if r[0]["uid"] == c.get("uid")), ())
+        q = next((r["q_ch" if c["kind"] == "charge" else "q_dis"] for r in rows if r["cycle"] == c["x"][i]), None)
+        return T("cp_h_pct", q=f"{q:.3f}") if q is not None and "%" in self.F.cfg["ylabel"] else ""
 
     # -- Ergebnisse ----------------------------------------------------------------------
     @staticmethod

@@ -360,7 +360,7 @@ class OverlayPanel(HandPanelTab, EntryPanelTab, OverlayTab):
                 self.dragger is not None and self.dragger.label_key_at(ev) is not None:
             return None
         hit = self.hover.nearest(ev.x, ev.y)
-        c = self.curve_of(next(i for i, c in enumerate(self.hover.curves) if c is hit[0])) if hit is not None else None
+        c = None if hit is None or hit[0].get("extra") else self.curve_of(next(i for i, c in enumerate(self.hover.curves) if c is hit[0]))
         return c if c is not None and c.get("uid") == e["uid"] else None
 
     def _nm_at(self, x):

@@ -354,6 +354,8 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
 
     def _use_entry(self, e, on):
         e["use"] = bool(on)
+        if self.view() == "trace":                            # der Punkt ist weg: nicht still seinen Nachbarn wählen
+            self.picker.clear()
         self._changed_rows()
 
     def _entry_of(self, c):
