@@ -1092,8 +1092,8 @@ def write_docx(path, blocks, columns=1):
     ("energies", Köpfe, Zeilen)           Energietabelle über die Spaltenbreite
     ("columns", n)                        ab hier n Spalten (fortlaufender Abschnittswechsel, z. B. DFT zweispaltig)
     ("pagebreak",)                        Seitenumbruch (NMR: zwei Spektren je Seite)
-    ("ole", CDX, Vorschau, Breite cm, Höhe cm[, PNG])  bearbeitbares ChemDraw-Objekt (CDX), Vorschau EMF (Vektor) oder PNG;
-                                          PNG: Bild für die PDF-Datei, wenn die Vorschau ein EMF ist
+    ("ole", CDX, Vorschau, Breite cm, Höhe cm[, PNG[, SVG]])  bearbeitbares ChemDraw-Objekt (CDX), Vorschau EMF (Vektor) oder PNG;
+                                          PNG, SVG: Bild für die PDF-Datei
     ("gap",)                              Leerzeile
     ("title", Titel, Autoren, Adresse)    Titelseite der Gesamt-SI („Supplementary Materials for“)
     ("toc"[, Einträge])                   „Table of Contents“ + Verzeichnis (Word aktualisiert die Seiten beim Öffnen); Einträge

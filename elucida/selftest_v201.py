@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from elucida.app.i18n import T
-from elucida.selftest_exports import Bench, pump
+from elucida.selftest_exports import Bench, pump, until
 from elucida.selftest_u3 import shown
 
 
@@ -172,8 +172,10 @@ def fade_tab(bench, report):
     t.seg_fade.set_current(1)
     t.sel_fade.picked.emit("all")
     t.sw_fade.setChecked(True)
-    pump(0.6)
-    f, want = t._fade[e[0]["uid"]], FADE.fit(pts, "lin")
+    uid = e[0]["uid"]                                           # gerechnet wird verzögert beim Zeichnen: darauf warten, nicht auf eine Zeit
+    fit = lambda: t._fade.get(uid) or {"cycles": [], "model": ""}   # noqa: E731
+    assert until(lambda: fit()["cycles"] == [p[0] for p in pts] and any(c.get("ls") == "--" for c in t.F.curves)), t._fade
+    f, want = t._fade[uid], FADE.fit(pts, "lin")
     assert f["cycles"] == [p[0] for p in pts] and f["cycle"] == want["cycle"] and f["day"] == want["day"]
     text, loss = t.methods_text(), HC.loss_text(f["cycle"])
     assert f"{loss})% per cycle" in text and "first fitted cycle" in text and "No smoothing was applied" in text and "Elucida" not in text, text
@@ -187,15 +189,15 @@ def fade_tab(bench, report):
         row = next(csv.DictReader(fh))
     assert abs(float(row["capacity loss [%]"]) - f["cycle"]["loss"]) < 1e-6, row
     t.seg_fade.set_current(2)
-    pump(0.5)
-    assert t._fade[e[0]["uid"]]["model"] == "exp" and "1 − exp(slope)" in t.methods_text()
+    assert until(lambda: fit()["model"] == "exp"), t._fade
+    assert "1 − exp(slope)" in t.methods_text()
     t.sel_fade.picked.emit("last")
     t.num_fade.edited.emit(3.0)
-    pump(0.5)
-    assert len(t._fade[e[0]["uid"]]["cycles"]) == 3 and "the last 3 evaluated cycles" in t.methods_text(), t.methods_text()
+    assert until(lambda: len(fit()["cycles"]) == 3), t._fade
+    assert "the last 3 evaluated cycles" in t.methods_text(), t.methods_text()
     t.seg_fade.set_current(0)
-    pump(0.5)
-    assert not t._fade and "or fitting was applied" in t.methods_text()
+    assert until(lambda: not t._fade), t._fade
+    assert "or fitting was applied" in t.methods_text()
     report.append("H-Cell tab: capacity loss the same in card, table, CSV and methods text, line and caption on request: OK")
 
 

@@ -10,6 +10,7 @@ NICS = −σ_iso, NICSzz = −n·σ·n mit n = Normale der Ebene durch die Schwe
 from __future__ import annotations
 import elucida
 
+import contextlib
 import html
 import os
 import re
@@ -32,6 +33,7 @@ from elucida.app.style import HINT_CSS
 from elucida.core import composite as COMP
 from elucida.core import figtexts as FT
 from elucida.formats.calc import parse_irc, parse_nics, read_text, read_xyz
+from elucida.si import presets as PRE
 from elucida.tabs import base as TABS
 
 HARTREE_KCAL = 627.5094740631            # kcal/mol je Hartree (CODATA 2018)
@@ -1913,8 +1915,13 @@ class DftPages:
 
     # -- Abbildungen ------------------------------------------------------------------------
     def cfg(self, kind):
-        cfg = TABS.FigureTab.base_cfg(self.tab)            # Größe/Formate/Textformat des DFT-Tabs
-        if kind != "nics" and self.prof.get("size_cm"):
+        own = self.prof.get("size_cm") if kind != "nics" else None
+        with PRE.drawing(None) if own and PRE.active() else contextlib.nullcontext():
+            cfg = TABS.FigureTab.base_cfg(self.tab)        # Größe/Formate/Textformat des DFT-Tabs
+        if own and PRE.active() and not self.tab.panel:    # Bildstil nach der eigenen Größe des Diagramms
+            cfg["extra_formats"] = cfg["extra_formats"] + PRE.more_formats(PRE.active())
+            PRE.scaled_cfg(cfg, PRE.active(), *own)
+        if own:
             cfg["figsize_in"] = [x / 2.54 for x in self.prof["size_cm"]]
             cfg["size_cm"] = list(self.prof["size_cm"])
         TABS.core.setup_fonts(TABS.plt, cfg)
@@ -2013,6 +2020,9 @@ class DftPages:
         mode = mode or self.prof["mode"]
         F, notes = self.build_levels(fig) if mode == "levels" else self.build_irc(fig)
         TABS.own_texts(self.tab, F, fig)                     # eigene feste Texte (Karte „Beschriftungen im Bild“)
+        style = PRE.active()
+        if F is not None and style and style.get("line_min"):   # SI und Export: auch verkleinert keine Linie unter der Grenze
+            PRE.finish(fig, {"line_min": style["line_min"] / PRE.scale_of(style, *(x * 2.54 for x in fig.get_size_inches()))})
         return F, notes
 
     # -- Bildunterschriften (HTML, englisch) ---------------------------------------------------

@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMainWindow, QScrollArea, Q
 
 from elucida.app import style as STYLE
 from elucida.app.i18n import T
+from elucida.selftest_exports import until
 
 R = QAccessible.Role
 STATEFUL = (R.CheckBox, R.RadioButton, R.PageTab)
@@ -106,6 +107,13 @@ def look(win, where, bad, rounds=True):
     return n
 
 
+def redone(w, step):
+    """Rückgängig bzw. Wiederholen, dann warten, bis der Stand wirklich steht (Dauer je nach Rechner verschieden)."""
+    step()
+    assert until(lambda: not w._restoring), "undo/redo not finished"
+    until(lambda: False, limit=0.3)                           # Nachlauf: angezeigte Seite, Fokus
+
+
 def pages(w, out, pump):
     """Alle Seiten der neuen Oberfläche: -> (Name, Reiter mit Themen oder None) nacheinander gezeigt."""
     from pathlib import Path
@@ -192,7 +200,8 @@ def nmr_keys(w, pump, report):
         for _ in range(2):
             QTest.keyClick(f, Qt.Key_Right if d > 0 else Qt.Key_Left, Qt.ShiftModifier)
         assert abs(m.at(name)[0] - x - 0.1 * d) < 1e-6 and len(w._undo) == steps      # sofort zu sehen, erst nach der Pause gespeichert
-        pump(1.2)
+        until(lambda: len(w._undo) > steps)
+        pump(0.5)                                             # und es bleibt bei einem Schritt
         assert m.key() == name and name in t.layout_here() and len(w._undo) == steps + 1, (name, t.layout_here(), len(w._undo) - steps)
         assert abs(m.at(name)[0] - x - 0.1 * d) < 0.02 and abs(m.at(name)[1] - y) < 0.02, (name, m.at(name), (x, y))
         t.show_topic("texts")
@@ -203,11 +212,9 @@ def nmr_keys(w, pump, report):
         assert name not in t.layout_here() and m.key() == name
         QTest.keyClick(f, Qt.Key_Return)
         assert t.pview["open"] == ("struct" if name == "struct" else "insets")
-        w.undo()                                              # baut den Tab neu
-        pump(0.8)
-        assert w.nmr_tab.fig_stop.isVisible() and name in w.nmr_tab.layout_here()
-        w.redo()
-        pump(0.8)
+        redone(w, w.undo)                                     # baut den Tab neu
+        assert until(lambda: w.nmr_tab.fig_stop.isVisible()) and name in w.nmr_tab.layout_here()
+        redone(w, w.redo)
     report.append("NMR figure by keyboard: structure and insets move with the arrow keys and by numbers, one undo step, automatic "
                   "again, card with Enter, also after undo: OK")
 
@@ -230,7 +237,8 @@ def figure_keys(w, pump, report):
         steps = len(w._undo)
         QTest.keyClick(f, Qt.Key_Left)
         QTest.keyClick(f, Qt.Key_Down)
-        pump(0.9)
+        until(lambda: len(w._undo) > steps)
+        pump(0.4)                                             # und es bleibt bei einem Schritt
         assert abs(m.at(k)[0] - x + 0.005) < 1e-3 and abs(m.at(k)[1] - y + 0.005) < 1e-3, (key, k, m.at(k), (x, y))
         assert list(lay(t)) == [k] and len(w._undo) == steps + 1, (key, list(lay(t)), len(w._undo) - steps)
         t.render()
@@ -243,10 +251,8 @@ def figure_keys(w, pump, report):
         assert abs(lay(t)[k][0] - 0.4) < 1e-3, (key, lay(t))
         m.reset()
         w.push_undo()
-        w.undo()
-        pump(0.6)
-        w.redo()
-        pump(0.6)
+        redone(w, w.undo)
+        redone(w, w.redo)
     w.show_tab("cv")
     pump(0.6)
     t = w.cv_tab
@@ -288,13 +294,13 @@ def order_and_notices(w, pump, report):
     t.chips.chips[0].setFocus()
     for i in (1, 2):
         QTest.keyClick(w.focusWidget(), Qt.Key_Right, Qt.ControlModifier)
-        pump(0.6)
+        until(lambda: t.chips.focused() == i and [d["plain"] for d in t.chips.sig][i] == names[0])
+        pump(0.5)                                             # der Fokus bleibt auch nach dem Zeichnen dort
         assert t.chips.focused() == i and [d["plain"] for d in t.chips.sig][i] == names[0], (i, t.chips.focused(), names)
     for _ in range(2):
-        w.undo()
-        pump(0.6)
+        redone(w, w.undo)
     t = w.cv_tab
-    assert [d["plain"] for d in t.chips.sig] == names
+    assert until(lambda: [d["plain"] for d in t.chips.sig] == names), [d["plain"] for d in t.chips.sig]
     hit = []
     w.notify("selftest", links=[("ok", lambda: hit.append(1))])
     pump(0.2)
@@ -384,8 +390,7 @@ def palette(w, pump, report):
         after = drawn()
         assert after["uvkin"] != before["uvkin"] and after["overlay"] != before["overlay"], after
         assert not {c for v in after.values() for c, _ls in v} & (set(CCOL.PALETTES["classic"][1:]) - {"#e8231b", "#1764e8"}), after
-        w.undo()
-        pump(0.6)
+        redone(w, w.undo)
         assert drawn() == before and w.curve_colors == {"palette": "safe"}
         CCOL.choose(w, "classic")
         assert "colors" not in json.loads(w._snap())

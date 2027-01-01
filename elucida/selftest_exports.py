@@ -31,6 +31,16 @@ def pump(sec=0.3):
         time.sleep(0.01)
 
 
+def until(cond, limit=15.0, step=0.05):
+    """Ereignisse verarbeiten, bis cond() gilt, höchstens limit s -> cond(). Für alles, was eintreten muss (Zeichnen über einen
+    Timer, Rückgängig-Schritt): auf einem langsamen Rechner dauert es länger, ausbleiben darf es nicht."""
+    t_end = time.time() + limit
+    pump(step)
+    while not cond() and time.time() < t_end:
+        pump(step)
+    return cond()
+
+
 def two_resolutions(canvas, folder):
     """Abbildung mit 200 und 600 dpi gespeichert (darunter rundet matplotlib Schriftbreiten auf ganze Pixel) -> Mängel."""
     pics, box = [], canvas.figure.get_tightbbox(canvas.get_renderer()).padded(0.05)      # Rand wie beim Export (`F.export`)

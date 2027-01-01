@@ -1060,6 +1060,12 @@ class SynthSource(DrawSource):
             ed.save_sync()
         return self.tab.scheme_asset() if PRJ.has_structure(self.tab.st.get("scheme")) else None
 
+    def slides(self, files):
+        """PowerPoint: das Schema als bearbeitbares ChemDraw-Objekt wie in Word, sonst als Bild."""
+        figs = super().slides(files)
+        cdx = self.tab.scheme_cdx() if len(figs) == 1 else None
+        return [PPTX.Drawing(figs[0], cdx)] if cdx else figs
+
     def caption(self, path):
         return f"Synthesis of <b>{html.escape(self.name())}</b>."
 

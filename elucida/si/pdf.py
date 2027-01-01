@@ -189,7 +189,7 @@ def to_html(blocks, dst, columns=1, missed=None):
             continue
         if k in ("image", "ole"):
             if k == "ole":
-                png, svg, w, h = (b[5] if len(b) > 5 and b[5] else b[2]), None, b[3], b[4]
+                png, svg, w, h = (b[5] if len(b) > 5 and b[5] else b[2]), (b[6] if len(b) > 6 else None), b[3], b[4]
             else:
                 png, svg, w, h = b[1], (b[4] if len(b) > 4 else None), b[2], b[3]
             w_cm = min(w, col / 567.0)

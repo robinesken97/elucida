@@ -1151,6 +1151,8 @@ def load_data(w, inp, name="S3"):
         load_spin_count(w, inp, name)
         from elucida.app import demo_photo                 # Bindungskonstante und Eyring-Auswertung
         demo_photo.load_binding(w, inp)
+        from elucida.app import demo_precursor             # Overlay, CV, DFT mit Orbitalübersicht
+        demo_precursor.load(w, inp, name, samples, m3, P)
         _tick()
 
 
