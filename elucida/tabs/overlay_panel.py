@@ -291,6 +291,21 @@ class OverlayPanel(HandPanelTab, EntryPanelTab, OverlayTab):
         self.add_page_figure("nto", PageFigure(self.nto.canvas, lambda: self.nto.fig, self.nto.texts))
 
     # -- Seiten --------------------------------------------------------------------------------------------------
+    def curve_tools(self, c, i):
+        """Hier hat jede Messung ihre eigene Linienbreite (Feld der Karte)."""
+        out = super().curve_tools(c, i)
+        if out and not c.get("stick"):
+            out["width"] = float(c.get("lw") or self.F.cfg["line_width"] * 1.3), lambda w: self._set_width(c["uid"], w)
+        return out
+
+    def _set_width(self, uid, w):
+        k = next((k for k, e in enumerate(self.listed()) if e["uid"] == uid), -1)
+        if k >= 0 and k == self.table.currentRow():
+            return self.sp_lw.setValue(w)
+        if k >= 0:
+            self.listed()[k]["lw"] = w
+            self.timer.start()
+
     def own_pages(self):
         return {"tdt": self.grp_tdt, "nto": self.nto.page}
 
@@ -345,7 +360,7 @@ class OverlayPanel(HandPanelTab, EntryPanelTab, OverlayTab):
                 self.dragger is not None and self.dragger.label_key_at(ev) is not None:
             return None
         hit = self.hover.nearest(ev.x, ev.y)
-        c = self.curve_of(next(i for i, c in enumerate(self.hover.curves) if c is hit[0])) if hit is not None else None
+        c = None if hit is None or hit[0].get("extra") else self.curve_of(next(i for i, c in enumerate(self.hover.curves) if c is hit[0]))
         return c if c is not None and c.get("uid") == e["uid"] else None
 
     def _nm_at(self, x):

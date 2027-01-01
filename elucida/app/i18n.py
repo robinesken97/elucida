@@ -3060,8 +3060,7 @@ TEXTS = {
                     "Very saturated colour: outside the screen gamut (sRGB), approximated."),
     # ---- Hover-Anzeige -----------------------------------------------------
     "hover_lam": ("λ = {lam:.1f} nm", "λ = {lam:.1f} nm"),
-    "hover_abs": ("λ = {lam:.1f} nm    A = {a:.4f}    ({name})   –   Doppelklick: Bande hinzufügen/entfernen",
-                  "λ = {lam:.1f} nm    A = {a:.4f}    ({name})   –   double-click: add/remove band"),
+    "hover_abs": ("λ = {lam:.1f} nm    A = {a:.4f}    {name}", "λ = {lam:.1f} nm    A = {a:.4f}    {name}"),
     "hover_y": ("λ = {lam:.1f} nm    y = {y:.3f}    {name}", "λ = {lam:.1f} nm    y = {y:.3f}    {name}"),
     "hover_eps": ("λ = {lam:.1f} nm    ε = {eps:.2f}·10³ M⁻¹ cm⁻¹    {name}",
                   "λ = {lam:.1f} nm    ε = {eps:.2f}·10³ M⁻¹ cm⁻¹    {name}"),
@@ -10065,3 +10064,5 @@ TEXTS.update(_LAB)
 from elucida.app.i18n_folder import TEXTS as _FOLDER  # noqa: E402  (Projekt aus einem Ordner: reine Daten)
 TEXTS.update(_FOLDER)
 _UI_ONLY += ("fi_",)
+from elucida.app.i18n_curve import TEXTS as _CURVE  # noqa: E402  (Kurven unter der Maus, gewählte Kurve)
+TEXTS.update(_CURVE)

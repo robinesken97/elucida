@@ -134,7 +134,7 @@ class FitPart:
                            "marker": "o", "ms": 6})
             if d["res"] is not None:
                 xf, yf = UE.model(d, k)
-                curves.append({"x": xf, "y": yf, "color": c, "label": None, "tag": f"fit {core.fmt_lam(d['lam'][k])} nm", "ls": "-", "lw": 1.2})
+                curves.append({"x": xf, "y": yf, "color": c, "label": None, "tag": f"fit {core.fmt_lam(d['lam'][k])} nm", "ls": "-", "lw": 1.2, "fitted": True})
         cfg = tab.base_cfg()
         xs, ys = (np.concatenate([np.asarray(c[k], float) for c in curves]) for k in "xy")
         px, span = 0.04 * (float(np.ptp(xs)) or 1.0), float(np.ptp(ys)) or 1.0
@@ -208,7 +208,7 @@ class FitPart:
                 tab.add_note(note_text(w))
             t = np.linspace(*r["T_range"], 100)
             curves.append({"x": 1000.0 / t, "y": np.log(rate(r, t) * UNITS[self.k_unit] / t), "color": "#e8231b", "label": None,
-                           "tag": "fit", "ls": "-", "lw": 1.2})
+                           "tag": "fit", "ls": "-", "lw": 1.2, "fitted": True})
         cfg = tab.base_cfg()
         px, py = 0.06 * (float(np.ptp(x)) or 0.1), 0.08 * (float(np.ptp(y)) or 1.0)
         cfg["xlim"], cfg["ylim"] = [float(x.min()) - px, float(x.max()) + px], [float(y.min()) - py, float(y.max()) + py]

@@ -484,7 +484,7 @@ class SimpleFigure(core.Figure):
     def __init__(self, plt, cfg, curves, labels, layout, fig=None, sticks=None, legend=True):
         self.plt, self.cfg, self.layout = plt, cfg, layout or {}
         self.results = []
-        self.curves = curves
+        self.curves, self.sticks = curves, sticks or []
         self.spectra = [c for c in curves if len(c["x"])]
         if fig is None:
             fig = plt.figure(figsize=cfg["figsize_in"])

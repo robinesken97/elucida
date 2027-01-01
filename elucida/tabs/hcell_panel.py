@@ -244,6 +244,25 @@ class HCellPanel(EntryPanelTab, HCellTab):
         if not self.el_mode():
             super().curve_clicked(curve)
 
+    def curve_tools(self, c, i):
+        out = super().curve_tools(c, i)
+        e = next((e for e in self.listed() if e["uid"] == c.get("uid")), None)
+        if e is not None and str(c.get("color")).lower() != str(self.entry_color(e)).lower():
+            out.pop("color", None)                             # eine Messung allein: feste Farben je Größe, nicht die der Messung
+        return out
+
+    def point_acts(self, e, c, i):
+        """Auslassen kennt die Auswertung für den ersten Zyklus und den letzten einer vorzeitig beendeten Messung."""
+        r = next((r for r in self._results if r[0]["uid"] == e["uid"]), None)
+        if r is None or self.st["view"] != "capacity" or not r[2]:
+            return []
+        n, rows = int(round(float(c["x"][i]))), r[2]
+        sw = self.cb_skip if n == rows[0]["cycle"] else self.cb_skip_last if n == rows[-1]["cycle"] and self._early(e) else None
+        if sw is None or self.table.currentRow() < 0 or self.listed()[self.table.currentRow()] is not e:
+            return []
+        out = n in HC.left_out(r[3])
+        return [(T("cp_hc_in" if out else "cp_hc_out", n=n), "check" if out else "eyeoff", lambda: sw.setChecked(not out), sw.toolTip())]
+
     def replaced(self):
         return self.table, self.sp_qtheo
 

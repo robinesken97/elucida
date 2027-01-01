@@ -1281,12 +1281,13 @@ class HRMSTab(TABS.FigureTab):
         f_ion = ion(formula, self.adduct())[0]
         sign = charge_text(z)
         curves = [{"x": np.zeros(0), "y": np.zeros(0), "color": TABS.role_color(self.st, "col_meas", MEASURED_COLOR), "label": "measured"}]
-        sticks = [{"x": mz, "h": rel, "color": TABS.role_color(self.st, "col_meas", MEASURED_COLOR)}]
+        sticks = [{"x": mz, "h": rel, "color": TABS.role_color(self.st, "col_meas", MEASURED_COLOR), "name": T("cp_measured")}]
         pat = self.pattern()
         if show_calc and pat:
             pm = np.array([m for m, _ in pat])
             pr = np.array([r for _, r in pat])
-            sticks.append({"x": pm, "h": -pr, "color": TABS.role_color(self.st, "col_calc", CALC_COLOR)})
+            sticks.append({"x": pm, "h": -pr, "val": pr, "color": TABS.role_color(self.st, "col_calc", CALC_COLOR),
+                           "name": T("cp_h_calc")})
             self.roles_idle = {}
             f_tex = re.sub(r"(\d+)", r"$_{\1}$", f_ion)
             curves.append({"x": np.zeros(0), "y": np.zeros(0), "color": TABS.role_color(self.st, "col_calc", CALC_COLOR),
@@ -1470,7 +1471,7 @@ class HRMSTab(TABS.FigureTab):
 
     def hover_text(self, x, val, name):
         h = next((t for m, (t, _k) in self._flags.items() if abs(m - x) <= 1e-5 * m), None)
-        return f"m/z = {x:.4f}" + (f"  ({h})" if h else "")
+        return f"m/z = {x:.4f}" + (f"    {val:.1f} %    {name}" if val is not None else "") + (f"  ({h})" if h else "")
 
     def export_to(self, base: Path):
         """Abbildung (falls Rohdaten), Strichspektrum + Isotopenmuster als CSV und die SI-Zeile als Text."""

@@ -437,7 +437,8 @@ class HplcTab(TABS.FigureTab):
             top = hi + off
             color = curve["color"]
             own_c = {} if x is e else {"color": color}
-            out.append(dict(curve, x=curve["x"] * fx, y=curve["y"] * f + off, val=curve["y"], ylabel=c["ylabel"]))
+            out.append(dict(curve, x=curve["x"] * fx, y=curve["y"] * f + off, val=curve["y"], ylabel=c["ylabel"],
+                            moved=", ".join([T("cp_h_norm"), T("cp_up")][:1 + (off != 0.0)]) if f != 1.0 else ""))
             cfg["fills"] += [(a * fx, y * f + off, b * f + off, col if x is e else color) for a, y, b, col in c.get("fills") or []]
             cfg["aux_lines"] += [(np.asarray(a, float) * fx, np.asarray(y, float) * f + off, ls) for a, y, ls in c.get("aux_lines") or []]
             labs += [dict(q, key=q["key"] if x is e else f"label_{x['uid']}_{q['key'][6:]}", lam=q["lam"] * fx, y=q["y"] * f + off, off_lines=True, **own_c)
@@ -526,7 +527,8 @@ class HplcTab(TABS.FigureTab):
                 cfg["aux_lines"] += [([s["a"], s["b"]], [ya, ya], (0, (3, 3))), ([s["b"], s["b"]], [ya, yb], "-")]
             labels.append({"key": f"label_st_{s['id']}", "lam": s["b"], "y": (ya + yb) / 2, "text": f"−{core.round_half_up(s['res']['loss'], 2):.2f}%",
                            "off_lines": True})
-        curve = {"x": x, "y": y, "color": self.color_of(e), "label": e["label"], "uid": e["uid"], "ls": "-"}
+        curve = {"x": x, "y": y, "color": self.color_of(e), "label": e["label"], "uid": e["uid"], "ls": "-",
+                 **({"raw": c["y"], "raw_q": "m", "raw_u": " mg", "how": T("cp_h_start")} if y is not c["y"] else {})}
         return cfg, [curve], labels, []
 
     def dsc_spec(self, cfg, e, r):
@@ -593,7 +595,16 @@ class HplcTab(TABS.FigureTab):
     def hover_text(self, x, val, name):
         e = self.current_entry()
         q, u = ("t", self.F.cfg["xlabel"].partition("[")[2].rstrip("]")) if e and e["kind"] == "chrom" else ("T", "°C")
-        return f"{q} = {x:.2f} {u}" + (f"    {val:.4g}" if val is not None and not self.F.cfg.get("many") else "")
+        if val is None:
+            return f"{q} = {x:.2f} {u}"
+        from elucida.core import figtexts as FT
+        ylab = next((c["ylabel"] for c in self.F.curves if c.get("ylabel") and c.get("label") == name), self.F.cfg["ylabel"])
+        unit = (FT.to_plain(ylab) or "").partition("[")[2].partition("]")[0]      # Werte immer wie in der Datei, auch normiert gezeichnet
+        sym = {"tga": "m", "dsc": "Φ"}.get(e["kind"] if e else "", "A" if unit in ("mAU", "AU") else "I")
+        return f"{q} = {x:.2f} {u}    {sym} = {val:.5g} {unit}".rstrip() + f"    {name}"
+
+    def hover_note(self, c, i):
+        return "; ".join(x for x in (super().hover_note(c, i), c.get("moved", "")) if x)
 
     # -- Ergebnisse ---------------------------------------------------------------------------------------------
     def shown_results(self):

@@ -15,7 +15,7 @@ from elucida.app.i18n import T
 from elucida.core import uvvis as core
 from elucida.si import lines as SI
 from elucida.tabs.hand_panel import Slot, SlotPanelTab
-from elucida.tabs.ir_ea import IRMSTab
+from elucida.tabs.ir_ea import IR_OWN, IRMSTab
 from elucida.tabs.ea_report import EaReport
 
 
@@ -393,6 +393,26 @@ class IRMSPanel(EaReport, SlotPanelTab, IRMSTab):
     # -- Bild -------------------------------------------------------------------------------------------------
     def click_free(self):
         return not self.btn_thr.isChecked()                   # Klicks setzen gerade die Schwellenlinie
+
+    def point_acts(self, key, c, i):
+        """Bande an dieser Stelle: in die Liste, aus der Zeile für die SI nehmen oder wieder dazu."""
+        if key not in ("ir", "raman") or self.F is None:
+            return []
+        x, tb = float(c["x"][i]), self.tbl_ram if key == "raman" else self.tbl_ir
+        a = self.F.ax.transData.transform([(x, 0.0), (x + 1.0, 0.0)])
+        px = self.canvas.device_pixel_ratio / max(1e-9, abs(a[1][0] - a[0][0]))                       # ein Pixel im Bild, in cm⁻¹
+        near = max(2.0, 5.0 * px)
+        r = min((r for r in range(tb.rowCount()) if abs(tb.item(r, 0).data(Qt.UserRole) - x) <= near),
+                key=lambda r: abs(tb.item(r, 0).data(Qt.UserRole) - x), default=None)
+        if r is None:
+            v = self.band_at(key, x, max(2.0, 3.0 * px))
+            return [(T("cp_ir_add", v=f"{core.round_half_up(v):.0f}"), "add", lambda: self.own_band(key, v), T("cp_ir_add_tip"))]
+        it = tb.item(r, 0)
+        v, on = it.data(Qt.UserRole), it.checkState() == Qt.Checked
+        out = [(T("cp_ir_off" if on else "cp_ir_on", v=v), "eyeoff" if on else "check", lambda: tb.item(r, 0).setCheckState(Qt.Unchecked if on else Qt.Checked))]
+        if any(round(w) == v for w in self.st.get(IR_OWN[key]) or []):
+            out.append((T("cp_band_drop_cm", v=v), "trash", lambda: self.own_band(key, v, False)))
+        return out
 
     def figure_clicked(self, ev):
         """Banden sind schmal: ein Klick in ihre Nähe genügt, wenn dort nichts anderes liegt."""

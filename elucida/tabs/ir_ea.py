@@ -414,6 +414,22 @@ def threshold_peaks(sp, line, lo=None, hi=None):
 THR_PROM = 0.005
 
 
+IR_OWN = {"ir": "ir_own", "raman": "ram_own"}                # eigene Banden (im Bild gesetzt), zusätzlich zur Peaksuche [cm⁻¹]
+
+
+def with_own(found, own, sp, kind, lo, hi):
+    """Peakliste mit den selbst gesetzten Banden (`IR_OWN`). Liegt dort ein lokales Maximum, gelten seine Werte (ohne
+    Mindesttiefe gesucht); eine Schulter hat nur ihre Lage."""
+    own = [v for v in own or [] if min(lo, hi) <= v <= max(lo, hi) and all(abs(p["wn"] - v) >= 2 for p in found)]
+    if not own:
+        return found
+    every = pick_peaks(*sp, kind, lo, hi, 0.0) if sp is not None else []
+    for v in own:
+        p = min(every, key=lambda q: abs(q["wn"] - v), default=None)
+        found = found + [dict(p) if p is not None and abs(p["wn"] - v) < 2 else {"wn": float(v)}]
+    return sorted(found, key=lambda p: -p["wn"])
+
+
 def to_absorbance(t_pct):
     """A = −log10(T/100); T ≤ 0 (Rauschen bei Totalabsorption) -> NaN statt ±∞ (Lücke in der Kurve)."""
     t = np.asarray(t_pct, float)
@@ -426,6 +442,12 @@ def to_absorbance(t_pct):
 def to_transmission(a):
     """T [%] = 100 · 10^(−A)."""
     return 100.0 * np.power(10.0, -np.asarray(a, float))
+
+
+def calc_how(st):
+    """Herkunft des berechneten Spektrums für die Wertezeile: auch der Skalierungsfaktor der Wellenzahlen."""
+    s = float(st.get("irc_scale", 1.0) or 1.0)
+    return ", ".join([T("cp_h_calc")] + ([f"ṽ × {s:g}"] if s != 1 else []) + [T("cp_h_fit")])
 
 
 def display_y(sp, mode):
@@ -1353,6 +1375,7 @@ class IRMSTab(TABS.FigureTab):
             return self.main.error(f"{Path(p).name}: {e}")
         p = self.main.import_file(p, PRJ.data_sub(self.STATE_KEY))
         self.st.update(ram_file=p, ram_off=[])
+        self.st.pop("ram_own", None)
         if self.st.get("ram_view", "ir") == "ir" and self.spectrum() is None:
             self.st["ram_view"] = "raman"                  # nur Raman geladen: gleich zeigen
         self.sync_widgets()
@@ -1388,7 +1411,25 @@ class IRMSTab(TABS.FigureTab):
         if sp is None:
             return []
         lo, hi = self.raman_xlim(sp)
-        return pick_peaks(sp["wn"], norm01(sp["y"]), "A", lo, hi, self.st.get("ram_prom", 5.0) / 100)
+        xy = sp["wn"], norm01(sp["y"])
+        return with_own(pick_peaks(*xy, "A", lo, hi, self.st.get("ram_prom", 5.0) / 100), self.st.get("ram_own"), xy, "A", lo, hi)
+
+    def band_at(self, key, x, reach):
+        """Lage der stärksten Bande (lokales Maximum) um x ± reach, sonst x selbst (Schulter)."""
+        sp = self.spectrum() if key == "ir" else self.raman_spectrum()
+        y, kind = (sp["y"], sp["kind"]) if key == "ir" else (norm01(sp["y"]), "A")
+        got = [p for p in pick_peaks(sp["wn"], y, kind, x - reach - 20, x + reach + 20, 0.0) if abs(p["wn"] - x) <= reach]
+        return max(got, key=lambda p: p["depth"])["wn"] if got else float(x)
+
+    def own_band(self, key, v, on=True):
+        """Bande in die Liste (gezeigt und in der SI-Zeile) bzw. wieder heraus."""
+        k, off = IR_OWN[key], "ir_off" if key == "ir" else "ram_off"
+        have = [w for w in self.st.get(k) or [] if round(w) != round(v)]
+        self.st[k] = sorted(have + [round(float(v), 2)] * bool(on), reverse=True)
+        if not self.st[k]:
+            self.st.pop(k)
+        self.st[off] = [w for w in self.st.get(off) or [] if w != round(v)]
+        self.timer.start()
 
     def raman_xlim(self, sp):
         st = self.st
@@ -1463,9 +1504,9 @@ class IRMSTab(TABS.FigureTab):
             yr = yr / ((np.nanmax(yr[rsel] if rsel.any() else yr)) or 1.0)
             off = 1.0 + STACK_GAP
             curves = [{"x": sp["wn"], "y": yi + off, "color": st.get("ir_color") or IR_COLOR, "label": "IR", "ls": "-",
-                       "lw": lw, "uid": "ir"},
+                       "lw": lw, "uid": "ir", "raw": sp["y"], "raw_q": sp["kind"], "raw_u": " %" if sp["kind"] == "T" else "", "how": T("cp_h_norm")},
                       {"x": rs["wn"], "y": yr, "color": col, "label": "Raman", "ls": "-", "lw": lw,
-                       "uid": "raman"}]
+                       "uid": "raman", "raw": rs["y"], "how": T("cp_h_norm")}]
             cfg.update(xlim=[x1, x0], ylim=[-0.04, 2 + STACK_GAP + 0.04], legend=True, legend_beside=True,
                        xlabel="wavenumber [cm$^{-1}$]", ylabel="intensity [arb. u.]")
             self._ir_fig = {"side": "above", "fixed": True}
@@ -1488,7 +1529,7 @@ class IRMSTab(TABS.FigureTab):
             else:
                 curves[0]["label"] = "exp."
                 curves.append({"x": prof[0], "y": ymin + prof[1] * span, "color": st.get("irc_color") or IRC_COLOR,
-                               "ls": "-", "label": "calc.", "lw": lw, "uid": "calc"})
+                               "ls": "-", "label": "calc.", "lw": lw, "uid": "calc", "how": calc_how(st)})
                 cfg.update(legend=True, legend_beside=True)
                 self._ram_calc_drawn = fw
         elif self.calc_modes() is not None and st.get("ram_calc", True):
@@ -1712,6 +1753,7 @@ class IRMSTab(TABS.FigureTab):
             self.main.error(str(e) if Path(p).name in str(e) else f"{Path(p).name}: {e}")
             return
         self.st.update(ir_lo=None, ir_hi=None, ir_off=[], ir_thr=[])
+        self.st.pop("ir_own", None)
         self.sync_widgets()
         self.timer.start()
 
@@ -1731,6 +1773,7 @@ class IRMSTab(TABS.FigureTab):
             if {"ir_file", "ir_pdf"} & set(keys):            # Bereich, abgewählte Peaks, Schwellen, Zuordnung zur Rechnung
                 st.update(ir_lo=None, ir_hi=None, ir_off=[], ir_thr=[], irc_pairs=[])
                 st.pop("ir_opts", None)
+                st.pop("ir_own", None)
             if "ea_doc" in keys:
                 st.pop("ea_doc", None)
             if "ir_doc" in keys:
@@ -1739,6 +1782,7 @@ class IRMSTab(TABS.FigureTab):
                 st["irc_pairs"] = []
             if "ram_file" in keys:
                 st["ram_off"] = []
+                st.pop("ram_own", None)
             view = st.get("ram_view", "ir")
             new = "ir" if not st.get("ram_file") else "raman" if self.spectrum() is None else view
             if new != view:                                  # die gezeigte Abbildung gibt es nicht mehr
@@ -1840,8 +1884,8 @@ class IRMSTab(TABS.FigureTab):
                     p = dict(near) if near is not None and abs(near["wn"] - v) < 3 else {}
                     p["wn"] = v
                     out.append(p)
-            return out
-        return found
+            found = out
+        return with_own(found, st.get("ir_own"), (sp["wn"], sp["y"]) if sp else None, sp["kind"] if sp else "T", lo, hi)
 
     def doc_values(self):
         """Angehakte ṽ aus dem Dokument (ganze Zahlen, absteigend); gelten ohne erneute Erkennung."""
@@ -2202,7 +2246,7 @@ class IRMSTab(TABS.FigureTab):
             elif sel.any():
                 curves[0]["label"] = "exp."
                 curves.append({"x": prof[0], "y": calc_ir_display(prof[1], y[sel], mode),
-                               "color": st.get("irc_color") or IRC_COLOR, "ls": "-", "label": "calc.", "uid": "calc",
+                               "color": st.get("irc_color") or IRC_COLOR, "ls": "-", "label": "calc.", "uid": "calc", "how": calc_how(st),
                                "lw": min(20.0, max(0.05, float(st.get("ir_lw", 1.0))))})
                 cfg["legend"] = True
                 cfg["legend_beside"] = True              # keine freie Stelle: neben die Achse, nie über die Kurven
@@ -2301,8 +2345,20 @@ class IRMSTab(TABS.FigureTab):
         self.render()
 
     def hover_text(self, x, val, name):
-        fmt = ".1f" if self.mode() == "T" else ".3f"
-        return f"ṽ = {x:.0f} cm⁻¹" + (f"    {val:{fmt}}" if val is not None else "")
+        at = f"ṽ = {x:.0f} cm⁻¹"
+        if val is None:
+            return at
+        kind = getattr(self, "_fig_kind", None) or "ir"
+        v = f"T = {val:.1f} %" if kind == "ir" and self.mode() == "T" else f"A = {val:.3f}" if kind == "ir" else \
+            f"y = {val:.3f}" if kind == "stack" else f"I = {val:.4g}"
+        return f"{at}    {v}    {name}"
+
+    def hover_note(self, c, i):
+        sp = self.spectrum() if c.get("uid") == "ir" else None
+        turned = T("cp_h_from_" + sp["kind"]) if sp is not None and self.mode() != sp["kind"] else ""
+        if turned and c.get("raw") is None:
+            turned = T("cp_raw", q=sp["kind"], v=f"{float(sp['y'][i]):.4g}" + (" %" if sp["kind"] == "T" else ""), how=turned)
+        return "; ".join(x for x in (super().hover_note(c, i), turned) if x)
 
     def export_to(self, base: Path):
         """Abbildung (falls Spektrum) und die SI-Zeilen als Text."""

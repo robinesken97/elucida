@@ -850,7 +850,7 @@ class SECTab(TABS.FigureTab):
                         xf = np.linspace(xs.min(), xs.max(), 300)
                         s_ = 1 / (1 + np.exp(-fit["n"] * F_RT * (xf - fit["e12"])))
                         curves.append({"x": xf, "y": fit["a_red"] + (fit["a_ox"] - fit["a_red"]) * s_, "color": col,
-                                       "label": None, "ls": "--", "lw": 1.0})
+                                       "label": None, "ls": "--", "lw": 1.0, "fitted": True, "hover_name": f"{T('cp_fit')} {lam:g} nm"})
                         info.append(T("sec_fit_info", lam=f"{lam:g}", e12=CV._fmt_e(fit["e12"]), n=f"{fit['n']:.2f}",
                                       r2=TABS.core.r2_text(fit['r2'])))
                         self.info[lam] = fit
@@ -898,7 +898,8 @@ class SECTab(TABS.FigureTab):
                 if hi and Eax is not None:
                     lab = CV._fmt_e(Eax[i], 2) + " V"
                 curves.append({"x": lam0, "y": ys(sp[i]), "color": col, "label": lab, "ls": "-", "lw": lw,
-                               "z": 3 if hi else 2, "uid": i})
+                               "z": 3 if hi else 2, "uid": i, "file": sp[i],
+                               "hover_name": lab or (CV._fmt_e(Eax[i], 2) + " V" if Eax is not None else f"{T('sec_index')} {i + 1}")})
             # Hervorgehobene Spektren zuletzt zeichnen (oben)
             curves.sort(key=lambda c: c.get("z", 2))
             ys_marked = [(ys(sp[i]), c) for i, c in marked]
@@ -1121,5 +1122,24 @@ class SECTab(TABS.FigureTab):
 
     def hover_text(self, x, val, name):
         if self.st["mode"] == "trace":
-            return f"E = {x:.3f} V    A = {val:.4f}    {name}" if val is not None else f"E = {x:.3f} V"
-        return super().hover_text(x, val, name)
+            at = f"E = {x:.3f} V" if self._x_is_E else f"{T('sec_index')} {x:.0f}"
+            return f"{at}    {self._hover_q()} = {val:.4f}    {name}" if val is not None else at
+        return f"λ = {x:.1f} nm    {self._hover_q()} = {val:.4f}    {name}" if val is not None else super().hover_text(x, val, name)
+
+    def _hover_q(self):
+        return ("Δ" if self.st["diff"] else "") + ("I" if self.st["quantity"] == "raw" else "A")
+
+    def hover_note(self, c, i):
+        st, s = self.st, c.get("file")
+        if c.get("fitted"):
+            return ""
+        how = [T(k) for k, on in (("cp_h_base", getattr(self, "_bl_applied", False)), ("cp_h_diff", st["diff"])) if on]
+        if s is None:                                         # Verlauf: Wert bei einer Wellenlänge
+            lam, sp = (c.get("label") or "").removesuffix(" nm"), self.series()[0]
+            if sp and lam and not np.isclose(np.asarray(sp[0]["lam"], float), float(lam)).any():
+                how.append(T("cp_h_lam", lam=lam))
+            return ", ".join(how)
+        same = len(s["lam"]) == len(c["x"]) and np.isclose(s["lam"][i], c["x"][i])
+        if not same:
+            how.append(T("cp_h_grid"))
+        return T("cp_raw", q="I" if st["quantity"] == "raw" else "A", v=f"{float(s['A'][i]):.4f}", how=", ".join(how)) if how and same else ", ".join(how)

@@ -340,6 +340,31 @@ class UVKinPanel(FitTopics, AutoPanelTab, UVKinTab):
             self.card.show_widget(w)
             w.flash()
 
+    def curve_tools(self, c, i):
+        """Verlauf: Reihe und Spektrum dieses Punkts. Spektren: dieses Spektrum und seine Wellenlänge."""
+        names, view = self.names(), self.view()
+        off = lambda e: (T("cp_uv_off"), "eyeoff", lambda: self._use_entry(e, False), T("cp_uv_off_tip"))             # noqa: E731
+        if c.get("label") in names:
+            k = names.index(c["label"])
+            rows = [r for r in self.series_rows().get(names[k]) or [] if r["time"] is not None]
+            return {"color": lambda color: self.color_item(k, color), "hide": (T("pan_hide"), lambda: self.show_item(k, False)),
+                    "acts": [off(rows[i]["e"])] if view == "trace" and len(rows) == len(c["x"]) else []}
+        if view not in ("spectra", "titr"):
+            return {}
+        lam = round(float(c["x"][i]))
+        e = self._entry_of(c)
+        return {"acts": [(T("cp_uv_lam", lam=lam), "target", lambda: self.sp_lam.setValue(lam), T("cp_uv_lam_tip"))] + ([off(e)] if e is not None else [])}
+
+    def _use_entry(self, e, on):
+        e["use"] = bool(on)
+        if self.view() == "trace":                            # der Punkt ist weg: nicht still seinen Nachbarn wählen
+            self.picker.clear()
+        self._changed_rows()
+
+    def _entry_of(self, c):
+        """Eintrag eines gezeichneten Spektrums (dieselben Messwerte) oder None."""
+        return next((r["e"] for rows in self.series_rows().values() for r in rows if r["x"] is c["x"] and r["y"] is c["y"]), None)
+
     def look_curves(self, t):
         t.add(P.Note(lambda: T("pan_time_colors") if self.view() == "spectra" else ""))
 

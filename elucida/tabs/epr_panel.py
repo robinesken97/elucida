@@ -554,6 +554,17 @@ class EPRPanel(SpanPanelTab, EntryPanelTab, EPR.EPRTab):
             return super().curve_clicked(curve)
         self.open_row("sim" if self.st["mode"] == "spectra" else "eval")
 
+    def point_acts(self, e, c, i):
+        """g-Wert an dieser Stelle ins Bild schreiben (Zeile in „Beschriftungen“)."""
+        if self.st["mode"] != "spectra" or not self._mw:
+            return []
+        x = round(float(c["x"][i]), 2)
+        g = EPR.g_text(EPR.g_value(self._mw, x / (10.0 if self.st["unit"] == "G" else 1.0)))
+        mine = [r for r in self.labels() if abs(r[1] - x) < 1e-6 and r[0].startswith("g =")]
+        if mine:
+            return [(T("cp_epr_g_off", g=g), "trash", lambda: self.set_labels([r for r in self.labels() if r not in mine]))]
+        return [(T("cp_epr_g", g=g), "tag", lambda: self.set_labels(self.labels() + [(f"g = {g}", x)]), T("cp_epr_g_tip"))]
+
     # -- Ergebnisse ---------------------------------------------------------------------------------------
     def result_empty(self):
         txt = self.lbl_info.text()

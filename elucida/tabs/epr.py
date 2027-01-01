@@ -2160,7 +2160,7 @@ class EPRTab(TABS.FigureTab):
                 Bd, Id = decimate(Bx * fac, Ix * norm[e["uid"]])
                 curves.append({"x": Bd, "y": Id + off, "val": Id, "color": "#7f7f7f" if kind == "res" else "#e08a00",
                                "label": "sum" if kind == "sum" else "residual",
-                               "ls": ":" if kind == "res" else "-.", "lw": 1.0})
+                               "ls": ":" if kind == "res" else "-.", "lw": 1.0, "fitted": True})
             if e["kind"] == "exp" and e.get("dark"):
                 m1, m2 = self.spectrum(e)["meta"], self.spectrum(
                     next(x for x in st["entries"] if x["uid"] == e["dark"]))["meta"]
@@ -2381,14 +2381,14 @@ class EPRTab(TABS.FigureTab):
                 ci = r["fit"]["ci_k"]
                 if ci and ci[0] > 0:
                     curves.append({"x": np.array([xv, xv]), "y": np.log(np.array(ci)), "color": "#000000",
-                                   "label": None, "ls": "-", "lw": 0.8})
+                                   "label": None, "ls": "-", "lw": 0.8, "fitted": True, "hover_name": "95 %"})
             pad = 0.08 * (np.ptp(xa) or 0.1 * xa[0])
             xl = np.array([xa.min() - pad, xa.max() + pad])
             curves.append({"x": xa, "y": ya, "color": "#000000", "label": "data", "ls": "none", "lw": 0.8,
                            "marker": "o"})
             self.roles_idle = {}
             curves.append({"x": xl, "y": a["lnA"] - a["Ea"] / R_GAS * xl / 1000.0, "color": TABS.role_color(self.st, "col_fit", FIT_COLOR),
-                           "label": "fit", "ls": "-", "lw": 1.6})
+                           "label": "fit", "ls": "-", "lw": 1.6, "fitted": True})
             ally = np.concatenate([c["y"] for c in curves])
             cfg["xlim"] = [float(xl[0]), float(xl[1])] if st["x_auto"] else [st["x_min"], st["x_max"]]
             ypad = 0.08 * (np.ptp(ally) or 1.0)
@@ -2414,7 +2414,7 @@ class EPRTab(TABS.FigureTab):
                     tf = np.linspace(0.0, x[ii][f["n"] - 1] * 60.0 - f["t0"], 100)
                     curves.append({"x": (tf + f["t0"]) / 60.0, "y": f["I0"] * np.exp(-f["k"] * tf),
                                    "color": col if many else TABS.role_color(st, "col_fit", FIT_COLOR), "label": None if many else "fit",
-                                   "ls": "-", "lw": 1.6})
+                                   "ls": "-", "lw": 1.6, "fitted": True})
             pad = 0.05 * (np.ptp(x) or 1.0)
             cfg["xlim"] = [float(x.min() - pad), float(x.max() + pad)] if st["x_auto"] else [st["x_min"], st["x_max"]]
             top = float(np.nanmax(y))
@@ -2467,7 +2467,7 @@ class EPRTab(TABS.FigureTab):
         curves = [{"x": np.array([c for _, c, _ in refs]), "y": np.array([v for _, _, v in refs]), "color": "#000000",
                    "label": "reference", "ls": "none", "lw": 0.8, "marker": "o"},
                   {"x": xs, "y": cal["m"] * xs + cal["b"], "color": TABS.role_color(self.st, "col_fit", FIT_COLOR), "label": "calibration", "ls": "-",
-                   "lw": 1.4}]
+                   "lw": 1.4, "fitted": True}]
         if samples:
             curves.append({"x": np.array([c for _, _, c in samples]), "y": np.array([v for _, v, _ in samples]),
                            "color": "#c0392b", "label": "sample", "ls": "none", "lw": 0.8, "marker": "s"})
@@ -2536,11 +2536,11 @@ class EPRTab(TABS.FigureTab):
                     # an den Messpunkten: das Integral des Modells läuft über genau diese Punkte (wie im Fit)
                     self.roles_idle = {}
                     fits.append({"x": xs_, "y": decay_model(xs_, r["A"], r["Ea"], beta, tm), "color": TABS.role_color(self.st, "col_fit", FIT_COLOR),
-                                 "label": "fit", "ls": "-", "lw": 1.6})
+                                 "label": "fit", "ls": "-", "lw": 1.6, "fitted": True})
                     if np.isfinite(r["cov"]).all():
                         for yb, lab in zip(decay_band(xs_, r, beta, tm), (T("epr_kin_band"), None)):
                             fits.append({"x": xs_, "y": yb, "color": TABS.role_color(self.st, "col_fit", FIT_COLOR), "label": lab, "ls": ":",
-                                         "lw": 0.9})
+                                         "lw": 0.9, "fitted": True, "hover_name": T("epr_kin_band")})
                     self.kin_result = dict(r, beta=beta)
         curves = [{"x": x[o], "y": y[o], "color": "#000000", "label": "data" if kin else None,
                    "ls": "-" if not kin else "none", "lw": 0.8, "marker": "o"}] + fits
@@ -2885,3 +2885,29 @@ class EPRTab(TABS.FigureTab):
         if val is None:
             return f"B = {x:.2f} {unit}{g}"
         return f"B = {x:.2f} {unit}{g}    I = {val:.3g}    {name}"
+
+    def hover_note(self, c, i):
+        """Rechenweg bis zur gezeigten Kurve (wie im Methodentext); gemittelt wird nur für das Bild."""
+        st, e = self.st, next((x for x in self.st["entries"] if x["uid"] == c.get("uid")), None)
+        if st["mode"] != "spectra" or e is None:
+            return "" if c.get("fitted") or st["mode"] == "spectra" else T("cp_h_eval")
+        out = [] if e["kind"] == "exp" else [T("cp_h_sim")]
+        if e["kind"] == "exp":
+            s = self.spectrum(e)
+            n = max(1, int(np.ceil(len(s["B"]) / 6000)))             # wie `decimate`
+            out = [T(k) for k, on in (("cp_h_dark", e.get("dark")), ("cp_h_base", bl_method(st) != "off"),
+                                      ("cp_h_smooth", st["smooth"]), ("cp_h_field", self.field_moved(e))) if on]
+            out += [T("cp_h_mean", n=n)] if n > 1 else []
+            j = i * n + (n - 1) // 2                          # mittlerer der gemittelten Messpunkte
+            if st["normalize"]:
+                out.append(T("cp_h_norm"))
+            if not out or j >= len(s["B"]):
+                return ", ".join(out)
+            v, how = f"B = {s['B'][j]:.2f} mT, I = {s['I'][j]:.4g}", T("cp_in_fig", how=", ".join(out))
+            return T("cp_file", v=v) + "; " + how if n == 1 else how + "; " + T("cp_file_one", v=v)
+        return ", ".join(out + ([T("cp_h_norm")] if st["normalize"] else []))
+
+    def field_moved(self, e):
+        """Feldachse dieser Messung umgerechnet (Referenzfrequenz) oder über die Referenz verschoben?"""
+        dB, target = self.calibration_shift()
+        return bool(self.st.get("ref_freq") and self.spectrum(e)["meta"].get("mw_GHz")) or bool(dB and e["uid"] != target)
