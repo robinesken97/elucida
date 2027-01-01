@@ -1445,7 +1445,7 @@ class Topic(QWidget):
 
     def field(self, text, *widgets, tip="", unit=""):
         """Zeile „Beschriftung … Feld(er)“; -> Widget der Zeile (zum Ein- und Ausblenden)."""
-        w = FieldRow()
+        w = FieldRow(self)                                   # gleich am Platz: jedes Umhängen gestaltet die Zeile samt Feldern neu
         h = QHBoxLayout(w)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(8)
@@ -1476,7 +1476,7 @@ class Topic(QWidget):
 
     def below(self, text, widget, tip=""):
         """Lange Texte: Beschriftung oben, darunter das Feld in voller Breite; -> Widget der Zeile."""
-        w = FieldRow()
+        w = FieldRow(self)
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(ROW_GAP)

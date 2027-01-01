@@ -2007,17 +2007,23 @@ class EmptyGuide(QFrame):
         if panel is not None:
             self.panel = panel
         self.label.setText(guide_html(self.key, panel=self.panel))
-        self.fit_width()
+        if self.isVisible():                                 # sonst misst `showEvent`, mit der richtigen Schrift
+            self.fit_width()
+
+    WIDTHS = {}                                              # (Text, Schrift) -> Breite: ein Neuaufbau misst nicht noch einmal (15 ms)
 
     def fit_width(self):
         """Feld so breit wie die längste Zeile (höchstens 560 px) – mit der Schrift nach dem Stylesheet."""
-        from PySide6.QtGui import QTextDocument
-        doc = QTextDocument()
-        doc.setDefaultFont(self.label.font())
-        doc.setDocumentMargin(0)
-        doc.setHtml(self.label.text())
-        doc.setTextWidth(560)
-        self.label.setMaximumWidth(max(280, min(560, int(doc.idealWidth()) + 6)))
+        key = self.label.text(), self.label.font().key()
+        if key not in self.WIDTHS:
+            from PySide6.QtGui import QTextDocument
+            doc = QTextDocument()
+            doc.setDefaultFont(self.label.font())
+            doc.setDocumentMargin(0)
+            doc.setHtml(self.label.text())
+            doc.setTextWidth(560)
+            self.WIDTHS[key] = max(280, min(560, int(doc.idealWidth()) + 6))
+        self.label.setMaximumWidth(self.WIDTHS[key])
 
     def showEvent(self, ev):
         self.fit_width()
