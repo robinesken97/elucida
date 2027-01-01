@@ -95,10 +95,11 @@ class OverlayFigure(X.SimpleFigure):
         size = core.legend_size(self.cfg) * scale
         self.legend = self.ax.legend(handles=handles, loc=tuple(loc) if loc else "upper center", ncols=1 if len(handles) > 3 else len(handles),
                                      fontsize=size, frameon=False, handlelength=1.4, borderaxespad=0.3, columnspacing=1.4)
-        w, full = self.legend.get_window_extent(self._renderer()).width, self.fig.bbox.width
+        room = 2.4 * core.axis_title_size(self.cfg) / 72 * self.fig.dpi if self.cfg.get("letter") else 0.0       # Buchstabe des Felds oben links
+        w, full = self.legend.get_window_extent(self._renderer()).width, self.fig.bbox.width - 2 * room
         if w > 0.98 * full and len(handles) > 1 and self.legend._ncols > 1:      # zu breit nebeneinander: untereinander
             self.legend.remove()
-            self.legend = self.ax.legend(handles=handles, loc=tuple(loc) if loc else "upper left", fontsize=size, frameon=False, handlelength=1.4,
+            self.legend = self.ax.legend(handles=handles, loc=tuple(loc) if loc else "upper right" if room else "upper left", fontsize=size, frameon=False, handlelength=1.4,
                                          borderaxespad=0.3)
         self.legend.set_draggable(True, use_blit=True, update="loc")
 
@@ -304,7 +305,7 @@ class FitTab(CMP.CompareTab):
             return None
         cfg = self.base_cfg()
         core.setup_fonts(TABS.plt, cfg)
-        cfg.update(xlabel="", ylabel="", legend=True, images=[])
+        cfg.update(xlabel="", ylabel="", legend=True, images=[], letter=bool(self.panel))
         show_h = self.st["show_h"] or self.st["with_h"]
         mols = []
         for x in d["mols"]:

@@ -284,14 +284,15 @@ class XYTab(CMP.CompareTab):
             xf = np.array([x.min(), x.max()])                 # nur zwischen den Punkten, nie darüber hinaus
             curves.append({"x": xf, "y": f["a"] + f["b"] * xf, "color": "black", "ls": "--", "lw": 1.0, "label": None, "tag": "linear fit"})
         ends = np.concatenate([y, curves[-1]["y"]]) if f else y
-        for k, v, pad in (("xlim", x, 0.1), ("ylim", ends, 0.12)):
+        need = 2.2 * core.label_kw(cfg)["fontsize"] / 72 / (cfg["figsize_in"][1] * 0.75) if st["names"] else 0.0      # Name unter dem tiefsten Punkt
+        for k, v, pad in (("xlim", x, 0.1), ("ylim", ends, max(0.12, need / (1 - 2 * need)))):
             h = float(np.ptp(v)) or abs(float(v[0])) * 0.2 or 1.0
             cfg[k] = [float(v.min()) - pad * h, float(v.max()) + (pad + (0.06 if k == "ylim" else 0.0)) * h]
         if not st["x_auto"]:
             cfg["xlim"] = [st["x_min"], st["x_max"]]
         x0, x1 = cfg["xlim"]
         for lab in labels:                                   # Seite: weg von der Geraden; am Rand nach innen, damit der Name ganz im Bild steht
-            p, half = lab.pop("_p"), 0.5 * core.label_kw(cfg)["fontsize"] * 0.6 * len(lab["text"]) / (72 * cfg["figsize_in"][0] * 0.8)
+            p, half = lab.pop("_p"), 0.5 * core.label_kw(cfg)["fontsize"] * 0.6 * len(lab["text"]) / (72 * cfg["figsize_in"][0] * (0.7 if self.panel else 0.8))
             at = (p["x"] - x0) / ((x1 - x0) or 1.0)
             under = f and p["y"] < f["a"] + f["b"] * p["x"]
             lab["side"] = "right" if at - half < 0.015 else "left" if at + half > 0.985 else "below" if under else "above"

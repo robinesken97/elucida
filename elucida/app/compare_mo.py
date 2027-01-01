@@ -31,7 +31,7 @@ class OrbitalsTab(CMP.CompareTab):
     LABEL_CARD = True
     DEFAULT_STATE = dict(TABS.COMMON_DEFAULTS, x_min=0.0, x_max=1.0, ymax=0.0, members=[], values=True, gap=True, pics=False, pic_h=22.0)
     CHECKS = ("values", "gap", "pics")
-    _screen = False
+    _screen, _dry, _ax = False, False, None
 
     def kind_controls(self):
         self.det = QGroupBox(T("cmp_member"))
@@ -104,11 +104,28 @@ class OrbitalsTab(CMP.CompareTab):
         return c["level"] + (f" [{c['prog']}]" if prog and c.get("prog") and c["level"] else "")
 
     def _build(self, fig):
-        self._screen = fig is not None and isinstance(fig.canvas, QWidget)
         try:
+            if self.st["pics"]:
+                self._measure_axes()
+            self._screen = fig is not None and isinstance(fig.canvas, QWidget)
             return super()._build(fig)
         finally:
-            self._screen = False
+            self._screen, self._ax = False, None
+
+    def _measure_axes(self):
+        """Achsengröße in Zoll ohne Bilder: danach richten sich die Bildbreiten (in schmalen Feldern nehmen die Ränder viel Platz)."""
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
+        notes, self._screen, self._dry = list(self._notes), True, True          # Hinweise und Meldungen kommen beim echten Zeichnen
+        try:
+            fig = Figure(figsize=self.base_cfg()["figsize_in"], dpi=TABS.PREVIEW_DPI)
+            FigureCanvasAgg(fig)
+            F = super()._build(fig)
+            if F is not None:
+                (_x, _y, w, h), (fw, fh) = F.ax.get_position().bounds, fig.get_size_inches()
+                self._ax = (w * fw, h * fh)
+        finally:
+            self._notes, self._dry = notes, False
 
     def pictures(self, rows):
         """{(Nummer, „HOMO“/„LUMO“): (Bild, Isowert)}; was im DFT-Tab nicht geladen ist, nennt ein Hinweis."""
@@ -140,8 +157,11 @@ class OrbitalsTab(CMP.CompareTab):
         rows = d["rows"]
         if not rows:
             return None
-        pics = self.pictures(rows) if st["pics"] else {}
+        pics = self.pictures(rows) if st["pics"] and not self._dry else {}
         curves, labels, arrows, names = [], [], [], []
+        ax_w, ax_h = self._ax or [v * 0.84 for v in cfg["figsize_in"]]
+        fs = core.label_kw(cfg)["fontsize"] / 72
+        unit = " eV" if 0.55 * fs * 8 < 0.5 * ax_w / len(rows) else ""      # schmales Feld: die Einheit steht an der Achse
         for k, (m, rec, c) in enumerate(rows):
             homo, lumo = c["mo"]
             for which, e, side in (("HOMO", homo, "below"), ("LUMO", lumo, "above")):
@@ -155,25 +175,28 @@ class OrbitalsTab(CMP.CompareTab):
                 mid = (homo + lumo) / 2
                 arrows += [(k, mid, k, lumo), (k, mid, k, homo)]
                 curves.append({"x": np.array([k, k]), "y": np.array([homo, lumo]), "color": "black", "lw": 0.8, "label": None, "aux": True})
-                labels.append({"key": f"label_gap_{m['key']}", "lam": float(k), "y": mid, "text": c["gap"] + " eV", "side": "right", "off_lines": True})
+                labels.append({"key": f"label_gap_{m['key']}", "lam": float(k), "y": mid, "text": c["gap"] + unit, "side": "right", "off_lines": True})
             several = sum(1 for m2, _r, _c in rows if m2["dir"] == m["dir"]) > 1
             names.append((k, rec["name"] + (f"\n{c['name']}" if several and c.get("name") else "")))
         n, e = len(rows), [v for _m, _r, c in rows for v in c["mo"]]
         span = (max(e) - min(e)) or 1.0
-        text = 0.085 if st["values"] else 0.02
-        pic = st["pic_h"] / 100 if pics else 0.0
+        text = max(0.085, 2.2 * fs / ax_h) if st["values"] else 0.02
+        pic = min(st["pic_h"] / 100, max(0.1, 0.445 - text)) if pics else 0.0       # kleines Feld: Platz zwischen den Niveaus bleibt
+        xlim = [-0.5, n - 0.5] if st["x_auto"] else [st["x_min"], st["x_max"]]
+        wide = 0.94 / abs(xlim[1] - xlim[0]) * ax_w / ax_h    # Platz je Verbindung in Einheiten der Achsenhöhe
+        if pics:                                             # so hoch wird das höchste Bild wirklich: kein leerer Streifen darüber
+            pic = min(pic, max(wide * a["rgba"].shape[0] / a["rgba"].shape[1] for a, _iso in pics.values()))
         pad = text + (pic + 0.02 if pics else 0.03)          # Anteil der Achse über dem höchsten und unter dem tiefsten Niveau
         full = span / (1 - 2 * pad)
-        cfg["xlim"], cfg["ylim"] = [-0.5, n - 0.5] if st["x_auto"] else [st["x_min"], st["x_max"]], [min(e) - pad * full, max(e) + pad * full]
+        cfg["xlim"], cfg["ylim"] = xlim, [min(e) - pad * full, max(e) + pad * full]
         if st["ymax"] != 0:
             cfg["ylim"][1] = st["ymax"]
         (lo, hi), (x0, x1) = cfg["ylim"], cfg["xlim"]
         for (k, which), (asset, _iso) in pics.items():
             at = (rows[k][2]["mo"][which == "LUMO"] - lo) / (hi - lo)
             rh, rw = asset["rgba"].shape[:2]
-            wide = 0.94 / abs(x1 - x0) * cfg["figsize_in"][0] * 0.84 / (cfg["figsize_in"][1] * 0.84)       # Platz in Einheiten der Achsenhöhe
             h = min(pic, wide * rh / rw)
-            w = h * rw / rh * cfg["figsize_in"][1] / cfg["figsize_in"][0]
+            w = h * rw / rh * ax_h / ax_w
             y = at + text if which == "LUMO" else at - text - h
             cfg["images"].append({"file": f"{which}.png", "id": f"{which.lower()}_{rows[k][0]['key']}", "_asset": asset, "width": w, "height": h,
                                   "pos": [(k - x0) / (x1 - x0) - w / 2, y], "keep_width": True})
