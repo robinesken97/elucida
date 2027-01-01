@@ -402,6 +402,19 @@ def order(src):
     return 0 if src == SMOKE.name else 1 if src == PARTS.SOURCE.name else 2
 
 
+def silent(log):
+    """Erster Fehler in einer von Qt gerufenen Methode (`paintEvent`, `eventFilter` …) in einem Protokoll, sonst None."""
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    i = text.find("Error calling Python override of ")
+    if i < 0:
+        return None
+    last = next((x for x in text[i:].splitlines()[1:] if re.match(r"[A-Za-z_.]*(Error|Exception)\b", x)), "")
+    return f"{text[i + 33:].split('(', 1)[0]}: {last}"[:300]
+
+
 def judge(packed, units):
     """-> (Zeilen in Quelltextreihenfolge, Fehlerliste)."""
     rows, bad, per = [], [], {}
@@ -426,6 +439,9 @@ def judge(packed, units):
                 bad.append(f"{p.name}: exit {res['code']} without a FAILED section; see {p.name}.log")
             elif p.proc.returncode not in (0, res["code"], 3):
                 bad.append(f"{p.name}: crash while quitting (exit {p.proc.returncode})")
+        quiet = silent(p.dir.parent / "logs" / f"{p.name}.log")
+        if quiet:                                          # Fehler beim Zeichnen: Qt meldet sie nur, das Bild fehlt oder die App stürzt ab
+            bad.append(f"{p.name}: error inside a Qt callback, see {p.name}.log: {quiet}")
         want = p.want()
         for key, loop in want.items():
             n = per.get(key, []).count(p.name)
