@@ -935,8 +935,9 @@ class CVTab(TABS.FigureTab):
         v.addWidget(self.tbl_res)
         # Scanraten-Analyse als zweite Tabelle, Referenz und Warnungen als eigene Zeilen (vorher eine Textwand unter der
         # Tabelle, Nutzerhinweis 2026-11-13)
-        self.lbl_fit = QLabel(T("cv_fit_title"))
-        self.lbl_fit.setProperty("formlabel", True)
+        self.head_fit = STYLE.RuleTitle(T("cv_fit_head"))
+        v.addWidget(self.head_fit)
+        self.lbl_fit = STYLE.HintLabel(T("cv_fit_title"))
         self.lbl_fit.setWordWrap(True)
         v.addWidget(self.lbl_fit)
         self.tbl_fit = STYLE.summary_grid([T("cv_fit_couple"), T("cv_fit_peak"), "N", T("cv_fit_slope"),
@@ -946,8 +947,7 @@ class CVTab(TABS.FigureTab):
         v.addWidget(self.tbl_fit)
         # D und k⁰ je Paar als eigene kleine Tabelle (vorher zwei Spalten der Regressionstabelle: sie rollte schon bei
         # 1500 px quer); Bewertung kurz, Gründe vollständig im Tooltip der Zelle
-        self.lbl_dk = QLabel(T("cv_dk_title"))
-        self.lbl_dk.setProperty("formlabel", True)
+        self.lbl_dk = STYLE.RuleTitle(T("cv_dk_title"))
         v.addWidget(self.lbl_dk)
         self.tbl_dk = STYLE.summary_grid([T("cv_fit_couple"), "D [cm² s⁻¹]", "k⁰ [cm s⁻¹]", T("cv_dk_status")],
                                          rich=(1, 2))
@@ -956,8 +956,7 @@ class CVTab(TABS.FigureTab):
         self.tbl_dk.horizontalHeaderItem(2).setToolTip(T("cv_fit_k0_tip"))
         v.addWidget(self.tbl_dk)
         # Elektronenzahl n je Welle (Messung, Paar) und aus der Coulometrie; Bewertung kurz, Grund im Tooltip
-        self.lbl_n = STYLE.SciLabel(T("cv_n_title"))      # n kursiv wie k⁰ darüber; eine Zeile wie die Geschwister
-        self.lbl_n.setProperty("formlabel", True)
+        self.lbl_n = STYLE.RuleTitle(T("cv_n_title"))
         v.addWidget(self.lbl_n)
         self.lbl_n_sep = STYLE.HintLabel()               # Grund ohne Zeilen eigene Zeile: ein umbrechender Titel hielt
         self.lbl_n_sep.setWordWrap(True)                 # unter Windows seine alte Höhe (Lücke über der Tabelle)
@@ -2532,7 +2531,7 @@ class CVTab(TABS.FigureTab):
                 if on:
                     self.tbl_dk.item(i, j).setForeground(Qt.darkYellow)
             self.tbl_dk.item(i, 3).setToolTip(dk_tips[i] or dk_rows[i][3])
-        for x, on in ((self.lbl_fit, rows), (self.lbl_dk, dk_rows), (self.lbl_res, getattr(self, "note", ""))):
+        for x, on in ((self.head_fit, rows), (self.lbl_fit, rows), (self.lbl_dk, dk_rows), (self.lbl_res, getattr(self, "note", ""))):
             x.setVisible(bool(on))
         self.lbl_res.setText(getattr(self, "note", "") or "")
         for k, (cnt, tips) in warn.items():

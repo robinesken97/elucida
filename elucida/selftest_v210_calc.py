@@ -251,6 +251,20 @@ def nmr_tab(bench, report, out):
             until(lambda: t.calc.trace.rowCount() == len(t.calc.tables(k)[-1][3]) and t.calc.formula.text() and t.calc.said.text(), f"inputs of {k}")
             until(lambda: t.calc.grids[k].isVisibleTo(t.page_calc) and t.calc.grids[k].rowCount() == n, f"page shows {k}")
         assert t.calc.lbl.textFormat() == Qt.RichText and "\n" not in t.calc.lbl.text()       # mehrere Hinweise: keine rohen Tags
+        # Überschriften der Karten: Linie, Wort, Linie; das Wort mittig über der Karte, der Titel bleibt als Zugangsname
+        from elucida.app import style as STYLE
+        w.resize(1200, 800)
+        pump(0.2)
+        for g_ in (t.calc.g_res, t.calc.g_in):
+            lb = g_._rule
+            assert g_.title() and lb.text() == g_.title() and lb.isVisible() and lb.width() == g_.width() - 2 * STYLE.CARD_PAD
+            assert abs(lb.word_x() + lb.word_width() / 2 - lb.width() / 2) <= 1 and lb.word_x() > 40, (lb.word_x(), lb.word_width())
+        lb = STYLE.RuleTitle("Peaks")                         # mit Knopf rechts daneben mittig über der ganzen Zeile, eng: im freien Teil
+        lb.resize(400, 22)
+        lb.fit(extra=100)
+        assert abs(lb.word_x() + lb.word_width() / 2 - 250) <= 1
+        lb.resize(lb.word_width() + 30, 22)
+        assert 0 <= lb.word_x() <= 15
         # SI und Methodentext, einzeln abschaltbar
         heads = [b[1] for b in t.docx_blocks(out / "v210_img") if b[0] == "heading"]
         assert [h for h in heads if "NMR" in h or "Evans" in h][-3:] == list(__import__("elucida.core.nmr_calc_eval", fromlist=["HEADS"]).HEADS.values()), heads

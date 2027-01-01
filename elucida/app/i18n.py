@@ -2176,8 +2176,8 @@ TEXTS = {
                      "des Hinlaufs. ≈ 1: chemisch reversibel. i_pa/i_pc mit Basislinie (falls eingeschaltet).",
                      "Reverse/forward peak ratio after Nicholson (Anal. Chem. 1966): accounts for the decaying\n"
                      "forward current. ≈ 1: chemically reversible. i_pa/i_pc with baseline (if enabled)."),
-    "cv_ref_note": ("Referenz: {name} bei E½ = {e12} V vs. {el} (ΔE_p = {dep} mV) ≙ {val} V vs. Fc⁰/⁺",
-                    "Reference: {name} at E½ = {e12} V vs. {el} (ΔE_p = {dep} mV) ≙ {val} V vs. Fc⁰/⁺"),
+    "cv_ref_note": ("Referenz: {name} bei E½ = {e12} V vs. {el} (ΔE_p = {dep} mV), entspricht {val} V vs. Fc⁰/⁺",
+                    "Reference: {name} at E½ = {e12} V vs. {el} (ΔE_p = {dep} mV), equal to {val} V vs. Fc⁰/⁺"),
     "cv_ref_own": ("eigene Referenz dieser Messung: E(Fc⁰/⁺) gemessen = {off} V (nicht die für alle)",
                    "own reference of this measurement: E(Fc⁰/⁺) measured = {off} V (not the one for all)"),
     "cv_ref_missing": ("⚠ Referenz nicht gefunden (Messung oder Fenster prüfen) – Achse wie gemessen.",
@@ -2276,9 +2276,10 @@ TEXTS = {
     "cv_acs_n_device": ("Gerät", "instrument"),
     "cv_acs_n_area": ("Fläche der Arbeitselektrode (Diffusion und k⁰)", "working electrode area (Diffusion and k⁰)"),
     "cv_acs_n_polish": ("Politur", "polishing"),
-    "cv_fit_title": ("Scanraten-Analyse: i_p gegen √v (Steigung, Achsenabschnitt, R²) und Steigung von log i_p gegen log v; "
+    "cv_fit_head": ("Scanraten-Analyse", "Scan-Rate Analysis"),
+    "cv_fit_title": ("i_p gegen √v (Steigung, Achsenabschnitt, R²) und Steigung von log i_p gegen log v; "
                      "± = 95-%-Intervall",
-                     "Scan-rate analysis: i_p vs. √v (slope, intercept, R²) and slope of log i_p vs. log v; "
+                     "i_p vs. √v (slope, intercept, R²) and slope of log i_p vs. log v; "
                      "± = 95% interval"),
     "cv_fit_couple": ("Paar", "Couple"),
     "cv_fit_peak": ("Peak", "Peak"),

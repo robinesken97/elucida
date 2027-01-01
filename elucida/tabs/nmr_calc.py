@@ -402,7 +402,7 @@ class CalcPart:
         v.setSpacing(12)
         self.g_res = QGroupBox(T("nc_qnmr"))
         g = QVBoxLayout(self.g_res)
-        g.setContentsMargins(12, 0, 12, 10)
+        g.setContentsMargins(*STYLE.CARD_MARGINS)
         g.setSpacing(8)
         self.fig = MplFigure(figsize=(8, 6), dpi=TABS.PREVIEW_DPI)
         self.canvas = register_canvas(FigureCanvasQTAgg(self.fig))
@@ -434,8 +434,10 @@ class CalcPart:
         g.addWidget(self.lbl)
         v.addWidget(self.g_res)
         self.g_in = QGroupBox(T("nc_trace"))
+        STYLE.rule_titles(self.g_res)
+        STYLE.rule_titles(self.g_in)
         i = QVBoxLayout(self.g_in)
-        i.setContentsMargins(12, 0, 12, 10)
+        i.setContentsMargins(*STYLE.CARD_MARGINS)
         i.setSpacing(8)
         i.addWidget(self.formula)
         self.trace = STYLE.name_table(TraceGrid(), T("nc_trace"), T("nc_trace"), csv=True)
@@ -492,6 +494,7 @@ class CalcPart:
         self.shown = key or self.shown
         k = self.shown
         self.g_res.setTitle(T(TITLES[k]))
+        STYLE._group_titles.place(self.g_res)
         tabs, r = self.tables(k), (self.result(k) or {}).get("res")
         for name, g in self.grids.items():
             if name != k or not tabs:

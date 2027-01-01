@@ -753,6 +753,8 @@ class MatrixHeader(QWidget):
     def __init__(self, numbered=False):
         super().__init__()
         self.numbered = numbered
+        self.setObjectName("matrixHead")                 # grau und fett wie jeder Tabellenkopf
+        self.setAttribute(Qt.WA_StyledBackground)
         self.setFixedHeight(32)
         h = QHBoxLayout(self)
         h.setContentsMargins(14, 0, 14, 0)

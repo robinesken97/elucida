@@ -2096,7 +2096,8 @@ class Chips(QScrollArea):
         return QSize(sum(c.sizeHint().width() + 8 for c in self.chips), CHIP_H)
 
     def minimumSizeHint(self):
-        return QSize(60 + 2 * self.ARROW if len(self.chips) > 1 else 60 if self.chips else 0, CHIP_H)
+        one = min(max((c.sizeHint().width() for c in self.chips), default=0), 130)       # ein Name passt immer ganz hinein
+        return QSize(one + (2 * self.ARROW if len(self.chips) > 1 else 0), CHIP_H)
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)

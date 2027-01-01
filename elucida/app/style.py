@@ -1328,18 +1328,21 @@ class _CardActions(QObject):
         self.box.adjustSize()
         self.box.move(self.card.width() - CARD_PAD - self.box.width(), 6)      # Mitte der Titelzeile (12 + halbe Zeile)
         self.box.raise_()
+        if self.card.objectName() == "card":                     # `card()`: Titel steht im Layout
+            for t in self.card.findChildren(RuleTitle, "cardTitle", Qt.FindDirectChildrenOnly)[:1]:
+                t.fit(taken=self.box.width() + RuleTitle.AIR)
         lay = self.card.layout()
         if isinstance(self.card, QGroupBox) and lay is not None:
             # Ergebnisseiten nehmen ihrer Karte den Titel (der Reiter nennt ihn schon). Mit Knöpfen bekommt sie die
             # Titelzeile zurück – sonst stünden die Knöpfe im Inhalt –, und der Inhalt beginnt wie in allen Karten darunter.
             bare = not self.card.title() and bool(self.title_text)
             if bare and self.title is None:
-                self.title = QLabel(self.title_text, self.card, objectName="cardTitle")
+                self.title = RuleTitle(self.title_text, self.card)
                 self.top0 = lay.contentsMargins().top()
             if self.title is not None:
                 self.title.setVisible(bare)
-                self.title.adjustSize()
-                self.title.move(CARD_PAD, 12)
+                self.title.setGeometry(CARD_PAD, 9, self.card.width() - 2 * CARD_PAD, 22)
+                self.title.fit(taken=self.box.width() + RuleTitle.AIR)
                 m = lay.contentsMargins()
                 want = self.top0 + (22 if bare else 0)           # Inhalt 39 unter der Kartenkante wie mit Titel
                 if m.top() != want:
@@ -1389,13 +1392,12 @@ def text_head(label, *buttons):
     h = QHBoxLayout(w)
     h.setContentsMargins(0, 4, 0, 0)
     h.setSpacing(6)
-    lb = QLabel(label)
-    lb.setProperty("formlabel", True)
-    h.addWidget(lb)
-    h.addStretch(1)
+    lb = RuleTitle(label)
+    h.addWidget(lb, 1)
     for b in buttons:
         _head_button(b)
         h.addWidget(b)
+    lb.fit(extra=sum(b.sizeHint().width() + h.spacing() for b in buttons))
     return w
 
 
@@ -1414,9 +1416,7 @@ def card(title):
     v.setContentsMargins(CARD_PAD - 1, 12, CARD_PAD - 1, 12)   # Inhalt bündig mit QGroupBox (Rahmen 1 + Innenrand 16)
     v.setSpacing(10)                                         # Titel – Inhalt wie in QGroupBox
     head = QHBoxLayout()
-    t = QLabel(title, objectName="cardTitle")
-    head.addWidget(t)
-    head.addStretch(1)
+    head.addWidget(RuleTitle(title), 1)
     v.addLayout(head)
     body = QWidget()
     v.addWidget(body)
@@ -2360,6 +2360,118 @@ class SciLabel(QLabel):
         return getattr(self, "_plain", QLabel.text(self))
 
 
+class RuleTitle(SciLabel):
+    """Überschrift einer Karte oder Tabelle: Linie, Wort, Linie, überall wie die Zwischenüberschriften der Karten rechts
+    (`panel.Head`, Nutzerwunsch 2027-01-01). Das Wort steht mittig über der ganzen Zeile, auch wenn rechts Knöpfe sitzen;
+    wird es eng, mittig im freien Teil. taken: Breite der Knöpfe innerhalb des Felds, extra: rechts daneben."""
+    AIR = 12
+
+    def __init__(self, text="", parent=None):
+        self.taken, self.extra, self._doc = 0, 0, None
+        super().__init__(text)
+        self.setObjectName("cardTitle")
+        if parent is not None:
+            self.setParent(parent)
+
+    def setText(self, text, plain=False):
+        self._doc = None
+        super().setText(text, plain)
+        self.updateGeometry()
+
+    def fit(self, taken=None, extra=None):
+        self.taken = self.taken if taken is None else taken
+        self.extra = self.extra if extra is None else extra
+        self.update()
+
+    def doc(self):
+        """Der gesetzte Text; selbst gezeichnet, weil `QLabel` seine Breite zwischenspeichert."""
+        from PySide6.QtGui import QTextDocument
+        if self._doc is None:
+            self._doc = QTextDocument(self)
+            self._doc.setDocumentMargin(0)
+            self._doc.setDefaultFont(self.font())
+            self._doc.setHtml(f"<span style='color:{colors()['head']}'>{sci(self.text()) if '<' not in self.text() else self.text()}</span>")
+        return self._doc
+
+    def word_width(self):
+        return int(self.doc().idealWidth() + 0.99) if self.text() else 0
+
+    def word_x(self):
+        free, word = self.width() - self.taken, self.word_width()
+        x = (self.width() + self.extra - word) // 2
+        return max(x if x + word + self.AIR + 16 <= free else (free - word) // 2, 0)
+
+    def sizeHint(self):
+        return QSize(self.word_width(), self.fontMetrics().height() + 4)
+
+    def minimumSizeHint(self):
+        return QSize(min(self.word_width(), 40), self.sizeHint().height())
+
+    def changeEvent(self, ev):
+        super().changeEvent(ev)
+        if ev.type() in (QEvent.FontChange, QEvent.StyleChange):
+            self._doc = None
+            self.updateGeometry()
+
+    def paintEvent(self, _ev):
+        if not self.text():
+            return
+        p, d, x, word = QPainter(self), self.doc(), self.word_x(), self.word_width()
+        y, c, end = self.height() // 2, QColor(colors()["hair"]), self.width() - self.taken
+        p.save()
+        p.translate(x, (self.height() - d.size().height()) / 2)
+        d.drawContents(p)
+        p.restore()
+        if x - self.AIR >= 8:
+            p.fillRect(QRect(0, y, x - self.AIR, 1), c)
+        if end - x - word - self.AIR >= 8:
+            p.fillRect(QRect(x + word + self.AIR, y, end - x - word - self.AIR, 1), c)
+
+
+class _GroupTitles(QObject):
+    """Titel der Karten (QGroupBox) als `RuleTitle`: liegt auf der Titelzeile, der Titel selbst bleibt (Zugangsname,
+    `title()`), das Stylesheet zeichnet ihn durchsichtig. Ein Filter für alle Karten, angelegt erst beim ersten Zeigen."""
+
+    def eventFilter(self, g, ev):
+        if ev.type() in (QEvent.Show, QEvent.Resize, QEvent.LayoutRequest):
+            try:
+                self.place(g)
+            except RuntimeError:                             # Karte wird gerade gelöscht
+                pass
+        return False
+
+    @staticmethod
+    def place(g):
+        lb, text = g.__dict__.get("_rule"), g.title()
+        if lb is None:
+            if not text or not g.isVisible():
+                return
+            lb = g._rule = RuleTitle(text, g)
+            lb.setAttribute(Qt.WA_TransparentForMouseEvents)
+        if lb.text() != text:
+            lb.setText(text)
+        acts = g.__dict__.get("_actions")
+        lb.setVisible(bool(text))
+        lb.setGeometry(CARD_PAD, 9, g.width() - 2 * CARD_PAD, 22)        # Mitte der Titelzeile wie die Knöpfe rechts
+        lb.fit(taken=acts.box.width() + RuleTitle.AIR if acts is not None else 0)
+
+
+_group_titles = None
+
+
+def rule_titles(root):
+    """Alle Karten mit Titel unter `root`: Titel mittig zwischen zwei Linien. Einklappbare behalten Pfeil und Wort links."""
+    global _group_titles
+    from PySide6.QtWidgets import QGroupBox
+    if _group_titles is None:
+        _group_titles = _GroupTitles(QApplication.instance())
+    for g in ([root] if isinstance(root, QGroupBox) else []) + root.findChildren(QGroupBox):
+        if g.title() and not g.isCheckable() and not g.property("lined") and not any(isinstance(f, Fold) and f.group is g for f in g.children()):
+            g.setProperty("lined", True)
+            g.installEventFilter(_group_titles)
+            _group_titles.place(g)
+
+
 class RichHeader(QHeaderView):
     """Tabellenkopf, der Formelzeichen wie im Satz zeichnet (kursive Größen, tiefgestellte Indizes: Eₚₐ [V], R²).
     Köpfe ohne solche Zeichen zeichnet Qt wie immer. `wrap`: Köpfe zweizeilig (FitGrid, wenn die Tabelle sonst quer rollte)."""
@@ -2374,7 +2486,7 @@ class RichHeader(QHeaderView):
         o.setAlignment(Qt.AlignHCenter)
         o.setWrapMode(QTextOption.WordWrap)
         doc.setDefaultTextOption(o)
-        doc.setHtml(f"<span style='color:{colors()['text2']}'>{h}</span>")
+        doc.setHtml(f"<span style='color:{colors()['text']}'>{h}</span>")
         if width is not None:
             doc.setTextWidth(width)
         return doc
@@ -3091,6 +3203,7 @@ def tidy(root):
     if isinstance(top, QVBoxLayout):                          # Spalte: gleicher Rand und Abstand zwischen Karten
         top.setContentsMargins(COL_PAD, COL_PAD, 0, COL_PAD)   # rechts: Bildlaufleiste (ColumnFit), zusammen COL_PAD
         top.setSpacing(10)
+    rule_titles(root)
     for g in root.findChildren(QGroupBox):                    # Karten: gleicher Innenrand (oben sitzt der Titel)
         if g.layout() is not None and not g.property("flat") and not any(isinstance(f, Fold) and f.group is g for f in g.children()):
             g.layout().setContentsMargins(*((12, 12, 12, 12) if g.objectName() == "resultCard" else CARD_MARGINS))
@@ -3740,10 +3853,16 @@ def _mix(a, b, t):
                                                              (ca.blue(), cb.blue())))).name()
 
 
+def head_color(c):
+    """Grund der Tabellenköpfe: grau abgesetzt wie die Köpfe der Ordnerseite (Nutzerwunsch 2027-01-01: „die Header müssen
+    sich stärker von den Inhalten abheben“), dazu Schrift 600 in Textfarbe."""
+    return _mix(c["text"], c["card"], 0.085)
+
+
 def stylesheet(c, a):
     return f"""
 QFrame#card {{ background: {c['card']}; border: 1px solid {c['border']}; border-radius: 12px; }}
-QLabel#cardTitle {{ font-weight: 600; }}
+QLabel#cardTitle {{ font-weight: 600; color: {c['head']}; background: transparent; }}
 QLabel[formlabel="true"] {{ color: {c['text2']}; }}
 QLabel#valueStrong {{ font-weight: 600; }}                     /* Angabe aus der Verbindung (Summenformel, Molmasse): gut sichtbar */
 QGroupBox QLabel#valueStrong {{ font-weight: 600; }}
@@ -3797,15 +3916,16 @@ QPushButton#tabMore:hover {{ background: {c['hover']}; color: {c['text']}; }}
 QTableWidget, QTableView, QListWidget, QTreeWidget, QPlainTextEdit, QTextEdit {{
     background: {c['field']}; border: 1px solid {c['border']}; border-radius: {FIELD_RADIUS}px; gridline-color: {c['border']};
     selection-background-color: {c['accent']}; selection-color: {c['on_accent']}; }}
-QHeaderView::section {{ background: {c['card']}; color: {c['text2']}; border: none;
+QHeaderView::section {{ background: {head_color(c)}; color: {c['text']}; border: none;
     border-bottom: 1px solid {c['border']}; padding: 4px 6px; }}        /* kein Gitter, auch nicht im Kopf */
-QHeaderView {{ background: {c['card']}; }}                     /* Fläche rechts der letzten Spalte wie der Kopf */
-QTableCornerButton::section {{ background: {c['card']}; border: none; border-bottom: 1px solid {c['border']}; }}
+QHeaderView {{ background: {head_color(c)}; font-weight: 600; }}                     /* Fläche rechts der letzten Spalte wie der Kopf */
+QTableCornerButton::section {{ background: {head_color(c)}; border: none; border-bottom: 1px solid {c['border']}; }}
 QPlainTextEdit, QTextEdit {{ padding: 2px 8px; border-color: {c['control']}; }}   /* Rahmen wie Felder (Windows hell) */             /* Text 13 px vom Rand wie in den einzeiligen Feldern */
 QGroupBox {{ background: {c['card']}; border: 1px solid {c['border']}; border-radius: 12px;
     margin-top: 0; padding: 2.1em 4px 4px 4px; }}
 QGroupBox::title {{ subcontrol-origin: padding; subcontrol-position: top left; left: 12px; top: 9px;
     font-weight: bold; }}
+QGroupBox[lined="true"]::title, QGroupBox[lined="true"]::title:disabled {{ color: transparent; }}
 QGroupBox::title:disabled {{ color: {c['disabled']}; }}
 QCheckBox::indicator, QAbstractItemView::indicator, QGroupBox::indicator {{ width: 16px; height: 16px;
     border: 1px solid {c['check_border']}; border-radius: 5px; background: {c['field']}; }}
@@ -3881,6 +4001,7 @@ QDialog QLineEdit, QDialog QComboBox {{ min-height: 24px; }}    /* Dialoge laufe
 QDialog QSpinBox, QDialog QDoubleSpinBox {{ min-height: 27px; }}
 QGroupBox QWidget {{ font-weight: normal; }}
 QGroupBox QPushButton {{ font-weight: 500; }}
+QGroupBox QHeaderView {{ font-weight: 600; }}
 QGroupBox QPushButton[accent="true"] {{ font-weight: 600; }}
 QGroupBox QGroupBox {{ font-weight: 600; }}
 QLabel#cardHint {{ color: {c['text2']}; background: {c['card']}; border: 1px solid {c['border']};
@@ -3940,6 +4061,9 @@ QPushButton#ghost:hover {{ background: {c['hover']}; color: {c['text']}; }}
 QPushButton#addCard {{ background: transparent; border: none; border-radius: 12px; color: {c['text2']}; }}   /* Rand: DashedFrame */
 QPushButton#addCard:hover {{ background: {c['card']}; color: {c['text']}; }}
 QPushButton#addCard QLabel {{ background: transparent; }}
+QWidget#matrixHead {{ background: {head_color(c)}; border: none; border-bottom: 1px solid {c['border']};
+    border-top-left-radius: 11px; border-top-right-radius: 11px; }}
+QWidget#matrixHead QLabel {{ color: {c['text']}; font-weight: 600; }}
 QWidget#matrixPanel, QFrame#matrixPanel {{ background: {c['card']}; border: 1px solid {c['border']}; border-radius: 12px; }}
 QWidget#matrixRow {{ background: transparent; border: none; border-top: 1px solid {c['border']}; border-radius: 0; }}
 QWidget#matrixRow:hover {{ background: {c['hover']}; }}

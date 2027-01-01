@@ -273,7 +273,7 @@ class SynthPanel(DrawPanel, SYN.SynthTab):
         self.ed_proc.setMaximumHeight(16777215)
         self.ed_proc.setMinimumHeight(110)
         v.addWidget(self.ed_proc, 1)
-        self.h_check = P.label(T("pan_syn_check"), "text", strong=True)
+        self.h_check = STYLE.RuleTitle(T("pan_syn_check"))
         v.addWidget(self.h_check)
         self.lbl_check.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.check_scroll = _TextScroll(self.lbl_check, 112)   # viele Reagenzien: rollt, statt den Text zu verdrängen
