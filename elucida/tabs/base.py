@@ -1537,6 +1537,21 @@ def _step_titles(i):
     return {n: {pair[i] for pair in TEXTS_.values() if pair[0] in names} for n, names in STEP_TITLES.items()}
 
 
+class NoSteps:
+    """Ersatz für `StepColumn`, wenn die linke Spalte nur den Zustand trägt (neue Oberfläche): die Karten bleiben, wo sie sind,
+    das Verteilen auf Seiten kostete je Tab bis zu 0,1 s. `reveal` setzt der Tab."""
+    pages, buttons, bar, step = (), (), None, 0
+
+    def set_step(self, k, remember=True):
+        pass
+
+    def refresh(self):
+        pass
+
+    def reveal(self, widget):
+        pass
+
+
 class StepColumn(QObject):
     """Linke Spalte in Schritten: verteilt die Karten von `content` (QVBoxLayout) nach STEP_TITLES auf bis zu drei
     Seiten und setzt die Schrittleiste fest über die Spalte (`column` = Layout aus Spalte und Fußleiste). Die Karten
@@ -2388,6 +2403,10 @@ class FigureTab(OwnRanges, QWidget):
         cv.addWidget(ls, 1)
         left = QWidget()
         ls.setWidget(left)
+        raw = self.RAW_COLUMN                              # Spalte trägt nur den Zustand und ist nie zu sehen
+        if raw:
+            left.setProperty("tidied", True)
+            STYLE.stays_hidden(left_col)
         self.lv = QVBoxLayout(left)
         self.build_controls()
         self.grp_common = self.common_box()
@@ -2405,9 +2424,12 @@ class FigureTab(OwnRanges, QWidget):
         hint.setContentsMargins(STYLE.CARD_PAD, 0, STYLE.CARD_PAD, 0)    # nicht breiter als der Karteninhalt
         self.lv.addWidget(hint)
         self.lv.addStretch(1)
-        align_forms(left.findChildren(QFormLayout))
+        if not raw:
+            align_forms(left.findChildren(QFormLayout))
         self.folds, self._to_right = [], []
         self.arrange()                                   # einklappen / Zeilen gruppieren / Ergebnisse nach rechts
+        if raw and any(g.findChildren(QFormLayout) for g, _t in self._to_right):     # Formulare auf Ergebnisseiten sieht man
+            align_forms(left.findChildren(QFormLayout))
         self.tf_card = None
         # Schrift und Rahmen: letzte Karte im Schritt Darstellung (nicht im Reaktionspfad: dort gilt das Format des Projekts)
         if self.TEXT_OPTS and hasattr(main, "update_text_format"):
@@ -2430,13 +2452,12 @@ class FigureTab(OwnRanges, QWidget):
         if cap is not None:
             self.lv.removeWidget(cap)
             cap.setParent(None)
-        if self.RAW_COLUMN:
-            left.setProperty("tidied", True)
         STYLE.tidy(left)
         det = getattr(self, "det", None)                 # Einstellungen des gewählten Eintrags: erst nach Auswahl
         if isinstance(det, QGroupBox):
             STYLE.hint_when_disabled(det, T("card_select_first", t=det.title()))
-        ls.setWidgetResizable(True)
+        if not raw:                                       # misst den ganzen Inhalt
+            ls.setWidgetResizable(True)
         ls.setFrameShape(QFrame.NoFrame)
         ls.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         # Fußleisten bleiben sichtbar, auch wenn die Spalte gescrollt wird. Links: Zurücksetzen ▾ · Vorlagen ▾ … Weiter;
@@ -2464,14 +2485,14 @@ class FigureTab(OwnRanges, QWidget):
             self.btn_export.hide()                        # alte Oberfläche: Exportieren im Tab „Export“, Strg+E bleibt
         bar = side_bar(b_reset, self.btn_presets, self.btn_next, stretch_at=2)
         cv.addWidget(bar)
-        self.steps = StepColumn(left, cv, self.STEP_LABELS, settings=self.main.settings, name=self.STATE_KEY,
-                                next_button=self.btn_next,
-                                changed=lambda page: any(f.changed is not None and f.changed() for f in self.folds
-                                                         if page.isAncestorOf(f.group)))
+        self.steps = NoSteps() if raw else StepColumn(
+            left, cv, self.STEP_LABELS, settings=self.main.settings, name=self.STATE_KEY, next_button=self.btn_next,
+            changed=lambda page: any(f.changed is not None and f.changed() for f in self.folds if page.isAncestorOf(f.group)))
         # so breit wie der Inhalt, sonst schneidet die Spalte rechts ab (macOS blendet die Leiste aus); nach dem ersten
         # Anzeigen neu bestimmt (fit_left), weil Qt vor dem Stylesheet andere (unter Windows größere) Breiten meldet
         self._left_parts = (left, bar, ls, left_col)
-        left_col.setMinimumWidth(self._left_width())
+        if not raw:
+            left_col.setMinimumWidth(self._left_width())
         self.host = CanvasHost(self.canvas, self.fig, page=True)
         # Leer-Zustand: Anleitung (was herauskommt, welche Dateien, Schritte) statt einer weißen Abbildung
         act = getattr(self, self.GUIDE_ACTION[1], None) if self.GUIDE_ACTION else None
@@ -2514,7 +2535,7 @@ class FigureTab(OwnRanges, QWidget):
         self.kpi_box = kpi_corner(self.right_tabs)        # Ergebnis auf einen Blick, rechts in der Reiterzeile
         self.right_tabs.currentChanged.connect(lambda *_: self.refresh_summary())
         split.setSizes([left_col.minimumWidth(), 900])
-        self.column_fit = STYLE.fit_column(left, ls, bar, left_col, split)
+        self.column_fit = None if raw else STYLE.fit_column(left, ls, bar, left_col, split)
         self._render_pending, self._first_done, self._after_first = False, False, []
         self.sync_caption_bar()
         self.steps.refresh()
@@ -2935,7 +2956,8 @@ class FigureTab(OwnRanges, QWidget):
 
     def fit_left(self):
         """Linke Spalte auf ihre tatsächliche Mindestbreite (STYLE.ColumnFit, läuft auch von selbst bei Änderungen)."""
-        self.column_fit.fit()
+        if self.column_fit is not None:
+            self.column_fit.fit()
 
     # -- linke Spalte ordnen (Karten) -------------------------------------------
     def group_titled(self, key):

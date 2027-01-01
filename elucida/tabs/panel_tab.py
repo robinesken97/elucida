@@ -133,12 +133,13 @@ class PanelTab:
     CAN_MOVE = True                                          # Reihenfolge der Chips wählbar?
     SKIP = ()                                                # was es hier nicht gibt: axes, texts, font, size
     OPEN = "axes"                                            # Thema, das beim ersten Mal offen ist
+    RAW_COLUMN = True                                        # die bisherige Spalte bleibt verborgen und ungestaltet (`FigureTab`)
     TOPIC_PAGES = {}                                         # Thema -> Seiten, auf denen es gilt (ohne Eintrag: `topic_pages`)
     mover = fig_stop = None                                  # Tastatur in der Abbildung (`panel_move`), entsteht mit dem Rahmen
 
     def __init__(self, main, state):
         super().__init__(main, state)
-        STYLE.tidy(self._split.widget(1) if self.RAW_COLUMN else self)   # Karte und Leiste ordnen sich selbst
+        STYLE.tidy(self._split.widget(1))                    # Karte und Leiste ordnen sich selbst
         self.setProperty("tidied", True)
         self.prepare()
         self.topics, self._places, self._topic, self._el, self._page, self.page_figs = {}, [], None, None, "", {}
@@ -198,6 +199,7 @@ class PanelTab:
         self._enter("")                                      # der Neuaufbau beginnt immer auf der Abbildung
         self.sync_panel()
         self.show_topic(self.pview["open"], save=False)
+        STYLE.unpolished(left_col)
 
     # -- Rahmen: Chips und Ergebnisse oben, Fläche, Fußleiste -------------------------------------------------
     def _build_frame(self):

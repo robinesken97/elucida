@@ -316,7 +316,6 @@ class AutoPanelTab(PanelTab):
     STARTS = {}
     WIDE = ()                                                 # Attribute von Textfeldern in voller Breite unter ihrer Beschriftung
     HEADS = {}                                                # Kartentitel (Schlüssel) → kürzere Zwischenüberschrift
-    RAW_COLUMN = True
 
     def __init__(self, main, state):
         self.auto_rows, self._auto_topics, self.off_of, self.auto_cards = {}, [], {}, None

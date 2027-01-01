@@ -13,7 +13,7 @@ import os
 import re
 
 import shiboken6
-from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QCoreApplication, QEvent, QObject, QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import (QAccessible, QAccessibleAnnouncementEvent, QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplication,
                            QIcon, QImage, QPainter, QPalette, QPen, QPixmap)
 from PySide6.QtSvg import QSvgRenderer
@@ -3283,6 +3283,20 @@ class EntryTable(QTableWidget):
             return super().closeEditor(editor, hint)
         super().closeEditor(editor, D.EndEditHint.NoHint)
         self.focusNextPrevChild(step)
+
+
+def stays_hidden(w):
+    """Behälter, der vorerst (Thema der Karte) oder immer (frühere Spalte) verborgen ist, vor dem Füllen aufrufen: er ist leer
+    schon gestaltet, damit endet hier der Abstieg, mit dem Qt beim ersten Zeigen alle Kinder gestaltet (~0,5 ms je Widget)."""
+    w.hide()
+    w.ensurePolished()
+
+
+def unpolished(w):
+    """Nach dem Füllen eines verborgenen Behälters: jedes neue Widget hat bei Qt seine Gestaltung bestellt, auch verborgen. Die
+    Bestellungen entfallen; was später gezeigt wird, gestaltet Qt dabei von selbst."""
+    for x in w.findChildren(QWidget):
+        QCoreApplication.removePostedEvents(x, QEvent.PolishRequest)
 
 
 def tidy(root):
