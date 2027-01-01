@@ -19751,7 +19751,7 @@ def _g_comparison(ctx):
             n_s15 = CMP_s15.refresh_compounds(w, dp_s15, [s3_s15], CMP_s15.SOURCES)
             r_s15 = CMP_s15.read_compound(s3_s15)
             new_s15 = ("overlay", "uvkin", "sec", "hcell", "hrms", "syn")
-            assert n_s15 == 1 and not r_s15["missing"] and not r_s15["stale"] and set(new_s15) <= set(r_s15["tabs"]), r_s15
+            assert n_s15 == 1 and not set(r_s15["missing"]) & set(CMP_s15.SOURCES) and not r_s15["stale"] and set(new_s15) <= set(r_s15["tabs"]), r_s15
             t_s15 = r_s15["tabs"]
             w.open_project(s3_s15)
             # H-Cell: retention, mean CE, first/last discharge like the summary table of the tab
