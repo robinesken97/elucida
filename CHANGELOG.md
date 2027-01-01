@@ -72,7 +72,7 @@
 - **Reaction paths, Draw freely:** in the chosen **Figure Style**, the composed picture gets the width, fonts and line widths of the publisher, in the export and in the SI. Structures and pictures shrink with it. The drawing itself and its CDXML/CDX stay as drawn.
 - **Export tab, SI Structure of a compound:** a line names the place of the complete SI of the project.
 - **One name:** "Combined SI" is now called "Complete SI" everywhere.
-- **Speed:** The program starts faster, opens tabs faster and draws right after a click. While you type it still waits until you pause. It prepares the tabs with data while you pause, as long as enough memory is free, so the first click on a tab shows it sooner. Switching between light and dark, zooming in 3D pictures and reading large cube, AICD and NICS files are faster. Numbers and figures are unchanged.
+- **Speed:** The program starts faster, opens compounds and tabs faster and draws right after a click. Undo is faster, most of all for moved labels and on the DFT tab. While you type it still waits until you pause. It prepares the tabs with data while you pause, as long as enough memory is free, so the first click on a tab shows it sooner. Switching between light and dark, zooming in 3D pictures and reading large cube, AICD and NICS files are faster. Numbers and figures are unchanged.
 - **Appearance:** headings are centred between two lines in all tabs, table headers are gray and bold, “Include in SI” is a switch in the heading row, and cards use the full height.
 - **Tables in the SI:** more space between the header and the first row.
 
