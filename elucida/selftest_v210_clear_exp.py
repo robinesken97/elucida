@@ -127,6 +127,26 @@ def yields(report):
     report.append("Yield with several reference molecules per product molecule: OK")
 
 
+def yield_field(bench, report):
+    """Feld „Bezugsstoff je Produktmolekül“ steht sichtbar in der Karte; 2 verdoppelt die Ausbeute, 1 wird nicht gespeichert."""
+    from elucida.app.i18n import T
+    w = bench.win
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("syn")
+    t = w.syn_tab
+    pump(0.5)
+    lab = t.f_per.label
+    assert lab.isVisible() and lab.text() == T("syn_per") and "ref_per_product" not in w.syn_state
+    row = next(i for i, r in enumerate(w.syn_state["reagents"]) if r.get("role") == "product")
+    eq = next(c for c in range(t.tbl.columnCount()) if "%" in t.tbl.item(row, c).text())
+    one = float(t.tbl.item(row, eq).text().strip(" %"))
+    t.sp_per.setValue(2)
+    assert abs(float(t.tbl.item(row, eq).text().strip(" %")) - 2 * one) < 1.01 and w.syn_state["ref_per_product"] == 2.0
+    t.sp_per.setValue(1)
+    assert "ref_per_product" not in w.syn_state and float(t.tbl.item(row, eq).text().strip(" %")) == one
+    report.append("Synthesis: reference molecules per product as a visible field: OK")
+
+
 def charge_unit(report, out):
     """Ladung in einer anderen Einheit als C wird abgelehnt statt falsch gelesen."""
     from elucida.app import demo as DEMO
@@ -490,6 +510,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210_clear_exp: H-Zelle
             hcell(bench(), report)
+        with section:
+            # v210_clear_exp: Synthese, Feld für die Ausbeute
+            yield_field(bench(), report)
         with section:
             # v210_clear_exp: Lage der ε-Banden (Hinweis, Neu bestimmen)
             band_note(bench(), report)
