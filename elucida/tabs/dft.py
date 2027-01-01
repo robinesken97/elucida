@@ -9,6 +9,7 @@ Nummerierung: `order` = Atomindizes der Datei in der aktuellen Reihenfolge (None
 """
 from __future__ import annotations
 
+import contextlib
 import re
 import uuid
 from pathlib import Path
@@ -761,6 +762,28 @@ def read_all(r, p, step):
     step()
     last = r.frames_of(p)[-1]
     r.cache(("xyzbonds", p), lambda: bonds_of(last["els"], last["xyz"]))
+
+
+def read_ahead(r, st, step):
+    """Alles lesen, was ein DFT-Tab mit diesem Zustand beim Aufbau und ersten Zeichnen braucht (Vorarbeit in Pausen, `warm`); was
+    sich nicht lesen lässt, meldet der Tab selbst."""
+    from elucida.formats import aicd, calc, nbo
+    st = st or {}
+    todo = [lambda p=p: read_all(r, p, step) for e in st.get("entries") or []
+            for p in (e.get("file"), e.get("molden"), *(o.get("file") for o in e.get("orbitals") or [])) if p]
+    todo += [lambda p=p: r.cache(("nics", p), lambda: calc.parse_nics(calc.read_text(p))) for p in (st.get("nics") or {}).get("files") or []]
+    todo += [lambda p=f["file"]: r.cache(("nbo", p), lambda: nbo.parse_nbo(calc.read_text(p)))
+             for f in (st.get("nbo") or {}).get("files") or [] if f.get("file")]
+    inc = (st.get("acid") or {}).get("inc")
+    if inc:
+        todo.append(lambda: r.cache(("acid_inc", inc), lambda: aicd.read_isoober(calc.read_text(inc))))
+    if XRAY.allowed_style(st.get("style", "mercury"), XRAY.DFT_STYLES, "depth") == "iboview":
+        els = lambda: {x for k, v in r.got.items() if k[0] == "calc" and isinstance(v, dict) for x in v.get("els") or ()}      # noqa: E731
+        todo.append(lambda: [ORB.ibo_sphere_layers((st.get("colors") or {}).get(x) or XRAY.default_color(x, "iboview")) for x in sorted(els())])
+    for fn in todo:
+        step()
+        with contextlib.suppress(Exception):
+            fn()
 
 
 def unread_files(st, cache):

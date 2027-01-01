@@ -61,6 +61,7 @@ from elucida.core import gpu3d as GPU  # noqa: E402
 from elucida.app.i18n import T, get_lang, set_lang  # noqa: E402
 from elucida.tabs import base as TABS  # noqa: E402
 from elucida.app import pace as PACE
+from elucida.app import warm as WARM
 from elucida.app import panel as PANEL  # noqa: E402
 from elucida.app import curve_colors as CCOL  # noqa: E402
 from elucida.app import jobs as JOBS  # noqa: E402
@@ -469,6 +470,7 @@ class MainWindow(QMainWindow):
         self._toast.installEventFilter(self)             # unter der Maus oder mit Fokus läuft die Zeit nicht ab
         self._notice_back, self._failed, self._silent = None, False, False   # Fokus davor (F6); Fehler; ohne Ansage
         self._notice, self.last_notice = None, None       # Einblendung mit Klick-Zielen (notify)
+        self.warmer = WARM.TabWarmer(self)
         self.job_bar = JOBS.JobBar(self)                  # große Dateien im Hintergrund: Fortschritt und „Abbrechen“
         self._notice_timer = QTimer(self, singleShot=True)
         self._notice_timer.timeout.connect(self._notice_done)
@@ -4152,6 +4154,8 @@ class MainWindow(QMainWindow):
         if self._built("export"):                         # Zeilen je Abbildung folgen den Punkten
             self.export_tab.refresh()
         self.sync_main_button()
+        if WARM.ON and self.project_dir:
+            self.warmer.start()                           # Tabs mit Daten in Pausen vorbauen
 
     def _fill_comp_menu(self):
         """Verbindungen des Projekts zum direkten Wechseln (die offene abgehakt); offener Pfad: die Pfade."""
@@ -7104,12 +7108,13 @@ def main():
                    else QSettings(APP_NAME, APP_NAME), os.environ)
     _OWN_SCALE = not had_scale and "QT_SCALE_FACTOR" in os.environ
     install_crash_handler()
-    JOBS.ON = True                                       # große Dateien im Hintergrund (Selbsttest und Werkzeuge: sofort)
+    JOBS.ON = WARM.ON = True                                       # große Dateien im Hintergrund (Selbsttest und Werkzeuge: sofort)
     QApplication.setApplicationName(APP_NAME)
     QApplication.setApplicationVersion(APP_VERSION)
     app = QApplication(sys.argv)
     w = MainWindow()
     w.show()
+    QTimer.singleShot(300, WARM.load_packages)
     if getattr(sys, "frozen", False):                    # nach einem Update: dem Helfer melden, dass diese Version läuft
         QTimer.singleShot(0, w.updates.report_started)
     w.open_start_args(sys.argv[1:])
