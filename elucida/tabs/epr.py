@@ -519,7 +519,7 @@ def fit_first_order(t, I, loss=100.0):
         pass
     ss = float(np.sum((Iu - Iu.mean()) ** 2))
     return {"k": k, "I0": I0, "se_k": se, "ci_k": ci, "n": n, "n_all": len(t), "t0": t0,
-            "r2": 1 - c / ss if ss > 0 else float("nan"), "trend": FO.has_trend(Iu - I0 * e, Iu)}
+            "r2": 1 - c / ss if ss > 0 else float("nan"), "trend": FO.has_trend(Iu - I0 * e, Iu) or FO.end_helps(tu, Iu, c)}
 
 
 def fit_arrhenius(T, k):

@@ -10,6 +10,7 @@ from elucida.core.binding import runs_p
 
 MIN_POINTS = 4                         # k, I0 und I∞: erst ab vier Punkten gibt es ein Intervall
 TREND_P, TREND_REL = 0.05, 1e-3        # Gang: Vorzeichenfolge seltener als 5 %, und mehr als ein Tausendstel des größten Werts
+END_Q = 0.995                          # zweite Prüfung: Endwert verbessert den Fit deutlich (F-Test, 1 %)
 FLAT = 0.02                            # k·t_Ende darunter: im Rauschen nicht von einer Geraden zu trennen, I∞ unbestimmt
 
 
@@ -19,6 +20,20 @@ def has_trend(resid, values):
     if len(r) < 4 or np.sqrt(np.mean(r * r)) <= TREND_REL * np.max(np.abs(v)):
         return False
     return runs_p(r > 0) < TREND_P
+
+
+def end_helps(t, I, ssr):
+    """Beschreibt ein Endwert die Punkte deutlich besser als der Fit auf null (Quadratsumme ssr)? F-Test mit 1 und n − 3
+    Freiheitsgraden, ab fünf Punkten; bei wenigen Punkten ist die Vorzeichenfolge allein blind."""
+    t, I = np.asarray(t, float), np.asarray(I, float)
+    n = len(t)
+    if n < 5 or np.sqrt(ssr / n) <= TREND_REL * np.max(np.abs(I)):
+        return False
+    f = fit_with_end(t, I)
+    if f is None:
+        return False
+    r = I - curve(f, t - f["t0"])
+    return (ssr - float(r @ r)) * (n - 3) > core.t_quantile(END_Q, n - 3) ** 2 * float(r @ r)
 
 
 def fit_with_end(t, I):

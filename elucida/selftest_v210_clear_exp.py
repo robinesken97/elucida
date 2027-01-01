@@ -26,6 +26,10 @@ def first_order(report):
     assert abs(up["k"] - 0.3) < 1e-6 and abs(up["end"] - 0.7) < 1e-6, up
     old = fit_first_order(t, y)
     assert old["k"] < 0.1 and old["trend"] and "end" not in old, old          # ohne Endwert: falsches k, aber gemeldet
+    few = np.arange(6.0)                                           # wenige Punkte: die Vorzeichenfolge allein merkt es nicht
+    assert fit_first_order(few, 0.3 + 0.7 * np.exp(-0.6 * few) + 0.004 * np.array([1, -1, 1, 1, -1, 1]))["trend"]
+    false = sum(fit_first_order(few, np.exp(-0.3 * few) + rng.normal(0, 0.02, 6))["trend"] for _ in range(300))
+    assert false <= 12, false
     good = fit_first_order(t, np.exp(-0.3 * t))
     assert abs(good["k"] - 0.3) < 1e-6 and not good["trend"], good
     for bad in ((t, 1 - 0.01 * t), (t, np.ones(len(t))), (t[:3], y[:3]), (np.zeros(5), y[:5])):
@@ -100,6 +104,14 @@ def band_position(report):
     st = {"layout": {"std": {"label_452": [0.1, 0.2], "inset": [0, 0, 1, 1]}}, "label_over": {"label_452": {"text": "x"}}, "band_cutoff": {"452": 0.8, "300": 1}, "band_hidden": [452]}
     BPOS.move_keys(st, {452.0: 450.0, 300.0: 300.0})
     assert st == {"layout": {"std": {"label_450": [0.1, 0.2], "inset": [0, 0, 1, 1]}}, "label_over": {"label_450": {"text": "x"}}, "band_cutoff": {"450": 0.8, "300": 1}, "band_hidden": [450]}, st
+    flat = np.round(0.35 * _band(12, 30), 6)                        # Plateau der Glättung: früher zwei Stellen für eine Bande
+    flat = np.where(np.abs(X - 450) < 1, 0.35, np.minimum(flat, 0.3496))
+    two = {mode: _evaluate(flat, mode) for mode in ("smooth", "raw")}
+    assert BPOS.place([451.0, 452.0], [dict(x=X, y=flat, c=80, name="")], {"band_pos": "raw", "max_abs_fit": 1.0})[0] == [450.0], two
+    assert len(_near(two["raw"])) == 1, two
+    st = {"layout": {"label_451": [0, 1], "label_452": [1, 1]}, "band_hidden": [452]}
+    BPOS.move_keys(st, {451.0: 450.0, 452.0: 450.0})               # Label der ersten; sichtbar, solange eine sichtbar war
+    assert st == {"layout": {"label_450": [0, 1]}, "band_hidden": []}, st
     report.append("Band position: maximum of the measured spectrum, symmetric bands unchanged, noise does not move it, methods text: OK")
 
 
@@ -327,9 +339,9 @@ def kinetics(bench, report):
     d, wl = bench.out / "input", np.arange(350.0, 601.0)
     d.mkdir(exist_ok=True)
     band, t0, files = np.exp(-((wl - 450) / 30) ** 2), dt.datetime(2026, 4, 1, 9, 0, 0), []
-    for i in range(17):                                            # alle 12 Stunden; erst genug Punkte zeigen einen Gang
-        a = 0.25 + 0.6 * np.exp(-0.2 * i)
-        t = t0 + dt.timedelta(hours=12 * i)
+    for i in range(9):
+        a = 0.25 + 0.6 * np.exp(-0.4 * i)
+        t = t0 + dt.timedelta(days=i)
         files.append(str(DEMO.cary_csv(d / f"kin{i}.csv", [("KIN-20uM", wl, a * band, f"{t:%d.%m.%Y %H:%M:%S}")])))
     w.show_tab("uvkin")
     t = w.uvkin_tab

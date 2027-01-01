@@ -62,10 +62,8 @@ def place(found, spectra, cfg):
     info = {"mode": "raw" if cfg.get("band_pos") == "raw" else "smooth", "found": list(found), "at": {}, "how": {}}
     for p in found:
         lam, how = refine(p, spectra, cfg["max_abs_fit"]) if info["mode"] == "raw" else (p, "smooth")
-        if lam in info["at"].values():                                # zwei Stellen fielen zusammen: die zweite bleibt
-            lam, how = p, "none"
         info["at"][p], info["how"][p] = lam, how
-    return list(info["at"].values()), info
+    return list(dict.fromkeys(info["at"].values())), info             # gleiches gemessenes Maximum (Plateau der Glättung): eine Bande
 
 
 def text(info, cutoff, used):
@@ -86,7 +84,7 @@ def text(info, cutoff, used):
                "spike": "only a single data point exceeded it",
                "none": f"there is no such maximum with `A` ≤ {cutoff:g}"}
         for how, reason in why.items():
-            kept = [fmt_lam(info["at"][p]) for p in auto if info["how"][p] == how]
+            kept = list(dict.fromkeys(fmt_lam(info["at"][p]) for p in auto if info["how"][p] == how))
             if kept:
                 s += f"; at {_list(kept)} nm the position on the smoothed curve was kept, because {reason}"
         out.append(s + ".")
@@ -128,14 +126,18 @@ def move_keys(st, at):
     pairs = {p: q for p, q in at.items() if p != q}
     if not pairs:
         return
+    first = {q: p for p, q in reversed(at.items())}           # zwei alte Lagen derselben Bande: das Label der ersten zählt
+    twice = {f"label_{p:g}" for p, q in at.items() if first[q] != p}
     names = {f"label_{p:g}": f"label_{q:g}" for p, q in pairs.items()}
     nums = {str(int(round(p))): str(int(round(q))) for p, q in pairs.items()}
     def moved(d):                                             # Lagen: je Bildgröße ein Eintrag (ganz alte: flach)
-        return {names.get(k, k): moved(v) if isinstance(v, dict) else v for k, v in d.items()}
+        return {names.get(k, k): moved(v) if isinstance(v, dict) else v for k, v in d.items() if k not in twice}
     for key in ("layout", "label_over"):
         if st.get(key):
             st[key] = moved(st[key])
     if st.get("band_cutoff"):
         st["band_cutoff"] = {nums.get(str(k), str(k)): v for k, v in st["band_cutoff"].items()}
     if st.get("band_hidden"):
-        st["band_hidden"] = sorted(int(nums.get(str(k), k)) for k in st["band_hidden"])
+        hid = {int(k) for k in st["band_hidden"]}             # ausgeblendet bleibt sie nur, wenn es alle alten Lagen waren
+        shown = {int(round(q)) for p, q in at.items() if int(round(p)) not in hid}
+        st["band_hidden"] = sorted({int(nums.get(str(k), k)) for k in hid} - shown)

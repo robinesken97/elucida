@@ -463,7 +463,8 @@ class CVPanelTab(PanelTab, CVTab):
         self.b_pick.setText(T("cancel") if self.btn_ref_pick.isChecked() else T("pan_pick"))
         self.b_pick.updateGeometry()
         try:
-            self.topics["ref"].info = T("pan_vs", ref=self.ref_text(self.reference_offset()[1]))
+            lab = self.reference_offset()[1]
+            self.topics["ref"].info = T("pan_vs", ref="?" if lab == SAID.NO_ELECTRODE else self.ref_text(lab))   # kurz wie im SEC-Tab
         except Exception:                                    # unlesbare Referenzdatei
             self.topics["ref"].info = ""
         self.topics["diffusion"].info = "" if st["rs_area"] > 0 and st["rs_conc"] > 0 else T("pan_missing")
