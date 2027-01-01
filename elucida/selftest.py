@@ -4859,7 +4859,7 @@ def _g_electrochem(ctx):
             st_hc.update(view="capacity", unit="pct", show_ce=True)
             cfg_hc, cv_hc, _, _ = t_hc.figure_spec()
             pts_hc = [c_ for c_ in cv_hc if not c_.get("aux")]
-            assert cfg_hc["ylabel"] == "capacity [%]" and len(pts_hc) == 3 and cfg_hc["right_axis"][1] == "efficiency [%]"
+            assert cfg_hc["ylabel"] == "capacity [% of theoretical]" and len(pts_hc) == 3 and cfg_hc["right_axis"][1] == "efficiency [%]"
             assert abs(pts_hc[0]["y"][0] - 90.0) < 1e-3 and pts_hc[0]["marker"] == "s" and pts_hc[0]["color"] == "#000000"
             assert len(pts_hc[1]["x"]) == 6 and abs(pts_hc[2]["val"][0] - 99.0) < 1e-3
             st_hc["unit"] = "mAh"
@@ -5969,10 +5969,10 @@ def _g_epr_kinetics(ctx):
                 assert [round(r_["T"]) for r_ in ir_] == [100, 104, 108, 112] and ir_[3]["fit"] is None, ir_
                 assert all(abs(r_["fit"]["k"] / k_ - 1) < 0.01 and r_["fit"]["n"] == 6 for r_, k_ in zip(ir_, ks_)), ir_
                 ti_ = t_e.tbl_iso                               # je Temperatur eine Zeile statt Textzeilen
-                rows_i_ = [[ti_.item(r_, c_).text() for c_ in range(6)] for r_ in range(ti_.rowCount())]
+                rows_i_ = [[ti_.item(r_, c_).text() for c_ in range(8)] for r_ in range(ti_.rowCount())]
                 assert [r_[0] for r_ in rows_i_] == ["100 K", "104 K", "108 K", "112 K"] and rows_i_[0][4] == "6 / 6" \
-                    and rows_i_[3][1:] == ["–", "–", "–", "2", T("epr_iso_short")] and not ti_.isHidden() \
-                    and not ti_.isColumnHidden(5) and "100 K" not in t_e.lbl_info.text(), (rows_i_, t_e.lbl_info.text())
+                    and rows_i_[3][1:] == ["–", "–", "–", "2", "–", "–", T("epr_iso_short")] and not ti_.isHidden() \
+                    and not ti_.isColumnHidden(7) and "100 K" not in t_e.lbl_info.text(), (rows_i_, t_e.lbl_info.text())
                 mt_ = t_e.methods_text()
                 assert "Isothermal decays" in mt_ and "ln k against 1/T" not in mt_ and "T = 104.0 K: k = " in mt_ \
                     and "Elucida" not in mt_, mt_
@@ -19926,14 +19926,14 @@ def _g_comparison(ctx):
             rows_h_, _miss = th_.rows()
             assert [r_[1]["name"] for r_ in rows_h_] == ["S3"], rows_h_     # S2 has no H-Cell measurement
             spec_h_ = th_.figure_spec()
-            assert spec_h_ is not None and spec_h_[0]["ylabel"] == "capacity [%]" and spec_h_[0]["right_axis"]
+            assert spec_h_ is not None and spec_h_[0]["ylabel"] == "capacity [% of theoretical]" and spec_h_[0]["right_axis"]
             c3_ = rows_h_[0][2]
             dis_ = [cv_ for cv_ in spec_h_[1] if cv_.get("mfc") == "none"]          # evaluated cycles, then the skipped one (pale)
             assert c3_["skipped"] == 1 and [bool(cv_.get("label")) for cv_ in dis_] == [True, False], (c3_["skipped"], dis_)
             for cv_, on_ in zip(dis_, (True, False)):                              # % of the tab, unscaled
                 assert list(cv_["y"]) == [r_[4] for r_ in c3_["cycles"] if r_[4] is not None and (r_[0] != 1) == on_]
             cap_h_ = th_.si_caption("x")
-            assert cap_h_.startswith("Symmetric charge–discharge H-cell cycling of <b>S3</b>"), cap_h_
+            assert cap_h_.startswith("Charge–discharge H-cell cycling of <b>S3</b>"), cap_h_
             th_.cmb_unit.setCurrentIndex(th_.cmb_unit.findData("mAh"))
             th_.collect()
             assert th_.figure_spec()[0]["ylabel"] == "capacity [mAh]"
@@ -31723,6 +31723,7 @@ def _g_nmr_own(ctx):
                     t_sz.sync_widgets()
                     t_sz.update_ms()
                     return t_sz._ms_line[0]
+                t_sz.st["ms_ionis"] = "ESI"                                             # gewählt: ohne Angabe „HR-MS(+)“
                 assert ms_sz({"formula": "C18H18N2O"}).startswith("HR-MS-ESI(+) calc. C18H19N2O+ [M+H]+ 279.1492")
                 assert t_sz.cmb_part.count() == 0 and t_sz.cmb_adduct.count() == len(IRMS.ADDUCTS) + 1  # ohne Salz wie bisher
                 line_sz = ms_sz({"formula": "[C10H16N]+[PF6]-"})
