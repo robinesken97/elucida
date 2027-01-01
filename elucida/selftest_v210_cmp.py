@@ -174,6 +174,7 @@ def curves(bench, report):
         assert abs(tr["y"][-1] - r["q"]["Q_total"]) < 2e-5 * abs(r["q"]["Q_total"]), (tr["y"][-1], r["q"])
     for tr in TR.traces(recs["S3"], "chrom"):
         c, label = chrom[tr["uid"]]
+        assert tr.get("full") == (len(c["y"]) if len(c["y"]) > len(tr["x"]) else None), (tr.get("full"), len(c["y"]))
         y = np.interp(tr["x"], np.asarray(c["t"]), np.asarray(c["y"]))
         assert tr["what"] == label and np.allclose(tr["y"], y, atol=0.03) and abs(max(tr["y"]) - max(c["y"])) < 1e-3, label
 
@@ -197,6 +198,7 @@ def curves(bench, report):
     assert names(t) == ["S2"] and any("m/z" in n and "S3, S4" in n for n in t._notes), (names(t), t._notes)
     for c in have:                                           # jede Messart zeichnet und hat Unterschrift und Methodentext
         t = show(c)
+        assert ("points shown" in t.methods_text()) == any(r["t"].get("full") for r in t.data()["rows"]), c
         cap = t.si_caption("")
         assert t.F is not None and cap.endswith(".") and t.methods_text() and "**" not in cap and "$" not in cap, (c, cap)
     # Normierung, Faktor, Versatz: nachgerechnet; die CSV behält die Messwerte
@@ -305,7 +307,9 @@ def quantities(bench, report):
     f = t.data()["fit"]
     assert np.allclose([f["b"], f["a"], f["se"], f["r2"]], [b, a, np.sqrt(cov[0][0]), r2]), (f, a, b)
     cap = t.si_caption("")
-    assert "3 points" in cap and "±" in cap and "<i>σ</i>" in cap and "<i>M</i>" in cap and "least-squares" in cap and core_r2(r2) in cap, cap
+    sa = f["se"] * np.sqrt(np.mean(x ** 2))
+    assert np.isclose(sa, np.sqrt(cov[1][1])) and "intercept " + " ± ".join(core_fmt(a, sa)) in cap, (sa, cov, cap)
+    assert "<i>n</i> = 3" in cap and "unweighted" in cap and "values entered by hand" in cap and "molecular formula" in cap and "±" in cap and "<i>σ</i>" in cap and "<i>M</i>" in cap and "least-squares" in cap and core_r2(r2) in cap, cap
     line = next(c for c in t.F.curves if c.get("tag") == "linear fit")
     assert list(line["x"]) == [-0.17, 0.78]                                                     # nie über die Punkte hinaus
     files, bad = bench.export("all", bench.pub)
@@ -336,6 +340,18 @@ def quantities(bench, report):
     d = t.data()
     assert [p["rec"]["name"] for p in d["pts"]] == ["S3"] and any("Ag/AgCl" in n and "S4" in n for n in d["skipped"]), d["skipped"]
     rec["tabs"]["cv"], rec["tabs"]["x_dft"] = (json.loads(v) for v in keep)
+    # andere Bedingungen: Hinweis und Unterschrift nennen beide, gleiche stehen nur einmal da
+    assert not any("S4" in n for n in t.data()["told"]) and "mean of anodic and cathodic" in t.methods_text() and "mathtt" not in rows[0], (t.data()["told"], rows[0])
+    rec["tabs"]["cv"]["cap"]["solvent"] = "MeCN"
+    d, cap = t.data(), plain(t.si_caption(""))
+    assert any("MeCN (S4)" in n and "CH2Cl2 (S3)" in n for n in d["told"]) and "in CH2Cl2 (S3), in MeCN (S4)" in cap and cap.count("0.1 M") == 1, (d["told"], cap)
+    rec["tabs"]["cv"] = json.loads(keep[0])
+    facts(cp, rec)
+    cp, t = page(bench), None
+    cp.open(next(x["uid"] for x in cp.items()[::-1] if x["kind"] == "xy"))
+    pump(0.4)
+    t, rec = cp.tab, next(r for r in cp.records.values() if r["name"] == "S4")
+    ms = {t.page.records[m["dir"]]["name"]: m for m in t.members()}
     t.cmb_q["x"].setCurrentIndex(t.cmb_q["x"].findData("uv_lam"))
     t.timer.stop()
     many = [n for n, m in ms.items() if len(XY.numbers(CMP.auto_value("uv_lam", t.rec(m), m)) or ()) > 1]
@@ -348,6 +364,40 @@ def quantities(bench, report):
     assert next(p for p in t.data()["pts"] if p["rec"]["name"] == many[0])["x"] == want
     cp.save()
     report.append("Comparison quantity vs. quantity: displayed values, own values, line with standard error and R2 recalculated, other scales left out, methods named, exports: OK")
+
+
+def facts(cp, rec):
+    """Eigenschaftstabelle: Fußnote mit Verfahren, Bedingungen und von Hand Eingetragenem; alte Tabellen nur mit Hinweis am Bildschirm."""
+    sc = json.dumps(rec["tabs"]["cv"]["cap"])
+    cp.add("table")
+    pump(0.3)
+    assert cp.item["st"]["table"]["facts"] is True
+    st = dict(table("cv1_e12", "uv_eps", "dft_homo"), facts=True)
+    st["cols"].append({"id": "own", "kind": "free", "head": "IR (CN)", "unit": "cm-1", "group": ""})
+    st["cells"][cp.tab.members()[0]["key"] + "|own"] = "2100"
+    cp.item["st"]["table"] = st
+    cp.build()
+    pump(0.3)
+    t = cp.tab
+    foot = plain(" ".join(CMP_html(n) for n in t.foot_notes()))
+    assert all(w in foot for w in ("cyclic voltammetry", "vs. Fc", "mV s", "Lambert", "calculated at B3LYP", "Entered by hand: IR (CN)")), foot
+    assert not t.differences(), t.differences()
+    next(r for r in cp.records.values() if r["name"] == "S4")["tabs"]["cv"]["cap"]["solvent"] = "MeCN"
+    t.table_changed()
+    assert any("MeCN (S4)" in n and n.startswith("CV") for n in t.differences()) and "MeCN" in t.lbl_foot.text() and "in MeCN (S4)" in plain(" ".join(CMP_html(n) for n in t.foot_notes()))
+    t.cb_facts.setChecked(False)
+    assert t.foot_notes() == [] and "MeCN" in t.lbl_foot.text() and "MeCN" not in t.table_html()
+    next(r for r in cp.records.values() if r["name"] == "S4")["tabs"]["cv"]["cap"] = json.loads(sc)
+
+
+def CMP_html(n):
+    from elucida.app import comparison as CMP
+    return CMP._html(n)
+
+
+def core_fmt(v, e):
+    from elucida.core import uvvis as core
+    return core.fmt_ve(v, e)
 
 
 def orbitals(bench, report):

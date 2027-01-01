@@ -147,7 +147,7 @@ class OrbitalsTab(CMP.CompareTab):
             for which, e, side in (("HOMO", homo, "below"), ("LUMO", lumo, "above")):
                 x = np.array([k - HALF, k + HALF])
                 curves.append({"member": m["key"], "x": x, "y": np.array([e, e]), "val": np.array([e, e]), "color": m["color"], "lw": 2.0, "label": None,
-                               "tag": f"{rec['name']} {which}"})
+                               "tag": f"{rec['name']} {which}", "x_csv": "position in the figure"})
                 if st["values"]:
                     labels.append({"key": f"label_{which.lower()}_{m['key']}", "lam": float(k), "y": e, "text": ev(e), "color": m["color"], "side": side,
                                    "off_lines": True})

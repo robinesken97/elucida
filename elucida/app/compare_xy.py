@@ -12,6 +12,7 @@ import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QGroupBox, QLineEdit, QWidget
 
 from elucida.app import comparison as CMP
+from elucida.app import provenance as PROV
 from elucida.app.i18n import T
 from elucida.app.style import make_form
 from elucida.core import fade as FADE
@@ -183,20 +184,13 @@ class XYTab(CMP.CompareTab):
             return CMP.auto_value(q["key"], rec, m)
         return ((m.get("vals") or {}).get(a) or "").replace(",", ".")
 
+    def auto_key(self, a):
+        """Schlüssel des Tab-Werts an Achse a, leer bei eigenen Werten."""
+        return (self.st[a].get("key") or "") if self.st[a].get("kind") == "auto" else ""
+
     def context(self, a, rec, m):
-        """Was zwei Werte vergleichbar macht -> (Art, Text, muss gleich sein)."""
-        k = self.st[a].get("key") if self.st[a].get("kind") == "auto" else ""
-        k = k or ""
-        if re.fullmatch(r"cv\d+_(e12|epa|epc)", k):
-            return "ref", (CMP.cv_file(rec, m) or {}).get("ref") or "", True
-        if k == "sec_e12":
-            return "ref", (rec["tabs"].get("sec") or {}).get("ref") or "", True
-        for pre, ctx, name in (("dft_", "dft_method", "method"), ("dx_gap", "dft_method", "method"), ("uv_", "uv_solv", "solvent"), ("hx_", "hx_fit", "fit")):
-            if k.startswith(pre) and name == "method":
-                return name, (CMP.MORE.calc(rec, m) or {}).get("level") or CMP.auto_value(ctx, rec, m).lstrip("! "), False
-            if k.startswith(pre):
-                return name, CMP.auto_value(ctx, rec, m), False
-        return "", "", False
+        """Referenz des Potentials an Achse a (muss für alle Punkte gleich sein), sonst leer."""
+        return PROV.facts(self.auto_key(a), rec, m).get("ref", "") if self.auto_key(a) else ""
 
     def axis(self, a, unit=None, ref=""):
         """(Größe als Markup, Einheit als Markup, Achsentext)."""
@@ -235,10 +229,10 @@ class XYTab(CMP.CompareTab):
             if p is None:
                 continue
             bad = next(((a, "unit") for a in "xy" if pts and p["u" + a] != pts[0]["u" + a]), None) or next(
-                ((a, "ref") for a in "xy" if pts and p["c" + a][2] and p["c" + a][1] != pts[0]["c" + a][1]), None)
+                ((a, "ref") for a in "xy" if pts and p["c" + a] != pts[0]["c" + a]), None)
             if bad:
                 a, kind = bad
-                mine, first = (p["u" + a], pts[0]["u" + a]) if kind == "unit" else (CMP.ref_plain(p["c" + a][1]), CMP.ref_plain(pts[0]["c" + a][1]))
+                mine, first = (p["u" + a], pts[0]["u" + a]) if kind == "unit" else (CMP.ref_plain(p["c" + a]), CMP.ref_plain(pts[0]["c" + a]))
                 out.setdefault(T("cmp_xy_out_" + kind, a=a, mine=mine or "–", first=first or "–", names="{names}"), []).append(rec["name"])
                 continue
             pts.append(dict(p, m=m, rec=rec))
@@ -246,12 +240,11 @@ class XYTab(CMP.CompareTab):
         skipped += [T("cmp_xy_" + k, names=", ".join(dict.fromkeys(ns))) for k, ns in why.items() if ns]
         told = []
         for a in "xy":
-            vals = [(p["c" + a][1], p["rec"]["name"]) for p in pts if p["c" + a][0] and not p["c" + a][2]]
-            if len({v for v, _n in vals}) > 1:
-                told.append(T("cmp_cv_vary", what=T("cmp_xy_vary_" + next(p["c" + a][0] for p in pts if p["c" + a][0])),
-                              vals=", ".join(f"{v or T('cmp_cv_unknown')} ({n})" for v, n in vals)))
+            if self.auto_key(a):
+                told += PROV.differ([self.auto_key(a)], [(p["rec"]["name"], p["rec"], p["m"]) for p in pts],
+                                    lambda k: self.quantities().get(k, ("", k))[1])
         d = dict(pts=pts, skipped=skipped, told=list(dict.fromkeys(told)), fit=None)
-        d["ax"] = {a: self.axis(a, pts[0]["u" + a] if pts else None, pts[0]["c" + a][1] if pts and pts[0]["c" + a][2] else "") for a in "xy"}
+        d["ax"] = {a: self.axis(a, pts[0]["u" + a] if pts else None, pts[0]["c" + a] if pts else "") for a in "xy"}
         if self.st["fit"] == "lin" and pts:
             if len(pts) < MIN_POINTS or len({p["x"] for p in pts}) < 2:
                 d["told"].append(T("cmp_xy_fit_few", n=MIN_POINTS))
@@ -377,22 +370,25 @@ class XYTab(CMP.CompareTab):
         ux, uy = (CMP._html(d["ax"][a][1]) for a in "xy")
         unit = f" {uy or '1'} per {ux}" if ux else f" {uy}" if uy else ""
         r2 = f", <i>R</i><sup>2</sup> = {core.r2_text(f['r2'])}" if f["r2"] is not None else ""
-        return f"slope {b}" + (f" ± {se}" if se else "") + unit + f", intercept {f['a']:.4g}".replace("-", "−") + (f" {uy}" if uy else "") + r2
+        x = np.array([p["x"] for p in d["pts"]])                # Standardfehler des Achsenabschnitts aus dem der Steigung
+        a, sa = core.fmt_ve(f["a"], f["se"] * float(np.sqrt(np.mean(x ** 2)))) if f["se"] > 0 and np.any(x) else (f"{f['a']:.4g}".replace("-", "−"), None)
+        return f"slope {b}" + (f" ± {se}" if se else "") + unit + f", intercept {a}" + (f" ± {sa}" if sa else "") + (f" {uy}" if uy else "") + r2
 
-    def conditions(self, d):
-        """Referenz, Methode, Lösungsmittel der Werte; gleiche einmal, sonst je Verbindung."""
-        from elucida.si.lines import chem_html
-        out = []
+    def sources(self, d, full):
+        """Je Achse „Größe: Verfahren, Bedeutung, Bedingungen“ (HTML); gleiche Angaben beider Achsen einmal. full: Methodentext."""
+        out = {}
         for a in "xy":
-            vals = [(p["rec"]["name"], p["c" + a][1]) for p in d["pts"]]
-            kind = next((p["c" + a][0] for p in d["pts"] if p["c" + a][0]), "")
-            if kind == "method":
-                out.append("calculated at " + CMP._per_compound(vals, html.escape))
-            elif kind == "solvent":
-                out.append("in " + CMP._per_compound(vals, chem_html))
-            elif kind == "fit":
-                out.append("capacity loss from a fit of the discharge capacity: " + CMP._per_compound(vals, html.escape))
-        return "; ".join(t for t in dict.fromkeys(out) if t[-3:] != "in " and not t.endswith(("at ", ": ")))
+            key, head = self.auto_key(a), CMP._html(d["ax"][a][0])
+            if not key:
+                text = "values entered by hand"
+            else:
+                src, what = PROV.origin(key)
+                rows = [(CMP._esc(p["rec"]["name"]), p["rec"], p["m"]) for p in d["pts"]]
+                cond = CMP._html(PROV.phrase(key, rows, () if full else ("ref", "program")))
+                text = ", ".join(x for x in ((what if full else ""), ("" if "voltammetry" in cond else src), cond) if x)
+            if text:
+                out.setdefault(text, []).append(head)
+        return "; ".join(f"{' and '.join(hs)}: {t}" for t, hs in out.items())
 
     def si_caption(self, name):
         d = CMP._quiet(self.data)
@@ -400,15 +396,15 @@ class XYTab(CMP.CompareTab):
             return ""
         x, y = (CMP._html(d["ax"][a][0]) for a in "xy")
         h = f"{y} against {x} of {CMP._join_names([p['rec']['name'] for p in d['pts']])}"
-        ref = next((p["c" + a][1] for p in d["pts"][:1] for a in "xy" if p["c" + a][2] and p["c" + a][1]), "")
+        ref = next((p["c" + a] for p in d["pts"][:1] for a in "xy" if p["c" + a]), "")
         if ref:
             from elucida.tabs import cv as CV
             from elucida.tabs import xray as XRAY
             h += " (potentials vs. " + XRAY.to_html(re.sub(r"\$([\^_]\{[^}]*\})\$", r"\1", CV.axis_ref(ref))) + ")"
-        c = self.conditions(d)
-        h += f"; {c}." if c else "."
+        c = self.sources(d, False)
+        h += f". {c}." if c else "."
         if d["fit"]:
-            h += f" Dashed: unweighted linear least-squares fit of the {len(d['pts'])} points ({self.fit_text(d)})."
+            h += f" Dashed: unweighted linear least-squares fit, <i>n</i> = {len(d['pts'])} ({self.fit_text(d)}; ±: standard error from the scatter about the line)."
         return h
 
     @TBL.marks
@@ -417,10 +413,10 @@ class XYTab(CMP.CompareTab):
         d = CMP._quiet(self.data)
         if not d["pts"]:
             return ""
-        t = "The values are plotted as rounded in the respective evaluation."
+        t = f"{self.sources(d, True)}. The values are plotted as rounded in the respective evaluation."
         if d["fit"]:
-            t += (f" A straight line was fitted to the {len(d['pts'])} points by unweighted linear least squares: {self.fit_text(d)}. The error of the slope is its "
-                  "standard error from the fit; uncertainties of the individual values are not included.")
+            t += (f" A straight line was fitted to the {len(d['pts'])} points by unweighted linear least squares: {self.fit_text(d)}. The errors of slope and "
+                  "intercept are standard errors from the scatter of the points about the line; uncertainties of the individual values are not included.")
         return QTextDocumentFragment.fromHtml(t).toPlainText()
 
     def _build_si_page(self):

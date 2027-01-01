@@ -571,6 +571,9 @@ class CurvesTab(CMP.CompareTab):
         fits = [(r["rec"]["name"], r["t"]["fit"]["model"]) for r in rs if self.st["fit"] and r["t"].get("fit")]
         if fits:
             more.append(f"Dashed: {CMP._per_compound(fits, str)} fits.")
+        labs = {r["t"]["lab"] for r in rs if r["t"].get("lab") and r["t"].get("labels")} if self.on("peaks") else ()
+        if labs:
+            more.append(f"Numbers on the curves: {'; '.join(sorted(labs))}.")
         if self.on("scale_bar") and len({r["f"] for r in rs}) > 1:
             more.append("Scale bars give the measured values of each curve.")
         return " ".join([h] + more)
@@ -588,6 +591,9 @@ class CurvesTab(CMP.CompareTab):
                                                                   for n, f, s in facs) + ".")
         if not self.changes(d):
             out.append("The measured values are shown without scaling or offset.")
+        less = [f"{html.escape(r['rec']['name'])} ({sum(v is not None and v == v for v in r['t']['y'])} of {r['t']['full']})" for r in d["rows"] if r["t"].get("full")]
+        if less:
+            out.append("For the figure the lowest and highest measured point of each short section of the curve are used, unchanged; points shown: " + ", ".join(less) + ".")
         return QTextDocumentFragment.fromHtml(" ".join(out)).toPlainText()
 
     def _build_si_page(self):

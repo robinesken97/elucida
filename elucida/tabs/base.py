@@ -86,7 +86,7 @@ def write_curves_csv(path, curves, xlabel, ylabel):
             cols.append(list(c["names"]))
             head.append("name")
         cols += [np.asarray(c["x"], float), np.asarray(c.get("val", c["y"]), float)]
-        head += [f"{name}: {_plain(xlabel)}", f"{name}: {_plain(c.get('ylabel', ylabel))}"]   # eigene: Achse normiert, Werte nicht
+        head += [f"{name}: {_plain(c.get('x_csv', xlabel))}", f"{name}: {_plain(c.get('ylabel', ylabel))}"]   # eigene: Achse normiert, Werte nicht
     n = max((len(c) for c in cols), default=0)
     return TBL.write_csv(path, head, ([c[i] if i < len(c) else None for c in cols] for i in range(n)))
 

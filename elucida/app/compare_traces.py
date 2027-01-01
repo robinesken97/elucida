@@ -43,6 +43,8 @@ def trace(uid, what, x, y, xl, yl, unit="", *, n=None, all_points=False, **more)
     from elucida.app.comparison import _num
     x, y = np.asarray(x, float), np.asarray(y, float)
     xs, ys = ([_num(v) for v in x], [_num(v) for v in y]) if all_points else thin(x, y, n)
+    if not all_points and len(xs) < len(x):                # Zahl der Messpunkte: der Methodentext nennt die Auswahl
+        more.setdefault("full", len(x))
     return dict(uid=str(uid), what=str(what), x=xs, y=ys, xl=xl, yl=yl, unit=unit, **{k: v for k, v in more.items() if v})
 
 
@@ -128,11 +130,13 @@ def hcell(tab):
             uid = f"{e['uid']}:{n}"
             what = (f"{e.get('label', '')}, " if many else "") + f"cycle {n}"
             x, y = joined(parts, 0)
-            out.setdefault("hcell_t", []).append(trace(uid, what, x, y, "t [h]", yl, "V", all_points=True, cond=cond,
+            n_all = sum(len(p[0]) for p in parts)
+            full = n_all if n_all > sum(min(len(p[0]), HALF_POINTS) for p in parts) else None
+            out.setdefault("hcell_t", []).append(trace(uid, what, x, y, "t [h]", yl, "V", all_points=True, cond=cond, full=full,
                                                        how="The time of each half-cycle starts at zero."))
             if all(p[1] is not None for p in parts):
                 x, y = joined(parts, 1)
-                out.setdefault("hcell_q", []).append(trace(uid, what, x, y, "Q [mAh]", yl, "V", all_points=True, cond=cond, how=(
+                out.setdefault("hcell_q", []).append(trace(uid, what, x, y, "Q [mAh]", yl, "V", all_points=True, cond=cond, full=full, how=(
                     "The capacity of each half-cycle was obtained by integrating the recorded current over time (trapezoidal rule), starting at zero.")))
     for r in tab.el.results:
         e = r["e"]
@@ -169,7 +173,8 @@ def hplc(main):
         how = "The mass is given relative to the first data point." if e["kind"] == "tga" and unit == "%" and r["curve"]["unit"] == "mg" else ""
         out.setdefault(e["kind"], []).append(trace(
             e["uid"], e["label"], c["x"], y, cfg["xlabel"], cfg["ylabel"], HP.unit_math(unit) if unit else "", cond="; ".join(tab._conditions(e)),
-            same={"exo": e.get("exo") or "?"} if e["kind"] == "dsc" else {}, vary=vary, labels=labs, how=how))
+            same={"exo": e.get("exo") or "?"} if e["kind"] == "dsc" else {}, vary=vary, labels=labs, how=how,
+            lab={"tga": "mass loss of each step", "chrom": {"t": "retention times in min"}.get(tab.st["peak_labels"], "")}.get(e["kind"], "") if labs else ""))
     return out
 
 
@@ -187,7 +192,7 @@ def hrms(main):
     yl = "relative intensity [%]"
     how = f"Relative to the highest peak between <i>m</i>/<i>z</i> {lo:.2f} and {hi:.2f}."
     out = [trace("meas", head, sticks[0]["x"], sticks[0]["h"], cfg["xlabel"], yl, "%", all_points=True, sticks=True, same=same, cond=html.escape(head),
-                 labels=[[float(q["lam"]), float(q["y"]), q["text"], "above"] for q in labels if q["y"] >= 0], range=[lo, hi], how=how)]
+                 labels=[[float(q["lam"]), float(q["y"]), q["text"], "above"] for q in labels if q["y"] >= 0], range=[lo, hi], how=how, lab="<i>m</i>/<i>z</i>")]
     pat = tab.pattern() if ion else []
     if pat:
         out.append(trace("calc", f"{head}, calc.", [m for m, _ in pat], [v for _, v in pat], cfg["xlabel"], yl, "%", all_points=True, sticks=True,
@@ -206,7 +211,7 @@ def raman(main):
     if tab.st.get("ir_labels"):
         labs = [[float(p["wn"]), float(np.interp(p["wn"], sp["wn"], sp["y"])), IR.wn_text(p["wn"]), "above"] for p in tab.raman_used()]
     return {"raman": [trace("raman", Path(tab.st["ram_file"]).stem, sp["wn"], sp["y"], "Raman shift [cm$^{-1}$]", "intensity [arb. u.]", "arb. u.",
-                            cond=f"<i>λ</i><sub>exc</sub> = {exc}" if exc else "", vary={"laser": exc}, labels=labs)]}
+                            cond=f"<i>λ</i><sub>exc</sub> = {exc}" if exc else "", vary={"laser": exc}, labels=labs, lab="band positions in cm<sup>−1</sup>" if labs else "")]}
 
 
 def pxrd(main):

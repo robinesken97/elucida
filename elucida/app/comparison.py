@@ -2930,6 +2930,11 @@ class TableTab(CompareTab):
         self.cb_transpose.setChecked(bool(self.tb.get("transpose")))
         self.cb_transpose.toggled.connect(self.transpose_toggled)
         f.addRow(T("cmp_layout"), self.cb_transpose)
+        self.cb_facts = QCheckBox(T("cmp_facts"))            # alte Tabellen: aus, bis der Nutzer es einschaltet
+        self.cb_facts.setToolTip(T("cmp_facts_tip"))
+        self.cb_facts.setChecked(bool(self.tb.get("facts")))
+        self.cb_facts.toggled.connect(self.facts_toggled)
+        f.addRow(self.cb_facts)
         self.btn_reset_cell = QPushButton(STYLE.icon("reset"), T("cmp_reset_cell"))
         self.btn_reset_cell.clicked.connect(self.reset_cell)
         f.addRow(T("cmp_cell"), self.btn_reset_cell)
@@ -3280,20 +3285,48 @@ class TableTab(CompareTab):
         self.grid.blockSignals(False)
         self._loading = False
         self.show_cell()
-        foot = self.foot_notes()
+        foot = self.foot_notes() + [_esc("⚠ " + n) for n in self.differences()]      # Hinweis nur hier, nie in der Ausgabe
         self.lbl_foot.setText("<br>".join(_html(n) for n in foot))
         self.lbl_foot.setVisible(bool(foot))
 
     def foot_notes(self):
         """Fußnoten unter der Tabelle (englisch, Markup): Art des Mittels von τ, Fit des Kapazitätsverlusts, Rechnung des Abstands."""
-        cols = [(c["id"], c["key"]) for c in self.tb["cols"] if c["kind"] == "auto" and c["key"] in MORE.SOURCE]
-        if not cols:
-            return []
+        cols = [(c["id"], c["key"]) for c in self.tb["cols"] if c["kind"] == "auto" and (c["key"] in MORE.SOURCE or self.tb.get("facts"))]
         rows = []
         for m in self.drawn():
             own = [k for i, k in cols if f"{m['key']}|{i}" not in self.tb["cells"]]      # überschriebene Zellen: nicht der Wert des Tabs
             rows.append((_esc(self.rec(m)["name"]), self.rec(m), m, own))
-        return MORE.notes([k for _i, k in cols], rows)
+        return MORE.notes([k for _i, k in cols], rows) + (self._facts(rows) if self.tb.get("facts") else [])
+
+    def _facts(self, rows):
+        """Fußnoten zu Verfahren, Bedingungen und von Hand eingetragenen Werten."""
+        from elucida.app import provenance as PROV
+        recs = list(self.page.records.values())
+        head = lambda c: head_of(c, recs).partition(" / ")[0]         # noqa: E731
+        cells, typed = self.tb["cells"], [_esc(r["name"]) + " (row)" for r in self.tb["rows"]]
+        for c in self.tb["cols"]:
+            if c["kind"] != "auto":
+                typed += [head(c)] if any(k.endswith("|" + c["id"]) for k in cells) else []
+                continue
+            names = [_esc(self.rec(m)["name"]) for m in self.drawn() if f"{m['key']}|{c['id']}" in cells]
+            typed += [f"{head(c)} ({', '.join(names)})"] if names else []
+        return PROV.table_notes([(c["key"], head(c)) for c in self.tb["cols"] if c["kind"] == "auto"], rows, typed)
+
+    def differences(self):
+        """Größen dieser Tabelle, deren Werte unter verschiedenen Bedingungen entstanden."""
+        from elucida.app import provenance as PROV
+        out, known = [], auto_columns(list(self.page.records.values()))
+        for c in self.tb["cols"]:
+            if c["kind"] == "auto":
+                rows = [(self.rec(m)["name"], self.rec(m), m) for m in self.drawn()
+                        if f"{m['key']}|{c['id']}" not in self.tb["cells"] and auto_value(c["key"], self.rec(m), m, c)]
+                out += PROV.differ([c["key"]], rows, lambda k: known.get(k, ("", k))[1])
+        return list(dict.fromkeys(out))
+
+    def facts_toggled(self, on):
+        if not self._loading:
+            self.tb["facts"] = bool(on)
+            self.table_changed()
 
     @staticmethod
     def _spans(texts, setter):
@@ -4265,7 +4298,7 @@ class ComparePage(QWidget):
         item = {"uid": uuid.uuid4().hex[:12], "name": f"{T('cmp_kind_' + kind)} {n}", "kind": kind, "st": {}}
         if kind == "table":
             item["st"]["table"] = {"cols": [{"id": uuid.uuid4().hex[:8], "kind": "auto", "key": "formula", "group": ""}],
-                                   "rows": [], "cells": {}, "transpose": False}
+                                   "rows": [], "cells": {}, "transpose": False, "facts": True}
         self.item = item
         self.sync_members(item)
         data["comparisons"] = items + [item]
