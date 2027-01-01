@@ -145,7 +145,7 @@ class CalcPart:
             return None
         p = self.part(key)
         sp = self.spectrum(p.get("uid")) if key == "qnmr" and p.get("uid") else None
-        stamp = (repr(p), self.M(), repr((self.find(p.get("uid")) or {}).get("proc")), sp is None, repr(sp and sp["windows"]))
+        stamp = (repr(p), self.M(), repr((self.find(p.get("uid")) or {}).get("proc")), sp is None, repr(sp and (sp["windows"], sp["repeat"])))
         if self._cache.get(key, (None,))[0] != stamp:
             if key == "evans":
                 d = NCE.evans(p, self.M())

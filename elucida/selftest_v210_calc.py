@@ -166,6 +166,25 @@ def trace(t):
     r = rows("qnmr")
     assert "LB [Hz]" in r and "Baseline" in r, r
     assert r["Molar mass [g mol⁻¹]"][1] == "from the compound" and r["Relaxation correction"][0] == "not applied" and "raw areas" in r["Integrals"][1], r
+    # Kernzahlen aus der Auswertung, Wiederholzeit aus der Messdatei; überschrieben gelten sie als eingetragen
+    was, s = dict(t.st["qnmr"]), t.calc.find(t.st["qnmr"]["uid"])
+    prm = dict(s.get("params") or {})
+    t.qnmr_take("2.41 ppm (3)", 2.38, 2.44, 3.0)
+    t.qnmr_take("6.10 ppm (3)", 6.0, 6.2, 3.0, std=True)
+    s["params"] = dict(prm, aq=3.0, d1=27.0)
+    t.calc_put("qnmr", t1=4.0)
+    r = rows("qnmr")
+    assert r["Nuclei, 2.41 ppm"][1] == r["Nuclei, Standard"][1] == "from the evaluation", r
+    assert r["Repetition time [s]"] == ["30", "from the data file: AQ + D1"] and r["Pulse angle [°]"][1] == "default", r
+    t.calc_put("qnmr", s_N=3.0, repeat=40.0)
+    t.qnmr_sig(len(t.st["qnmr"]["sig"]) - 1, N=3.0)
+    r = rows("qnmr")
+    assert r["Nuclei, 2.41 ppm"][1] == r["Nuclei, Standard"][1] == r["Repetition time [s]"][1] == "entered", r
+    s["params"] = prm
+    t.st["qnmr"] = was
+    t.calc_put("dosy", nucleus="19F")
+    assert "Ξ" in next(v for k, v in rows("dosy").items() if "¹⁹F" in k)[1]
+    t.calc_put("dosy", read=("nucleus",), nucleus="1H")
     r = rows("dosy")
     assert r["Gradient calibration"][0] == "not applied" and r["Particle for r_H"][0] == "assumed" and "source not stated" in r["η [mPa s]"][1], r
     assert r["Pulse sequence"][1] == "read from the data file" and r["Gradient values are"][1].startswith("difflist"), r

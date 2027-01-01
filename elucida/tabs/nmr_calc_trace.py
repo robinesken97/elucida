@@ -106,7 +106,7 @@ def qnmr(p, d, calc, t):
         R.append([f"{t('nc_N')}, {s.get('name') or t('nc_signal_n', n=n)}", f"{s['N']:g}", t("nc_o_eval" if s.get("nf") else "nc_o_typed")])
     name = p.get("s_name") or t("nc_standard")
     for key, label, unit, u in (("s_N", "nc_N", "", None), ("s_m", "nc_m", "mg", "u_sm"), ("s_M", "nc_M", "g mol⁻¹", None), ("s_P", "nc_s_P", "%", "u_sP")):
-        R.val(f"{t(label)}, {name}", key, unit, u)
+        R.val(f"{t(label)}, {name}", key, unit, u, origin=t("nc_o_eval") if key == "s_N" and key in R.read else None)
     if r["kind"] == "purity":
         R.val(f"{t('nc_m')}, {t('nc_sample')}", "m", "mg", "u_m")
         _molar(R, p, calc, t)

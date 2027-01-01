@@ -244,7 +244,7 @@ class CalcTopics(StateFields):
         """Andere Quelle der Integrale: Bereiche und Flächen der alten gelten dort nicht."""
         if (uid or None) == self._part_get("qnmr", "uid"):
             return
-        sig = [{k: s[k] for k in ("N", "name") if s.get(k)} for s in self._part_get("qnmr", "sig") or []]
+        sig = [{k: s[k] for k in ("N", "nf", "name") if s.get(k)} for s in self._part_get("qnmr", "sig") or []]
         self.calc_put("qnmr", uid=uid or None, sig=sig, s_lo=None, s_hi=None, s_I=None)
 
     def qnmr_signals(self):
@@ -264,10 +264,15 @@ class CalcTopics(StateFields):
                 out.append((f"{NCE.ppm(lo, hi, ref)} ppm", lo, hi, None))
         return out
 
+    def qnmr_take(self, t, lo, hi, n, std=False):
+        """Ausgewertetes Signal übernehmen; die Kernzahl behält ihre Herkunft (`nf` am Signal, `from` beim Standard)."""
+        if std:
+            return self.calc_put("qnmr", read=("s_N",) if n else (), s_lo=lo, s_hi=hi, **({"s_N": n} if n else {}))
+        new = dict(lo=lo, hi=hi, N=n, nf=True if n else None, name=t.split(" (")[0])
+        self.calc_put("qnmr", sig=list(self._part_get("qnmr", "sig") or []) + [{k: v for k, v in new.items() if v is not None}])
+
     def qnmr_add(self, at, std=False):
-        put = (lambda t, lo, hi, n: self.calc_put("qnmr", s_lo=lo, s_hi=hi, **({"s_N": n} if n else {}))) if std else \
-            (lambda t, lo, hi, n: self.calc_put("qnmr", sig=list(self._part_get("qnmr", "sig") or []) + [
-                {k: v for k, v in dict(lo=lo, hi=hi, N=n, nf=True if n else None, name=t.split(" (")[0]).items() if v is not None}]))
+        put = lambda *x: self.qnmr_take(*x, std=std)                                                               # noqa: E731
         own = [] if std else [(T("nc_sig_own"), lambda: self.calc_put("qnmr", sig=list(self._part_get("qnmr", "sig") or []) + [{"name": ""}]), "")]
         if not self._calc_raw():
             return own[0][1]()
