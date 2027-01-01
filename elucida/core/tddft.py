@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from elucida.core import broken_axis as BRK
 from elucida.core import energy_draw
+from elucida.core import log_axis as LOG_AXIS
 from elucida.core import uvvis as core
 from elucida.formats.calc import read_text
 
@@ -587,6 +588,8 @@ class SimpleFigure(core.Figure):
         ax.set_ylabel(core.fmt_text(cfg["ylabel"], cfg), fontsize=core.axis_title_size(cfg))
         ax.minorticks_on()
         core.own_ticks(ax, xlim, ylim, cfg)
+        if cfg.get("y_log"):                               # y ist schon log10 (Abklingkurven im Vergleich)
+            LOG_AXIS.ticks(ax, ylim)
         ax.tick_params(which="both", direction=cfg["tick_direction"], top=False, right=False)
         core.set_tick_size(cfg, ax)
         sc = cfg.get("scale", 1.0)

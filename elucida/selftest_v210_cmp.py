@@ -122,6 +122,155 @@ def columns(bench, report):
     report.append("Comparison table: quantum yield, lifetime, capacity loss and orbital gap as in the tabs, recalculated, footnotes, older snapshots untouched: OK")
 
 
+def pick(t, name, n=1, off=()):
+    """Nur die Verbindung `name` (mit n Messungen) und die übrigen außer `off` zeigen."""
+    for m in t.members():
+        m["on"] = t.page.records[m["dir"]]["name"] not in off
+    row = lambda: next(i for i, m in enumerate(t.members()) if t.page.records[m["dir"]]["name"] == name)     # noqa: E731
+    for _ in range(n - 1):
+        t.tbl.setCurrentCell(row(), 1)
+        t.add_measurement()
+    t.fill_members()
+    t.render()
+    pump(0.3)
+    return [m for m in t.drawn() if t.page.records[m["dir"]]["name"] == name]
+
+
+def curves(bench, report):
+    """Messkurven: jede Messart zeigt die Werte ihres Tabs, gleiche Regler, Unpassendes bleibt draußen, Unterschrift nennt jede Änderung."""
+    from elucida.app import comparison as CMP
+    from elucida.app import compare_traces as TR
+    w = bench.win
+    page(bench)                                              # legt S4 an (Kopie von S3)
+    assert w.open_project(bench.prj, ask=False, recent=False)
+    w.show_tab("hcell")
+    pump(0.5)
+    h = w.hcell_tab
+    table_q = {r["cycle"]: r["q_dis"] for r in h.evaluate()[0][2]}      # mAh aus der Kapazitätstabelle der Datei
+    el = {r["e"]["uid"]: r for r in h.el.results}
+    w.show_tab("hplc")
+    pump(0.3)
+    tab = w.hplc_tab
+    chrom = {e["uid"]: (tab.result(e)["curve"], e["label"]) for e in tab.entries() if e["kind"] == "chrom"}
+    w.save_project()
+    # zweite Verbindung mit anderen Bedingungen: andere Referenz, andere Zählrichtung, anderer Laser
+    assert w.open_project(Path(bench.pub) / "S4", ask=False, recent=False)
+    w.hcell_state["ref"] = "Ag/AgCl"
+    next(e for e in w.hplc_state["entries"] if e["kind"] == "dsc")["exo"] = "down"
+    w.irms_state["ram_exc"] = 532.0
+    w.save_project()
+    cp, t = fresh(bench, "curves")
+    recs = {r["name"]: r for r in cp.records.values()}
+    have = [c for c in TR.SOURCE if TR.traces(recs["S3"], c)]
+    assert have == list(TR.SOURCE) and [t.cmb_content.itemData(i) for i in range(t.cmb_content.count())] == have, have
+    # Kapazität unabhängig: Ladung aus I(t) gegen die Kapazitätstabelle der Messdatei
+    for tr in TR.traces(recs["S3"], "hcell_q"):
+        x, y = np.array(tr["x"], float), np.array([np.nan if v is None else v for v in tr["y"]], float)
+        gap = int(np.flatnonzero(np.isnan(y))[0])
+        n = int(tr["uid"].split(":")[1])
+        assert abs(x[gap + 1:].max() - table_q[n]) <= 0.01 * table_q[n] and x[0] == x[gap + 1] == 0, (n, x[gap + 1:].max(), table_q[n])
+    for tr in TR.traces(recs["S3"], "elys_q"):
+        r = el[tr["uid"]]
+        assert abs(tr["y"][-1] - r["q"]["Q_total"]) < 2e-5 * abs(r["q"]["Q_total"]), (tr["y"][-1], r["q"])
+    for tr in TR.traces(recs["S3"], "chrom"):
+        c, label = chrom[tr["uid"]]
+        y = np.interp(tr["x"], np.asarray(c["t"]), np.asarray(c["y"]))
+        assert tr["what"] == label and np.allclose(tr["y"], y, atol=0.03) and abs(max(tr["y"]) - max(c["y"])) < 1e-3, label
+
+    def show(c):
+        t = cp.tab
+        i = t.cmb_content.findData(c)
+        if i != t.cmb_content.currentIndex():
+            t.cmb_content.setCurrentIndex(i)
+        pump(0.3)
+        t.render()
+        return t
+    names = lambda t: [c["label"] or c.get("tag") for c in t.F.curves if c.get("member") and not c.get("aux")]     # noqa: E731
+    # was nicht zusammenpasst: nicht gezeigt (Referenz, exotherme Richtung, Massenbereich) oder genannt (Laser)
+    t = show("hcell_q")
+    assert names(t) == ["S3"] and any("Ag/AgCl" in n and "S4" in n for n in t._notes), (names(t), t._notes)
+    t = show("dsc")
+    assert names(t) == ["S2", "S3"] and any("S4" in n for n in t._notes), (names(t), t._notes)
+    t = show("raman")
+    assert names(t) == ["S3", "S4"] and any("785 nm (S3)" in n and "532 nm (S4)" in n for n in t._notes), t._notes
+    t = show("hrms")
+    assert names(t) == ["S2"] and any("m/z" in n and "S3, S4" in n for n in t._notes), (names(t), t._notes)
+    for c in have:                                           # jede Messart zeichnet und hat Unterschrift und Methodentext
+        t = show(c)
+        cap = t.si_caption("")
+        assert t.F is not None and cap.endswith(".") and t.methods_text() and "**" not in cap and "$" not in cap, (c, cap)
+    # Normierung, Faktor, Versatz: nachgerechnet; die CSV behält die Messwerte
+    t = show("raman")
+    assert t.on("stack") and t.on("normalize")
+    m3 = pick(t, "S3", off=("S2", "S4"))[0]
+    t.tbl.setCurrentCell(t.members().index(m3), 1)
+    t.sp_factor.setValue(2.0)
+    t.sp_shift.setValue(0.5)
+    t.set_axis("x", [1000.0, 1800.0])
+    t.timer.stop()
+    t.render()
+    c = next(c for c in t.F.curves if c.get("member") == m3["key"])
+    x, v = np.asarray(c["x"]), np.asarray(c["val"])
+    at = (x >= 1000) & (x <= 1800)
+    want = 2.0 * (v - v[at].min()) / (v[at].max() - v[at].min())
+    assert np.allclose(c["y"], want + 0.5 * np.ptp(want[at])) and np.allclose(v, TR.traces(recs["S3"], "raman")[0]["y"]), m3
+    cap = t.si_caption("")
+    assert "between 1000 and 1800 cm" in cap and "multiplied by 2" in cap and "offset vertically" in cap and "lowest value" in cap, cap
+    assert t.F.cfg["y_axis"] == "no_numbers" and "2" in t.methods_text()
+    # andere Messart: Faktor und Versatz gehörten zur alten Größe; zurück auf die Vorgaben dieser Messart
+    t = show("decay")
+    assert "factor" not in m3 and "shift" not in m3 and t.on("log") and not t.on("stack") and t.st["stack"] is None
+    c = next(c for c in t.F.curves if c.get("member") == m3["key"])
+    v = np.asarray(c["val"])
+    ok = v > 0
+    assert np.allclose(np.asarray(c["y"])[ok], np.log10(v[ok] / v.max())) and np.isnan(np.asarray(c["y"])[~ok]).all()
+    assert t.F.ax.yaxis.get_major_formatter()(-2.0, 0) == "$\\mathregular{10^{-2}}$"
+    t.set_axis("y", [0.01, 2.0])
+    t.timer.stop()
+    t.render()
+    assert np.allclose(t.F.ax.get_ylim(), [-2.0, np.log10(2.0)]), t.F.ax.get_ylim()
+    t.cb["log"].setChecked(False)
+    t.timer.stop()
+    t.render()
+    assert t.st["log"] is False and np.allclose(t.F.ax.get_ylim(), [0.01, 2.0]) and t.F.cfg["y_axis"] == "numbers"
+    # mehrere Messungen einer Verbindung: jede Zeile eine andere, festgeschrieben, Umordnen vertauscht nichts
+    t = show("hcell_q")
+    ms = pick(t, "S3", 3, off=("S2", "S4"))
+    uids = [m["trace"]["hcell_q"] for m in ms]
+    assert len(set(uids)) == 3 and [n.split(" · ")[1] for n in names(t)] == ["cycle " + u.split(":")[1] for u in uids], (uids, names(t))
+    t.move_row(0, 2)
+    assert [m["trace"]["hcell_q"] for m in ms] == uids
+    t.cb["scale_bar"].setChecked(True)
+    t.cmb_stack.setCurrentIndex(0)
+    t.timer.stop()
+    t.render()
+    assert t.st["stack"] is True and t.F.cfg["scale_bars"][0][2].endswith(" V") and t.F.cfg["y_axis"] == "no_numbers"
+    cp.save()
+    uid = cp.item["uid"]
+    st = json.loads(json.dumps(cp.item["st"]))
+    files, bad = bench.export("all", bench.pub)
+    assert not bad, bad
+    assert {".svg", ".pdf", ".png", ".csv", ".xlsx", ".pptx", ".docx"} <= {f.suffix for f in files}, files
+    head = next(f for f in files if f.suffix == ".csv").read_text(encoding="utf-8-sig").splitlines()[0]
+    assert "Q [mAh]" in head and "E [V vs. Ag^0/+]" in head and "S3 · cycle" in head, head
+    assert "trapezoidal rule" in words(next(f for f in files if f.suffix == ".docx"))
+    # in der Zusammenstellung neben einem anderen Vergleich
+    cp.add("panels")
+    pump(0.4)
+    other = next(x["uid"] for x in cp.items() if x["kind"] == "spectra")
+    for u in (uid, other):
+        cp.tab.add_panel(u)
+        pump(0.5)
+    cap = cp.tab.si_caption("")
+    assert len(cp.tab.F.boxes) == 2 and "Charge" in cap and "trapezoidal" in cap and not any("curves" in n for n in cp.tab._notes), (cap, cp.tab._notes)
+    cp.open(uid)
+    pump(0.4)
+    assert json.loads(json.dumps(cp.item["st"])) == st      # Anschauen ändert nichts
+    assert CMP.default_chapter(cp.item) == "hcell"
+    report.append("Comparison of measured curves: values of the tabs, charge recalculated, normalization, factor, shift, log axis, mismatches left out or named, several "
+                  "cycles of one compound, all exports, composite figure: OK")
+
+
 def run(section, report, out, pub=None):
     b = None
 
@@ -133,6 +282,9 @@ def run(section, report, out, pub=None):
         with section:
             # v210_cmp: neue Spalten der Eigenschaftstabelle
             columns(bench(), report)
+        with section:
+            # v210_cmp: Messkurven aller Messarten in einem Bild
+            curves(bench(), report)
     finally:
         if b is not None:
             b.close()

@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
 
 from elucida import replace_file
 from elucida.app import compare_more as MORE
+from elucida.app import compare_traces as TR
 from elucida.app import curve_colors as CCOL
 from elucida.app import panel as PANEL
 from elucida.app import project as PRJ
@@ -55,7 +56,7 @@ ALL_SOURCES = SOURCES + MORE.EXTRA                  # dazu die weiteren Stände 
 CURVE_POINTS = 600                                  # glatte Kurven (TD-DFT verbreitert): weniger Punkte genügen
 MAX_POINTS = 1500                                  # Kurven im Stand: höchstens so viele Punkte (Datei bleibt klein)
 MAX_CYCLES = 10                                    # CV: Zyklen 1 … 10 je Messung im Stand (dazu der ausgewertete)
-KINDS = ("cv", "spectra", "nmr", "hcell", "uvkin", "table", "panels")   # Reihenfolge im Menü „Neuer Vergleich …“
+KINDS = ("cv", "spectra", "nmr", "hcell", "uvkin", "curves", "table", "panels")   # Reihenfolge im Menü „Neuer Vergleich …“
 KIND_SOURCES = {"cv": ("cv",), "hcell": ("hcell",), "uvkin": ("uvkin",), "table": SOURCES}    # ohne Zustand des Vergleichs: alles, was er lesen könnte
 NORM_MIN = 0.02                                    # Normierungsbereich: Maximum darin mindestens 2 % des Spektrenmaximums
 EPR_NU_TOL = 2e-4                                  # gleiche Mikrowellenfrequenz (relativ), wie der EPR-Tab beim Dunkelspektrum
@@ -83,9 +84,9 @@ def fp_part(state, key):
     dem CV-Tab: dessen Zustand; HRMS: Formel und Zeichnung der Verbindung). Gleich in `write_snapshot` und
     `read_compound`, sonst bliebe ein Eintrag nach einer Änderung dort gültig."""
     part = (state or {}).get(state_key(key))
-    if key == "sec" and (part or {}).get("ref_from_cv"):
+    if key in ("sec", "x_sec") and (part or {}).get("ref_from_cv"):
         return {"sec": part, "cv": state.get("cv")}
-    if key == "hrms":
+    if key in ("hrms", "x_hrms"):
         c = state.get("compound") or {}
         return {"hrms": part, "formula": c.get("formula"), "structure": c.get("structure")}
     if key == "syn":                                      # Ausbeute: die Angabe beim Namen der Verbindung
@@ -725,7 +726,7 @@ def _ready(main, key, st) -> bool:
     aus dem CV-Tab auch dieser (beim Speichern wird nie ein Tab gebaut)."""
     if key in TAB_KEY and not main._built(TAB_KEY[key]):
         return False
-    return not (key == "sec" and (st or {}).get("ref_from_cv") and not main._built("cv"))
+    return not (key in ("sec", "x_sec") and (st or {}).get("ref_from_cv") and not main._built("cv"))
 
 
 def snapshot_path(pdir) -> Path:
@@ -875,6 +876,8 @@ def needs(kind, st=None) -> tuple:
         if st is not None:
             return SPECTRA_SOURCES.get(st.get("content", "eps"), ())
         return tuple(dict.fromkeys(k for v in SPECTRA_SOURCES.values() for k in v))
+    if kind == "curves":
+        return (TR.SOURCE[st["content"]],) if st and st.get("content") in TR.SOURCE else tuple(dict.fromkeys(TR.SOURCE.values()))
     return KIND_SOURCES.get(kind, ())
 
 
@@ -889,6 +892,8 @@ def status(rec, kind, st=None) -> str:
         return "outdated"
     if any(k in rec["missing"] for k in keys):
         return "missing"
+    if kind == "curves":                                  # der Tab hat Daten, aber vielleicht nicht diese Messart
+        return "ok" if any(TR.traces(rec, c) for c in ([st["content"]] if st and st.get("content") else TR.SOURCE)) else "none"
     return "ok" if any(k in rec["tabs"] for k in keys) else "none"
 
 
@@ -928,7 +933,7 @@ def refresh_compounds(main, pdir, dirs, keys=SOURCES):
         for d in dirs:
             if not main.open_in_turn(d, keep):
                 continue
-            for key in tuple(keys) + (("cv",) if "sec" in keys else ()):  # SEC liest evtl. die Referenz des CV-Tabs
+            for key in tuple(keys) + (("cv",) if {"sec", "x_sec"} & set(keys) else ()):  # SEC liest evtl. die Referenz des CV-Tabs
                 if key in TAB_KEY:
                     getattr(main, main._tab_spec(TAB_KEY[key])[0])        # baut den Tab
             if main.autosave(force=True) is False:            # Meldung steht am Fenster; der Stand ist nicht erneuert
@@ -1124,6 +1129,8 @@ def default_chapter(item):
     if item.get("kind") == "spectra":
         c = (item.get("st") or {}).get("content", "eps")
         return "irms" if c == "ir" else "epr" if c in ("epr", "epr_g") else "sec" if c == "sec" else "uvvis"
+    if item.get("kind") == "curves":
+        return TR.CHAPTER.get((item.get("st") or {}).get("content"), "new")
     return "new"
 
 
@@ -4092,6 +4099,8 @@ class ComparePage(QWidget):
             from elucida.app.compare_panels import PanelsTab as cls
         elif kind == "nmr":
             from elucida.app.nmr_stack import NMRStackTab as cls
+        elif kind == "curves":
+            from elucida.app.compare_curves import CurvesTab as cls
         if self.shown_ui and PANEL.enabled(self.main.settings):   # nie gezeigte Seiten (Gesamt-SI, Felder) ohne Oberfläche
             from elucida.app.compare_ui import panel_class
             cls = panel_class(cls)

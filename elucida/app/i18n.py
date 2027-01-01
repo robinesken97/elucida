@@ -4666,8 +4666,8 @@ TEXTS = {
     "cmp_new_spectra": ("Spektren", "Spectra"),
     "cmp_new_table": ("Tabelle", "Table"),
     "cmp_new": ("Neuer Vergleich …", "New comparison …"),
-    "cmp_new_hint": ("CV-Stapel, Spektren, NMR, H-Zelle, UV-Vis-Kinetik oder Eigenschaftstabelle über mehrere Verbindungen "
-                     "hinweg.", "CV stack, spectra, NMR, H-Cell, UV-Vis kinetics or property table across several compounds."),
+    "cmp_new_hint": ("CV-Stapel, Spektren, NMR, H-Zelle, UV-Vis-Kinetik, weitere Messkurven oder Eigenschaftstabelle über mehrere Verbindungen "
+                     "hinweg.", "CV stack, spectra, NMR, H-Cell, UV-Vis kinetics, other measured curves or property table across several compounds."),
     "cmp_new_cv_tip": ("Neuer Vergleich: je Verbindung ein Cyclovoltammogramm, versetzt übereinander",
                        "New comparison: one cyclic voltammogram per compound, stacked"),
     "cmp_new_spectra_tip": ("Neuer Vergleich: UV-Vis- und/oder Emissionsspektren mehrerer Verbindungen in einem Bild",

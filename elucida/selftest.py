@@ -17753,7 +17753,7 @@ def _g_comparison(ctx):
             size_c_ = CMP.snapshot_path(dcmp_ / "S3").stat().st_size
             # ausgedünnte Kurven: Datei bleibt klein (seit Entscheidung 175 vier sichtbare CV-Messungen statt drei: Fc-Messung
             # im Beispiel sichtbar, ~222 kB)
-            assert size_c_ < 300_000, size_c_      # 1.5.0: dazu Overlay, Kinetik, SEC, H-Zelle, HRMS (~250 kB)
+            assert size_c_ < 480_000, size_c_      # 1.5.0: dazu Overlay, Kinetik, SEC, H-Zelle, HRMS (~250 kB)
             r3_ = CMP.read_compound(dcmp_ / "S3")
             assert set(CMP.SOURCES) <= set(r3_["tabs"]) and not r3_["stale"] and not r3_["missing"], r3_
             w.open_project(dcmp_ / "S3")
@@ -19801,7 +19801,7 @@ def _g_comparison(ctx):
             assert t_s15["syn"]["yield"] == "87" and r2_s15["tabs"]["syn"]["yield"] == "95", (t_s15["syn"], r2_s15["tabs"].get("syn"))
             cols_s15 = CMP_s15.auto_columns([r_s15, r2_s15])
             assert {k_ for ks_ in CMP_s15.NEW_COLS.values() for k_ in ks_} <= set(cols_s15)
-            assert all(CMP_s15.col_source(k_) in CMP_s15.SOURCES for k_ in cols_s15 if k_ not in ("formula", "mw", "mp")), \
+            assert all(CMP_s15.col_source(k_) in CMP_s15.ALL_SOURCES for k_ in cols_s15 if k_ not in ("formula", "mw", "mp")), \
                 [k_ for k_ in cols_s15 if CMP_s15.col_source(k_) not in CMP_s15.SOURCES]
             av_s15 = lambda k_, r_=r_s15: CMP_s15.auto_value(k_, r_, {})                     # noqa: E731
             assert (av_s15("hc_ret"), av_s15("hc_n"), av_s15("hrms_dev"), av_s15("hrms_found")) == (

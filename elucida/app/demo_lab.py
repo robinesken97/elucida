@@ -143,6 +143,15 @@ def load(w, inp, name, c):
         e.update(t_unit="min", lam=254.0, cond="C18, MeCN/H2O 70:30, 1 mL min-1", rows=[
             {"id": "0.0", "name": "", "t_R": 3.412, "area": 41.27, "height": 7.86, "percent": 1.0634},
             {"id": "0.1", "name": "", "t_R": 5.876, "area": 3839.52, "height": 512.40, "percent": 98.9366}])
+        # Chromatogramm, TGA und DSC auch hier: der Vergleich „Messkurven“ braucht zwei Verbindungen
+        chrom, tga, dsc = w.hplc_tab.load_files([str(f) for f in (
+            make_chromatogram(d / f"{name}_HPLC.txt", [(3.41, 7.8, 0.055), (5.88, 512.0, 0.07)]),
+            make_tga(d / f"{name}_TGA.txt", 0.4, onset2=214.0), make_dsc(d / f"{name}_DSC.txt", 96.8, 21300 / c["mw"]))])
+        chrom.update(label="HPLC", lam=254.0, base="each", cond="C18, MeCN/H2O 80:20, 1 mL min-1",
+                     peaks=[{"id": "p1", "a": 3.15, "b": 3.8}, {"id": "p2", "a": 5.5, "b": 6.5}])
+        tga.update(label="TGA", rate=10.0, gas="N2", steps=[{"id": "s1", "a": 150.0, "b": 360.0}])
+        dsc.update(label="DSC", exo="up", rate=10.0, gas="N2", peaks=[{"id": "d1", "a": 91.0, "b": 105.0, "base": [70.0, 90.0]}])
+        w.hplc_state["current"] = e["uid"]
         return
     M, M_s = c["mw"], 0.02 * 84.93
     files = [make_chromatogram(d / f"{name}_HPLC.txt", [(4.12, 6.1, 0.055), (6.84, 412.0, 0.075), (8.31, 3.4, 0.09)]),

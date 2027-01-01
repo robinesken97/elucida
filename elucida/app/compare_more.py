@@ -5,13 +5,15 @@ gültig und gleich; nur was die neuen Werte zeigt, meldet „fehlt“ und bietet
 genau so aus dem Tab, wie er ihn zeigt."""
 from __future__ import annotations
 
-from elucida.core import fade as FADE
+from elucida.app import compare_traces as TR
 from elucida.core import uvvis as core
 
 MINUS = "−"
-STATE = {"x_fluo": "fluo", "x_hcell": "hcell", "x_dft": "dft"}      # Stand -> Zustandsschlüssel des Tabs (zugleich Name des Tabs)
+STATE = {"x_fluo": "fluo", "x_hcell": "hcell", "x_dft": "dft", "x_hplc": "hplc", "x_hrms": "hrms", "x_irms": "irms", "x_xray": "xray",
+         "x_sec": "sec"}                                     # Stand -> Zustandsschlüssel des Tabs (zugleich Name des Tabs)
 EXTRA = tuple(STATE)
-PAYLOAD = {"x_fluo": ("phi", "tau"), "x_hcell": ("cells",), "x_dft": ("calcs",)}
+PAYLOAD = {"x_fluo": ("phi", "tau", "traces"), "x_hcell": ("cells", "traces"), "x_dft": ("calcs",),
+           **{k: ("traces",) for k in ("x_hplc", "x_hrms", "x_irms", "x_xray", "x_sec")}}
 # Spalten der Eigenschaftstabelle: Stand -> Schlüssel; Köpfe englisch wie die Ausgabe
 COLS = {"x_fluo": ("fx_phi", "fx_tau"), "x_hcell": ("hx_cycle", "hx_day", "hx_r2", "hx_fit"), "x_dft": ("dx_gap",)}
 HEADS = {"fx_phi": "*Φ*", "fx_tau": "*τ*", "hx_cycle": "Capacity loss per cycle / %", "hx_day": "Capacity loss per day / %",
@@ -31,24 +33,33 @@ def _shown(st):
 def has_data(key, st) -> bool:
     st = st or {}
     if key == "x_fluo":
-        return bool(st.get("decay_file") or str(st.get("phi") or "").strip())
+        return bool(st.get("decay_file") or st.get("exc_file") or str(st.get("phi") or "").strip())
     if key == "x_hcell":
-        return bool(_shown(st))
+        return bool(_shown(st) or _shown(st.get("el") or {}))
     if key == "x_dft":
         return bool(st.get("entries"))
-    return False
+    if key == "x_hplc":
+        return any(e.get("kind") in ("chrom", "tga", "dsc") for e in st.get("entries") or [])
+    if key == "x_xray":
+        return any((e.get("pxrd") or {}).get("file") for e in st.get("entries") or [])
+    return bool(st.get({"x_hrms": "ms_raw", "x_irms": "ram_file", "x_sec": "spec_files"}.get(key)))
 
 
 def raw_files(key, st) -> list:
     """Dateien, aus denen der Eintrag entsteht (fehlt eine, bleibt der letzte Stand)."""
     st = st or {}
     if key == "x_fluo":
-        return _files(st, "decay_file", "irf_file")
+        return _files(st, "decay_file", "irf_file", "exc_file")
     if key == "x_hcell":
-        return [f for e in _shown(st) for f in [e.get("file")] + list(e.get("steps") or [])]
+        return [f for e in _shown(st) for f in [e.get("file")] + list(e.get("steps") or [])] \
+            + [e.get(k) for e in _shown(st.get("el") or {}) for k in ("file", "blank")]
     if key == "x_dft":
         return [e.get("file") for e in _shown(st)]
-    return []
+    if key == "x_hplc":
+        return [e.get("file") for e in st.get("entries") or [] if e.get("kind") in ("chrom", "tga", "dsc")]
+    if key == "x_xray":
+        return [f for e in st.get("entries") or [] if (e.get("pxrd") or {}).get("file") for f in (e.get("file"), e["pxrd"]["file"])]
+    return list(st.get("spec_files") or []) + _files(st, "dta") if key == "x_sec" else _files(st, {"x_hrms": "ms_raw", "x_irms": "ram_file"}[key])
 
 
 # ============================================================================ Einträge
@@ -58,7 +69,7 @@ def _fluo(main):
     row, _head, kind, _phi = tab.tau.props()
     res = tab.tau.res
     return {"phi": str(row[3]), "tau": str(row[4]), "tau_unit": tab.tau.tau_unit() if row[4] else "", "tau_kind": kind if row[4] else None,
-            "tau_bound": bool(row[4] and res and res["at_bound"])}
+            "tau_bound": bool(row[4] and res and res["at_bound"]), "traces": TR.fluo(tab)}
 
 
 def _hcell(main):
@@ -71,7 +82,7 @@ def _hcell(main):
             one = lambda v: {"t": HC.loss_text(v), "r2": core.r2_text(v["r2"]) if v["r2"] is not None else ""} if v else None      # noqa: E731
             c["fade"] = {"model": f["model"], "span": HC.span_text(f["cycles"]), "n": len(f["cycles"]), "cycle": one(f["cycle"]), "day": one(f["day"])}
         out.append(c)
-    return {"cells": out}
+    return {"cells": out, "traces": TR.hcell(tab)}
 
 
 def frontier(table):
@@ -98,7 +109,7 @@ def _dft(main):
     return {"calcs": out}
 
 
-ENTRY = {"x_fluo": _fluo, "x_hcell": _hcell, "x_dft": _dft}
+ENTRY = {"x_fluo": _fluo, "x_hcell": _hcell, "x_dft": _dft, **{k: (lambda main, k=k: {"traces": TR.READ[k](main)}) for k in TR.READ}}
 
 
 # ============================================================================ Eigenschaftstabelle

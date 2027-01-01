@@ -365,4 +365,6 @@ def panel_class(cls):
     base = {"panels": PanelsPanel, "table": TablePanel}.get(cls.KIND, ComparePanel)
     if cls.KIND == "nmr":
         from elucida.app.nmr_stack_panel import NMRStackPanel as base
+    elif cls.KIND == "curves":
+        from elucida.app.compare_curves_panel import CurvesPanel as base
     return type(cls.__name__ + "Ui", (base, cls), {"DISPLAY_EXTRA": {**cls.DISPLAY_EXTRA, "axes": {}}})
