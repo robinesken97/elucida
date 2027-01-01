@@ -104,6 +104,7 @@ def pages(bench, report):
             t.pick_item(i)
             quiet(w)
         assert n == {"_fill": 0, "build_nics3d": 0}, n
+        assert not t.pages.profile_built
     w, t = fresh(bench)
     reached = []
     with counted((NBO.NboPage, "_fill"), (PAGES.DftPages, "build_nics3d")) as n:
@@ -147,6 +148,45 @@ def pages(bench, report):
     assert t.nbo.F is not f0 and abs(t.nbo.F.bond_w - f0.bond_w) > 1e-6, "page shown with the earlier look"
     t.go_page("")
     report.append("DFT result pages are filled when shown, at once; tables and state do not depend on having looked: OK")
+
+
+def texts_of(fig):
+    from matplotlib.text import Text
+    return [round(float(v), 2) for v in fig.get_size_inches() / fig.get_size_inches()[0]] + \
+        [(x.get_text(), round(float(x.get_fontsize()), 3)) for x in fig.findobj(Text) if x.get_text()]
+
+
+def styled(bench, report):
+    """Wird eine Seite erst während eines Exports im Bildstil der SI gelesen, zeigt sie danach trotzdem ihr eigenes Bild."""
+    from elucida.app import exporting as EXP
+    from elucida.app import si_doc as SIDOC
+    from elucida.si import presets as PRE
+    w, t = fresh(bench)
+    w.show_tab("xray")
+    pump(0.6)
+    figs = lambda: [texts_of(f) for f in (w.dft_tab.nbo.fig, w.dft_tab.pages.nics_fig, w.xray_tab.pxrd_fig)]           # noqa: E731
+    t.ensure_rendered()
+    plain = figs()
+    w, t = fresh(bench)
+    w.show_tab("xray")
+    pump(0.6)
+    SIDOC.choose(w, "style", dict(PRE.values("style", "acs"), width=84.7))
+    try:
+        assert t.nbo.late["fig"].open and t.pages.late["nics"].open and w.xray_tab.late["pxrd"].open
+        with SIDOC.styled(w):
+            assert PRE.active()
+            t.ensure_rendered()
+            w.xray_tab.ensure_rendered()
+        assert figs() == plain, [(a[:4], b[:4]) for a, b in zip(figs(), plain) if a != b]
+        w.show_tab("dft")
+        quiet(w)
+        snap, steps, size = w._snap(), len(w._undo), texts_of(t.fig)
+        EXP.source(w).prepare()                                # Exportfenster geöffnet
+        quiet(w)
+        assert w._snap() == snap and len(w._undo) == steps and texts_of(t.fig) == size, "opening the export window changed something"
+    finally:
+        SIDOC.choose(w, "style", None)
+    report.append("Pages first read during an export in a journal style keep their own look on screen: OK")
 
 
 def powder(bench, report):
@@ -250,6 +290,7 @@ def undoing(bench, report):
             assert t.take_back(new), k
             assert plain(w.dft_state) == plain(new) and [id(e) for e in t.entries()] == entries, k
             quiet(w)
+            assert not t.pages.profile_built, "energy profile page built in the tab of a compound"
             a = fields(t)
             w.replace_tab("dft")
             quiet(w)
@@ -273,7 +314,7 @@ def run(section, report, out, demo_pub):
         lines(report)
     bench = Bench(Path(out) / "v210_speed_dft", demo_pub)
     try:
-        for part in (pages, powder, orbital, undoing):
+        for part in (pages, styled, powder, orbital, undoing):
             with section:
                 part(bench, report)
     finally:

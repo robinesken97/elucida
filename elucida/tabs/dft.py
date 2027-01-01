@@ -1354,7 +1354,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
         self.sp_h.setValue(st["h_cm"])
         self._sync_common()
         self._loading = False
-        self.sync_widgets(orbital_only=True)
+        self.sync_widgets(orbital_only=ch <= {"current", "entries"})       # Größe und Stil gelten auch für NBO, NICS und ACID
         self.render()
         return True
 
@@ -1370,7 +1370,7 @@ class DFTTab(XRAY.MeasureAlign, TABS.FigureTab):
     def page_look(self):
         """Fingerabdruck dessen, was die Bilder der Ergebnisseiten außer ihren eigenen Einstellungen aus dem Tab übernehmen."""
         cfg = {k: v for k, v in self.base_cfg().items() if not k.startswith("_")}
-        return repr((cfg, [self.st.get(k) for k in ("radius", "bond_w", "style", "label_pt", "cartoon_color", "bg", "text_over")],
+        return repr((cfg, [self.st.get(k) for k in ("radius", "bond_w", "style", "label_pt", "cartoon_color", "bg", "text_over", "axes", "extra_labels")],
                      (getattr(self.main, "compound", None) or {}).get("name")))
 
     def ensure_rendered(self):

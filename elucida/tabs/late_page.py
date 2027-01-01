@@ -7,6 +7,8 @@ import traceback
 
 from PySide6.QtCore import QEvent, QObject
 
+from elucida.si import presets as PRE
+
 
 class _OnShow(QObject):
     """Wie `TABS.ShowHook`, aber noch im Ereignis: die Seite ist gefüllt, bevor sie zum ersten Mal gezeichnet wird."""
@@ -44,12 +46,17 @@ class Late:
     def now(self):
         if self.open:
             self.open = False                                 # zuerst: fill liest dieselben Attribute
-            self.seen = self.look()
-            self.fill()
+            self.seen = self._look()
+            with PRE.drawing(None):                           # auch beim ersten Lesen mitten in einem Export: nie in dessen Bildstil
+                self.fill()
+
+    def _look(self):
+        with PRE.drawing(None):
+            return self.look()
 
     def again(self):
         """Aussehen des Tabs geändert, während die Seite zu sehen ist oder verborgen war?"""
-        if not self.open and self.seen is not None and self.look() != self.seen:
+        if not self.open and self.seen is not None and self._look() != self.seen:
             self.due()
 
     def _shown(self):
