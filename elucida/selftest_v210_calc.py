@@ -122,6 +122,9 @@ def from_state(report):
     assert abs(NCE.evans(e, None)["res"]["chi_para"] - chi - 3e-4) < 1e-12
     q = dict(sig=[dict(I=50.0, N=2)], s_I=100.0, s_N=3, s_m=10.0, s_M=150.0, s_P=100.0, m=20.0)
     assert NCE.qnmr(q, None, None)["lacking"] == ["nc_l_M"]
+    from elucida.core import qnmr as QN
+    std, far = dict(I=1.0, N=3, m_mg=10.0, M=150.0, P=1.0), lambda b: [n[0] for n in QN.purity([dict(I=1.0, N=3), dict(I=b, N=3)], std, 10.0, 150.0)["warnings"]]
+    assert "calc_spread" in far(0.8) and "calc_spread" not in far(0.99)   # Signale widersprechen sich: sagen, das ± enthält es nicht
     r = NCE.qnmr(q, 300.0, None)["res"]
     assert abs(r["value"] - 0.5 * 3 / 2 * 2 * 0.5) < 1e-12, r["value"]
     q.update(mode="yield", n_lim=0.1)

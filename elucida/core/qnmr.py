@@ -71,6 +71,9 @@ def overlap(ranges, windows=()):
     return pairs, [i for i, (lo, hi) in enumerate(rs) if any(lo < (a + b) / 2 < hi for a, b in windows)]
 
 
+SPREAD = 0.02                                                          # ab diesem Anteil am Mittel werden abweichende Signale genannt
+
+
 def _result(kind, f, vals, u, nx, extra):
     """Wert je Signal, Mittel über die Signale, Unsicherheit aus den Eingaben (gemeinsame Größen richtig gemeinsam)."""
     n = len(nx)
@@ -78,6 +81,8 @@ def _result(kind, f, vals, u, nx, extra):
     v, uv, parts, missing = propagate(lambda d: sum(f(d, i) for i in range(n)) / n, vals, u)
     out = dict(extra, kind=kind, value=v, u=uv, each=each, parts=parts, missing=missing, inputs=dict(vals), N=nx)
     out["warnings"] = list(extra.get("warnings") or [])
+    if v and max(each) - min(each) > SPREAD * v:                       # steht nicht im ±: das kommt nur aus den Eingaben
+        out["warnings"].append(note("spread", a=sig(100 * min(each)), b=sig(100 * max(each)), p=f"{100 * SPREAD:g}"))
     return out
 
 
