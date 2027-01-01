@@ -230,6 +230,8 @@ def warming(bench, report):
     while (k := warmer.missing()) and len(todo) < 30:
         todo.append(k)
         warmer.build(k) if k != "dft" else warmer.skip.add(k)
+    web = w.__dict__.get("_nmr_web")
+    assert "nmr" in todo and (web is None or web._view is None), "the web engine starts when its page is shown, not in a pause"
     assert len(todo) > 5 and not [k for k in todo if k != "dft" and not w._built(k)], todo
     pump(0.3)                                                 # ein gebauter, verborgener Tab merkt sich sein Bild erst im nächsten Durchlauf
     drawn = []

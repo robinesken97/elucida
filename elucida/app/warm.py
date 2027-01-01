@@ -110,7 +110,7 @@ class TabWarmer(QTimer):
             return None if "pub_page" in w.__dict__ else "pub_page"
         for i, key in enumerate(w._tab_keys):
             b = w.nav_buttons.get(i)
-            if key in w._lazy and key not in self.skip and key not in ("compound", "export", "syn", "nmr") and getattr(b, "has_data", False):
+            if key in w._lazy and key not in self.skip and key not in ("compound", "export", "syn") and getattr(b, "has_data", False):
                 return key
         return None
 
