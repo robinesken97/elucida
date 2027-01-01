@@ -722,6 +722,15 @@ def similar(b):
         press(g["XQZ-2-045"], False)
     assert not seen and not p.plan.hints and g["XQZ-123"].shown() == ["XQY-123"] and g["XQZ-2-045"] in p.plan.groups and g["XQY-123"] not in p.plan.groups
     assert "XQY-123" in p.head(g["XQZ-123"])[1]
+    p.set_target("add")                                       # Auswahl „Zusammenlegen mit“ nennt auch die Verbindungen des Projekts
+    i = next(i for i, (_k, y) in enumerate(p.model.rows) if y is g["XQZ-130"])
+    p.list.setCurrentIndex(p.model.index(i))
+    k = p.sel_merge.findText("S3")
+    assert p.picked_group() is g["XQZ-130"] and k >= 0 and p.sel_merge.findText("XQZ-131") >= 0
+    p.sel_merge.setCurrentIndex(k)
+    p.sel_merge.activated.emit(k)
+    s3 = next(x for x in p.plan.groups if x.name == "S3")
+    assert s3.known is not None and s3.shown() == ["XQZ-130"] and g["XQZ-130"] not in p.plan.groups, p.plan.groups
     p.close_page()
     pump(0.1)
 
