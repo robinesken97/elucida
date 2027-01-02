@@ -346,6 +346,17 @@ def disk(pub):
     return {p.relative_to(pub).as_posix(): p.read_bytes() for p in sorted(Path(pub).rglob("*.elucida")) if p.is_file()}
 
 
+def unchanged(pub, before):
+    """Der Export ändert keinen Wert in den Projektdateien. Ergänzte Vorgaben eines geöffneten Tabs schreibt das Autosave, wenn der
+    Rechner langsam ist (CLAUDE.md, „Alte Projekte beim Anschauen“). -> Stand der Dateien"""
+    now = disk(pub)
+    for k in {*now, *before}:
+        if now.get(k) != before.get(k):
+            a, b = (PRJ.read_yaml(d[k].decode("utf-8")) if k in d else None for d in (now, before))
+            assert a and b and not added_only(b, a), ("Export ändert die Projektdateien", changed(now, before))
+    return now
+
+
 def added_only(a, b):
     """Unterschiede zweier Zustände, die mehr sind als beim Bauen eines Tabs ergänzte Vorgaben (CLAUDE.md, „Alte Projekte
     beim Anschauen“)."""
@@ -470,7 +481,7 @@ def whole(w, pub, out, report, args):
     try:
         with written() as got:
             assert w.export_publication_si(pub, dirs, ALL, path=out / "full_0.docx")
-            assert disk(pub) == before, ("Export ändert die Projektdateien", changed(disk(pub), before))
+            before = unchanged(pub, before)
             skips = list(w.last_skips)
             avail = SIDOC.project_items(pub, dirs, main=w)
             auto = D.default_project(ALL)
@@ -482,7 +493,7 @@ def whole(w, pub, out, report, args):
             before[SIDOC.FILE] = SIDOC.path(pub).read_bytes()
             D.project_items = keep("items", real[2])       # der letzte Aufruf hat die fertigen Teile
             assert w.export_publication_si(pub, dirs, [], path=out / "full_1.docx")       # das Dokument nennt die Kapitel
-            assert disk(pub) == before, ("Export ändert die Projektdateien", changed(disk(pub), before))
+            before = unchanged(pub, before)
             assert w.last_skips == skips, (skips, w.last_skips)
     finally:
         PSI.assemble, D.compile_project, D.project_items = real

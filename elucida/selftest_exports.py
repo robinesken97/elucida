@@ -348,6 +348,7 @@ class Bench:
         cp = self._publication()                                # „NUL.svg“ wäre unter Windows ein Gerät
         self._new(cp, "cv", "")
         cp.rename("NUL")
+        pump(0.4)                                               # der Umbenennung folgt ein Neuaufbau der Ansicht
         files = EXP.source(w).run(kinds, "all")
         res["Vergleich „NUL“"] = files, CHECK.check_files(files) if files else [f"kein Export: {text()}"]
         return res

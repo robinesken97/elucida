@@ -22710,7 +22710,8 @@ def _g_lanes(ctx):
                 else:
                     w.switch_theme(step_a2)
                 pump_a2(2.0)
-                assert view_a2() == start_a2 and w._tab_key == "cv", (
+                now_a2 = view_a2()                                   # Schriftmaße der Server: bis 4 px daneben
+                assert now_a2[0] == start_a2[0] and abs(now_a2[1] - start_a2[1]) <= 4 and w._tab_key == "cv", (
                     step_a2, view_a2(), start_a2, want_a2, "max", w.cv_tab._left_parts[2].verticalScrollBar().maximum(),
                     "column h", w.cv_tab._left_parts[2].widget().height(), "first_done", w.cv_tab._first_done,
                     "label rows/table h", w.cv_tab.label_card.table.rowCount(), w.cv_tab.label_card.table.height())

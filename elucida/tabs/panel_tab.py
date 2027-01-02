@@ -1107,6 +1107,10 @@ class PanelTab:
         if key is not None and self.label_card is not None:
             return self._open_text(key)
         hit = next((k for k, a in self.F.ann_items.items() if a.get_visible() and a.contains(ev)[0]), None)
+        if hit is None:                                       # Pfeil und Balken sind 1 px dünn: knapp daneben zählt auch
+            rend = self.canvas.get_renderer()
+            hit = next((k for k, a in self.F.ann_items.items() if a.get_visible() and not getattr(a, "get_text", str)()
+                        and a.get_window_extent(rend).padded(2).contains(ev.x, ev.y)), None)
         if hit is None and self.dragger is not None:
             a = self.dragger._axes_at(ev)
             hit = next((k for k, x in self.F.axes_items.items() if x is a), None)
