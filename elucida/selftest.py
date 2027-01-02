@@ -514,6 +514,11 @@ def _own_window(out, name):
     w._log_before = log
     shutil.rmtree(out / name, ignore_errors=True)
     assert w.create_project(out / name)
+    for _ in range(200):                                  # Laden erst nach einer Pause zu Ende (`_after_load`): vorher kein Rückgängig-Schritt
+        if not w._restoring:
+            break
+        QApplication.processEvents()
+        time.sleep(0.02)
     errs = []
     w.error = lambda msg: errs.append(str(msg))
     return w, out / name, errs

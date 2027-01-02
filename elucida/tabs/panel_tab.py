@@ -1109,7 +1109,7 @@ class PanelTab:
         hit = next((k for k, a in self.F.ann_items.items() if a.get_visible() and a.contains(ev)[0]), None)
         if hit is None:                                       # Pfeil und Balken sind 1 px dünn: knapp daneben zählt auch
             rend = self.canvas.get_renderer()
-            hit = next((k for k, a in self.F.ann_items.items() if a.get_visible() and not getattr(a, "get_text", str)()
+            hit = next((k for k, a in self.F.ann_items.items() if a.get_visible() and not getattr(a, "get_text", str)().strip()
                         and a.get_window_extent(rend).padded(2).contains(ev.x, ev.y)), None)
         if hit is None and self.dragger is not None:
             a = self.dragger._axes_at(ev)
